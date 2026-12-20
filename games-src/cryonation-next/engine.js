@@ -234,7 +234,8 @@
     add(draw(rand(st) < 0.65 ? deepest : holes));
     add(draw(X.missions.filter(m => m.owner === 'surface' && (!CX.hooks || !CX.hooks.surfaceOk || CX.hooks.surfaceOk(st, m)))));
     st.lastOffer = st.offer.map(i => st.missions[i].def);
-    // the AI names two it would like done; the Admin announces one
+    // the AI names two it would like done; the Admin announces one (unless the AI has been shut down)
+    if (gone(st)) { log(st, 'propose', 'Six missions are posted. The AI is silent.'); return 'next'; }
     const w = st.offer.map(i => { const d = mdef(st.missions[i].def); return (d.owner === 'hole' ? 4 + d.depth : d.owner === 'zenith' ? 3 : 1) + (aetherOf(d) > 0 ? 2 : 0); });
     const a = weightedIdx(st, w); w[a] = 0; const b = weightedIdx(st, w);
     st.aiOffer = [st.offer[a], st.offer[b]];
@@ -242,11 +243,13 @@
     return 'next';
   };
   function weightedIdx(st, w) { const t = sum(w); let r = rand(st) * t; for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i; } return w.length - 1; }
+  const gone = st => !!(CX.hooks && CX.hooks.aiGone && CX.hooks.aiGone(st));
+  CX.aiGone = gone;
   const aetherOf = d => (d.reward.aether || 0);
-  const mname = (st, iid) => mdef(st.missions[iid].def).name;
+  const mname = (st, iid) => st.missions[iid] ? mdef(st.missions[iid].def).name : 'that mission';
   CX.mname = mname;
 
-  PH.admin = function (st) { if (st.adminDone) return 'next'; st.step = { k: 'admin', who: st.czars.admin, options: st.aiOffer.slice() }; };
+  PH.admin = function (st) { if (st.adminDone || !st.aiOffer.length) return 'next'; st.step = { k: 'admin', who: st.czars.admin, options: st.aiOffer.slice() }; };
   PH.president = function (st) { st.step = { k: 'president', who: st.czars.president }; };
   PH.pitboss = function (st) { st.step = { k: 'pitboss', who: st.czars.pitboss }; };
   PH.assign = function (st) {
@@ -520,8 +523,8 @@
       if (d.hubPoints && b.owner) addTrack(st, b.owner, home(b.owner), d.hubPoints, 'Command Hub');
     }
     if (st.techs.nodes) made.energy += 1;
-    if (st.techs.core) aeth -= 2;
-    aeth -= Math.min(X.aether.aiDrain, Math.max(0, st.aether + aeth)); // the AI drinks: the gauge sinks a little each night
+    if (st.techs.core && !gone(st)) aeth -= 2;
+    aeth -= Math.min(gone(st) ? X.aether.planetDrain || 0 : X.aether.aiDrain, Math.max(0, st.aether + aeth)); // the AI drinks: the gauge sinks a little each night (once it is gone, the planet heals a little by itself)
     for (const k of Object.keys(made)) st.pot[k] = (st.pot[k] || 0) + made[k];
     const need = needs(st);
     st.plan = { made, need, aeth, stage: 'energy', short: {} };
@@ -563,6 +566,7 @@
       const every = D().aether.every, crossed = Math.floor(st.aether / every);
       if (P.aeth) log(st, 'aether', `The Aether ${P.aeth > 0 ? 'rises' : 'falls'} to ${st.aether}.`);
       P.attacks = Math.max(0, crossed - st.struck); st.struck = Math.max(st.struck, crossed);
+      if (CX.hooks && CX.hooks.noStrikes && CX.hooks.noStrikes(st)) P.attacks = 0;
       P.stage = 'strike';
     }
     if (P.stage === 'strike') {
@@ -624,7 +628,7 @@
     st.over = true; st.step = null; st.end = st.end || why;
     if (CX.hooks && CX.hooks.finish) CX.hooks.finish(st);
     const s = standings(st);
-    st.winner = st.winner === undefined || st.winner === null ? s[0].fac : st.winner;
+    if (!st.winnerSet) st.winner = s[0].fac;
     st.final = s;
     log(st, 'end', st.winnerText || `${fname(st.winner)} lead the colony.`, { big: true });
   }

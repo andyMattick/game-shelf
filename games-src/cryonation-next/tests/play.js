@@ -50,12 +50,14 @@ require('fs').mkdirSync(OUT, { recursive: true });
         if (k === 'pitboss') { await first('pb', '08-pitboss'); await tap('#pbGo'); await sleep(200); continue; }
         if (k === 'build') { await first('build', '08-build'); if (await tap('[data-b]')) { await sleep(150); await tap(`.row [data-a*='${FAC}']`) || await tap('.row [data-a]'); } else await tap('[data-a]'); await sleep(200); continue; }
         await first('dec-' + k, '08-decision-' + k);
+        const pref = process.env.CX_SEEK ? { order: 'expose', find: 'share', meet: 'home' }[k] : null;
+        if (pref && await tap(`#pbody [data-a*='"${pref}"']`)) { await sleep(150); continue; }
         if (!(await tap('#pbody [data-a]')) && !(await tap('#pbody [data-u]'))) { await sleep(200); }
         await sleep(150); continue;
       }
       await sleep(120);
     }
-    report[tag] = { rounds: lastRound, secs: Math.round((Date.now() - t0) / 1000), final: await p.evaluate(() => window.__cx.st && window.__cx.st.final && window.__cx.st.final.map(x => x.fac + ':' + x.score).join(' ')) };
+    report[tag] = { rounds: lastRound, secs: Math.round((Date.now() - t0) / 1000), final: await p.evaluate(() => window.__cx.st && window.__cx.st.final && window.__cx.st.final.map(x => x.fac + ':' + x.score).join(' ')), ending: await p.evaluate(() => window.__cx.st && [window.__cx.st.ending, window.__cx.st.reckoned, window.__cx.st.winner].join(' ')) };
     await ctx.close();
   }
   await b.close();

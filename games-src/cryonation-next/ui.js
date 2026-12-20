@@ -263,7 +263,7 @@
     const who = st.step && st.step.who;
     $('facs').innerHTML = FACS.map(f => {
       const z = CX.seats(st, f).map(id => CX.czdef(id).icon).join('');
-      return `<button class="fc${f === me() ? ' you' : ''}" data-f="${f}" style="color:${col(f)}"><span class="n">${esc(fn(f))}</span><span class="v">${CX.score(st, f)}</span><span class="z">${z || '·'}</span>${who === f && !st.over ? '<i class="turn"></i>' : ''}</button>`;
+      return `<button class="fc${f === me() ? ' you' : ''}" data-f="${f}" style="color:${col(f)}"><span class="n">${esc(fn(f))}</span><span class="v">${CX.finalScore ? CX.finalScore(st, f) : CX.score(st, f)}</span><span class="z">${z || '·'}</span>${who === f && !st.over ? '<i class="turn"></i>' : ''}</button>`;
     }).join('');
     for (const b of $('facs').querySelectorAll('[data-f]')) b.onclick = () => factionSheet(b.dataset.f);
   }
@@ -310,7 +310,7 @@
     if (!U.guide || !X.guide[k] || U.guide.seen[k]) return '';
     return `<div class="guide">${esc(X.guide[k])}${next ? '<div><button class="btn" id="gNext">Next</button></div>' : ''}</div>`;
   }
-  const GUIDE_STEP = { order: 'order', admin: 'admin', president: 'president', pitboss: 'pitboss', assign: 'assign', build: 'build', approve: 'build' };
+  const GUIDE_STEP = U.GUIDE_STEP = { order: 'order', admin: 'admin', president: 'president', pitboss: 'pitboss', assign: 'assign', build: 'build', approve: 'build' };
   function renderBody() {
     const st = U.st, s = st.step, body = $('pbody');
     if (U.beat && U.beat.card) { body.innerHTML = beatCard(U.beat); $('bOk').onclick = () => { Snd.play('tap'); closeBeat(); }; return; }
@@ -674,6 +674,7 @@
   }
   function closeModal() { nextModal(); }
   U.closeModal = () => { if (U.modal) closeModal(); else if (U.beat) closeBeat(); else if (U.st) render(); };
+  U.sheet = (html, on) => sheet(html, on);
   function sheet(html, on) { queue({ kind: 'html', html: html + '<div class="mbtns"><button class="btn go" id="shOk">Close</button></div>', on: Object.assign({ shOk: closeModal }, on || {}) }); }
   U.sheet = sheet;
   function factionSheet(f) {
@@ -718,6 +719,8 @@
       <p><b>People:</b> anyone can do anything; a specialist the mission wants adds 1, skill adds more, a Master 1 more. Whoever stays home runs the buildings. ♥ is health: at one ♥ the next hurt kills.</p>
       <p><b>The AI's orders:</b> every round the AI sends each Czar a private order. Obey it, change it, or defy it. The colony only hears what an obeying Czar passes on. Defy and the AI goes quiet with your faction (no supplies, no warnings, your pods stay shut); defy again and it punishes you. Obeying eases it. After an order plays out, you learn what it was really for.</p>
       <p><b>Colonists</b> each have a hidden quirk and a hidden loyalty. You find out when it matters.</p>
+      <p><b>Finds and survivors:</b> missions on the surface and in the Hole turn things up: wrecks, empty pod bays, logs. The Czar who sees a find first shares it with the colony, sells it to Dusk, or buries it. Sometimes a crew meets people still living out there: bring them home, talk and trade, fight, or leave them.</p>
+      <p><b>Suspicion</b> rises as the colony learns things the AI would rather it didn't (shared finds, survivors who talk, forecasts that lied, orders that cost lives) and falls when the AI's missions pay off. When it fills, the Reckoning: every loyalty comes out, every faction's record is read, and the AI is shut down. When it fills decides the ending: by round 4, Peace with the planet; by round 8, the Uprising; after that, Too Late. If it never fills, the colony becomes the Next Ruin, and only a still-loyal Zenith wins.</p>
       <p><b>The Czars</b> are seats your faction may hold, set by where you stand on the tracks (tap the stores to see them). The President is the faction with the highest total, elected in rounds 1, 6 and 11.</p>
       <p><b>The map:</b> drag to pan, pinch or wheel to zoom, ⌖ for the whole map, and 1×/2×/4× to speed up the others' turns. Tap a site for its missions, a faction for its tracks, the stores for the colony.</p>`);
   }

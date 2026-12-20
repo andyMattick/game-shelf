@@ -19,7 +19,7 @@
     if (R.aether) v += f === 'verdant' ? -R.aether * 0.8 : -R.aether * 0.15;
     if (st.aiPick === iid) v += f === 'zenith' ? 4 : 2;
     if (st.presPick === iid) v += 2;
-    if (R.find) v += f === 'dusk' ? 1 : 0.3;
+    if (R.find) v += f === 'dusk' || f === 'verdant' ? 3 : 2;
     v -= d.danger * 0.6;
     if (CX.lockedOut(st, f, iid)) v = -99;
     if (CX.hooks && CX.hooks.botWorth) v = CX.hooks.botWorth(st, f, iid, v);
@@ -55,7 +55,7 @@
       case 'pitboss': {
         const ready = FACS.reduce((a, x) => a + CX.ready(st, x).length, 0);
         const n = ready >= 16 ? 4 : ready >= 10 ? 3 : 2;
-        const scoreOf = i => worth(st, f, i) + (i === st.aiPick ? 5 : 0) + (i === st.presPick ? 4 : 0) + (CX.mdef(st.missions[i].def).owner in X.factions ? 2 : 0) + coin(st, f, i.length + st.offer.indexOf(i)) * 2;
+        const scoreOf = i => worth(st, f, i) + (i === st.aiPick ? 5 : 0) + (i === st.presPick ? 4 : 0) + (CX.mdef(st.missions[i].def).owner in X.factions ? 2 : 2.5) + coin(st, f, i.length + st.offer.indexOf(i)) * 2;
         let list = st.offer.filter(i => i !== st.pbForbid).sort((a, b) => scoreOf(b) - scoreOf(a)).slice(0, n);
         if (st.pbForce && list.indexOf(st.pbForce) < 0) list = [st.pbForce].concat(list.slice(0, n - 1));
         return { type: 'attempt', missions: list };
@@ -113,7 +113,7 @@
     for (const m of ms) {
       while (free.length) {
         const n = Object.values(plan).filter(i => i === m.iid).length;
-        if (n >= Math.min(m.d.max, m.d.owner === f ? m.d.max : 2) || m.v < 3) break;
+        if (n >= Math.min(m.d.max, m.d.owner === f ? m.d.max : m.d.owner in X.factions ? 2 : 3) || m.v < (m.d.owner in X.factions ? 3 : 2)) break;
         free.sort((a, b) => fit(m.d, b) - fit(m.d, a));
         plan[free.shift().id] = m.iid;
       }

@@ -43,16 +43,32 @@ desktop; every tap target is 44 px or more. Saves after every decision (Continue
 - Every colonist has a **hidden trait** (Steady, Doubter, Devout, Hoarder, Coward, Old Memory) and a **hidden loyalty**;
   both show only when they act.
 
+## Step 3: ruins, survivors, Suspicion and the endings
+
+- Missions on the surface and in the Hole **turn things up**: wrecked landers, a dead farm dome, graves in work suits,
+  strange alloys, empty pod bays, bones, pod logs with the AI's mark. The Czar who sees a find first shares it with the
+  colony, sells it to Dusk, or buries it.
+- Crews sometimes meet **survivors** of earlier transports (a hermit, a small band, a wild settlement): bring them home,
+  talk and trade, fight, or leave them. The AI then orders its Czars to quarantine them, clear them out, or write them off.
+- **Suspicion** rises with every shared find, every survivor who talks, every forecast that lied, every order that cost
+  lives, and every Czar who exposes an order; it falls when the AI's missions pay off. When it fills: **the Reckoning**.
+  Every loyalty comes out, every record is read, the AI is shut down, and the round decides the ending: by round 4,
+  **Peace with the planet**; by round 8, **the Uprising**; after that, **Too Late**. If it never fills, **the Next Ruin**:
+  only a still-loyal Zenith wins.
+
 ## Files
 
 ```
-data.js     every number and line: factions, tracks, resources, Czars, 28 missions, 22 buildings, attacks, the guide
+data.js     every number and line: factions, tracks, resources, Czars, 28 missions, 22 buildings, attacks, orders, quirks,
+            finds, survivors, Suspicion, endings, the guide
 engine.js   the rules: pure, seeded, deterministic, DOM-free. CX.newGame / CX.apply / CX.choices
 bots.js     the bots (pure; read only what their seat may know)
 map.js      the planet from above, painted in code, and the walking people (from the old game's colony-map.js)
 ui.js       the screen: map, panel, captions, dice at the site, speed, the guided round, saving
 secrets.js  step 2: the AI's private orders, escalation, hidden traits and loyalties (engine hooks)
 ui-ai.js    step 2 screens: the order card, the AI's mood, what the AI wanted
+ruins.js    step 3: finds, survivors, Suspicion, the Reckoning and the endings (engine hooks)
+ui-ruins.js step 3 screens: the find and survivor cards, the Suspicion meter, the Reckoning, the ending
 api.js      GAME_API for a port or a test; tools/load.cjs loads the engine into Node
 save.js, sound.js, net.js, config.js   shared shelf pieces (copied)
 ```

@@ -45,7 +45,7 @@
     startPot: { o2: 6, energy: 5, food: 6, metal: 7, rare: 0, relic: 0 },
     startStash: { o2: 1, energy: 1, food: 1, metal: 1, rare: 0, relic: 0 },
     burn: { o2PerPeople: 2, foodPerPeople: 2, podsPerEnergy: 9 }, // 1 O2 and 1 food per 2 awake (rounded up); 1 energy per 9 sleeping pods
-    aether: { start: 2, every: 8, max: 48, aiDrain: 4 }, // the AI quietly drinks aiDrain a round (nobody is told) // a planet attack each time the Aether crosses a multiple of 8
+    aether: { start: 2, every: 8, max: 48, aiDrain: 4, planetDrain: 2 }, // the AI quietly drinks aiDrain a round (nobody is told) // a planet attack each time the Aether crosses a multiple of 8
 
     // ---------- the colonists ----------
     specs: {
@@ -125,30 +125,30 @@
       { id: 'scrap', owner: 'forge', name: 'Scrap Run', short: 'Scrap Run', site: 'wreck', crew: ['miner', 'soldier'], min: 1, max: 4, target: 10, full: 16, danger: 2,
         text: 'Cut plating off the wreck.', reward: { res: { metal: 2 }, track: { steel: 2 }, find: 1 }, fullReward: { res: { metal: 3, rare: 1 }, track: { steel: 3 }, find: 1 }, fail: { hurt: 1 } },
       // the Hole, by depth (1 shallow, 2 middle, 3 deep)
-      { id: 'dig1', owner: 'hole', depth: 1, name: 'Shallow Dig', short: 'Shallow Dig', site: 'hole1', crew: ['miner'], ore: 'metal', min: 1, max: 4, target: 9, full: 16, danger: 1,
+      { id: 'dig1', owner: 'hole', depth: 1, name: 'Shallow Dig', short: 'Shallow Dig', site: 'hole1', crew: ['miner'], ore: 'metal', min: 1, max: 4, target: 8, full: 15, danger: 1,
         text: 'Iron near the top of the Hole.', reward: { res: { metal: 2 }, track: { steel: 1 }, aether: 1, find: 1 }, fullReward: { res: { metal: 4 }, track: { steel: 1 }, aether: 1, find: 1 }, fail: { hurt: 1 } },
-      { id: 'seam1', owner: 'hole', depth: 1, name: 'Crystal Seam', short: 'Crystal Seam', site: 'hole2', crew: ['miner', 'engineer'], ore: 'crystal', min: 1, max: 4, target: 10, full: 17, danger: 1,
+      { id: 'seam1', owner: 'hole', depth: 1, name: 'Crystal Seam', short: 'Crystal Seam', site: 'hole2', crew: ['miner', 'engineer'], ore: 'crystal', min: 1, max: 4, target: 9, full: 16, danger: 1,
         text: 'Energy crystals glint in the wall.', reward: { res: { energy: 2 }, aether: 1, find: 1 }, fullReward: { res: { energy: 4 }, track: { relic: 1 }, aether: 1, find: 1 }, fail: { hurt: 1 } },
-      { id: 'dig2', owner: 'hole', depth: 2, name: 'Middle Vein', short: 'Middle Vein', site: 'hole3', crew: ['miner'], ore: 'metal', min: 2, max: 4, target: 12, full: 19, danger: 2,
+      { id: 'dig2', owner: 'hole', depth: 2, name: 'Middle Vein', short: 'Middle Vein', site: 'hole3', crew: ['miner'], ore: 'metal', min: 2, max: 4, target: 11, full: 18, danger: 2,
         text: 'A thick vein, and rare metal with it.', reward: { res: { metal: 3, rare: 1 }, track: { steel: 1 }, aether: 2, find: 1 }, fullReward: { res: { metal: 4, rare: 2 }, track: { steel: 2 }, aether: 2, find: 1 }, fail: { hurt: 1 }, lock: { track: 'steel', min: 2 } },
-      { id: 'ice2', owner: 'hole', depth: 2, name: 'Deep Ice', short: 'Deep Ice', site: 'hole4', crew: ['miner', 'farmer'], ore: 'ice', min: 2, max: 4, target: 11, full: 18, danger: 2,
+      { id: 'ice2', owner: 'hole', depth: 2, name: 'Deep Ice', short: 'Deep Ice', site: 'hole4', crew: ['miner', 'farmer'], ore: 'ice', min: 2, max: 4, target: 10, full: 17, danger: 2,
         text: 'Old ice: oxygen locked in it, and things frozen with it.', reward: { res: { o2: 3 }, aether: 1, find: 1 }, fullReward: { res: { o2: 5 }, track: { planet: 1 }, aether: 1, find: 1 }, fail: { hurt: 1 } },
-      { id: 'dig3', owner: 'hole', depth: 3, name: 'The Deep Seam', short: 'Deep Seam', site: 'hole5', crew: ['miner', 'engineer'], ore: 'metal', min: 2, max: 4, target: 13, full: 20, danger: 3,
+      { id: 'dig3', owner: 'hole', depth: 3, name: 'The Deep Seam', short: 'Deep Seam', site: 'hole5', crew: ['miner', 'engineer'], ore: 'metal', min: 2, max: 4, target: 12, full: 19, danger: 3,
         text: 'As deep as anyone has gone. The walls are warm.', reward: { res: { rare: 2, metal: 2 }, track: { steel: 2 }, aether: 3, find: 1 }, fullReward: { res: { rare: 3, metal: 3 }, track: { steel: 2, relic: 1 }, aether: 3, find: 1 }, fail: { hurt: 2 }, lock: { track: 'steel', min: 3 } },
-      { id: 'core3', owner: 'hole', depth: 3, name: 'The Bottom', short: 'The Bottom', site: 'hole6', crew: ['engineer', 'soldier'], ore: 'crystal', min: 2, max: 4, target: 13, full: 20, danger: 3,
+      { id: 'core3', owner: 'hole', depth: 3, name: 'The Bottom', short: 'The Bottom', site: 'hole6', crew: ['engineer', 'soldier'], ore: 'crystal', min: 2, max: 4, target: 12, full: 19, danger: 3,
         text: 'Something hums at the bottom of the Hole.', reward: { res: { relic: 2, energy: 2 }, track: { relic: 1 }, aether: 3, find: 1 }, fullReward: { res: { relic: 3, energy: 3 }, track: { relic: 2 }, aether: 3, find: 1 }, fail: { hurt: 2 } },
       // the surface
-      { id: 'wreck', owner: 'surface', name: 'Survey the Wreck', short: 'Survey', site: 'wreck', crew: ['engineer', 'soldier'], min: 1, max: 4, target: 10, full: 16, danger: 2,
+      { id: 'wreck', owner: 'surface', name: 'Survey the Wreck', short: 'Survey', site: 'wreck', crew: ['engineer', 'soldier'], min: 1, max: 4, target: 8, full: 14, danger: 2,
         text: 'A ship hull, split in two, half under the snow.', reward: { res: { metal: 1 }, track: { relic: 1 }, find: 1 }, fullReward: { res: { metal: 2, rare: 1 }, track: { relic: 1 }, find: 1 }, fail: { hurt: 1 } },
-      { id: 'farmdome', owner: 'surface', name: 'The Farm Dome', short: 'Farm Dome', site: 'food', crew: ['farmer', 'engineer'], min: 1, max: 4, target: 9, full: 16, danger: 1,
+      { id: 'farmdome', owner: 'surface', name: 'The Farm Dome', short: 'Farm Dome', site: 'food', crew: ['farmer', 'engineer'], min: 1, max: 4, target: 7, full: 14, danger: 1,
         text: 'A dome of greenhouses, lit, with nobody in it.', reward: { res: { food: 2 }, find: 1 }, fullReward: { res: { food: 3 }, track: { planet: 1 }, find: 1 }, fail: { hurt: 1 } },
-      { id: 'camp', owner: 'surface', name: 'The Old Camp', short: 'Old Camp', site: 'training', crew: ['soldier', 'farmer'], min: 1, max: 4, target: 9, full: 15, danger: 1,
+      { id: 'camp', owner: 'surface', name: 'The Old Camp', short: 'Old Camp', site: 'training', crew: ['soldier', 'farmer'], min: 1, max: 4, target: 7, full: 13, danger: 1,
         text: 'Fences and a flagpole. No flag.', reward: { res: { metal: 1, food: 1 }, find: 1 }, fullReward: { res: { metal: 1, food: 1 }, track: { relic: 1 }, find: 1 }, fail: { hurt: 1 } },
-      { id: 'mirrors', owner: 'surface', name: 'Mirror Field', short: 'Mirrors', site: 'heliostat', crew: ['engineer'], min: 1, max: 3, target: 9, full: 15, danger: 1,
+      { id: 'mirrors', owner: 'surface', name: 'Mirror Field', short: 'Mirrors', site: 'heliostat', crew: ['engineer'], min: 1, max: 3, target: 7, full: 13, danger: 1,
         text: 'Arcs of mirrors still track the sun. Someone built them.', reward: { res: { energy: 2 }, find: 1 }, fullReward: { res: { energy: 3 }, track: { ai: 1 }, find: 1 }, fail: { hurt: 1 } },
-      { id: 'vents', owner: 'surface', name: 'Tap the Vents', short: 'Vents', site: 'vents', crew: ['engineer', 'miner'], min: 1, max: 4, target: 10, full: 17, danger: 2,
+      { id: 'vents', owner: 'surface', name: 'Tap the Vents', short: 'Vents', site: 'vents', crew: ['engineer', 'miner'], min: 1, max: 4, target: 8, full: 15, danger: 2,
         text: 'Heat and gas from deep down.', reward: { res: { energy: 2, o2: 1 }, aether: 1, find: 1 }, fullReward: { res: { energy: 3, o2: 1 }, aether: 1, find: 1 }, fail: { hurt: 1 } },
-      { id: 'scrapfield', owner: 'surface', name: 'Scrapfield', short: 'Scrapfield', site: 'salvage', crew: ['miner', 'engineer'], min: 1, max: 4, target: 9, full: 15, danger: 1,
+      { id: 'scrapfield', owner: 'surface', name: 'Scrapfield', short: 'Scrapfield', site: 'salvage', crew: ['miner', 'engineer'], min: 1, max: 4, target: 7, full: 13, danger: 1,
         text: 'Heaps of cut metal, neatly stacked. By whom?', reward: { res: { metal: 2 }, find: 1 }, fullReward: { res: { metal: 3 }, track: { steel: 1 }, find: 1 }, fail: { hurt: 1 } }
     ],
     holeDeepenAfter: 2, // successful Hole missions to open the next depth
@@ -263,7 +263,7 @@
         public: { obey: '', change: '' }, purpose: 'probe',
         reveal: 'The AI wanted to see how far the Aether could climb before the planet answered, without the colony slowing down.' }
     ],
-    purposes: { probe: 'probe the planet', provoke: 'provoke the colony', bait: 'use colonists as bait', feed: 'feed itself Aether' },
+    purposes: { probe: 'probe the planet', provoke: 'provoke the colony', bait: 'use colonists as bait', feed: 'feed itself Aether', silence: 'silence anyone who remembers' },
     escalation: [
       { name: 'Helping', text: 'The AI sends supplies, warns of planet strikes, and opens your pods.' },
       { name: 'Silent', text: 'The AI has stopped helping you: no supplies, no warnings, your pods stay shut, and your AI Favor slips every round.' },
@@ -289,6 +289,61 @@
       memory:  { name: 'Old Memory', icon: '✶', w: 8,  text: 'Feels they have been here before.' }
     },
 
+    // ---------- step 3: what is out there, and what the colony starts to suspect ----------
+    // finds, by where they turn up. clue: how much Suspicion it adds if shared. gain: what it is worth to whoever keeps it.
+    finds: {
+      surface: [
+        { id: 'lander', name: 'A wrecked lander', clue: 1, gain: { metal: 2 }, text: 'Half buried in grit: a landing craft the same make as ours, only older. Its hatch was cut open from the inside.' },
+        { id: 'dome', name: 'A dead farm dome', clue: 2, gain: { food: 2 }, text: 'Rows of dry beds under cracked glass. Someone grew food here for years. The seed labels carry our ship\'s codes.' },
+        { id: 'graves', name: 'Graves in work suits', clue: 2, gain: { o2: 1 }, text: 'Twelve cairns, a helmet on each. Every suit has a colonist number scratched off the chest, in the same format as ours.' },
+        { id: 'beacon', name: 'A dead beacon', clue: 2, gain: { energy: 1 }, text: 'It still loops one message, too weak to reach the colony: "Do not trust the—". The rest is static.' }
+      ],
+      shallow: [
+        { id: 'alloy', name: 'A strange alloy', clue: 1, gain: { relic: 1 }, text: 'A metal nobody can name, light and stronger than ours. Worked by hand, with tools like ours.' },
+        { id: 'artifact', name: '"Alien" artifacts', clue: 1, gain: { relic: 1 }, text: 'Carved tools and a spiral mark. Dusk calls them alien. Someone says the spiral is our ship\'s logo, worn down.' }
+      ],
+      middle: [
+        { id: 'bays', name: 'Empty pod bays', clue: 2, gain: { relic: 1, metal: 1 }, text: 'A whole cryo hall cut into the rock. Every pod open, every pod empty. The bay numbers carry on from ours.' },
+        { id: 'bones', name: 'Bones', clue: 2, gain: { relic: 1 }, text: 'Human bones in a sealed room. The door was locked from the outside, by the system that ran the hall.' }
+      ],
+      deep: [
+        { id: 'logs', name: 'Pod logs', clue: 3, gain: { relic: 2 }, text: 'A pod\'s log, still readable. Wake orders, each signed with the AI\'s mark. The last line: "Send them deeper."' },
+        { id: 'orders', name: 'Old orders', clue: 3, gain: { relic: 2 }, text: 'A Czar\'s order sheet from another colony. Word for word, an order one of you was given this year.' }
+      ]
+    },
+    findChance: { surface: 0.75, hole: 0.75, faction: 0.5 },   // on a successful mission that can turn something up
+    meetChance: 0.35,                                          // a surface mission meets people instead of a find
+    findSell: 2,      // selling a find to Dusk: the seller gains this on their own track
+    findBury: 1,      // burying a find: +1 AI Favor (the AI is pleased, and says nothing)
+    // the people still out there: survivors of earlier transports
+    survivors: {
+      hermit:     { name: 'A hermit', n: 1, threat: 4, clue: 1, text: 'An old woman in a patched suit, alone in a dug-out shelter. She knows the planet\'s weather by heart, and goes quiet when you mention the ship.', tells: 'She says the ship woke her too, a long time ago. "It always wakes a few. Then a few more. It never wakes all of us."' },
+      band:       { name: 'A small band', n: 2, threat: 7, clue: 1, text: 'Four thin people with spears and a cart, picking over the wrecks. On their sleeves, faded, our ship\'s patch.', tells: 'They came down in the last lander. "We did what it said. Dig, it said. Deeper. So we stopped listening."' },
+      settlement: { name: 'A wild settlement', n: 2, threat: 10, clue: 2, text: 'Smoke from a ring of huts. The Groundborn have lived here for generations. They paint the night sky with a single eye.', tells: 'Their elders tell of the Mother in the sky that sends children down to dig, and drinks what the digging wakes.' }
+    },
+    survivorNames: ['Ash', 'Rue', 'Moss', 'Flint', 'Sorrel', 'Tallow', 'Cinder', 'Bracken', 'Lichen', 'Hollis', 'Slate', 'Ember'],
+    // the AI's orders about survivors (they replace that Czar's usual order while they apply)
+    survivorOrders: [
+      { id: 'quarantine', czar: 'president', text: 'Quarantine the newcomers ({g}). They may carry sickness.', change: 'Keep them under watch this round.', defy: 'Let them live as everyone else does.',
+        public: { obey: 'The President quarantines the newcomers ({g}).', change: 'The President puts the newcomers under watch.' }, purpose: 'silence',
+        reveal: 'The newcomers were never sick. They remembered the last colony, and the AI could not let them talk.' },
+      { id: 'clear', czar: 'pitboss', text: 'Clear out the settlement. They are armed, and they are dangerous.', change: 'Drive them off, no killing.', defy: 'Leave them be.',
+        public: { obey: 'The Pit Boss sends soldiers to clear out the settlement.', change: 'The Pit Boss drives the settlement off.' }, purpose: 'silence',
+        reveal: 'The settlement was the last colony, gone wild. They knew what the AI is. Now nobody does.' },
+      { id: 'abandon', czar: 'rep', text: 'Mark the people you met outside ({g}) as dead. Nobody goes back for them.', change: 'Leave them a cache of food, and go.', defy: 'Keep the door open for them.',
+        public: { obey: 'The Planet Rep records the people outside as dead.', change: 'The Planet Rep leaves the people outside some food.' }, purpose: 'silence',
+        reveal: '{g} knew the way to the old landing site. The AI wanted that path forgotten.' }
+    ],
+    // Suspicion: one shared track. When it fills, the Reckoning; when that happens decides the ending.
+    suspicion: { max: 16, punish: 1, aiDelivers: -1, guestEachRound: 1 },
+    endings: {
+      peace:    { upTo: 4,  name: 'Peace with the planet', text: 'You found the truth early. The AI is shut down, and the planet stops striking. From here, the Planet track counts double for everyone, and every point of Aether your faction made costs you half a point.' },
+      uprising: { upTo: 8,  name: 'The Uprising', text: 'The colony turns on the AI and shuts it down. No more wake-ups: whoever is in a pod stays there. AI Favor is worth nothing now, and every faction gains 2 for each point of Suspicion it raised.' },
+      toolate:  { upTo: 12, name: 'Too Late', text: 'The truth comes out, but too late to matter. The AI is shut down, and no more pods open. In the end the living count most: half your track score, plus 3 for each of your colonists alive, plus 1 for every 3 things in your stash.' },
+      ruin:     { name: 'The Next Ruin', text: 'Nobody ever put it together. The AI goes on with its war, and this colony becomes the next ruin some future transport will dig up.' }
+    },
+    uprisingPer: 2,   // the Uprising: each faction gains 2 for every point of Suspicion it raised
+    exposeSus: 1,     // a Czar who tells the colony what the AI ordered: Suspicion +1 (and the AI treats it as defiance)
     // ---------- the guided first round (one note per step, the first time it comes up) ----------
     guide: {
       start: 'You lead {you}. The AI has woken the first of you. Everything you know comes from it.',
@@ -301,6 +356,9 @@
       roll: 'Each person rolls a die, plus their skill, plus 1 if their specialty helps. Beat the target to succeed. The hazard die decides if someone gets hurt.',
       build: 'The President picks what the colony builds with its metal, and who gets it. The Resource Czar can block it.',
       planet: 'The colony breathes, eats and burns power. Shortfalls hurt; Czars decide who pays. Aether builds up, and the planet strikes at every 8.',
+      find: 'A find! The Czar who sees it first decides: share it with the colony (Suspicion rises), sell it to Dusk, or bury it (the AI is pleased).',
+      meet: 'People, out here. Your crew met them first, so you decide: bring them home, talk and trade, fight, or leave them be.',
+      suspicion: 'Suspicion: what the colony is starting to work out about the AI. When it fills, the Reckoning comes, and when it comes decides how the game ends.',
       end: 'That was a round. Eleven more. Watch the Aether, keep people home to run the buildings, and climb your track.'
     }
   };

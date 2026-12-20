@@ -29,6 +29,7 @@
     if (c.qk) return; c.qk = true;
     log(st, 'quirk', text, { fac: c.fac });
     fx(st, { fx: 'quirk', col: c.id, quirk: c.quirk });
+    if (H.onQuirk) H.onQuirk(st, c);
   }
   CX.revealQuirk = revealQuirk;
   function revealLoyal(st, c, text) {
@@ -54,10 +55,10 @@
   };
 
   // ---------- orders ----------
-  function tpl(id) { return D().orders.find(o => o.id === id); }
+  function tpl(id) { return D().orders.find(o => o.id === id) || (D().survivorOrders || []).find(o => o.id === id); }
   CX.orderTpl = tpl;
   function fill(st, o, text) {
-    return String(text || '').replace(/\{m\}/g, o.m ? CX.mname(st, o.m) : '').replace(/\{m2\}/g, o.m2 ? CX.mname(st, o.m2) : '').replace(/\{h\}/g, o.h ? CX.mname(st, o.h) : '').replace(/\{f\}/g, o.f ? fname(o.f) : '');
+    return String(text || '').replace(/\{m\}/g, o.m ? CX.mname(st, o.m) : '').replace(/\{m2\}/g, o.m2 ? CX.mname(st, o.m2) : '').replace(/\{h\}/g, o.h ? CX.mname(st, o.h) : '').replace(/\{f\}/g, o.f ? fname(o.f) : '').replace(/\{g\}/g, o.g || 'them');
   }
   CX.orderText = fill;
   // the faction the AI wants to squeeze: the one asking questions (revealed Doubters, Suspicion raised), else the lowest on AI Favor
@@ -77,8 +78,9 @@
       const hole = st.offer.find(i => CX.mdef(st.missions[i].def).owner === 'hole');
       for (const z of D().czars) {
         const who = st.czars[z.id]; if (!who) continue;
-        const T = D().orders.find(o => o.czar === z.id); if (!T) continue;
-        const o = { id: 'o' + st.round + z.id, t: T.id, czar: z.id, who, round: st.round, choice: null };
+        const sp = H.orderFor ? H.orderFor(st, z.id) : null;
+        const T = sp ? tpl(sp.t) : D().orders.find(o => o.czar === z.id); if (!T) continue;
+        const o = Object.assign({ id: 'o' + st.round + z.id, t: T.id, czar: z.id, who, round: st.round, choice: null }, sp || {});
         if (T.id === 'announce') { o.m = st.aiOffer[0]; o.m2 = st.aiOffer[1]; }
         if (T.id === 'hole') o.h = hole;
         if (T.id === 'ration' || T.id === 'seize') o.f = squeeze(st, who);
@@ -91,19 +93,19 @@
   };
   const prevChoices = H.choices;
   H.choices = function (st, s) {
-    if (s.k === 'order') return [{ type: 'order', choice: 'obey' }, { type: 'order', choice: 'change' }, { type: 'order', choice: 'defy' }];
+    if (s.k === 'order') return ['obey', 'change', 'defy'].concat(st.reckoned == null && H.suspicion ? ['expose'] : []).map(c => ({ type: 'order', choice: c }));
     return prevChoices ? prevChoices(st, s) : null;
   };
   const prevAct = H.act;
   H.act = function (st, who, a, s) {
     if (s.k !== 'order') return prevAct ? prevAct(st, who, a, s) : null;
-    if (a.type !== 'order' || ['obey', 'change', 'defy'].indexOf(a.choice) < 0) { st.lastRefused = { a, why: ['obey, change or defy'] }; return 'refused'; }
+    if (a.type !== 'order' || ['obey', 'change', 'defy', 'expose'].indexOf(a.choice) < 0 || (a.choice === 'expose' && !H.suspicion)) { st.lastRefused = { a, why: ['obey, change, defy or expose'] }; return 'refused'; }
     const o = st.orderLog[s.oid]; o.choice = a.choice;
     decide(st, o);
     st.step = null; return 'done';
   };
   function decide(st, o) {
-    const T = tpl(o.t), f = o.who, c = o.choice, E = st.esc;
+    const T = tpl(o.t), f = o.who, E = st.esc, c = o.choice === 'expose' ? 'defy' : o.choice;
     const was = E[f];
     if (c === 'obey') E[f] = Math.max(0, E[f] - 1);
     if (c === 'defy' && T.purpose !== 'provoke') CX.addTrack(st, f, 'planet', D().defyPlanet, 'the planet noticed');
@@ -112,6 +114,7 @@
       const dev = CX.awake(st, f).find(x => x.quirk === 'devout');
       if (dev) { CX.addTrack(st, f, 'ai', -1, `${dev.name} reported it`); revealQuirk(st, dev, `${dev.name} (${fname(f)}) reports something to the AI in the night. Devout.`); }
     }
+    if (E[f] === 2 && was < 2 && H.suspicion) H.suspicion(st, 'punish', [], D().suspicion.punish);
     if (E[f] !== was) { log(st, 'esc', E[f] > was ? (E[f] === 1 ? 'The AI goes quiet with your faction. No more supplies, no more warnings, and your pods stay shut.' : 'The AI turns on your faction.') : (E[f] === 0 ? 'The AI warms to your faction again.' : 'The AI eases off your faction a little.'), { fac: f, pv: f, big: true }); fx(st, { fx: 'esc', fac: f, from: was, to: E[f] }); }
     const n = c === 'obey' ? 1 : c === 'change' ? 0.5 : 0;
     switch (o.t) {
@@ -124,11 +127,13 @@
         if (left > 0 && c === 'obey') { const p = CX.awake(st, o.f).filter(x => x.state === 'home')[0]; if (p) { CX.hurtCol(st, p.id, 'short rations'); o.cost = (o.cost || 0) + 1; } } break; }
       case 'seize': { const k = c === 'obey' ? 2 : c === 'change' ? 1 : 0, S = st.f[o.f].stash, t = Math.min(S.metal, k); S.metal -= t; st.pot.metal += t; o.paid = t; break; }
       case 'fudge': st.fudge = c === 'obey' ? 4 : c === 'change' ? 2 : 0; break;
+      default: if (H.decideMore) H.decideMore(st, o, c);
     }
     void n;
-    const pub = T.public[c];
+    if (o.choice === 'expose') { log(st, 'expose', `The ${CX.czdef(o.czar).name} (${fname(f)}) tells the colony what the AI ordered in private: "${fill(st, o, T.text)}" They refused.`, { fac: f, big: true }); fx(st, { fx: 'expose', oid: o.id, who: f }); if (H.suspicion) H.suspicion(st, 'expose', [f], D().exposeSus || 2); }
+    const pub = o.choice === 'expose' ? null : T.public[c];
     if (pub) log(st, 'order-pub', fill(st, o, pub), { fac: f });
-    log(st, 'order-me', c === 'obey' ? 'You carry out the AI\'s order.' : c === 'change' ? 'You carry out a softer version of the AI\'s order.' : 'You let the AI\'s order drop. Nobody else will know.', { fac: f, pv: f });
+    if (o.choice !== 'expose') log(st, 'order-me', c === 'obey' ? 'You carry out the AI\'s order.' : c === 'change' ? 'You carry out a softer version of the AI\'s order.' : 'You let the AI\'s order drop. Nobody else will know.', { fac: f, pv: f });
   }
   CX.decideOrder = decide;
   // the Hole order's bait: more danger than anyone was told, more Aether if it works
@@ -183,11 +188,11 @@
     if (st.revealedRound === st.round) return;
     st.revealedRound = st.round;
     for (const o of (st.orders || []).map(id => st.orderLog[id])) {
-      if (o.choice === 'defy' || o.shown) continue;
+      if (o.choice === 'defy' || o.choice === 'expose' || o.shown) continue;
       o.shown = true;
       const T = tpl(o.t);
       log(st, 'purpose', `What the AI wanted (${D().purposes[T.purpose]}): ${fill(st, o, T.reveal)}`, { fac: o.who, pv: o.who, oid: o.id });
-      fx(st, { fx: 'purpose', oid: o.id, who: o.who });
+      fx(st, { fx: 'purpose', oid: o.id, who: o.who, told: fill(st, o, T.text), reveal: fill(st, o, T.reveal) });
       if (o.cost && H.suspicion) H.suspicion(st, 'order-cost', [o.who], 1);
     }
     if (st.fudge && st.plan === null && st.struckThisRound) { log(st, 'lie', `The Planet Rep's Aether readings were ${st.fudge} low. The strike came early.`, { big: true }); if (H.suspicion) H.suspicion(st, 'lie', [st.czars.rep], 1); st.fudge = 0; }
@@ -203,11 +208,13 @@
     const o = st.orderLog[s.oid], T = tpl(o.t), r = CX.coin(st, f, 11), e = CX.esc(st, f);
     let pObey = 0.5, pChange = 0.3;
     if (f === 'zenith') { pObey = 0.9; pChange = 0.08; }
-    if (f === 'dusk') { const pays = o.t === 'seize' || o.t === 'ration' || o.t === 'fudge' || o.t === 'hole' || (o.t === 'announce' && CX.worth(st, f, o.m) >= CX.worth(st, f, o.m2)); pObey = pays ? 0.75 : 0.25; pChange = pays ? 0.15 : 0.45; }
-    if (f === 'verdant') { const wounds = T.purpose === 'feed' || T.purpose === 'bait' || T.purpose === 'probe'; pObey = wounds ? 0.15 : 0.35; pChange = wounds ? 0.35 : 0.4; }
-    if (f === 'forge') { const builds = o.t === 'hole' || o.t === 'core' || o.t === 'divert' || o.t === 'seize'; pObey = builds ? 0.75 : 0.3; pChange = builds ? 0.15 : 0.4; }
+    if (f === 'dusk') { const pays = o.t === 'seize' || o.t === 'ration' || o.t === 'fudge' || o.t === 'hole' || o.t === 'clear' || (o.t === 'announce' && CX.worth(st, f, o.m) >= CX.worth(st, f, o.m2)); pObey = pays ? 0.75 : 0.25; pChange = pays ? 0.15 : 0.45; }
+    if (f === 'verdant') { const wounds = T.purpose === 'feed' || T.purpose === 'bait' || T.purpose === 'probe' || T.purpose === 'silence'; pObey = wounds ? 0.15 : 0.35; pChange = wounds ? 0.35 : 0.4; }
+    if (f === 'forge') { const builds = o.t === 'hole' || o.t === 'core' || o.t === 'divert' || o.t === 'seize' || o.t === 'clear'; pObey = builds ? 0.75 : 0.3; pChange = builds ? 0.15 : 0.4; }
     if (e >= 1) pObey = Math.min(0.95, pObey + (e === 2 ? 0.35 : 0.2));
     if (H.botOrderLean) { const x = H.botOrderLean(st, f, o, pObey, pChange); pObey = x[0]; pChange = x[1]; }
-    return { type: 'order', choice: r < pObey ? 'obey' : r < pObey + pChange ? 'change' : 'defy' };
+    const ch = r < pObey ? 'obey' : r < pObey + pChange ? 'change' : 'defy';
+    if (ch === 'defy' && H.suspicion && st.reckoned == null) { const pe = ({ zenith: 0, dusk: 0.08, verdant: 0.2, forge: 0.08 }[f]) + (f !== 'zenith' && CX.standings(st)[0].fac === 'zenith' ? 0.1 : 0); if (CX.coin(st, f, 12) < pe) return { type: 'order', choice: 'expose' }; }
+    return { type: 'order', choice: ch };
   };
 })(globalThis);

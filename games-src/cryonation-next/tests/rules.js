@@ -34,4 +34,28 @@ const bad = CX.apply(st, 'dusk', { type: 'assign', plan: { c0: st.attempt[0] } }
 assert(bad.lastRefused && bad.lastRefused.why.length, 'someone else\'s colonist refused');
 const wrong = CX.apply(st, 'zenith', { type: 'assign', plan: {} });
 assert(wrong.lastRefused, 'out of turn refused');
+// step 3: a faction that exposes, shares and brings people home brings on the Reckoning; it reveals every loyalty,
+// shuts the AI down and sets an ending; finds and meetings refuse anything but their own choices
+{
+  let found = 0, meets = 0, reck = 0, ends = {};
+  for (const seed of [11, 12, 13, 14, 15, 16]) {
+    let st = CX.newGame(seed, { faction: 'verdant' });
+    while (!st.over) {
+      const w = st.step.who, k = st.step.k; let a = CX.botAction(st, w);
+      if (w === 'verdant') { const p = { order: 'expose', find: 'share', meet: 'home' }[k]; if (p) a = { type: k, choice: p }; }
+      if (k === 'find' || k === 'meet') { const r = CX.apply(st, w, { type: k, choice: 'nonsense' }); assert(r.lastRefused && JSON.stringify(r.step) === JSON.stringify(st.step), 'a bad ' + k + ' choice is refused'); k === 'find' ? found++ : meets++; }
+      const before = st.reckoned; st = CX.apply(st, w, a); assert(!st.lastRefused, 'seeker refused');
+      if (!before && st.reckoned) {
+        reck++;
+        assert(Object.values(st.col).every(c => c.state === 'dead' || c.state === 'lost' || (c.lk && c.loyal === c.fac)), 'the Reckoning reveals every loyalty');
+        assert(['peace', 'uprising', 'toolate'].indexOf(st.ending) >= 0 && st.ending === CX.endingFor(st.reckoned), 'the ending follows the round');
+      }
+      if (st.reckoned && st.step && st.step.k === 'order') assert(false, 'no orders once the AI is shut down');
+    }
+    ends[st.ending] = 1;
+    assert(st.ending && (st.ending !== 'ruin' || st.winner === 'zenith' || st.winner === null), 'an ending is set');
+    assert(JSON.stringify(st.final.map(x => x.score)) === JSON.stringify(st.final.map(x => CX.finalScore(st, x.fac))), 'final scores follow the ending');
+  }
+  assert(found && meets && reck, `finds ${found}, meetings ${meets}, reckonings ${reck}`);
+}
 console.log('rules ok');
