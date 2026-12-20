@@ -163,6 +163,21 @@
     if (opt.badge) { b.push(M.T(-0.06, 0.78, 0.022)); for (const a of [0, TAU / 5, TAU * 2 / 5]) { b.push(M.Rz(a)); b.box(0, -0.035, 0, 0.018, 0.07, 0.012, hex('#ffd76a')); b.pop(); } b.pop(); }
     return b.data;
   }
+  // a rider on foot (Andy, Dec 20: "the graphics for the thieves should be different if they are on horse or walking"):
+  // no horse, standing, legs apart in a stride, a saddlebag over the shoulder
+  function walkerModel(coat, hat, opt) {
+    opt = opt || {}; const b = Builder(), C = hex(coat), skin = hex('#e0b48c'), H2 = hex(hat), boot = hex('#2a1c12'), trou = shade(C, 0.7);
+    if (opt.base) { b.cyl(0, -0.08, 0, 0.3, 0.08, 24, shade(hex(opt.base), 0.62), 0.28, hex(opt.base)); b.cyl(0, -0.002, 0, 0.25, 0.004, 24, shade(hex(opt.base), 0.5)); }
+    for (const [s, a] of [[-1, 0.32], [1, -0.32]]) { b.push(M.mul(M.T(s * 0.06, 0.42, 0), M.Rx(a))); b.box(0, -0.2, 0, 0.07, 0.21, 0.08, trou); b.box(0, -0.4, 0.03, 0.075, 0.04, 0.11, boot); b.pop(); } // striding legs
+    b.box(0, 0.6, 0, 0.2, 0.2, 0.13, C); b.box(0, 0.42, 0, 0.21, 0.06, 0.14, shade(C, 0.8)); // torso, duster hem
+    for (const [s, a] of [[-1, -0.35], [1, 0.35]]) { b.push(M.mul(M.T(s * 0.13, 0.78, 0), M.Rx(a))); b.box(0, -0.16, 0, 0.055, 0.17, 0.06, C); b.pop(); } // swinging arms
+    b.box(0, 0.8, 0, 0.23, 0.04, 0.15, shade(C, 0.9)); b.ball(0, 0.9, 0, 0.07, skin, 8, 5);
+    if (opt.bandana) b.box(0, 0.865, 0.04, 0.125, 0.06, 0.09, hex(opt.bandana));
+    b.cyl(0, 0.945, 0, 0.16, 0.017, 16, H2); b.cyl(0, 0.96, 0, 0.08, 0.09, 10, H2, 0.06); b.box(0, 0.97, 0, 0.165, 0.02, 0.165, shade(H2, 0.6));
+    b.box(0.14, 0.5, -0.06, 0.07, 0.13, 0.16, hex('#6a4a2a')); // a saddlebag carried by hand
+    b.push(M.mul(M.T(0, 0.66, -0.1), M.Rz(0.85))); b.box(0, -0.17, 0, 0.022, 0.38, 0.022, hex('#3a2a1e')); b.pop();
+    return b.data;
+  }
   function coachModel(trim) { const b = Builder(), wood = hex('#6b3e22'), dk = hex('#2b1d14'), tr = hex(trim);
     b.box(0, 0.3, -0.25, 0.42, 0.42, 0.62, wood); b.box(0, 0.72, -0.25, 0.46, 0.04, 0.66, dk); b.box(0, 0.5, 0.06, 0.43, 0.08, 0.02, tr); b.box(0, 0.42, -0.25, 0.43, 0.05, 0.63, tr);
     for (const [x, z] of [[-0.24, 0.0], [0.24, 0.0], [-0.24, -0.5], [0.24, -0.5]]) { b.push(M.mul(M.T(x, 0.17, z), M.Rz(Math.PI / 2))); b.cyl(0, -0.02, 0, 0.17, 0.04, 10, dk); b.pop(); }
@@ -636,8 +651,12 @@
       } else if (e.kind === 'caught' && GG()) {
         step({ kind: 'caught', dur: dur('caught'), start() { seqLog(e, 'caught'); cam.user = 0; showPts([stopP(e.at, 1)], 0.45, 0.3, true); for (let i = 0; i < 24; i++) spark(stopP(e.at, 0.4)); cap(GHm().caughtText(e, st)); for (const r of e.who) { disp[100 + r] = null; delete anim[100 + r]; } hooks.sound && hooks.sound('caught'); }, tick() {}, end() { cap(null); } });
         if (e.jesseAt && !isJesseView()) step({ kind: 'show', dur: dur('show'), start() { seqLog(e, 'jesse'); showPts([stopP(e.jesseAt, 1)], 0.5, 0.32, true); cap(`They talked: Jesse James is at ${STOP[e.jesseAt].name} right now!`); hooks.sound && hooks.sound('show'); }, tick() {}, end() { cap(null); } });
+        if (e.bobAt && !isJesseView()) step({ kind: 'show', dur: dur('show'), start() { seqLog(e, 'jesse'); showPts([stopP(e.bobAt, 1)], 0.5, 0.32, true); cap(`They talked: Bob Younger is at ${STOP[e.bobAt].name} right now!`); hooks.sound && hooks.sound('show'); }, tick() {}, end() { cap(null); } }); // (Dec 20) a caught Younger gives up Bob
       } else if (e.kind === 'witness' && GG()) { // a lawman's witnesses (Andy, Dec 13): the town, then an arrow each way they rode
         step({ kind: 'show', dur: dur('show') * 0.8, start() { seqLog(e, 'witness'); cap(GHm().witnessText(e, st) + '.'); }, tick() {}, end() { cap(null); } });
+      } else if (e.kind === 'story' && GG()) { // (Dec 20) a witness's story in the Gazette (true or bought: nobody can tell)
+        const DW = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+        step({ kind: 'show', dur: dur('show') * 0.8, start() { seqLog(e, 'witness'); showPts([stopP(e.at, 1)], 0.5, 0.32, true); cap(`📰 Extra! A witness at ${STOP[e.at].name} tells the Gazette ${e.n === 1 ? 'a rider' : e.n + ' riders'} rode out ${DW[e.dir]}.`); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'closed' && GG()) { // a lawman rode onto a safehouse and closed it down (Andy, Dec 14)
         step({ kind: 'show', dur: dur('show') * 0.9, start() { seqLog(e, 'closed'); cam.user = 0; showPts([stopP(e.at, 1)], 0.5, 0.32, true); for (let i = 0; i < 14; i++) spark(stopP(e.at, 0.4)); cap(`${P[e.by].name} found a gang safehouse at ${STOP[e.at].name} and closed it down.`); }, tick() {}, end() { cap(null); } });
       } else if (e.kind === 'over' && GG()) {
@@ -650,7 +669,8 @@
     }
     // Gang v Gang, the gang's own screen: one order (a band's ride, a robbery, a stash, an escape) as beats
     function enqueueG(e) {
-      if (e.kind === 'give') { const G0 = st.gang; step({ kind: 'show', dur: dur('pick') * 0.8, start() { cap(`💰 ${G0[e.from].short} gave ${G0[e.to].short} ${e.n} bag${e.n > 1 ? 's' : ''}.`); }, tick() {}, end() { cap(null); } }); return; } // sharing gold (Dec 18)
+      if (e.kind === 'bribe') { const G0 = st.gang, BW = { hush: 'paid the witnesses to keep quiet', lie: 'paid a witness to tell the Gazette a false story', train: 'bribed a conductor (+1 train ride each)', stage: 'bribed a stage driver (+1 stagecoach ride each)', fresh: 'paid for fresh horses (+1 double ride each)' }; step({ kind: 'show', dur: dur('pick') * 0.8, start() { showPts([stopP(e.at, 0.5)], 0.5, 0.3, true); cap(`💵 ${e.who.map(r => G0[r].short).join(', ')} ${BW[e.bribe] || 'paid a bribe'} in ${STOP[e.at].name}: $${e.cost}.`); }, tick() {}, end() { cap(null); } }); return; } // (Dec 20)
+      if (e.kind === 'give') { const G0 = st.gang; step({ kind: 'show', dur: dur('pick') * 0.8, start() { cap(`💰 ${G0[e.from].short} gave ${G0[e.to].short} $${e.n}.`); }, tick() {}, end() { cap(null); } }); return; } // sharing gold (Dec 18)
       if (!e.legs) return; // a horse stolen or bought: its words come with the order that rides it
       const mine = hooks.isMineG ? hooks.isMineG(e) : false, H = GHm(), names = H.names(st, e.who), ids = e.who.map(r => 100 + r);
       e.legs.forEach((L, li) => {
@@ -664,7 +684,7 @@
           end() { for (const r of e.who) { delete anim[100 + r]; disp[100 + r] = L.to; } seqHL = null; cap(null); } });
         if (L.rob) step({ kind: 'rob', mine, dur: dur('rob'), start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'rob', busy: true }); const s2 = (SC.SITE[L.to] && SC.SITE[L.to].bank) || stopP(L.to); cam.user = 0; showPts([s2], 0.5, 0.3, true); smoke([s2[0], s2[1] + 0.2, s2[2]], 14); fxMarks.push({ kind: 'bag', at: L.to, t0: t, life: 3.2 }); cap(H.robText ? H.robText(L.rob, st) : `${H.names(st, L.rob.crew)} rob the ${H.JOBWORD[L.rob.kind]} at ${STOP[L.to].name}: ${L.rob.bags} bags.`); hooks.sound && hooks.sound('rob'); }, tick() {}, end() { cap(null); } });
         if (L.brk) step({ kind: 'rob', mine, dur: dur('rob'), start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'brk', busy: true }); const s2 = stopP(L.to); cam.user = 0; showPts([s2], 0.5, 0.3, true); smoke([s2[0], s2[1] + 0.2, s2[2]], 10); cap(H.brkText(L.brk, st)); }, tick() {}, end() { cap(null); } });
-        if (L.stash) step({ kind: 'stash', mine, dur: dur('rob') * 0.9, start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'stash', busy: true }); showPts([stopP(L.to, 0.5)], 0.5, 0.3, true); fxMarks.push({ kind: 'stash', at: L.to, t0: t, life: 2.4 }); cap(`Stashed ${L.stash.bags} bag${L.stash.bags === 1 ? '' : 's'} at the safehouse.${L.stash.dest ? ` Escape ticket: ${JGm().EXITS[L.stash.dest].name}!` : ''}`); }, tick() {}, end() { cap(null); } });
+        if (L.stash) step({ kind: 'stash', mine, dur: dur('rob') * 0.9, start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'stash', busy: true }); showPts([stopP(L.to, 0.5)], 0.5, 0.3, true); fxMarks.push({ kind: 'stash', at: L.to, t0: t, life: 2.4 }); cap(`Stashed $${L.stash.bags.toLocaleString('en-US')} at the safehouse${L.stash.target ? ` (fund $${L.stash.after.toLocaleString('en-US')}${L.stash.open ? '' : ` of $${L.stash.target.toLocaleString('en-US')}`})` : ''}.${L.stash.dest ? ` Fares out to ${JGm().EXITS[L.stash.dest].name}!` : ''}`); }, tick() {}, end() { cap(null); } });
         if (L.away) step({ kind: 'away', mine, dur: dur('move') * 1.3, start() { hooks.seq && hooks.seq({ gseq: e.gseq, leg: li, stage: 'away', busy: true }); const ex = exitTrack(L.to); for (const r of L.away) anim[100 + r] = { path: ex ? ex.pts : [SP[L.to], SP[L.to]], mode: 'h', k: 0, lag: 0 }; cap(`${H.names(st, L.away)} ${L.away.length === 1 ? 'rides' : 'ride'} out along the track to ${ex ? ex.name : 'the border'}!`); hooks.sound && hooks.sound('show'); },
           tick(k) { for (const r of L.away) { const a = anim[100 + r]; if (!a) continue; const q = along(a.path, ease(k)); a.x = q.x; a.z = q.z; a.face = q.face; a.y = q.y; } }, end() { for (const r of L.away) { delete anim[100 + r]; disp[100 + r] = null; } cap(null); } });
       });
@@ -719,6 +739,8 @@
       gl.uniform3fv(U.uFogC, [0.86, 0.62, 0.48]); gl.uniform1f(U.uFogN, cam.dist * 0.9); gl.uniform1f(U.uFogF, cam.dist * 2.6); gl.uniform1f(U.uDetail, clamp(1.6 - cam.dist / (cam.fitDist * 0.6), 0.2, 1));
     }
     function riderMesh(i) {
+      if (i >= 100 && st && st.secret && JGm().mtOf && !JGm().mtOf(st.secret, i - 100)) { const G2 = JGm().GANG[i - 100]; // on foot (Dec 20)
+        return i === 100 ? model('jessefoot', () => walkerModel('#2a2a30', '#141416', { bandana: '#c0281f', base: '#2a1a14' })) : model('gangfoot' + i, () => walkerModel(G2.color, '#1a1410', { bandana: G2.band, base: '#2a1a14' })); }
       if (i >= 100) { const G2 = JGm().GANG[i - 100]; if (i === 100) return riderMesh(0); return model('gang' + i, () => riderModel(G2.color, '#1a1410', ['#8a5a36', '#3a2a20', '#b07a48', '#6a4a30', '#d8c8a8', '#5a3a26'][i - 100], { bandana: G2.band, base: '#2a1a14', blanket: G2.color })); }
       if (i === -1) return model('outlaw', () => riderModel('#5a4a3c', '#241a12', '#4a3426', { base: '#7a6a58', bandana: '#3a3028', blanket: '#5a4a3c' }));
       if (i === 0) return model('jesse', () => riderModel('#2a2a30', '#141416', '#1e1a18', { bandana: '#c0281f', base: '#2a1a14', blanket: '#a8382c' }));
@@ -809,6 +831,7 @@
       if (ui.safe) for (const sid of ui.safe) { const [x0, z0] = SP[sid], x = x0 + 0.34, z = z0 - 0.26, y = gY(x, z); const mm = M.mul(M.T(x, y - 0.01, z), M.mul(M.Ry(0.5), M.S(0.85)));
         draw(model('cabin', cabinModel), mm); draw(model('cwin', windowModel), mm, [1, 0.78 + 0.12 * pulse, 0.38, 1], 1); if (!reduced && Math.random() < 0.05) smoke([x + 0.05, y + 0.45, z - 0.02], 1); }
       if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], x = x0 + (sg.k || 0) * 0.3 * s, y = gY(x, z0); draw(model('blob', blobModel), M.mul(M.T(x, y + 0.03, z0), M.S(s * 0.5)), [0.05, 0.03, 0.02, 0.4], 2); draw(riderMesh(-1), M.mul(M.T(x, y + 0.08 * s, z0), M.mul(M.Ry(cam.yaw + Math.PI + 0.5), M.S(s * 0.92))), [0.92, 0.88, 0.84, 1]); }
+      if (ui.bobSeen) { const [px, pz] = SP[ui.bobSeen.stop]; draw(model('poster', posterModel), M.mul(M.T(px - 0.28, gY(px, pz), pz + 0.05), M.mul(M.Ry(cam.yaw), M.S(s * 0.8)))); }
       if (ui.jesseSeen) { const [px, pz] = SP[ui.jesseSeen.stop]; draw(model('poster', posterModel), M.mul(M.T(px - 0.28, gY(px, pz), pz + 0.05), M.mul(M.Ry(cam.yaw), M.S(s * 0.8)))); }
       for (const m of fxMarks) if (m.kind === 'stash') { const a = (t - m.t0) / m.life, [x0, z0] = SP[m.at]; draw(model('bag', bagModel), M.mul(M.T(x0 + 0.34, gY(x0, z0) + 0.9 - easeOut(Math.min(1, a * 1.4)) * 0.7, z0 - 0.26), M.mul(M.Ry(t * 2), M.S(s * 0.8)))); }
     }
@@ -937,7 +960,8 @@
           const at = disp[i]; if (bandTagged.has(at)) continue; bandTagged.add(at);
           const band = []; for (let r = 0; r < 6; r++) if (disp[100 + r] === at && !anim[100 + r]) band.push(r);
           name = band.length <= 2 ? band.map(r => pShort(100 + r)).join(', ') : `${pShort(100 + band[0])} +${band.length - 1}`;
-          if (isJesseView() && st.secret && st.secret.carry) { const bags = band.reduce((t, r) => t + (st.secret.carry[r] || 0), 0); if (bags) name += ` · 💰${bags}`; } // the band's bags, on the map
+          if (isJesseView() && st.secret && JGm().mtOf) { const n = band.filter(r => JGm().mtOf(st.secret, r)).length; name = (n === band.length ? '🐎 ' : n ? '🐎🚶 ' : '🚶 ') + name; } // (Dec 20) on horse or on foot, at a glance
+          if (isJesseView() && st.secret && st.secret.carry) { const bags = band.reduce((t, r) => t + (st.secret.carry[r] || 0), 0); if (bags) name += ` · $${bags.toLocaleString('en-US')}`; } // the band's money, on the map
           const c = project([SP[at][0], gY(SP[at][0], SP[at][1]) + s * 1.25, SP[at][1]]); if (c) { top[0] = c[0]; top[1] = c[1]; mid[0] = c[0]; }
         }
         ctx.font = `700 ${tagFs}px ${FONT}`; const w = ctx.measureText(name).width + 12, h = tagFs + 6;
@@ -1060,7 +1084,9 @@
     function figure(x, y, sz, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y - sz * 0.55, sz * 0.28, 0, TAU); ctx.fill(); ctx.beginPath(); ctx.moveTo(x - sz * 0.32, y + sz * 0.5); ctx.quadraticCurveTo(x - sz * 0.3, y - sz * 0.25, x, y - sz * 0.22); ctx.quadraticCurveTo(x + sz * 0.3, y - sz * 0.25, x + sz * 0.32, y + sz * 0.5); ctx.closePath(); ctx.fill(); ctx.fillRect(x - sz * 0.42, y - sz * 0.82, sz * 0.84, sz * 0.09); }
     function jobGlyph(kind, x, y, r) {
       ctx.save(); ctx.translate(x, y); ctx.fillStyle = '#2b1d12'; ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 1.6;
-      if (kind === 'bank') { ctx.font = `800 ${r * 1.7}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 1); }
+      const SMALL = { store: '🏪', saloon: '🍺', ranch: '🐄' }; // quick-cash jobs (Dec 20)
+      if (SMALL[kind]) { ctx.font = `${r * 1.8}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(SMALL[kind], 0, 1); }
+      else if (kind === 'bank') { ctx.font = `800 ${r * 1.7}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('$', 0, 1); }
       else if (kind === 'coach') { ctx.fillRect(-r * 0.75, -r * 0.55, r * 1.1, r * 0.75); ctx.fillRect(-r * 0.85, -r * 0.7, r * 1.3, r * 0.14); for (const wx of [-r * 0.5, r * 0.15]) { ctx.beginPath(); ctx.arc(wx, r * 0.35, r * 0.26, 0, TAU); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(r * 0.4, -r * 0.1); ctx.lineTo(r * 0.95, -r * 0.3); ctx.stroke(); }
       else { ctx.fillRect(-r * 0.85, -r * 0.2, r * 1.2, r * 0.55); ctx.fillRect(r * 0.05, -r * 0.65, r * 0.5, r * 0.5); ctx.fillRect(-r * 0.65, -r * 0.6, r * 0.22, r * 0.4); ctx.beginPath(); ctx.moveTo(-r * 0.95, r * 0.35); ctx.lineTo(-r * 1.15, r * 0.55); ctx.lineTo(-r * 0.75, r * 0.55); ctx.closePath(); ctx.fill(); for (const wx of [-r * 0.45, r * 0.25]) { ctx.beginPath(); ctx.arc(wx, r * 0.45, r * 0.2, 0, TAU); ctx.fill(); } }
       ctx.restore();
@@ -1089,16 +1115,16 @@
           if (robbed0) { ctx.strokeStyle = '#a8382c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - r0 * 0.7, cy + r0 * 0.7); ctx.lineTo(cx + r0 * 0.7, cy - r0 * 0.7); ctx.stroke(); }
           hits.push({ stop: j.stop, x: cx, y: cy, r: 22 }); continue;
         }
-        const sc = 1, H = 26, fig = 10, gW = 22, bags = `${j.bags}`;
+        const sc = 1, H = 26, fig = 10, gW = 22, bags = '$' + j.bags.toLocaleString('en-US'); // dollars (Dec 20)
         ctx.font = `800 13px ${FONT}`; const bw = ctx.measureText(bags).width;
-        const W = gW + 6 + j.crew * fig * 0.95 + 8 + bw + 14 + 10;
+        const W = gW + 6 + j.crew * fig * 0.95 + 8 + bw + 10;
         const cx = jx(p[0] - fullW / 2 - 14 + spot[0]), cy = jy(p[1] - 38 + spot[1]); boxes.push([cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2]); // above-left of the stop, with a leader
         ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
         const robbed = !!j.robbed;
         plate(cx, cy, W, H, robbed ? 'rgba(200,190,170,.92)' : '#f6e6bc', robbed ? 'rgba(90,70,50,.8)' : '#2b1d12');
         let x = cx - W / 2 + 6; ctx.fillStyle = robbed ? '#8a7a68' : '#c9a24a'; ctx.beginPath(); ctx.arc(x + gW / 2, cy, gW / 2, 0, TAU); ctx.fill(); jobGlyph(j.kind, x + gW / 2, cy, gW * 0.36); x += gW + 6;
         for (let c = 0; c < j.crew; c++) { figure(x + fig * 0.45, cy + fig * 0.15, fig, robbed ? '#8a7a68' : '#7a1e14'); x += fig * 0.95; }
-        x += 6; ctx.fillStyle = robbed ? '#8a7a68' : '#5a3a00'; ctx.beginPath(); ctx.arc(x + 6 * sc, cy + 1, 6 * sc, 0, TAU); ctx.fill(); ctx.fillRect(x + 3 * sc, cy - 7 * sc, 6 * sc, 3 * sc); x += 14 * sc;
+        x += 6;
         ctx.fillStyle = robbed ? '#6a5a48' : '#2b1d12'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillText(bags, x, cy + 1); ctx.textAlign = 'center';
         if (robbed) { ctx.strokeStyle = '#a8382c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx - W / 2 + 4, cy + H / 2 - 4); ctx.lineTo(cx + W / 2 - 4, cy - H / 2 + 4); ctx.stroke(); }
         hits.push({ stop: j.stop, x: cx, y: cy, r: Math.max(22, H) });
@@ -1109,6 +1135,7 @@
       // the riders seen this round, never named
       if (ui.sights) for (const sg of ui.sights) { const [x0, z0] = SP[sg.stop], p = project([x0 + (sg.k || 0) * 0.3 * s, gY(x0, z0) + s * 1.2, z0]); if (!p) continue; const txt = sg.k ? '?' : `? Seen, round ${sg.slot}`; ctx.font = `800 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 12; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0 - 10, p[0] + w / 2, y0 + 10); k++) y0 -= 22; plate(p[0], y0, w, 20, 'rgba(90,70,56,.95)', '#f3e6c8'); ctx.fillStyle = '#fff3dc'; ctx.fillText(txt, p[0], y0 + 1); }
       if (ui.jesseSeen) { const [x0, z0] = SP[ui.jesseSeen.stop], p = project([x0, gY(x0, z0) + 0.9, z0]); if (p) { const txt = `Jesse was here, round ${ui.jesseSeen.slot}`; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 30; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(29,29,34,.95)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.strokeStyle = '#c0281f'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }
+      if (ui.bobSeen) { const [x0, z0] = SP[ui.bobSeen.stop], p = project([x0, gY(x0, z0) + 0.9, z0]); if (p) { const txt = `Bob Younger was here, round ${ui.bobSeen.slot}`; ctx.font = `700 12px ${FONT}`; const w = ctx.measureText(txt).width + 14; let y0 = p[1] - 30; for (let k = 0; k < 3 && !free(p[0] - w / 2, y0, p[0] + w / 2, y0 + 20); k++) y0 -= 22; ctx.fillStyle = 'rgba(29,29,34,.95)'; rr(p[0] - w / 2, y0, w, 20, 6); ctx.fill(); ctx.strokeStyle = '#e8b0a0'; ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillText(txt, p[0], y0 + 10.5); } }
     }
     // a compass rose in the corner: the board turns, north is always shown
     function compass() {

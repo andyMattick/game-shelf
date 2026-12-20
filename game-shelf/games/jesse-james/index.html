@@ -60,8 +60,8 @@ button{font:inherit;color:inherit}
 #hud .round small{display:block;font-family:var(--body);font-size:12px;opacity:.8}
 #tlog{flex:1;display:flex;gap:3px;overflow-x:auto;scrollbar-width:none;padding:2px 0;min-width:0}
 #tlog::-webkit-scrollbar{display:none}
-.lc{flex:none;width:34px;height:44px;border-radius:6px;background:rgba(243,230,200,.12);border:1.5px solid rgba(243,230,200,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;line-height:1;position:relative;color:#fff3dc}
-.lc b{font-size:12px;opacity:.85}
+.lc{flex:none;width:36px;height:48px;border-radius:6px;background:rgba(243,230,200,.12);border:1.5px solid rgba(243,230,200,.3);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10px;line-height:1;position:relative;color:#fff3dc}
+.lc b{font-size:13px;opacity:.9}
 .lc i{font-style:normal;width:22px;height:20px;border-radius:4px;display:block;margin-top:3px;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
 .lc.fut{opacity:.62}
 .lc.rev{border:2px solid #ffd76a;box-shadow:inset 0 0 0 1px #ffd76a}
@@ -72,6 +72,26 @@ button{font:inherit;color:inherit}
 .lc.last b{font-size:14px;opacity:1}
 .lc.last .fin{font-size:15px;line-height:1;margin-top:2px}
 .lc.flash{animation:flash 1.2s ease 2}
+/* the last round ridden: big and in words (Dec 20) */
+.lc.big{width:auto;min-width:150px;max-width:260px;height:auto;min-height:48px;padding:3px 10px 4px;align-items:flex-start;justify-content:center;gap:2px;background:#fff3dc;color:#2b1d12;border:2.5px solid #ffd76a;box-shadow:0 0 0 2px rgba(0,0,0,.3),0 0 12px rgba(255,215,106,.55);opacity:1}
+.lc.big .bn{font:400 13px var(--disp);color:#7a1e14;letter-spacing:.02em;line-height:1}
+.lc.big .bt{font-weight:800;font-size:14px;line-height:1.15;white-space:nowrap;display:flex;align-items:center;gap:4px}
+.lc.big .bt i{width:14px;height:14px;margin:0;border-radius:3px;display:inline-block;flex:none}
+.lc.big .bs{font-size:12.5px;font-weight:700;line-height:1.15;color:#4a3a28;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
+.lc.big .hot{font-style:normal;color:#a8382c;font-weight:800}
+.lc.big.now:after{border-top-color:#ffd76a}
+/* the newest report, as a headline over the map (Dec 20) */
+#repRibbon{position:absolute;left:50%;transform:translateX(-50%);top:8px;width:min(620px,calc(100% - 16px));z-index:6;background:#f6ecd4;color:#2b1d12;border:3px solid #2b1d12;border-left:8px solid #a8382c;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.45);padding:6px 8px 6px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:15px;line-height:1.35}
+#repRibbon .rh{font:400 17px var(--disp);color:#a8382c;flex:none}
+#repRibbon .rt{flex:1 1 260px;font-weight:600;min-width:0}
+#repRibbon .rbB{display:flex;gap:6px;margin-left:auto;align-items:center}
+#repRibbon .ribX{appearance:none;border:2px solid #2b1d12;background:#fffaf0;border-radius:8px;min-width:40px;min-height:40px;font-weight:800;cursor:pointer}
+#repRibbon.pop{animation:ribPop .5s ease}
+@media (max-width:640px){#repRibbon{top:4px;width:calc(100% - 8px);font-size:13.5px;padding:4px 6px;gap:2px 6px;border-width:2px;border-left-width:6px}#repRibbon .rh{font-size:14px}#repRibbon .rt{flex-basis:100%;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#repRibbon .rbB{order:1}#repRibbon .rt{order:2}#repRibbon .rbB .btn{min-height:34px;padding:2px 8px;font-size:13px}#repRibbon .ribX{min-width:34px;min-height:34px}}
+@keyframes ribPop{0%{transform:translate(-50%,-30px);opacity:0}100%{transform:translate(-50%,0);opacity:1}}
+#sideLog.flash{animation:flash 1.2s ease 1}
+#logBtn.fresh{background:#a8382c;border-color:#ffd76a;animation:bdPulse 1.6s ease infinite}
+@keyframes bdPulse{50%{box-shadow:0 0 0 4px rgba(255,215,106,.55)}}
 @keyframes flash{50%{background:#ffd76a;transform:scale(1.15)}}
 .lc .dir{position:absolute;bottom:0;right:1px;font-size:11px;font-weight:800;color:#fff;text-shadow:0 0 2px #000}
 .lc .seen{position:absolute;top:-5px;right:-5px;width:13px;height:13px;border-radius:50%;background:var(--red);border:1.5px solid #fff3dc}
@@ -118,11 +138,11 @@ button{font:inherit;color:inherit}
 .chip.bad{background:#f6d4cc;border-color:var(--red);color:#7a1e14}
 .chip.good{background:#dcefd8;border-color:var(--green);color:#1e5a2a}
 .chip .x{text-decoration:line-through;text-decoration-thickness:2px}
-#sideLog{padding:6px 10px;font-size:13.5px;line-height:1.4;color:var(--ink);border-top:3px solid var(--ink);background:#f6ecd4;flex:0 0 auto;max-height:36%;min-height:0;display:flex;flex-direction:column}
+#sideLog{padding:6px 10px;font-size:14.5px;line-height:1.4;color:var(--ink);border-top:4px solid #a8382c;background:#f6ecd4;flex:0 0 auto;max-height:44%;min-height:0;display:flex;flex-direction:column}
 #sideLog .repBody{display:flex;flex-direction:column;min-height:0;flex:1}
 #sideLog #news{overflow-y:auto;min-height:60px;flex:1;overscroll-behavior:contain}
 #sideLog.folded{max-height:none}#sideLog.folded .repBody{display:none}
-.repHead{display:flex;align-items:center;gap:8px;font:400 17px var(--disp)}.repHead b{font-weight:400}
+.repHead{display:flex;align-items:center;gap:8px;font:400 20px var(--disp);color:#7a1e14}.repHead b{font-weight:400}
 .repHead button{margin-left:auto;appearance:none;border:2px solid var(--ink);border-radius:8px;background:#f3e6c8;min-width:44px;min-height:36px;font-weight:800;cursor:pointer}
 .repHead button,.logTabs button,.repChips button,#ckey button{min-height:40px!important;min-width:44px}
 @media (pointer:coarse){.repHead button,.logTabs button,.repChips button,#ckey button{min-height:44px!important}.lnk{min-height:30px}}
@@ -231,6 +251,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 .lc .gr i{width:9px;height:9px;margin:0;border-radius:2px;border:1px solid rgba(0,0,0,.35)}
 .lc .gr i.two{background-image:linear-gradient(135deg,transparent 50%,var(--c2) 50%)!important}
 .lc .rob{position:absolute;top:-6px;left:-4px;font-size:10px;font-weight:800;background:#ffd76a;color:#2a1800;border-radius:6px;padding:0 3px;border:1px solid #6a4a10}
+#bribeBox.witBox{border:3px solid #a8382c;border-radius:12px;background:#fff0e0;padding:6px}#bribeBox.witBox .bh{color:#a8382c;font-weight:800;font-size:15px}#bribeBox .opt.wit{border-color:#a8382c}
 #bandBox{border:2px solid var(--ink);border-radius:10px;background:#fffaf0;padding:6px 8px;display:flex;flex-direction:column;gap:6px}
 #bandBox .bh{font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #bandBox .bh small{font-weight:600;color:var(--ink2)}
@@ -265,6 +286,25 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 .gazette .gzMast b{font:400 24px var(--disp);letter-spacing:.03em;color:#1e1a14}
 .jobSheet .gzLine{margin:6px 0;padding:6px 10px;border:2px solid #1e1a14;border-radius:8px;background:#f3ead2;font:700 14px Georgia,serif;color:#1e1a14}
 .gazette .gzMast small{font:700 12px Georgia,serif;color:#4a3a28}
+.jobTags{display:flex;flex-wrap:wrap;gap:6px}.jobTags span{font-weight:800;font-size:13px;background:#efe3c4;border:1.5px solid rgba(43,29,18,.35);border-radius:12px;padding:2px 9px}
+/* the Gazette's front page (Dec 20) */
+.gzFront{max-width:640px}
+.gzFront .gzMast b{font-size:clamp(18px,6.4vw,38px);letter-spacing:.04em;white-space:nowrap}
+.gzEar{position:absolute;left:14px;top:12px;background:#a8382c;color:#fff3dc!important;font:800 12px Georgia,serif!important;padding:2px 8px;border-radius:4px;transform:rotate(-6deg)}
+.gzFront{position:relative}
+.gzLead{display:flex;gap:12px;align-items:flex-start;border-bottom:2px solid #1e1a14;padding-bottom:8px;margin-bottom:6px}
+.gzPic{position:relative;flex:none;width:92px;height:92px;border:3px double #1e1a14;border-radius:6px;background:#e8dcc0;display:flex;align-items:center;justify-content:center;font-size:52px;filter:sepia(.35)}
+.gzDir{position:absolute;right:-8px;bottom:-8px;width:32px;height:32px;border-radius:50%;background:#1e1a14;color:#ffe9a8;font-size:20px;display:flex;align-items:center;justify-content:center}
+.gzLead h3{font:800 clamp(18px,4.4vw,24px)/1.1 Georgia,serif;margin:0 0 4px}
+.gzEst{display:inline-block;font:800 18px Georgia,serif;background:#1e1a14;color:#ffe9a8;border-radius:6px;padding:2px 9px;margin:2px 0 4px}.gzEst small{font:600 12px Georgia,serif;color:#e8dcc0}
+.gzEst.sm{font-size:14px;padding:1px 7px}
+.gzWho{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px}.gzFace{display:inline-flex;align-items:center;gap:4px;border:2px solid #1e1a14;border-radius:14px;padding:1px 8px 1px 2px;background:#fffaf0;font:700 13px Georgia,serif}.gzFace i{width:20px;height:20px;border-radius:50%;background:var(--c);box-shadow:inset 0 -6px 0 var(--b)}
+.gzWho.sm .gzFace{font-size:12px}
+.gzCols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 14px}
+.gzItem{display:flex;gap:8px;align-items:flex-start;border-bottom:1px dashed rgba(30,26,20,.35);padding:4px 0}
+.gzIc{position:relative;flex:none;font-size:26px;width:34px;text-align:center}.gzIc .gzDir{width:20px;height:20px;font-size:12px;right:-6px;bottom:-6px}
+.gzItem h4{font:800 14px/1.15 Georgia,serif;margin:0 0 2px}.gzItem p{margin:0;font-size:14px}
+.gzTally{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px;padding-top:6px;border-top:3px double #1e1a14}.gzTally span{font:700 13px Georgia,serif;background:#e8dcc0;border-radius:6px;padding:2px 8px}
 .gazette h3{font:800 17px/1.2 Georgia,serif;margin:10px 0 2px;letter-spacing:.02em}
 .gazette p{margin:2px 0 6px;font-size:15.5px}
 #riders .rc small.trk{display:block;color:#7a5200;font-weight:800}
@@ -311,6 +351,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
   #tlog{order:9;flex:1 1 calc(100% - 52px);padding:6px 0 4px}
   #logKey{order:8}
   .lc{width:31px;height:42px}.lc.last{width:46px}
+  .lc.big{min-width:140px;height:auto}
   #capText{font-size:14px}
   /* on a phone the dock's hint already says it's your move: the caption bar only shows while others ride */
   #capBar.idle{display:none}
@@ -353,6 +394,8 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
   #tlog{order:0;flex:1 1 0;padding:4px 0}
   #logKey{order:0}
   .lc{height:38px;width:29px}.lc.last{width:42px}
+  .lc.big{height:auto;min-height:38px;min-width:120px;max-width:200px;padding:2px 7px}.lc.big .bs{max-width:186px;font-size:11.5px}.lc.big .bt{font-size:12.5px}
+  #repRibbon{font-size:13.5px;padding:4px 6px 4px 8px}#repRibbon .rh{font-size:15px}
   #game{grid-template-areas:"hud hud hud" "stage rail side" "coach rail side" "cap rail side"}
   #riders{flex-wrap:nowrap;overflow-x:auto;padding:4px}
   #riders .rc{flex:0 0 auto;min-width:112px;min-height:44px}
@@ -372,6 +415,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 .logTabs button{appearance:none;flex:1;border:2px solid var(--ink);border-radius:8px;background:#f3e6c8;font:400 15px var(--disp);padding:4px 6px;min-height:36px;cursor:pointer;color:var(--ink)}
 .logTabs button[aria-pressed=true]{background:var(--ink);color:#fbefd2}
 #news>div,.logSheet .lines>div{padding:3px 0;border-bottom:1px dotted rgba(43,29,18,.25)}
+#news>div:first-child,.logSheet .lines>div:first-child{font-weight:700;font-size:1.05em;background:#fff3d0;border-left:4px solid #ffb000;padding:4px 6px;border-radius:4px}
 #news>div.rum,.logSheet .lines>div.rum{background:#f6ead0;border-left:4px solid #a8382c;padding-left:6px}
 .logSheet .lines{max-height:min(62vh,520px);overflow-y:auto;font-size:15px;line-height:1.55}
 .logSheet .lnk{min-height:30px}
@@ -419,7 +463,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
     <div class="mast">
       <svg class="rider" viewBox="0 0 150 80" aria-hidden="true"><circle cx="118" cy="22" r="16" fill="#ffd38a" opacity=".85"/><path d="M8 70 Q40 60 75 66 T142 64 L142 80 L8 80Z" fill="#3a2418"/><g fill="#1d1418"><path d="M48 58 l-6 14 4 0 6-12z M60 58 l2 15 4 0-1-15z M86 56 l8 15 4-1-7-15z M96 54 l-2 17 4 0 3-16z"/><path d="M40 40 q8-8 30-6 q24 1 34 -2 q8-10 14-12 l4 3 q-2 6 -8 9 q-2 8 -8 14 q-18 6 -44 6 q-14 0 -22 -12z"/><path d="M62 18 q6-4 10 0 l2 12 -14 2z"/><path d="M52 14 h30 v3 h-30z M60 6 h14 v9 h-14z"/><path d="M118 20 l10 2 -2 4 -9-2z"/></g></svg>
       <h1>Chasing Jesse James</h1>
-      <p>One outlaw. One posse. Two hundred stops of the border country.</p>
+      <p>Two gangs. One posse. Two hundred stops of the border country.</p>
     </div>
     <div class="case">
       <label class="lbl" for="myName" style="margin-top:0">Your name</label>
@@ -430,8 +474,8 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
         <button data-mode="online" aria-selected="false">Online</button>
       </div>
       <div id="optsBox">
-        <span class="lbl">Game</span>
-        <div class="row"><div class="seg" id="modePick"><button data-g="classic" aria-pressed="true">Classic chase<small>Jesse alone</small></button><button data-g="gang" aria-pressed="false">Gang v Gang<small>Jesse + 5 riders</small></button></div></div>
+        <span class="lbl hidden">Game</span>
+        <div class="row hidden"><div class="seg" id="modePick"><button data-g="classic" aria-pressed="true">Classic chase<small>Jesse alone</small></button><button data-g="gang" aria-pressed="false">Gang v Gang<small>Jesse + 5 riders</small></button></div></div>
         <p class="note" id="modeNote"></p>
         <div id="rivalRow" class="hidden"><span class="lbl">Gangs</span>
         <div class="row"><div class="seg" id="rivalPick"><button data-r="one" aria-pressed="true">One gang<small>Jesse + 5 riders</small></button><button data-r="rivals" aria-pressed="false">Rival gangs<small>2 gangs race for the money</small></button></div></div>
@@ -446,7 +490,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
       </div>
       <div id="sub-bots">
         <span class="lbl">You ride as</span>
-        <div class="row"><div class="seg" id="sidePick"><button data-s="j" aria-pressed="true" id="sideJ">Jesse James</button><button data-s="l" aria-pressed="false" id="sideL">The posse</button></div></div>
+        <div class="row"><div class="seg" id="sidePick"><button data-s="j" aria-pressed="true" id="sideJ">Both gangs</button><button data-s="l" aria-pressed="false" id="sideL">The posse</button></div></div>
         <p class="note" id="sideNote"></p>
         <button class="btn go big" id="startBots">Ride out</button>
       </div>
@@ -478,7 +522,7 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 
 <div id="game" class="hidden">
   <div id="hud"><div class="round" id="roundBox"></div><button id="logKey" aria-label="Key to the travel log">Log<br>key</button><div id="tlog" aria-label="Jesse's travel log"></div><button class="iconBtn" id="logBtn" aria-label="Reports">📜<span class="bd hidden" id="logBadge"></span></button><button class="iconBtn help" id="helpBtn" aria-label="What each button does">?</button><button class="iconBtn" id="pauseBtn" aria-label="Pause">⏸</button><button class="iconBtn" id="menuBtn" aria-label="Menu">☰</button></div>
-  <div id="stage"><canvas id="cv"></canvas><div id="toasts"></div><div id="coachSpot" class="hidden" aria-hidden="true"></div><div id="card" class="hidden" role="status"></div><div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div></div>
+  <div id="stage"><canvas id="cv"></canvas><div id="toasts"></div><div id="repRibbon" class="hidden" role="status" aria-live="polite"></div><div id="coachSpot" class="hidden" aria-hidden="true"></div><div id="card" class="hidden" role="status"></div><div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div></div>
   <div id="coachLine" class="hidden"></div>
   <div id="camBar" aria-label="Camera"><button class="camBtn" id="camHome" aria-label="Reset the view" title="Reset the view">🎯</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camL" aria-label="Turn left" title="Turn left">⟲</button><button class="camBtn" id="camR" aria-label="Turn right" title="Turn right">⟳</button><button class="camBtn" id="camT" aria-label="Tilt" title="Tilt">◢</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camIn" aria-label="Zoom in" title="Zoom in">+</button><button class="camBtn" id="camOut" aria-label="Zoom out" title="Zoom out">−</button></div>
   <div id="capBar"><div id="capText" aria-live="polite"></div><button class="btn small hidden" id="skipBtn">Skip ▸▸</button></div>
@@ -487,17 +531,17 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 <div id="overlayRoot"></div>
 
 <script src="config.js"></script>
-<script src="net.js?v=20261219g"></script>
-<script src="save.js?v=20261219g"></script>
-<script src="map.js?v=20261219g"></script>
-<script src="engine.js?v=20261219g"></script>
-<script src="help.js?v=20261219g"></script>
-<script src="gang.js?v=20261219g"></script>
-<script src="gang-help.js?v=20261219g"></script>
-<script src="sound.js?v=20261219g"></script>
-<script src="render3d.js?v=20261219g"></script>
-<script src="ui.js?v=20261219g"></script>
+<script src="net.js?v=20261220a"></script>
+<script src="save.js?v=20261220a"></script>
+<script src="map.js?v=20261220a"></script>
+<script src="engine.js?v=20261220a"></script>
+<script src="help.js?v=20261220a"></script>
+<script src="gang.js?v=20261220a"></script>
+<script src="gang-help.js?v=20261220a"></script>
+<script src="sound.js?v=20261220a"></script>
+<script src="render3d.js?v=20261220a"></script>
+<script src="ui.js?v=20261220a"></script>
 <script src="../../arcade-report.js"></script>
-<script src="lobby.js?v=20261219g"></script>
+<script src="lobby.js?v=20261220a"></script>
 </body>
 </html>

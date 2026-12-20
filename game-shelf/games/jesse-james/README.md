@@ -212,6 +212,70 @@ Both styles win: games where Jesse robbed at least one bank he won 73-78% (full 
 39-56%. (Robbing bots only rob when it's safe, so robbing games are partly the easy ones.) Jesse's three bot
 personalities all win between 44% and 69%. Run-to-run noise is about ±4 points on 240 games.
 
+## Andy's Dec 20 changes, part 2
+
+Andy: "a thief should be able to pay witnesses. If he is recognized at all, an option on the square should be to
+silence a witness (cheaper) or get the witness to tell a false story to the newspaper... the graphics around the game
+need some work. Way too much reading and the important things are hidden. The newspaper should be a major feature and
+it should include the stories (what was robbed, who was involved, where they went, estimates of how much was stolen,
+etc). AND I think the graphics for the thieves should be different if they are on horse or walking... Let's make it
+where the amount at the safehouse determines when they can leave (then the individual contributions to the safehouse
+money)." Asked to choose, Andy: getaway "combine a and c" (a gang-wide target, then fares by stake); witnesses: "let's
+eliminate the posse v Jesse and just focus on the gang v gang (if multiplayer, each person gets 1, if not 1 person
+controls both gangs)... pay in dollars, use the money to bribe your way out".
+
+- **Gang v Gang only, rival gangs**: setup no longer offers the classic chase or a single gang (their code stays, so
+  old saves and the classic tests still run; `tests/gang-play.js` reaches the one-gang game through the hidden buttons).
+  Vs bots you ride **both gangs** (no curtain: the screen follows whichever gang is riding), or the posse. On one device
+  and online each person takes a gang.
+- **The getaway fund**: each rider keeps $50 at a safehouse and stashes the rest (his **stake**). No fare is sold until
+  the gang's stash reaches **$300 a rider** ($900 for a gang of three; `MONEY.fund`, a choice tuned by the sims). After
+  that, fares ($150) come out of the stash, **biggest stakes first**: money is held back for every rider who put in more
+  and has no fare yet (`fareQueue`). The bots hand the band's money to their leader on the way home.
+- **Bribes** (in a town, before riding; paid at once, richest first; `BRIBES`): when someone in the band is
+  recognized, 🤐 silence the witnesses ($40 a rider: lawmen asking there hear nothing of the band's last rides out) or
+  📰 a false story ($100: the Gazette, and any lawman who asks there, get a wrong direction, 3 to 5 eighths of a turn
+  off). Also 🚂 +1 train ride ($75 a rider), 🚌 +1 stagecoach ride ($50), 🐎 +1 double ride ($100). The posse's
+  reckoning uses neither witnesses nor ticket counts, so it stays exact. Gap: online rival gangs (split secrets) treat
+  a false story as silence.
+- **The Border Gazette** is a front page now, for both sides (the gang reads last round's paper when its turn comes):
+  a lead story with a picture of the job, an arrow for which way they went, the riders named, the take as an
+  **estimate** ($950 to $1,500), other stories in columns, and a tally (robberies, money stolen, jailed, caught, rounds
+  left).
+- **Riders on foot** are drawn walking (no horse), and the band's map tag starts 🐎, 🚶 or 🐎🚶.
+- **Less reading**: each "Good to know" note shows once on a device (not once a game); the robbery card's two
+  paragraphs are four short tags.
+- **Balance** (`gang-rivals.js 120`): law **48%**; when a gang wins, Jesse's 34 to the Youngers' 28; 0 rule, peek or mask
+  errors. (Before the fund: law 34%. Escapes are slower on purpose.)
+
+## Andy's Dec 20 changes
+
+Andy: "The log at the top is still way too small. I want the current turn (or last turn) to be a bigger deal and easier
+to read. Also, the reports are way too hidden. They should be a highlight. If playing 2 gangs, catching someone in the
+other gang should point to his leader, not Jesse. It should be easier and more common to find single robbery locations
+to pick up some quick cash. Banks and trains should take 3, stagecoaches should take 2. And the fare out of the country
+should be X dollars, not just bags of gold? Like horses, clothes, etc. And each person should have X dollars to start
+with?"
+
+- **The travel log** (both games): the last round ridden is a big cell in words ("Round 6 · 🐎 Jesse rode by horse ·
+  heading ↗ · seen!"; Gang v Gang: "3 rode 2×🐎 🚶 · a job robbed $"). The other squares are a little bigger.
+- **Reports** (both games): the newest report is a headline over the map ("📜 New report", or "3 new reports") until
+  you close it or tap "Read all", which opens the reports. The 📜 button glows while there are new ones; the Reports
+  section is taller, its title bigger, and its newest line is highlighted.
+- **Rival gangs**: a caught Younger gives up **Bob Younger's** stop, not Jesse's (a beat on the map, a "Bob Younger was
+  here" poster, the reports and the posse's reckoning). A lawman on a stop with riders of both gangs catches both.
+- **Money (Gang v Gang only; a choice: the classic chase keeps its bags)**: dollars everywhere. Each rider starts
+  with **$100**. A horse costs **$100**, new clothes at a store **$25** (no money: he stays recognized), a **fare out
+  of the country $150** (bought at a safehouse; the band pools its money, richest first). At a safehouse each rider
+  keeps **$50** in pocket and the rest is stashed. Score: dollars stashed or carried away + **$400** a rider who got
+  away (+$400 if Jesse did). Ranks at $4,400 / $3,400 / $2,400. All numbers are choices, in `MONEY` and `JOBS`.
+- **Jobs**: banks and trains need a crew of **3** ($1,200; $1,500 at the big three banks), stagecoaches **2** ($600).
+  New **quick-cash jobs** for one rider, drawn often: 6 store tills ($200), 4 saloons ($250), 4 ranch payrolls ($250),
+  on the map as 🏪 🍺 🐄. The bots take them first when short of money.
+- **Balance** (luck off unless noted): `gang-sim.js 100` (400 games): gang wins **42%** (before 40%), 0 rule errors,
+  5.0 jobs a game (crews of 1: 70%, 2: 4%, 3: 26%). `gang-rivals.js 200`: law 34%; when a gang wins, Jesse's gang 76 to the Youngers' 56 ($661 v $595 a game), 0 rule, peek or mask errors; `rival-noleak.js`: 7,133 screen checks, 0 failed. `rival-split-sim.js`: law 33%.
+  `gang-luck-sim.js`: gang 40%. The classic chase is unchanged.
+
 ## Gang v Gang (Andy, Dec 12, 2026)
 
 Andy's redesign, offered as a second game in setup ("make this version an option to play... call it Gang v Gang",
@@ -233,7 +297,7 @@ Andy's redesign, offered as a second game in setup ("make this version an option
 - **What the posse sees**: one travel-log square per rider each round, shuffled together (kind of travel, and the
   direction when a rider's trail is hot or his horse is known), so they never learn who rode with whom, how many bands
   there are, or which rider is which. The gang's whole round is published at once when its last rider has ridden.
-- **Jobs** (public, drawn each game; Dec 19, Andy: "most robberies are 1-2 people"): 6 banks (crew 1, or crew 2 at the
+- **Jobs** (changed again on Dec 20: see "Andy's Dec 20 changes") (public, drawn each game; Dec 19, Andy: "most robberies are 1-2 people"): 6 banks (crew 1, or crew 2 at the
   big banks of St. Joseph, Kansas City and Jefferson City), 4 express trains at rail stations (crew 2) and 6
   stagecoaches at stage stations (crew 1). Loot (`JOB_BAGS`): a bank 3 bags (5 for a crew of two), a train 5, a coach 2.
   (Before: crews of 2 or 3 at banks and trains, 2 bags a crew member.) A band at least as big as the crew that ends a ride there may
