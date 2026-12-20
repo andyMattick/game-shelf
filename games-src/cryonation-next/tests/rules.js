@@ -21,6 +21,12 @@ for (const seed of [1, 99, 2024, 77777]) {
   let st = a.saved; while (!st.over) { const w = st.step.who; st = CX.apply(st, w, CX.botAction(st, w)); }
   assert(JSON.stringify(st.final) === JSON.stringify(a.st.final), 'a save resumes exactly');
 }
+// in place (the sims) and cloned (the screen) play the same game
+for (const seed of [3, 4]) {
+  const a = play(seed, { noPlayer: true }).st, b = CX.newGame(seed, { noPlayer: true });
+  while (!b.over) { const w = b.step.who; CX.applyInPlace(b, w, CX.botAction(b, w)); }
+  assert(JSON.stringify(a.final) === JSON.stringify(b.final), 'in place and cloned agree');
+}
 // a refused action changes nothing
 let st = CX.newGame(5, { faction: 'dusk' });
 while (st.step.who !== 'dusk' || st.step.k !== 'assign') st = CX.apply(st, st.step.who, CX.botAction(st, st.step.who));

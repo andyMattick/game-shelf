@@ -34,6 +34,15 @@ desktop; every tap target is 44 px or more. Saves after every decision (Continue
 - **Czars:** President, AI Systems Admin, Pit Boss, Food, Energy, Resource, Planet Rep, with the user's
   who-can't-hold-it rules by track standing (see `data.js`).
 
+## Step 2: the AI's orders and hidden colonists
+
+- Every round the AI sends each seated Czar a **private order**: Obey, Change it, or Defy. The colony only hears what
+  the Czar announces. After the order plays out, the Czar's faction learns what the AI really wanted.
+- Defy and the AI turns on your faction: first it goes **Silent** (no supplies, no warnings, no wake-ups), then
+  **Hostile** (worst missions, lying forecasts, the Hole turns on your crews). Obeying eases it a step.
+- Every colonist has a **hidden trait** (Steady, Doubter, Devout, Hoarder, Coward, Old Memory) and a **hidden loyalty**;
+  both show only when they act.
+
 ## Files
 
 ```
@@ -42,6 +51,8 @@ engine.js   the rules: pure, seeded, deterministic, DOM-free. CX.newGame / CX.ap
 bots.js     the bots (pure; read only what their seat may know)
 map.js      the planet from above, painted in code, and the walking people (from the old game's colony-map.js)
 ui.js       the screen: map, panel, captions, dice at the site, speed, the guided round, saving
+secrets.js  step 2: the AI's private orders, escalation, hidden traits and loyalties (engine hooks)
+ui-ai.js    step 2 screens: the order card, the AI's mood, what the AI wanted
 api.js      GAME_API for a port or a test; tools/load.cjs loads the engine into Node
 save.js, sound.js, net.js, config.js   shared shelf pieces (copied)
 ```

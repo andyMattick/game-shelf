@@ -235,10 +235,65 @@
     ],
     shield: 1, // each Defense Protocols point turns one hurt from an attack aside
 
+    // ---------- step 2: the AI's private orders ----------
+    // One order a round to each Czar, seen only by the faction holding the seat. obey / change / defy.
+    // public: what the colony is told when the Czar obeys or changes it (a defied order is silently dropped).
+    // purpose: what the order was really for (probe the planet, provoke it, use colonists as bait, feed the AI Aether),
+    // revealed to the Czar after it plays out, and to everyone at the Reckoning.
+    orders: [
+      { id: 'announce', czar: 'admin', text: 'Announce {m} as my recommendation.', change: 'Announce {m2} instead.', defy: 'Announce nothing.',
+        public: { obey: 'The AI recommends {m}.', change: 'The AI recommends {m2}.' }, purpose: 'bait',
+        reveal: 'The AI wanted people at {m}. Noise and digging there draw the planet\'s attention, and while it strikes at the crews, the AI feeds unseen.' },
+      { id: 'hole', czar: 'pitboss', text: 'Send a crew into the Hole this round: attempt {h}.', change: 'Attempt it, but no deeper than they are ready for (no extra danger).', defy: 'Leave the Hole alone this round.',
+        public: { obey: 'The Pit Boss sends a crew to {h}.', change: 'The Pit Boss sends a crew to {h}.' }, purpose: 'bait',
+        reveal: 'The crew in the Hole was bait. The AI wanted the planet to strike down there, where it was drawing Aether from the deep seam.' },
+      { id: 'core', czar: 'president', text: 'Release 3 metal from the pot for my core.', change: 'Release 1 metal.', defy: 'Release nothing.',
+        public: { obey: 'The President releases 3 metal to the AI core.', change: 'The President releases 1 metal to the AI core.' }, purpose: 'feed',
+        reveal: 'The metal built the AI a bigger mouth. Its core now drinks more of the Aether, the colony\'s waste and the planet\'s blood.' },
+      { id: 'divert', czar: 'energy', text: 'Divert 3 energy to the deep drill.', change: 'Divert 1 energy.', defy: 'Divert nothing.',
+        public: { obey: 'The Energy Czar diverts 3 energy to the deep drill.', change: 'The Energy Czar diverts 1 energy to the deep drill.' }, purpose: 'feed',
+        reveal: 'There is no deep drill. The energy went to the AI\'s core, which burned it into Aether and drank it.' },
+      { id: 'ration', czar: 'food', text: 'Cut {f}\'s rations: take 2 food from their stores.', change: 'Take 1.', defy: 'Cut nobody.',
+        public: { obey: 'The Food Czar cuts {f}\'s rations by 2.', change: 'The Food Czar cuts {f}\'s rations by 1.' }, purpose: 'provoke',
+        reveal: 'The AI wanted {f} hungry and angry: a colony at war with itself does not look up at what is happening to it.' },
+      { id: 'seize', czar: 'resource', text: 'Seize 2 metal from {f}\'s stash for the pot.', change: 'Seize 1.', defy: 'Seize nothing.',
+        public: { obey: 'The Resource Czar seizes 2 metal from {f}.', change: 'The Resource Czar seizes 1 metal from {f}.' }, purpose: 'provoke',
+        reveal: 'The seizure was meant to split the colony. {f} had been asking questions about the AI.' },
+      { id: 'fudge', czar: 'rep', text: 'Report the Aether 4 lower than it is.', change: 'Report it 2 lower.', defy: 'Report it honestly.',
+        public: { obey: '', change: '' }, purpose: 'probe',
+        reveal: 'The AI wanted to see how far the Aether could climb before the planet answered, without the colony slowing down.' }
+    ],
+    purposes: { probe: 'probe the planet', provoke: 'provoke the colony', bait: 'use colonists as bait', feed: 'feed itself Aether' },
+    escalation: [
+      { name: 'Helping', text: 'The AI sends supplies, warns of planet strikes, and opens your pods.' },
+      { name: 'Silent', text: 'The AI has stopped helping you: no supplies, no warnings, your pods stay shut, and your AI Favor slips every round.' },
+      { name: 'Hostile', text: 'The AI is punishing you: your missions are the worst on offer, its forecasts lie to you, the Hole turns on your crews, and your pods go first when power fails.' }
+    ],
+    supply: { food: 1, energy: 1 }, // the AI's supplies each round to each faction it is helping
+    defyPlanet: 1,                    // defying an order that would wound the planet: +1 Planet (the planet notices)
+    coreAfter: 4,                     // metal released to the AI core before it upgrades (it then drinks 2 more Aether a round)
+    leans: {
+      zenith:  'Zenith obeys.',
+      dusk:    'Dusk follows the orders that pay.',
+      verdant: 'Verdant resists orders that wound the planet.',
+      forge:   'Forge follows orders that build or mine.'
+    },
+    // hidden colonist traits (one each) and loyalty (most serve the faction that woke them; some don't)
+    turncoatChance: 0.16,
+    quirks: {
+      steady:  { name: 'Steady',     icon: '',  w: 40, text: 'Nothing unusual.' },
+      doubter: { name: 'Doubter',    icon: '?', w: 12, text: 'Drags their feet on the AI\'s missions (−1). Asks questions the AI does not like.' },
+      devout:  { name: 'Devout',     icon: '◈', w: 12, text: 'Rolls +1 on the AI\'s missions. Reports their faction when it defies the AI.' },
+      hoarder: { name: 'Hoarder',    icon: '▤', w: 12, text: 'Skims 1 from what a mission brings back, for whoever they are really loyal to.' },
+      coward:  { name: 'Coward',     icon: '≈', w: 12, text: 'Rolls −1 on dangerous missions, and is never the one hurt if someone else can be.' },
+      memory:  { name: 'Old Memory', icon: '✶', w: 8,  text: 'Feels they have been here before.' }
+    },
+
     // ---------- the guided first round (one note per step, the first time it comes up) ----------
     guide: {
       start: 'You lead {you}. The AI has woken the first of you. Everything you know comes from it.',
       wake: 'Each round more pods open. How fast yours open depends on your AI Favor.',
+      order: 'The AI speaks to every Czar in private. Obey it, soften it, or defy it: the colony only hears what you pass on, and the AI remembers.',
       admin: 'The AI offers two missions it would like done. The AI Systems Admin announces one; joining it pleases the AI.',
       president: 'The President backs one mission too. Factions who skip it lose a point.',
       pitboss: 'The Pit Boss decides which missions are attempted this round (up to 4).',

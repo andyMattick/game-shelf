@@ -109,20 +109,20 @@
     const put = (key, kind, colr, place, anchor, act, opt) => {
       const gk = place + '|' + Math.round(anchor.x) + ',' + Math.round(anchor.y);
       const grp = groups[gk] || (groups[gk] = { anchor, items: [], spread: (opt && opt.spread) || 15 });
-      grp.items.push(Object.assign({ key, kind, col: colr, place, act }, opt || {}));
+      grp.items.push(Object.assign({ key, kind, col: colr, place, act, ring: opt && opt.ring }, opt || {}));
     };
     const bpos = {}; st.b.forEach((b, i) => { bpos[b.iid] = CM.domePos(i); });
     const atB = {}; for (const b of st.b) for (const id of b.crew || []) atB[id] = b.iid;
     const preview = st.step && mine(st.step) && st.step.k === 'assign' ? U.plan : {};
     for (const id of Object.keys(st.col)) {
       const c = st.col[id]; if (c.state === 'pod' || c.state === 'dead' || c.state === 'lost') continue;
-      const kind = c.spec, cc = col(c.fac);
+      const kind = c.spec, cc = col(c.fac), ring = c.lk && c.loyal !== c.fac ? col(c.loyal) : null;
       const iid = c.state === 'mission' ? c.at : preview[id];
-      if (iid && st.missions[iid]) { const site = siteOf(iid); put(id, kind, cc, site, spot(site), 'work', { spread: 15 }); continue; }
-      if (c.state === 'hurt') { put(id, kind, cc, 'colony', CM.SPOTS.hospital, 'heal', { hurt: true, spread: 16 }); continue; }
+      if (iid && st.missions[iid]) { const site = siteOf(iid); put(id, kind, cc, site, spot(site), 'work', { spread: 15, ring }); continue; }
+      if (c.state === 'hurt') { put(id, kind, cc, 'colony', CM.SPOTS.hospital, 'heal', { hurt: true, spread: 16, ring }); continue; }
       const from = c.woke === st.round ? CM.SPOTS.vault : null;
-      if (atB[id] && bpos[atB[id]] && !(c.away === st.round)) put(id, kind, cc, 'colony', bpos[atB[id]], 'work', { spread: 9, from });
-      else put(id, kind, cc, 'colony', CM.QUARTERS[c.fac], c.rest >= st.round ? 'idle' : 'idle', { spread: 13, small: true, from });
+      if (atB[id] && bpos[atB[id]] && !(c.away === st.round)) put(id, kind, cc, 'colony', bpos[atB[id]], 'work', { spread: 9, from, ring });
+      else put(id, kind, cc, 'colony', CM.QUARTERS[c.fac], c.rest >= st.round ? 'idle' : 'idle', { spread: 13, small: true, from, ring });
     }
     for (const gk of Object.keys(groups)) { const grp = groups[gk]; grp.items.sort((a, b) => a.key < b.key ? -1 : 1); grp.items.forEach((it, i) => { it.spot = CM.spotAt(grp.anchor, i, grp.items.length, grp.spread); out.push(it); }); }
     return out;
@@ -252,9 +252,9 @@
   function renderTop() {
     const st = U.st, need = CX.needs(st);
     $('rndT').textContent = (V.sw && innerWidth < 500 ? '' : 'Round ') + `${st.round}/${X.game.rounds}`; if (innerWidth < 500) $('phT').dataset.r = 1; $('phT').textContent = innerWidth < 500 ? 'round' : st.over ? 'The end' : PHASE[st.phase] || '';
-    const nextStrike = (st.struck + 1) * X.aether.every;
+    const nextStrike = (st.struck + 1) * X.aether.every, shown = CX.shownAether ? CX.shownAether(st) : st.aether, warn = !(CX.esc && CX.esc(st, me()) >= 1);
     let h = RESV.map(k => { const R = X.resources[k], v = st.pot[k], n = need[k] || 0, low = n && v < n; return `<button class="rs${low ? ' low' : ''}" data-r="${k}" style="color:${R.color}"><b>${R.icon} ${v}</b><small>${k === 'metal' ? 'metal' : 'use ' + n}</small></button>`; }).join('');
-    h += `<button id="aeth" aria-label="Aether"><span class="al"><span>Aether</span><b>${st.aether}</b><span>strike ${nextStrike}</span></span><span class="bar"><i style="width:${Math.min(100, 100 * (st.aether - st.struck * X.aether.every) / X.aether.every)}%"></i></span></button>`;
+    h += `<button id="aeth" aria-label="Aether"><span class="al"><span>Aether</span><b>${shown}</b><span>${warn ? 'strike ' + nextStrike : 'no warning'}</span></span><span class="bar"><i style="width:${clamp(100 * (shown - st.struck * X.aether.every) / X.aether.every, 0, 100)}%"></i></span></button>`;
     for (const e of U.ext) if (e.top) h += e.top(st);
     $('res').innerHTML = h;
     for (const b of $('res').querySelectorAll('.rs')) b.onclick = () => colonySheet();
@@ -296,6 +296,7 @@
     if (st.over) ph = '<b>The end</b>';
     else if (U.beat && U.beat.card) ph = `<b>${esc(U.beat.kicker || 'What happened')}</b>`;
     else if (s) ph = mine(s) ? '<b>Your decision</b>' : `<span class="who" style="background:${col(s.who)}">${esc(fn(s.who))}</span> <span>${PHASE[st.phase] || ''}</span>`;
+    for (const e of U.ext) if (e.now) ph += e.now(st);
     $('nowPh').innerHTML = ph;
     $('nowLast').textContent = U.last ? U.last.text : '';
   }
@@ -309,7 +310,7 @@
     if (!U.guide || !X.guide[k] || U.guide.seen[k]) return '';
     return `<div class="guide">${esc(X.guide[k])}${next ? '<div><button class="btn" id="gNext">Next</button></div>' : ''}</div>`;
   }
-  const GUIDE_STEP = { admin: 'admin', president: 'president', pitboss: 'pitboss', assign: 'assign', build: 'build', approve: 'build' };
+  const GUIDE_STEP = { order: 'order', admin: 'admin', president: 'president', pitboss: 'pitboss', assign: 'assign', build: 'build', approve: 'build' };
   function renderBody() {
     const st = U.st, s = st.step, body = $('pbody');
     if (U.beat && U.beat.card) { body.innerHTML = beatCard(U.beat); $('bOk').onclick = () => { Snd.play('tap'); closeBeat(); }; return; }
@@ -379,7 +380,8 @@
   function opt(a, t, c, w, cls, dis) { return `<button class="btn opt ${cls || ''}" data-a='${esc(JSON.stringify(a))}' ${dis ? 'disabled' : ''}><span class="t">${t}</span>${c ? `<span class="c">${c}</span>` : ''}${w ? `<span class="w">${w}</span>` : ''}</button>`; }
   U.opt = opt;
   function colChip(c, on, extra) {
-    return `<button class="chip${on ? ' on' : ''}" data-u="${c.id}" style="--c:${col(c.fac)}"><b>${specI(c)} ${esc(c.name)}${c.master ? ' ★' : ''}</b><small>${esc(X.specs[c.spec].name)}${c.ore ? ` (${X.ores[c.ore]})` : ''} · skill ${c.skill} · ${hearts(c)}${extra ? ' · ' + extra : ''}</small></button>`;
+    const q = c.qk && X.quirks[c.quirk].icon ? ` <span title="${esc(X.quirks[c.quirk].name)}">${X.quirks[c.quirk].icon}</span>` : '', l = c.lk && c.loyal !== c.fac ? ` <span style="color:${col(c.loyal)}">(${esc(fn(c.loyal))})</span>` : '';
+    return `<button class="chip${on ? ' on' : ''}" data-u="${c.id}" style="--c:${col(c.fac)}"><b>${specI(c)} ${esc(c.name)}${c.master ? ' ★' : ''}${q}${l}</b><small>${esc(X.specs[c.spec].name)}${c.ore ? ` (${X.ores[c.ore]})` : ''} · skill ${c.skill} · ${hearts(c)}${extra ? ' · ' + extra : ''}</small></button>`;
   }
   U.colChip = colChip;
 
@@ -395,7 +397,7 @@
       case 'pitboss': {
         if (!U.pickSet) U.pickSet = CX.botAction(st, me()).missions.slice();
         const ready = FACS.reduce((a, f) => a + CX.ready(st, f).length, 0);
-        return `<div class="sec"><h3>You are the Pit Boss</h3><p class="small muted">Choose up to ${X.game.maxMissions} missions to attempt (${U.pickSet.length} chosen). ${ready} people are ready across the colony; whoever stays home runs the buildings.</p>${st.offer.map(i => missionCard(i, { compact: true, tap: true, on: U.pickSet.indexOf(i) >= 0 })).join('')}
+        return `<div class="sec"><h3>You are the Pit Boss</h3><p class="small muted">Choose up to ${X.game.maxMissions} missions to attempt (${U.pickSet.length} chosen). ${ready} people are ready across the colony; whoever stays home runs the buildings.${st.pbForce ? ` <b>You told the AI you would attempt ${esc(CX.mname(st, st.pbForce))}.</b>` : ''}${st.pbForbid ? ` <b>You told the AI you would leave ${esc(CX.mname(st, st.pbForbid))} alone.</b>` : ''}</p>${st.offer.map(i => missionCard(i, { compact: true, tap: true, on: U.pickSet.indexOf(i) >= 0 })).join('')}
           <div class="row"><button class="btn go big" id="pbGo" ${U.pickSet.length ? '' : 'disabled'}>Attempt ${U.pickSet.length} mission${U.pickSet.length === 1 ? '' : 's'}</button></div></div>`;
       }
       case 'assign': return assignHTML(s);
@@ -684,6 +686,7 @@
       <p><b>Score ${CX.score(st, f)}</b> <span class="small muted">= their own track (${X.tracks[h].name}) counted twice, plus the other three.</span></p><div class="bars">${rows}</div>
       <p class="small"><b>${esc(T.name)}:</b> ${esc(T.text)}</p>
       <p class="small">Seats: ${esc(seats)}. ${CX.awake(st, f).length} awake, ${CX.podsOf(st, f).length} still in pods (a pod opens every ${Math.ceil(4 / CX.wakeRate(st, f) * 10) / 10} rounds or so).</p>
+      ${U.ext.map(e => e.faction ? e.faction(st, f) : '').join('')}
       ${f === me() ? `<p class="small">Your stash: ${CX.RES.filter(k => F.stash[k]).map(k => `${F.stash[k]} ${X.resources[k].short}`).join(', ') || 'empty'}. <span class="muted">Only you can see it.</span></p>${why ? `<h3 style="font-size:16px;margin-top:10px">Lately</h3><div class="loglist">${why}</div>` : ''}` : ''}`);
   }
   U.factionSheet = factionSheet;
@@ -713,6 +716,8 @@
       <p><b>Score</b> = your own track counted twice, plus the other three tracks. Most after ${X.game.rounds} rounds wins.</p>
       <p><b>A round:</b> pods open (faster with more AI Favor) · six missions are posted · the AI recommends one, announced by the AI Systems Admin · the President backs one · the Pit Boss picks up to ${X.game.maxMissions} to attempt · every faction secretly sends people · the dice roll at each site · the President builds · the colony breathes, eats and burns power, and the planet strikes when the Aether passes each ${X.aether.every}.</p>
       <p><b>People:</b> anyone can do anything; a specialist the mission wants adds 1, skill adds more, a Master 1 more. Whoever stays home runs the buildings. ♥ is health: at one ♥ the next hurt kills.</p>
+      <p><b>The AI's orders:</b> every round the AI sends each Czar a private order. Obey it, change it, or defy it. The colony only hears what an obeying Czar passes on. Defy and the AI goes quiet with your faction (no supplies, no warnings, your pods stay shut); defy again and it punishes you. Obeying eases it. After an order plays out, you learn what it was really for.</p>
+      <p><b>Colonists</b> each have a hidden quirk and a hidden loyalty. You find out when it matters.</p>
       <p><b>The Czars</b> are seats your faction may hold, set by where you stand on the tracks (tap the stores to see them). The President is the faction with the highest total, elected in rounds 1, 6 and 11.</p>
       <p><b>The map:</b> drag to pan, pinch or wheel to zoom, ⌖ for the whole map, and 1×/2×/4× to speed up the others' turns. Tap a site for its missions, a faction for its tracks, the stores for the colony.</p>`);
   }

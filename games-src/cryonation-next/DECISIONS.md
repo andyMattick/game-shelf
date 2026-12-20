@@ -28,8 +28,25 @@ rules ("Cryo Miners") and the approved proposal. Please review.
 | 19 | Faction traits for balance: Forge +1 Steel whenever anything is built; Dusk +1 Relic whenever someone else brings out alien material; Zenith +1 on rolls for the AI's mission; Verdant +1 Planet whenever the Aether falls in a round. Dusk's and Forge's missions pay +1 more on their track. | The sim: Dusk and Forge won 12–17% without them; 22–27% each with them. |
 | 20 | Phone layout: the map on top, the decision panel below (52% while you decide); at the whole-map zoom, sites with missions show only their mission badges and the rest are inked on the chart. | The old game's lesson: too much at once on a phone. |
 
+## Step 2: the AI's orders and hidden colonists
+
+| # | Call | Why |
+|---|---|---|
+| 21 | **One private order a round to every seated Czar** (7 kinds, one per seat: Admin announce, Pit Boss send a crew into the Hole, President release metal to the core, Energy divert power, Food cut a faction's rations, Resource seize a faction's metal, Planet Rep under-report the Aether). Each has three answers: **Obey**, **Change it** (a softer version), **Defy**. | The user: "the AI gives orders and depending on which tribe the czar is in they will choose which ones to follow." One order per seat keeps every Czar in the story without a hand of cards. |
+| 22 | The colony only hears what an obeying or changing Czar announces ("The Food Czar cuts Dusk's rations by 2"); never the order or the reason. Under-reporting the Aether is silent: the bar shows the lie. | "People only see the czars orders, not why." |
+| 23 | **Every order has a hidden purpose** (probe the planet, provoke the colony, use colonists as bait, feed itself Aether), told only to the Czar's faction after the order plays out ("What the AI wanted: ..."). | The user's purposes; learning them after the fact is what turns a player against the AI. |
+| 24 | **AI escalation, per faction: Helping → Silent → Hostile.** Defy: one step worse and −1 AI Favor. Obey: one step better. Change it: no step. Helping: 1 food + 1 energy a round to the stash, true Aether warnings, pods open. Silent: no supplies, no warnings, no wake-ups, −1 AI Favor a round. Hostile: worst of two missions on offer to your faction, false forecasts (the danger shown is lower than the real one), +1 danger to your Hole crews, your pods go first in a power cut. | "AI will start by not helping, then punishing"; obeying clears a step so a faction can climb back. |
+| 25 | Obeying gives **no** AI Favor (only eases the AI); defying an order that isn't meant to provoke gives **+1 Planet** ("the planet notices"). | First sim: Zenith won 52%, Verdant 6%. Removing the obey bonus and paying Planet for defiance brought it to 29/25/21/25. |
+| 26 | Bots lean by faction: Zenith obeys; Dusk mostly obeys orders that pay it or hurt a rival (seize, ration, fudge, the Hole, a good announcement) and changes the rest; Verdant mostly changes or defies orders that feed, bait or probe; Forge obeys orders that build or mine. Any faction the AI is punishing obeys more often (it wants out). Bots pick with a seeded coin, not a random call. | The user's faction leans. |
+| 27 | **Hidden traits, one per colonist:** Steady (most), Doubter (−1 on AI-picked missions), Devout (+1 on them; reports a defying Czar to the AI: −1 AI Favor), Hoarder (skims 1 from the pot to their faction's stash now and then), Coward (−1 on missions with danger 2+, never picked to be hurt), Old Memory (remembers something: a line in your log about the earlier ship). Shown as "?" until it shows itself in play. | The user's five traits; revealed by acting, not by a menu. |
+| 28 | **Hidden loyalty:** 16% of colonists secretly serve another faction. A turncoat sometimes passes part of a reward to their real faction; when it happens, the loyalty is revealed (a ring on the map and a mark on their chip). | "Hidden political alliances", hidden until they act against you. |
+| 29 | The AI's base wake rate: pods open at 3 + AI Favor/5 a round (was 2 + AI/5). | With Silent/Hostile factions waking nobody, the colony shrank too fast. |
+
+Checks for step 2: `tests/rules.js` passes (added: in-place and copying play give the same game, which caught a real bug where the order list and the order log came apart after a copy). Sim, 300 seeded games: win share Zenith 29%, Dusk 25%, Verdant 21%, Forge 25%; 33 alive at the end, 6 killed a game, Aether ends ~56, no colony collapses. Browser: a whole game as Zenith (always obeying) on phone 390x844 and desktop 1440x900, zero console errors, no tap target under 44 px.
+
 ## Open questions
 
 - Should the President appoint Czars by hand (a menu) rather than by the fewest-seats rule?
 - Should stashes be tradeable between factions (the user's "trades", approved by the Resource Czar)? Not built.
 - Land plots (sizes 1x1, 2x2 in the charts) are shown but not used: the colony ring has room for 20 buildings.
+- An always-obedient player (the browser test) came last with 38 points; obeying is meant to feel safe and be quietly costly, but it may read as unfair to a first-time Zenith player. Watch in play.

@@ -136,7 +136,7 @@
   }
 
   // ---------- the round ----------
-  const PHASES = ['start', 'wake', 'orders', 'propose', 'admin', 'president', 'pitboss', 'assign', 'resolve', 'build', 'share', 'planet', 'end'];
+  const PHASES = ['start', 'wake', 'propose', 'orders', 'admin', 'president', 'pitboss', 'assign', 'resolve', 'build', 'share', 'planet', 'end'];
   CX.PHASES = PHASES;
   const PH = CX.PH = {};
   // run phases until one needs a decision (sets st.step) or the game ends
@@ -160,7 +160,7 @@
 
   PH.start = function (st) {
     st.round++;
-    st.missions = {}; st.offer = []; st.aiOffer = []; st.aiPick = null; st.presPick = null; st.attempt = []; st.assigned = {}; st.queue = []; st.built = 0; st.extraBuild = 0;
+    st.missions = {}; st.offer = []; st.aiOffer = []; st.aiPick = null; st.presPick = null; st.orders = []; st.ordersIssued = false; st.adminDone = false; st.pbForce = null; st.pbForbid = null; st.attempt = []; st.assigned = {}; st.queue = []; st.built = 0; st.extraBuild = 0;
     for (const f of FACS) st.f[f].joinedThis = {};
     fx(st, { fx: 'round', round: st.round });
     log(st, 'round', `Round ${st.round} of ${D().game.rounds}.`, { big: true });
@@ -218,7 +218,7 @@
     void X; return 'next';
   };
   function pods2names(st, f, n) { return awake(st, f).filter(c => c.woke === st.round).slice(-n).map(c => `${c.name} (${D().specs[c.spec].name.toLowerCase()})`).join(', '); }
-  function wakeRate(st, f) { const r = 2 + Math.floor(st.f[f].track.ai / 5); return CX.hooks && CX.hooks.wakeRate ? CX.hooks.wakeRate(st, f, r) : r; }
+  function wakeRate(st, f) { const r = 3 + Math.floor(st.f[f].track.ai / 5); return CX.hooks && CX.hooks.wakeRate ? CX.hooks.wakeRate(st, f, r) : r; }
   CX.wakeRate = wakeRate;
 
   PH.orders = function (st) { return CX.hooks && CX.hooks.orders ? CX.hooks.orders(st) : 'next'; };
@@ -228,7 +228,7 @@
     const X = D(), prev = st.lastOffer || [];
     const add = id => { const iid = 'm' + (st.nm++); st.missions[iid] = { iid, def: id, crew: [], res: null }; st.offer.push(iid); return iid; };
     const draw = list => { const fresh = list.filter(m => prev.indexOf(m.id) < 0); return pick(st, fresh.length ? fresh : list).id; };
-    for (const f of FACS) add(draw(X.missions.filter(m => m.owner === f)));
+    for (const f of FACS) { const own = X.missions.filter(m => m.owner === f); add(CX.hooks && CX.hooks.drawOwn ? CX.hooks.drawOwn(st, f, own, draw) : draw(own)); }
     const holes = X.missions.filter(m => m.owner === 'hole' && m.depth <= st.hole.depth);
     const deepest = holes.filter(m => m.depth === st.hole.depth);
     add(draw(rand(st) < 0.65 ? deepest : holes));
@@ -246,7 +246,7 @@
   const mname = (st, iid) => mdef(st.missions[iid].def).name;
   CX.mname = mname;
 
-  PH.admin = function (st) { st.step = { k: 'admin', who: st.czars.admin, options: st.aiOffer.slice() }; };
+  PH.admin = function (st) { if (st.adminDone) return 'next'; st.step = { k: 'admin', who: st.czars.admin, options: st.aiOffer.slice() }; };
   PH.president = function (st) { st.step = { k: 'president', who: st.czars.president }; };
   PH.pitboss = function (st) { st.step = { k: 'pitboss', who: st.czars.pitboss }; };
   PH.assign = function (st) {
@@ -328,12 +328,12 @@
       const target = d.target + (st.aiPick === cur.iid ? X.aiPick.target : 0), full = d.full + (st.aiPick === cur.iid ? X.aiPick.target : 0);
       const tot = sum(dice) + bonus, success = ok && tot >= target, isFull = success && tot >= full;
       const soldiers = crew.filter(c => c.spec === 'soldier').length, sb = has(st, 'barracks') ? 1 + bdef('barracks').soldierBonus : 1;
-      let danger = d.danger + (success ? 0 : 1) - soldiers * sb + (CX.hooks && CX.hooks.danger ? CX.hooks.danger(st, m, d) : 0);
-      danger = Math.max(0, danger);
+      const base = Math.max(0, d.danger + (success ? 0 : 1) - soldiers * sb);
+      const danger = Math.max(0, d.danger + (success ? 0 : 1) - soldiers * sb + (CX.hooks && CX.hooks.danger ? CX.hooks.danger(st, m, d) : 0));
       const hz = crew.length ? die(st) : 7, accident = crew.length > 0 && hz <= danger;
       let hurtN = accident ? 1 : 0; if (!success && d.fail.hurt) hurtN += d.fail.hurt;
       hurtN = Math.min(hurtN, crew.length);
-      m.res = { dice, bonus, tot, target, full, success, isFull, hz, danger, accident, hurtN, why, shown: d.danger };
+      m.res = { dice, bonus, tot, target, full, success, isFull, hz, danger, base, accident, hurtN, why, shown: d.danger };
       fx(st, Object.assign({ fx: 'roll', iid: m.iid, def: d.id, site: d.site, crew: crew.map(c => c.id) }, m.res));
       if (success) { st.stats.missionsOk++; if (isFull) st.stats.missionsFull++; } else st.stats.missionsFail++;
       log(st, 'roll', `${d.name}: ${crew.length ? `rolled ${tot} against ${target}` : 'nobody went'}. ${success ? (isFull ? 'Full success!' : 'Success.') : `Failed${why ? ` (${why})` : ''}.`}${accident ? ' An accident.' : ''}`, { fac: d.owner in X.factions ? d.owner : null, iid: m.iid });
@@ -342,7 +342,8 @@
     }
     if (cur.stage === 'hurt') {
       while (cur.hurtLeft > 0) {
-        const cands = m.crew.filter(id => st.col[id].state === 'mission');
+        let cands = m.crew.filter(id => st.col[id].state === 'mission');
+        if (CX.hooks && CX.hooks.hurtCands) cands = CX.hooks.hurtCands(st, cands, m);
         if (!cands.length) { cur.hurtLeft = 0; break; }
         if (cands.length === 1 || !st.czars.pitboss) { hurt(st, cands[0], d.name); cur.hurtLeft--; continue; }
         st.step = { k: 'hurt', who: st.czars.pitboss, mission: m.iid, cands };
@@ -425,6 +426,7 @@
     for (const id of m.crew) { const c = st.col[id]; if (c.state !== 'mission') continue; if (d.crew.indexOf(c.spec) >= 0 && !c.master) { c.xp++; if (c.xp >= X.masterAfter) { c.master = true; log(st, 'master', `${c.name} is now a Master ${X.specs[c.spec].name.toLowerCase()}.`, { fac: c.fac }); } } }
     if (d.owner === 'hole') { st.hole.wins++; if (st.hole.wins >= X.holeDeepenAfter * st.hole.depth && st.hole.depth < 3) { st.hole.depth++; log(st, 'deeper', `The Hole opens deeper: the ${['', 'shallow', 'middle', 'deep'][st.hole.depth]} levels.`, { big: true }); fx(st, { fx: 'deeper', depth: st.hole.depth }); } }
     if (got.length) log(st, 'reward', `${d.name} brings back ${got.join(', ')}.`, { fac: owner });
+    if (CX.hooks && CX.hooks.paid) CX.hooks.paid(st, m, d, R, joiners);
   }
   function splitTo(joiners, n, m, st) { const out = {}; const by = {}; for (const id of m.crew) { const f = st.col[id].fac; by[f] = (by[f] || 0) + 1; } const order = joiners.slice().sort((a, b) => by[b] - by[a]); let i = 0; while (n-- > 0) { const f = order[i++ % order.length]; out[f] = (out[f] || 0) + 1; } return out; }
   function k2pot(st, k, n) { if (n > 0) st.pot[k] = (st.pot[k] || 0) + n; }
@@ -565,7 +567,7 @@
     }
     if (P.stage === 'strike') {
       if (P.attacks > 0) {
-        P.attacks--; st.stats.attacks++;
+        P.attacks--; st.stats.attacks++; st.struckThisRound = true;
         const a = pick(st, D().attacks);
         P.attack = a.id;
         fx(st, { fx: 'attack', id: a.id });
@@ -651,6 +653,8 @@
     if (!Array.isArray(list) || !list.length) return { ok: false, why: ['pick at least one'] };
     if (list.length > D().game.maxMissions) return { ok: false, why: [`at most ${D().game.maxMissions}`] };
     if (new Set(list).size !== list.length || list.some(i => st.offer.indexOf(i) < 0)) return { ok: false, why: ['not a posted mission'] };
+    if (st.pbForce && list.indexOf(st.pbForce) < 0) return { ok: false, why: [`${mname(st, st.pbForce)} must be attempted (you obeyed the AI)`] };
+    if (st.pbForbid && list.indexOf(st.pbForbid) >= 0) return { ok: false, why: [`you told the AI you would leave ${mname(st, st.pbForbid)} alone`] };
     return { ok: true, why: [] };
   };
   // who may go where: your own ready people, to attempted missions you are not locked out of

@@ -56,7 +56,8 @@
         const ready = FACS.reduce((a, x) => a + CX.ready(st, x).length, 0);
         const n = ready >= 16 ? 4 : ready >= 10 ? 3 : 2;
         const scoreOf = i => worth(st, f, i) + (i === st.aiPick ? 5 : 0) + (i === st.presPick ? 4 : 0) + (CX.mdef(st.missions[i].def).owner in X.factions ? 2 : 0) + coin(st, f, i.length + st.offer.indexOf(i)) * 2;
-        const list = st.offer.slice().sort((a, b) => scoreOf(b) - scoreOf(a)).slice(0, n);
+        let list = st.offer.filter(i => i !== st.pbForbid).sort((a, b) => scoreOf(b) - scoreOf(a)).slice(0, n);
+        if (st.pbForce && list.indexOf(st.pbForce) < 0) list = [st.pbForce].concat(list.slice(0, n - 1));
         return { type: 'attempt', missions: list };
       }
       case 'assign': return { type: 'assign', plan: planFor(st, f) };
