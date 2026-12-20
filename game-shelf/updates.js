@@ -20,6 +20,10 @@ window.ARCADE_UPDATES = {
  ],
  "cryonation": [
   {
+   "date": "2026-12-20",
+   "text": "CryoNation rebuilt: four factions, colonists with hidden traits and loyalties, private orders from the AI, ruins and survivors on the surface and down the Hole, and four endings set by when the colony finds out what the AI is doing"
+  },
+  {
    "date": "2026-12-19",
    "text": "CryoNation map: dice beside their site without covering people or tags (compact on phones), one message at a time while dice roll and during the guided round, tags keep off sites, staged on the shelf"
   },
@@ -440,4 +444,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":1,"unconventional-thief":1,"dead-reckoning":1,"cryonation":3,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":1,"unconventional-thief":1,"dead-reckoning":1,"cryonation":4,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

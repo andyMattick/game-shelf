@@ -33,12 +33,12 @@
   const SITES = {
     colony:    { x: C0.x, y: C0.y, r: BASE_R, label: 'Colony', kind: 'colony' },
     wreck:     { x: 300, y: 262, r: 100, label: 'The Wreck', kind: 'mission' },
-    salvage:   { x: 505, y: 372, r: 58, label: 'Ship Salvage', kind: 'works' },
-    training:  { x: 830, y: 238, r: 60, label: 'Training', kind: 'works' },
-    heliostat: { x: 1088, y: 262, r: 92, label: 'Mirrors', kind: 'mission' },
-    spire:     { x: 1388, y: 470, r: 56, label: 'Spire', kind: 'mission' },
+    salvage:   { x: 505, y: 372, r: 58, label: 'Scrapfield', kind: 'mission' },
+    training:  { x: 830, y: 238, r: 60, label: 'Old Camp', kind: 'mission' },
+    heliostat: { x: 1088, y: 262, r: 92, label: 'Mirror Field', kind: 'mission' },
+    spire:     { x: 1388, y: 470, r: 56, label: 'The Spire', kind: 'mission' },
     caves:     { x: 172, y: 610, r: 86, label: 'Ice Caves', kind: 'mission' },
-    food:      { x: 470, y: 742, r: 72, label: 'Food Plants', kind: 'works' },
+    food:      { x: 470, y: 742, r: 72, label: 'Farm Dome', kind: 'mission' },
     vents:     { x: 770, y: 878, r: 80, label: 'Vents', kind: 'mission' },
     hole:      { x: 1132, y: 730, r: 176, label: 'The Hole', kind: 'hole' }
   };
@@ -52,11 +52,11 @@
   // inside the colony
   const polar = (a, r) => ({ x: C0.x + Math.cos(a) * r, y: C0.y + Math.sin(a) * r });
   const deg = d => d * Math.PI / 180;
-  const QUARTERS = { crown: polar(deg(208), 118), midsole: polar(deg(332), 118), warrens: polar(deg(152), 118), abyss: polar(deg(28), 118) };
+  const QUARTERS = { zenith: polar(deg(208), 118), dusk: polar(deg(332), 118), verdant: polar(deg(152), 118), forge: polar(deg(28), 118) };
   M.QUARTERS = QUARTERS;
   const SPOTS = { vault: { x: C0.x, y: C0.y }, plaza: { x: C0.x, y: C0.y + 42 }, hospital: polar(deg(90), 120), garrison: polar(deg(270), 120) };
   M.SPOTS = SPOTS;
-  M.domePos = i => { const n = 12, a = deg(-90 + 15 + i * (360 / n)); return polar(a, 78); };
+  M.domePos = i => { if (i < 12) { const a = deg(-90 + 15 + i * (360 / 12)); return polar(a, 78); } const a = deg(-90 + (i - 12) * (360 / 8)); return polar(a, 50); };
 
   // trails: from the colony's edge out to each site, a gentle curve; the Hole's ramp spirals down to each level
   const ROADS = {};
@@ -343,8 +343,8 @@
     for (let x = 60; x < W - 20; x += 60) { g.beginPath(); g.moveTo(x, 4); g.lineTo(x, 11); g.moveTo(x, H - 4); g.lineTo(x, H - 11); g.stroke(); }
     for (let y = 60; y < H - 20; y += 60) { g.beginPath(); g.moveTo(4, y); g.lineTo(11, y); g.moveTo(W - 4, y); g.lineTo(W - 11, y); g.stroke(); }
   }
-  const DOME_MARK = { hydro: '#7fc47a', greenhouse: '#7fc47a', thermal: '#f2c230', reactor: '#b48cff', refinery: '#b48cff', scrubber: '#8fd0e8', barracks: '#6c7a5a', ward: '#d24a3c', annex: '#9fd8f0', scanner: '#f4f1ea', rig: '#d6a43a', yard: '#9aa1aa', smelter: '#e0874a', dome: '#cfe8ff' };
-  const FAC_COL = { crown: '#e0bd6a', midsole: '#6fc3b4', warrens: '#d98a55', abyss: '#a996e0' };
+  const DOME_MARK = { o2: '#7cc6f2', energy: '#f2c230', food: '#7fc47a', metal: '#9aa1aa', rare: '#e0874a', aether: '#f08a3c', other: '#f4f1ea' };
+  const FAC_COL = { zenith: '#7fb2ee', dusk: '#b98ae6', verdant: '#5cc59a', forge: '#e07a52' };
   M.FAC_COL = FAC_COL;
   function staticLayer(scale, depth, glassed) {
     const key = [scale, depth, Object.keys(glassed).filter(k => glassed[k]).sort().join(',')].join('|');
@@ -366,7 +366,7 @@
     g.fillStyle = gr; g.fillRect(0, 0, size, size); SPR[name] = c; return c;
   }
   const light = () => sprite('light', 128, [[0, 'rgba(255,196,120,.85)'], [0.35, 'rgba(255,170,90,.35)'], [1, 'rgba(255,160,80,0)']]);
-  const haze = () => sprite('haze', 128, [[0, 'rgba(170,120,255,.55)'], [0.5, 'rgba(150,100,240,.25)'], [1, 'rgba(140,90,230,0)']]);
+  const haze = () => sprite('haze', 128, [[0, 'rgba(255,150,60,.5)'], [0.5, 'rgba(240,120,50,.22)'], [1, 'rgba(230,110,40,0)']]);
   const steam = () => sprite('steam', 64, [[0, 'rgba(248,250,252,.8)'], [1, 'rgba(248,250,252,0)']]);
   const goldS = () => sprite('gold', 128, [[0, 'rgba(255,224,140,.9)'], [0.4, 'rgba(255,205,110,.4)'], [1, 'rgba(255,200,100,0)']]);
   const redS = () => sprite('red', 128, [[0, 'rgba(255,110,90,.75)'], [0.45, 'rgba(240,80,70,.3)'], [1, 'rgba(230,70,60,0)']]);
@@ -481,6 +481,13 @@
       g.fillStyle = '#c9a24f'; g.fillRect(u * 3.4, -u * 8, u * 4, u * 3.4); g.strokeRect(u * 3.4, -u * 8, u * 4, u * 3.4);
       g.fillStyle = '#f1d9c4'; g.beginPath(); g.arc(0, -u * 15.3, u * 2.9, 0, TAU); g.fill(); g.stroke();
       g.fillStyle = '#f2c230'; g.beginPath(); g.arc(0, -u * 16, u * 3.5, Math.PI, 0); g.lineTo(u * 4.6, -u * 15.6); g.lineTo(-u * 4.6, -u * 15.6); g.closePath(); g.fill(); g.stroke();
+    } else if (f.kind === 'farmer') {
+      // a farmer: a long coat and a wide-brimmed hat, a seed bag at the hip
+      g.fillStyle = f.col; g.beginPath(); g.moveTo(-u * 3.6, -u * 4.5); g.lineTo(-u * 3, -u * 12.5); g.lineTo(u * 3, -u * 12.5); g.lineTo(u * 3.6, -u * 4.5); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#7a9a4a'; g.beginPath(); g.arc(-u * 3.8, -u * 7, u * 1.8, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = '#f1d9c4'; g.beginPath(); g.arc(0, -u * 15.2, u * 2.9, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = '#d9c27a'; g.beginPath(); g.ellipse(0, -u * 16.4, u * 5.6, u * 1.5, 0, 0, TAU); g.fill(); g.stroke();
+      g.beginPath(); g.arc(0, -u * 16.6, u * 2.6, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
     } else {
       // a miner: round padded coat and a hood with a headlamp
       g.fillStyle = f.col; g.beginPath(); g.ellipse(0, -u * 8.6, u * 4.6, u * 4.8, 0, 0, TAU); g.fill(); g.stroke();
@@ -598,7 +605,7 @@
     const { x, y } = C0;
     g.fillStyle = 'rgba(30,44,62,.35)'; g.beginPath(); g.arc(x + 4, y + 5, 33, 0, TAU); g.fill();
     g.fillStyle = '#3a4250'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + Math.PI / 8; g.lineTo(x + Math.cos(a) * 33, y + Math.sin(a) * 33); } g.closePath(); g.fill(); g.strokeStyle = '#1d2733'; g.lineWidth = 1.5; g.stroke();
-    ['crown', 'midsole', 'warrens', 'abyss'].forEach((k, i) => {
+    ['zenith', 'dusk', 'verdant', 'forge'].forEach((k, i) => {
       const r = 27 - i * 6, fr = f.frozen && f.frozen[k];
       g.strokeStyle = FAC_COL[k]; g.globalAlpha = fr ? 0.22 : 0.75 + 0.25 * Math.sin(t * 1.3 + i); g.lineWidth = 4; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke(); g.globalAlpha = 1;
       if (fr) { g.strokeStyle = '#e9f1f4'; g.lineWidth = 1; g.beginPath(); g.arc(x, y, r, 0.3, 1.3); g.stroke(); }
@@ -617,8 +624,8 @@
     g.beginPath(); g.moveTo(x - r, y); g.lineTo(x + r, y); g.stroke();
     if (b.on) { g.fillStyle = 'rgba(255,200,120,.85)'; g.beginPath(); g.arc(x, y, 4, 0, TAU); g.fill(); }
     g.lineWidth = b.ctl ? 3.4 : 1.2; g.strokeStyle = b.ctl ? FAC_COL[b.ctl] : '#59646f'; g.beginPath(); g.arc(x, y, r, 0, TAU); g.stroke();
-    const mk = DOME_MARK[b.def];
-    if (mk) { g.fillStyle = mk; g.strokeStyle = '#1d2733'; g.lineWidth = 1; g.beginPath(); if (b.def === 'ward') { g.fillRect(x - 1.8, y - 6, 3.6, 12); g.fillRect(x - 6, y - 1.8, 12, 3.6); } else if (b.def === 'barracks' || b.def === 'yard' || b.def === 'smelter') { g.rect(x - 4.5, y - 4.5, 9, 9); g.fill(); g.stroke(); } else { g.arc(x, y, 5, 0, TAU); g.fill(); g.stroke(); } }
+    const mk = DOME_MARK[b.mark || 'other'];
+    if (mk) { g.fillStyle = mk; g.strokeStyle = '#1d2733'; g.lineWidth = 1; g.beginPath(); if (b.shape === 'cross') { g.fillRect(x - 1.8, y - 6, 3.6, 12); g.fillRect(x - 6, y - 1.8, 12, 3.6); } else if (b.shape === 'square') { g.rect(x - 4.5, y - 4.5, 9, 9); g.fill(); g.stroke(); } else { g.arc(x, y, 5, 0, TAU); g.fill(); g.stroke(); } }
     if (b.fresh && t - b.fresh < 1) { const k = t - b.fresh; g.strokeStyle = `rgba(255,236,170,${1 - k})`; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r + k * 30, 0, TAU); g.stroke(); }
   }
   function drawTerraformer(g, x, y, s, t) {

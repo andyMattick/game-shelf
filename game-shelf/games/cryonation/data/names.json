@@ -1,7 +1,0 @@
-{
-  "_about": "Name pools for colonists of note, per civ. Draws never repeat back to back (tests/variety.js).",
-  "crown":   ["Aurel Vance", "Seraphine Ode", "Lucan Thale", "Isolde Marr", "Cassius Hale", "Verity Lusk", "Octavian Rhee", "Belisa Crane"],
-  "midsole": ["Dara Quill", "Tobin Esk", "Mira Saltz", "Fenn Corwen", "Ilse Varga", "Rook Amari", "Nadia Pell", "Jory Kade"],
-  "warrens": ["Hesk Doran", "Ama Rusk", "Pell Okoro", "Wren Tallow", "Gus Mareck", "Ida Brann", "Sol Vetch", "Nell Cask", "Orrin Lusk", "Tamsin Bray"],
-  "abyss":   ["Nine-Below", "Stillwater Ash", "The Woman at Pump Six", "Lantern Cole", "Ebb", "Marrow", "Ilo of the Brine", "Quiet Ruth"]
-}
