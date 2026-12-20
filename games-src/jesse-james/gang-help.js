@@ -26,7 +26,12 @@
   // money is dollars (Andy, Dec 20); "spare" is what a band would stash (each rider keeps a pocket)
   const $ = n => G.money(n), MON = G.MONEY;
   const spareOf = (sec, who) => who.reduce((a, r) => a + Math.max(0, sec.carry[r] - MON.pocket), 0);
-  const fareNeed = (sec, who) => { const no = who.filter(r => !sec.dest[r]); return no.length && who.reduce((a, r) => a + sec.carry[r], 0) >= MON.fare ? no : []; };
+  // (Dec 20, the getaway fund) the riders here the safehouse would sell a fare to now: the fund must reach its target
+  // with this band's money, then fares go biggest stake first
+  const gkV = (v, r) => (v.opts && v.opts.rivals ? (r < 3 ? 0 : 1) : 0);
+  const fareNeed = (v, sec, who) => { if (!who.length || !who.some(r => !sec.dest[r])) return []; const k = gkV(v, who[0]), give = {}; who.forEach(r => { give[r] = Math.max(0, sec.carry[r] - MON.pocket); }); const sp = spareOf(sec, who); if (!G.fundOpen(v, sec, k, sp)) return []; return G.fareQueue(v, sec, k, G.fundOf(v, sec, k) + sp, give).filter(x => x.ok && who.includes(x.r)).map(x => x.r); };
+  // the gang's getaway fund in words: "$700 of $1,200" or "open"
+  const fundWord = (v, sec, k) => G.fundOpen(v, sec, k) ? `the getaway fund is full (${$(G.fundOf(v, sec, k))} left for fares)` : `getaway fund ${$(G.fundOf(v, sec, k))} of ${$(G.fundTarget(v, k))}`;
   const jobName = j => `the ${JOBWORD[j.kind]} at ${STOP[j.stop].name}`;
   // the luck of a job (Andy, Dec 13), in words: the gang's own robbery (with who got what) and the telegraph's version
   const LUCKWORD = { payroll: 'Payroll day!', clean: 'A clean job.', short: 'A thin haul.', empty: 'Empty!', shot: 'Shots fired!', trap: 'Officers sprang a trap!', off: 'Driven off!' };
@@ -50,19 +55,36 @@
     if (!w.reports.length) return `${who} asked around ${STOP[w.at].name}: nobody saw riders lately`;
     return `👀 Witnesses at ${STOP[w.at].name} tell ${who}: ` + w.reports.map(x => `${x.n === 1 ? 'a rider' : x.n + ' riders'} rode out ${DIRW[x.dir]} ${AGO(x.ago)}`).join('; ');
   }
+  // the Gazette's front page (Andy, Dec 20: "The newspaper should be a major feature and it should include the stories
+  // (what was robbed, who was involved, where they went, estimates of how much was stolen, etc)"). Each item: a headline,
+  // a short body, and the facts for the page's picture (icon, the robbers named, which way, the estimate).
+  const r50 = n => Math.max(50, Math.round(n / 50) * 50);
+  const estimate = b => (b ? `${$(r50(b * 0.8))} to ${$(r50(b * 1.25))}` : 'nothing');
+  function gangWord(v, who) { if (!who || !who.length) return 'BANDITS HIT'; if (who.length === 1) return v.gang[who[0]].name.toUpperCase() + ' HITS'; const y = v.opts && v.opts.rivals && who[0] >= 3; return (who.includes(y ? 3 : 0) ? (y ? 'BOB YOUNGER' : 'JESSE JAMES') + ' AND GANG' : y ? 'THE YOUNGER GANG' : 'THE JAMES GANG') + ' HIT'; }
   function gazette(e, v) {
     const items = [];
     for (const x of e.robs) {
-      const j = G.jobAt(v, x.stop), nmz = (x.who || []).map(r => v.gang[r].name);
-      const head = `${nmz.length ? (nmz.includes('Jesse James') ? 'JESSE JAMES' : 'JAMES GANG') : 'BANDITS'} HIT THE ${(JOBWORD[j ? j.kind : 'bank'] || 'job').toUpperCase()} AT ${STOP[x.stop].name.toUpperCase()}`;
-      const body = `${nmz.length ? `Witnesses name ${names(v, x.who)}.` : `A crew of ${x.crew}.`} ${x.bags ? `${$(x.bags)} taken` : x.luck === 'off' ? 'The town marshal drove them off with nothing' : 'They rode off with nothing'}${x.full != null && x.bags > x.full ? ' (it was payroll day)' : ''}.${x.jailed ? ` ${x.jailed === 1 ? 'One of them was' : x.jailed + ' of them were'} caught and jailed on the spot${x.crew - x.jailed > 0 ? `; ${x.crew - x.jailed === 1 ? 'the other' : 'the others'} got away` : ''}.` : ''} The robbers are being tracked: their rides show in the travel log with their names.`;
-      if (x.cops) items.push({ head: `OFFICERS SPRANG A TRAP AT ${(j ? jobName(j) : 'the job at ' + STOP[x.stop].name).replace(/^the /, 'THE ').toUpperCase()}`, body: trapBody(x) });
-      items.push({ head, body });
+      const j = G.jobAt(v, x.stop), kind = j ? j.kind : 'bank', who = x.who || [];
+      const story = (v.stories || []).find(q => q.slot === e.slot && q.at === x.stop), seen = e.rides.find(y => y.who != null && who.includes(y.who) && y.dir != null);
+      const way = story ? `A witness says they rode out ${DIRW[story.dir]}.` : seen ? `They were seen riding in heading ${DIRW[seen.dir]}.` : 'Which way they went, nobody can say yet: their next ride leaves a hot trail.';
+      const take = x.bags ? (x.full != null && x.bags > x.full ? 'It was payroll day.' : '') : x.luck === 'off' ? 'The town marshal drove them off with nothing.' : 'They rode off with nothing.';
+      const caught = x.jailed ? ` ${x.jailed === 1 ? 'One of them was' : x.jailed + ' of them were'} caught on the spot.` : '';
+      if (x.cops) items.push({ head: `OFFICERS SPRANG A TRAP AT ${(j ? jobName(j) : 'the job at ' + STOP[x.stop].name).replace(/^the /, 'THE ').toUpperCase()}`, body: trapBody(x), icon: '🚨' });
+      items.push({ lead: true, icon: (G.JOBK[kind] || {}).icon || '💰', head: `${gangWord(v, who)} THE ${(JOBWORD[kind] || 'job').toUpperCase()} AT ${STOP[x.stop].name.toUpperCase()}`,
+        who: who.slice(), at: x.stop, est: x.bags ? estimate(x.bags) : null, dir: story ? story.dir : seen ? seen.dir : null,
+        body: `${who.length ? `Witnesses name ${names(v, who)}.` : `A crew of ${x.crew}.`} ${take}${caught} ${way}` });
     }
-    for (const t of jailNews(e, v)) items.push({ head: null, body: t.replace(/^[^ ]+ /, '').replace(/([^.!?])$/, '$1.') }); // (Dec 19) a sentence in the paper ends with a stop
-    if (e.track && e.track.length) { const sh = e.track.filter(r => !e.robs.some(x => (x.who || []).includes(r))); if (sh.length) items.push({ head: 'A RIDER RECOGNIZED', body: `${names(v, sh)} was recognized in the show-yourself round. ${sh.length === 1 ? 'He is' : 'They are'} being tracked now.` }); }
-    if (e.cold && e.cold.length) items.push({ head: 'THE TRAIL GOES COLD', body: `${names(v, e.cold)} changed clothes and horses: no longer tracked.` });
+    for (const q of (v.stories || []).filter(q => q.slot === e.slot && !e.robs.some(x => x.stop === q.at))) items.push({ icon: '🗣', head: `RIDERS SEEN LEAVING ${STOP[q.at].name.toUpperCase()}`, at: q.at, dir: q.dir, body: `A witness told this paper ${q.n === 1 ? 'a rider' : q.n + ' riders'} rode out ${DIRW[q.dir]}.` });
+    for (const t of jailNews(e, v)) items.push({ icon: '🔒', head: null, body: t.replace(/^[^ ]+ /, '').replace(/([^.!?])$/, '$1.') }); // (Dec 19) a sentence in the paper ends with a stop
+    if (e.track && e.track.length) { const sh = e.track.filter(r => !e.robs.some(x => (x.who || []).includes(r))); if (sh.length) items.push({ icon: '👁', head: 'A RIDER RECOGNIZED', who: sh.slice(), body: `${names(v, sh)} ${sh.length === 1 ? 'was' : 'were'} recognized and ${sh.length === 1 ? 'is' : 'are'} being tracked.` }); }
+    if (e.cold && e.cold.length) items.push({ icon: '🌫', head: 'THE TRAIL GOES COLD', body: `${names(v, e.cold)} changed clothes and horses: no longer tracked.` });
     return items;
+  }
+  // the paper's tally box: the chase so far, in round numbers
+  function gazetteTally(v) {
+    let robs = 0, money = 0; for (const e of v.log) for (const x of e.robs) { robs++; money += x.bags || 0; }
+    const jailed = v.gang.filter(g => g.out === 'jailed').length, caught = v.gang.filter(g => g.out === 'caught').length;
+    return { robs, est: money ? estimate(money) : '$0', jailed, caught, left: v.opts.rounds - Math.min(v.slot, v.opts.rounds) };
   }
   // a sprung trap in words (Andy, Dec 19): one robber an officer, never a whole crew of two; the officers are used up
   function trapBody(x, nm) { const c = x.jailed || 0; return `${plural(x.cops, 'hidden officer')} ${x.cops === 1 ? 'was' : 'were'} waiting. ${c ? `${nm && nm.caught ? nm.caught + (c === 1 ? ' was' : ' were') : c === 1 ? 'One robber was' : c + ' robbers were'} caught${x.crew - c > 0 ? `, and ${nm && nm.free ? nm.free : x.crew - c === 1 ? 'one' : x.crew - c} got away${x.bags ? ` with ${x.crew - c === 1 ? 'his' : 'their'} share` : ' empty-handed'}` : ''}.` : 'The robbers shot their way out.'} Those officers are used up: a trap springs only once.`; }
@@ -118,7 +140,7 @@
     if (sec.away[r]) return { text: `got away to ${G.EXITS[sec.dest[r]].name}${sec.carry[r] ? ` with ${$(sec.carry[r])}` : ''}`, level: 'ok' };
     const T = sec.tk[r], bits = [`${G.mtOf(sec, r) ? "🐎 horse" : "🚶 on foot"} · stage ${T.s} · train ${T.t} · back ${T.b} · double ${T.f}`];
     bits.push(`💰 ${$(sec.carry[r])}`);
-    bits.push(sec.dest[r] ? `🎟 fare paid to ${G.EXITS[sec.dest[r]].name}` : `no fare out yet (${$(MON.fare)} at a safehouse)`);
+    bits.push(sec.dest[r] ? `🎟 fare paid to ${G.EXITS[sec.dest[r]].name}` : `no fare out yet: ${fundWord(v, sec, gkV(v, r))} · stake ${$(G.stakeOf(sec, r))}`);
     const need = [sec.nc[r] ? 'new clothes' : null, sec.nh[r] ? 'a new horse' : null].filter(Boolean); if (G.mtOf && !G.mtOf(sec, r)) bits.push('🚶 on foot: steal or buy a horse at stables'); if (need.length) bits.push(`⚠ recognized: needs ${need.join(' and ')}`);
     const TR = v.tracked && v.tracked[r]; if (TR) bits.push(`🔎 tracked: the posse sees what you ride, by name, through round ${TR.until} (or until you have new clothes and a new horse)`);
     const reach = lawReach(v).get(sec.pos[r]); if (reach) bits.push(`⚠ ${reach.map(i => v.pieces[i].short).join(' and ')} can reach this stop`);
@@ -200,7 +222,7 @@
       tags.push(danger.length ? `⚠ ${danger.map(i => v.pieces[i].short).join(' and ')} can reach it` : `safe: ${plural(near ? near.d : 9, 'move')} from ${near ? v.pieces[near.i].short : 'the posse'}`);
       const j = G.jobAt(v, L.to);
       if (j && G.jobOpen(v, L.to)) { if (who.length >= j.crew) { tags.push(`💰 ${JOBWORD[j.kind]} +${$(j.bags)} (crew ${j.crew})`); score += danger.length ? 2 : 8 + j.bags / 100; } else tags.push(`${JOBWORD[j.kind]}: needs a crew of ${j.crew}`); }
-      if (G.safeOpen(v, sec, L.to)) { const fn = fareNeed(sec, who); tags.push(carry || fn.length ? `🏚 safehouse:${fn.length ? ` fares out for ${names(v, fn)}` : ''}${carry ? ` stash ${$(carry)}` : ''}` : '🏚 safehouse'); if (carry >= 100 || fn.length) score += 25; }
+      if (G.safeOpen(v, sec, L.to)) { const fn = fareNeed(v, sec, who); tags.push(carry || fn.length ? `🏚 safehouse:${fn.length ? ` fares out for ${names(v, fn)}` : ''}${carry ? ` stash ${$(carry)}` : ''}` : '🏚 safehouse'); if (carry >= 100 || fn.length) score += 25; }
       const ex = G.EXIT_OF[L.to]; if (ex && dests.includes(ex)) { tags.push(`🏁 ${G.EXITS[ex].name}: ride out!`); score += danger.length ? 30 : 200; }
       if (who.some(r => sec.nc[r]) && STOP[L.to].store) { tags.push('🧥 new clothes'); score += 4; }
       if (who.some(r => sec.nh[r] || !G.mtOf(sec, r)) && STOP[L.to].stables) { tags.push('🐎 stables'); score += 3; }
@@ -269,11 +291,11 @@
     if (exitNow) add(100, 'escape', `Ride ${ride(exitNow)}: the track to ${G.EXITS[G.EXIT_OF[exitNow.to]].name}. ${nmw} get${who.length === 1 ? 's' : ''} away!`, { to: exitNow.to });
     if (dl) {
       const noT = free.filter(r => !sec.dest[r]);
-      add(97, 'deadline', `${dl}.${noT.length ? ` ${names(v, noT)} still ${noT.length === 1 ? 'needs' : 'need'} a fare out (${$(MON.fare)} each, paid at a safehouse)` : ''}`, { to: dests.length ? nearestExit(sec.pos[who[0]], dests[0]).x : null });
+      add(97, 'deadline', `${dl}.${noT.length ? ` ${names(v, noT)} still ${noT.length === 1 ? 'needs' : 'need'} a fare out (${fundWord(v, sec, gkV(v, noT[0]))})` : ''}`, { to: dests.length ? nearestExit(sec.pos[who[0]], dests[0]).x : null });
     }
     if (dests.length && !exitNow) { const e = nearestExit(sec.pos[who[0]], dests[0]); if (L <= e.d + 3) add(93, 'exit', `${nmw}: ride for ${G.EXITS[dests[0]].name}. The exit at ${nm(e.x)} is ${plural(e.d, 'move')} away and ${plural(L, 'round')} remain`, { to: e.x }); else add(70, 'exit', `${nmw} ${who.length === 1 ? 'has' : 'have'} a ticket to ${G.EXITS[dests[0]].name}: the exit at ${nm(e.x)} is ${plural(e.d, 'move')} away. Rob more first, or ride out safe`, { to: e.x }); }
-    const fn = fareNeed(sec, who);
-    if (carry >= 150 || fn.length) { const sh = list.find(o => G.safeOpen(v, sec, o.to)); const n = nearestSafe(v, sec.pos[who[0]]); const tw = !sh && n.x != null ? (safe.length ? safe : list).filter(o => D[o.to][n.x] < n.d).sort((a, b) => D[a.to][n.x] - D[b.to][n.x] || a.danger - b.danger)[0] : null; add(90, 'stash', sh ? `Ride ${ride(sh)}: your safehouse.${fn.length ? ` Buy fares out for ${names(v, fn)} (${$(MON.fare)} each).` : ''}${carry ? ` Stash ${$(carry)}.` : ''}` : n.x == null ? `The law has closed every safehouse: ${nmw} can only carry ${$(carry)} out through an exit with a fare paid` : `${nmw} carr${who.length === 1 ? 'ies' : 'y'} ${$(carry + who.length * MON.pocket)}${fn.length ? ' (enough for a fare out)' : ''}: the nearest safehouse is ${nm(n.x)}, ${plural(n.d, 'move')} away${tw ? `: ride ${ride(tw)} to get closer` : ''}. Stashed loot is safe even if you're caught`, { to: sh ? sh.to : tw ? tw.to : n.x }); }
+    const fn = fareNeed(v, sec, who);
+    if (carry >= 150 || fn.length) { const sh = list.find(o => G.safeOpen(v, sec, o.to)); const n = nearestSafe(v, sec.pos[who[0]]); const tw = !sh && n.x != null ? (safe.length ? safe : list).filter(o => D[o.to][n.x] < n.d).sort((a, b) => D[a.to][n.x] - D[b.to][n.x] || a.danger - b.danger)[0] : null; add(90, 'stash', sh ? `Ride ${ride(sh)}: your safehouse.${fn.length ? ` Fares out for ${names(v, fn)} (${$(MON.fare)} each, from the fund).` : ''}${carry ? ` Stash ${$(carry)}.` : ''}` : n.x == null ? `The law has closed every safehouse: ${nmw} can only carry ${$(carry)} out through an exit with a fare paid` : `${nmw} carr${who.length === 1 ? 'ies' : 'y'} ${$(carry + who.length * MON.pocket)}${fn.length ? ' (enough to fill the fund: fares out!)' : ''}: the nearest safehouse is ${nm(n.x)}, ${plural(n.d, 'move')} away${tw ? `: ride ${ride(tw)} to get closer` : ''}. Stashed loot is safe even if you're caught`, { to: sh ? sh.to : tw ? tw.to : n.x }); }
     if (!safe.length && list.length) { const fc = freshChecklist(v, who, false); fc.ok = fc.ok && dblSafe(v, who); add(92, 'risk', fc.ok ? `Every ride lands within a lawman's reach: use a Double ride (on foot + one other ride)` : `Every ride lands within a lawman's reach. ${ride(best)} keeps you furthest away`, fc.ok ? { target: '#freshBtn' } : { to: best.to }); }
     else if (lawReach(v).get(sec.pos[who[0]])) add(91, 'danger', `⚠ A lawman can reach ${nmw} next move. Ride away: ${plural(safe.length, 'ride')} ${safe.length === 1 ? 'is' : 'are'} safe`, { to: best && best.to });
     const job = safe.find(o => o.job);
@@ -318,7 +340,7 @@
     if (side === 'j' && hasSecret(v)) {
       const sec = v.secret;
       if (G.closedAt(v, id)) lines.push('🚫 A safehouse the law found and closed down: no stashing here any more.');
-      else if (sec.safe.includes(id)) lines.push(`🏚 Your safehouse (the posse doesn't know it): end a ride here to buy fares out of the country (${$(MON.fare)} a rider) and stash your money (each rider keeps ${$(MON.pocket)}).`);
+      else if (sec.safe.includes(id)) lines.push(`🏚 Your safehouse (the posse doesn't know it): end a ride here to stash your money (each rider keeps ${$(MON.pocket)}); once the gang's fund reaches ${$(G.fundTarget(v, 0))}, fares out of the country (${$(MON.fare)}) are sold here, biggest givers first.`);
       if (ex) { const t = G.freeRiders(v, sec).filter(r => sec.dest[r] === ex); if (t.length) lines.push(`Your riders with this ticket: ${names(v, t)}.`); }
       const here = G.freeRiders(v, sec).filter(r => sec.pos[r] === id); if (here.length) lines.push(`Here: ${names(v, here)}.`);
       if (v.phase === 'play') { const r = lawReach(v).get(id); lines.push(r ? `⚠ ${r.map(i => v.pieces[i].short).join(' and ')} can reach it next move.` : 'No lawman can reach it next move.'); }
@@ -355,7 +377,7 @@
       if (L.clothes) out.push(`🧥 New clothes at ${STOP[L.to].name} for ${names(v, L.clothes)}: trains and stagecoaches are open again`);
       if (L.rob) out.push(`💰 ${robText(L.rob, v)} Recognized! The telegraph will report it`);
       if (L.brk) out.push(brkText(L.brk, v));
-      if (L.stash) out.push(`🏚 Safehouse:${L.stash.to && L.stash.to.length ? ` 🎟 fares out to ${G.EXITS[L.stash.dest].name} bought for ${names(v, L.stash.to)} (${$(L.stash.fare)} each)!` : ''}${L.stash.bags ? ` Stashed ${$(L.stash.bags)} (stash ${$(L.stash.before)} → ${$(L.stash.after)}).` : ''}${L.stash.short && L.stash.short.length ? ` Not enough money for ${names(v, L.stash.short)}'s fare yet.` : ''}`);
+      if (L.stash) out.push(`🏚 Safehouse:${L.stash.to && L.stash.to.length ? ` 🎟 fares out to ${G.EXITS[L.stash.dest].name} bought for ${names(v, L.stash.to)} (${$(L.stash.fare)} each)!` : ''}${L.stash.bags ? ` Stashed ${$(L.stash.bags)} (stash ${$(L.stash.before)} → ${$(L.stash.after)}).` : ''}${L.stash.short && L.stash.short.length ? (L.stash.target && !L.stash.open ? ` The getaway fund needs ${$(L.stash.target)} before any fare is sold (${$(L.stash.target - L.stash.after)} to go).` : ` Not enough left in the fund for ${names(v, L.stash.short)}'s fare yet (bigger givers first).`) : ''}`);
       if (L.clothes) out.push(`🧥 New clothes for ${names(v, L.clothes)} (${$(MON.clothes)} each)`);
       if (L.broke) out.push(`🧥 ${names(v, L.broke)} can't pay ${$(MON.clothes)} for new clothes: still recognized`);
       if (L.away) out.push(`🏁 ${names(v, L.away)} rode out toward ${G.EXITS[v.secret.dest[L.away[0]]].name} and got away!`);
@@ -428,7 +450,7 @@
     if (here > 1) out.push({ id: 'together', anchor: '#bandBox', text: `Riders on the same stop can ride together: 🤝 Ride together moves them all with one order; ↔ Split up sends each on their own way. Tap a rider to leave just that one behind.` });
     out.push({ id: 'band', anchor: '#bandBox', text: `Riders on one stop ride together as a band: one tap moves them all. Tap a rider to leave them behind; they ride on their own later this round.` });
     const job = legs.find(L => G.jobAt(v, L.to) && G.jobOpen(v, L.to)); if (job) { const j = G.jobAt(v, job.to); out.push({ id: 'job', anchor: '#hint', text: `A job is one ride away: ${jobName(j)}, about ${$(j.bags)}. It needs a crew of ${j.crew}: ${who.length >= j.crew ? 'this band is big enough. Ride there and pick "Rob".' : `this band has ${who.length}. Bring more riders.`}` }); }
-    if (carry >= 150 || fareNeed(sec, who).length) out.push({ id: 'safe', anchor: '#hint', text: `Ride to one of your safehouses (🏚, only you can see them): buy fares out of the country there (${$(MON.fare)} a rider) and stash your money. Stashed money counts even if you're caught.` });
+    if (carry >= 150 || fareNeed(v, sec, who).length) out.push({ id: 'safe', anchor: '#hint', text: `Ride to one of your safehouses (🏚, only you can see them) and stash your money there: it counts even if you're caught. Once the gang's stash reaches its target (${$(G.fundTarget(v, gkV(v, who[0])))}), the safehouse sells fares out of the country (${$(MON.fare)} each), biggest givers first.` });
     if (who.some(r => sec.dest[r])) out.push({ id: 'ticket', anchor: '#bandBox', text: `A fare out is paid! Its destination is on the rider's card. Ride to one of that destination's two exits on the map's edge (🏁) and the rider gets away.` });
     if (left(v) <= 6) out.push({ id: 'end', anchor: '#roundBox', text: `${plural(left(v), 'round')} left. Anyone still on the map at the end is caught, and loses what they carry. Get your riders out through their exits.` });
     return out;
@@ -438,7 +460,7 @@
     { side: 'j', id: 'goal', title: 'You are the James gang', target: '#roundBox', text: 'Rob jobs, stash the loot at your safehouses, then ride out through the map\'s edge before the last round. <b>Anyone still on the map at the end is caught.</b>' },
     { side: 'j', id: 'band', title: 'Your bands', target: '#bandBox', text: 'Riders on one stop are a band. 🤝 Ride together moves them all with one order; ↔ Split up sends each on their own way (the game remembers). Every rider has their own stagecoach and train tickets, back trails and double rides. Horses are free while you keep them: a coach, train, boat or walk leaves them behind.' },
     { side: 'j', id: 'jobs', title: 'Jobs and crews', target: '#hint', fly: 'job', text: 'Banks, stagecoaches and express trains. Each tag says its loot and the crew it needs (the little figures): most need one or two riders. Tap the stop, then the gold Rob button. Only hidden officers catch a robber, one each, and a trap springs once. A jailed rider can be broken out.' },
-    { side: 'j', id: 'safe', title: 'Safehouses', target: '#hint', fly: 'safe', text: `Only you see your three safehouses (🏚). There you buy each rider's fare out of the country (${$(MON.fare)}) and stash your money: stashed money counts even if a rider is caught later.` },
+    { side: 'j', id: 'safe', title: 'Safehouses', target: '#hint', fly: 'safe', text: `Only you see your three safehouses (🏚). There you stash your money (it counts even if a rider is caught later). When the gang's stash reaches its target, fares out of the country (${$(MON.fare)}) are sold, biggest givers first.` },
     { side: 'j', id: 'exits', title: 'The way out', target: '#roundBox', fly: 'exit', text: 'Escape tracks leave the map for Mexico, Canada, San Francisco and New York, two exits each. A rider with a ticket who ends a ride on its exit gets away.' },
     { side: 'j', id: 'log', title: 'What the posse sees', target: '#tlog', text: 'Each round the posse sees how every rider travelled, all mixed together, never where or who. In gold rounds some of you are seen (never named). A caught rider talks: the posse learns where Jesse is.' },
     { side: 'j', id: 'try', title: 'Your first ride', target: '#hint', wait: 'act', text: '<b>Try it now.</b> Tap a lit stop, or a ride from the list, then tap how to go. Then move your other band.' },
@@ -476,6 +498,8 @@
         else if (x.roll) ev.push({ slot: e.slot, o: 1, cat: 'rob', text: `Round ${e.slot}: at ${S_(x.stop)} the die came up ${x.roll}, with no officers waiting${x.luck === 'off' ? ': the town marshal drove them off with nothing' : ': nobody could catch them'}.` });
     }
     for (const c of v.closedSafe || []) ev.push({ slot: c.slot, o: 1, cat: 'cap', text: `Round ${c.slot}: ${L_(c.by)} found a gang safehouse at ${S_(c.at)} and closed it down.` });
+    // (Dec 20) a story a witness told the Gazette: it may be true or bought, nobody on the posse's side can tell
+    for (const x of v.stories || []) ev.push({ slot: x.slot, o: 2, cat: 'wit', text: `Round ${x.slot}: 📰 a witness at ${S_(x.at)} told the Gazette ${x.n === 1 ? 'a rider' : x.n + ' riders'} rode out ${DIRW2[x.dir]}.` });
     for (const w of v.witness || []) ev.push({ slot: w.slot, o: 2, cat: 'wit', text: w.reports && w.reports.length ? `Round ${w.slot}: witnesses at ${S_(w.at)} told ${L_(w.piece)}: ${w.reports.map(x => `${x.n === 1 ? 'a rider' : x.n + ' riders'} rode out ${DIRW2[x.dir]} ${x.ago <= 0 ? 'this round' : x.ago === 1 ? 'last round' : x.ago + ' rounds ago'}`).join('; ')}.` : `Round ${w.slot}: ${L_(w.piece)} asked around ${S_(w.at)}: nobody saw riders lately.` });
     ev.sort((a, b) => b.slot - a.slot || b.o - a.o);
     if (v.phase === 'over') ev.unshift({ slot: 99, cat: 'end', text: v.reason });
@@ -497,6 +521,6 @@
     }
     return out.reverse();
   }
-  const API = { trapBody, trapHead, wantedCard, closedText, NEWS_CATS, newsItems, gameLog, witnessText, gazette, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
+  const API = { trapBody, trapHead, wantedCard, closedText, NEWS_CATS, newsItems, gameLog, witnessText, gazette, gazetteTally, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
   if (node) module.exports = API; else root.JJGHelp = API;
 })(typeof window !== 'undefined' ? window : globalThis);

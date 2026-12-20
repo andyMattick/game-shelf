@@ -28,7 +28,8 @@ const SIZES = { desktop: [1280, 800], phone: [390, 664], land: [844, 390] };
     await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:fast', 'true'); }); await p.reload();
     const tap = async sel => { if (touch) await p.tap(sel); else await p.click(sel); };
     // 1. setup
-    await tap('#modePick [data-g=gang]');
+    // (Dec 20) setup offers rival gangs only now; this test keeps covering the one-gang game through the hidden buttons
+    await p.evaluate(() => { document.querySelector('#modePick [data-g=gang]').click(); document.querySelector('#rivalPick [data-r=one]').click(); });
     ok(await p.isHidden('#lawRow'), `${tag}: Gang v Gang hides the number of lawmen (always 5)`);
     ok((await p.textContent('#modeNote')).includes('Anyone still on the map at the end is caught'), `${tag}: the setup says the end rule`);
     ok(await p.evaluate(() => document.querySelector('#cloudPick [data-c=off]').getAttribute('aria-pressed') === 'true'), `${tag}: map marks start off (a handicap option)`);
