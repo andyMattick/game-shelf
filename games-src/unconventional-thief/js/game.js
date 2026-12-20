@@ -11,7 +11,7 @@ const G={state:'menu',clock:0,limit:600,arrival:-1,arrivalEvents:[],tickAcc:0,to
 const P={lvl:0,base:0,x:12,z:16.8,yaw:0,pitch:0,eye:1.6,crouch:false,r:0.3,bob:0,stepT:0,stam:1,tired:false,board:-1};
 const keys={};
 const $=id=>document.getElementById(id);
-const ui={hud:$('hud'),prompt:$('prompt'),cross:$('cross'),ring:$('ringArc'),ringWrap:$('ring'),stam:$('stam'),stamFill:$('stamFill'),watch:$('watch'),room:$('room'),toast:$('toast'),hint:$('hint'),vig:$('vig'),dbg:$('dbg'),mask:$('mask')};
+const ui={hud:$('hud'),prompt:$('prompt'),cross:$('cross'),ring:$('ringArc'),ringWrap:$('ring'),stam:$('stam'),stamFill:$('stamFill'),watch:$('watch'),room:$('room'),toast:$('toast'),hint:$('hint'),vig:$('vig'),mask:$('mask')};
 let toastTimer=0;
 function toast(msg,secs=3){ui.toast.textContent=msg;ui.toast.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>ui.toast.classList.remove('show'),secs*1000)}
 const secondsOfDay=()=>24*3600-G.limit+G.clock;
@@ -92,7 +92,6 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyF'){G.flashOn=!G.flashOn;S.click()}
   if(e.code==='KeyR')layersKey('R');
   if(e.code==='KeyC'&&!G.hidden)P.crouch=!P.crouch;
-  if(e.code==='Backquote'){G.debug=!G.debug;ui.dbg.textContent=''}
   if(e.code==='Escape'&&!G.locked)setPaused(true);
 });
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyE')G.hold=null});
@@ -252,6 +251,15 @@ function endGame(how){
   $('endRank').textContent=rank;$('endRank').className='stamp '+(how==='escaped'?'ok':'bad');
   $('endSeed').textContent=`Night #${SEED}`+(best?` · Best score ${Math.max(best,score)}`:'');
   $('endScr').classList.remove('hide');
+  reportResult(how,score);
+}
+// The shelf's score pad: one result per night (see GAME-CONTRACT.md)
+function reportResult(how,score){
+  let prof={},cid='';try{prof=JSON.parse(localStorage.getItem('arcade:profile')||'{}');cid=localStorage.getItem('arcade:cid')||''}catch(e){}
+  const won=how==='escaped',detail={type:'arcade:result',v:1,game:'unconventional-thief',matchId:'local-'+SEED+'-'+Date.now(),mode:'bots',rounds:1,
+    players:[{name:prof.name||'Thief',cid,bot:false,local:true,place:won?1:2,won,score:won?score:0},{name:'The owner',cid:'owner',bot:true,local:false,place:won?2:1,won:!won,score:0}]};
+  try{if(window.parent!==window)window.parent.postMessage(detail,'*')}catch(e){}
+  try{window.dispatchEvent(new CustomEvent('arcade:result',{detail}))}catch(e){}
 }
 
 // ---------- Main loop ----------
@@ -352,7 +360,6 @@ function step(dt,ts){
     ui.watch.style.opacity=le.toFixed(2);ui.watch.textContent=fmtClock()+'  ·  '+G.stolen+' of 10'+(O.mode!=='away'?'  ·  he\'s home':'');
     ui.watch.classList.toggle('late',G.limit-G.clock<60);
     const r=P.lvl?{name:lvlName(P.lvl)}:roomAt(P.x,P.z);ui.room.textContent=G.hidden?'Hiding in '+G.hidden.name:(r?r.name:'');
-    if(G.debug)ui.dbg.textContent=`owner: ${O.mode}${O.mode==='idle'&&O.poi?' → '+O.poi.id:''}\nalert: ${G.alert.toFixed(2)}  sees you: ${O.seesPlayer}\nheard: ${G.heard}  noticed: ${G.evidenceFound}  chased: ${G.spotted}\npos: ${P.x.toFixed(1)}, ${P.z.toFixed(1)}`;
     updateListener(P.x,P.base+P.eye,P.z,P.yaw);
   }else if(G.state==='caught'){
     G.caughtT+=dt;

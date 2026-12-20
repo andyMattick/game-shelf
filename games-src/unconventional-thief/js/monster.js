@@ -6,7 +6,7 @@
 //  to squeeze through doorways.
 // =====================================================================
 O.form='man';O.formT=0;
-const SPIDER={enabled:false}; // off: he stays a man. (Kept as a hidden option in the debug menu.)
+const SPIDER={enabled:false}; // off: he stays a man (the spider form is kept in the code, switched off)
 const MON={g:new THREE.Group(),legGroup:new THREE.Group(),legs:[],spread:1,grow:0,prevX:0,prevZ:0,vx:0,vz:0,clackT:0,lunge:0};
 function screamFaceTex(){return canvasTex((g,W,H)=>{
   g.fillStyle='#8a8678';g.fillRect(0,0,W,H);

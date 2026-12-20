@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A Very Unconventional Thief (Copy)</title>
+<title>A Very Unconventional Thief</title>
 <meta name="claude:search" content="A first-person 3D stealth horror game in a retro PS1 style, set in a dark, furnished house at night. The player uses a flashlight to find ten randomly chosen items among decoys, checks them off a paper list, and must escape before midnight, when the owner comes home, hears noises, notices missing things, searches the house and chases the player, who can hide in wardrobes and under the bed. Similar to burglary and hide-and-seek horror games.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Special+Elite&family=VT323&display=swap">
 <style>
@@ -28,6 +28,9 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px 2px;margin:0 6px 0 0;bo
 .title small{display:block;font-size:.36em;line-height:1.3;color:var(--dim);margin-bottom:.12em}
 .title em{display:block;font-style:normal;font-size:.62em;color:var(--blood);animation:flick 7s infinite steps(1);text-shadow:1px 0 rgba(80,200,255,.25),-1px 0 rgba(255,40,40,.35),0 0 18px rgba(163,32,27,.35)}
 @keyframes flick{0%,100%{opacity:1}41%{opacity:.55}42%{opacity:1}77%{opacity:.8;transform:translateX(1px)}78%{opacity:1;transform:none}}
+.by{margin:-18px 0 26px;font:400 17px var(--sc);color:var(--faint);letter-spacing:.04em}
+.needs{margin:-12px 0 22px;font-size:16px;color:var(--rust);max-width:32ch}
+#backShelf{color:var(--dim);text-decoration:none;border-bottom:1px solid var(--line)}#backShelf:hover,#backShelf:focus-visible{color:var(--bone)}
 .tag{margin:18px 0 30px;font-style:italic;font-size:19px;color:var(--dim);max-width:30ch}
 .mlist{display:flex;flex-direction:column;gap:2px;margin:0 0 26px;padding:0;list-style:none}
 .mi{position:relative;display:block;width:100%;text-align:left;font:400 25px/1.25 var(--sc);color:var(--dim);background:none;border:0;padding:8px 0 8px 26px;cursor:pointer;transition:color .15s,padding .15s}
@@ -42,12 +45,14 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px 2px;margin:0 6px 0 0;bo
   <div class="tcol">
     <h1 class="title"><small>A Very</small><em>Unconventional</em>Thief</h1>
     <p class="tag">Ten things. One house. Out before he comes home.</p>
+    <p class="by">A game by Sam Mattick</p>
+    <p class="needs" id="needsKeys" hidden>Needs a keyboard and mouse. It can't be played on a phone or tablet yet.</p>
     <div class="mlist" role="menu">
       <button class="mi primary" id="startBtn" role="menuitem">Break in</button>
       <button class="mi" id="howBtn" role="menuitem">How to play</button>
       <button class="mi" id="setBtn" role="menuitem">Settings</button>
     </div>
-    <div class="tfoot"><span id="seedLbl"></span><span id="bestLbl"></span><span>Headphones recommended</span></div>
+    <div class="tfoot"><a id="backShelf" href="../../index.html" hidden>← The shelf</a><span id="seedLbl"></span><span id="bestLbl"></span><span>Headphones recommended</span></div>
   </div>
 </div>
 
@@ -201,12 +206,13 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px 2px;margin:0 6px 0 0;bo
   <div id="cross"></div>
   <svg id="ring" viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" stroke="rgba(232,223,200,.15)"/><circle id="ringArc" cx="22" cy="22" r="18" stroke="#e8dfc8" stroke-dasharray="113" stroke-dashoffset="113"/></svg>
   <div id="prompt"></div><div id="stam"><div id="stamFill"></div></div>
-  <div id="sub"></div><div id="grain"></div><div id="watch"></div><div id="room"></div><div id="toast"></div><div id="hint"></div><div id="dbg"></div>
+  <div id="sub"></div><div id="grain"></div><div id="watch"></div><div id="room"></div><div id="toast"></div><div id="hint"></div>
 </div>
 <div id="fade"></div>
 <div id="intro"><div class="t">11:50 PM</div><div class="p">He'll be home at midnight.</div></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="config.js"></script>
+<script src="vendor/three.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/house.js"></script>
 <script src="js/floors.js"></script>
@@ -218,7 +224,6 @@ kbd{display:inline-block;min-width:1.9em;padding:1px 7px 2px;margin:0 6px 0 0;bo
 <script src="js/voice.js"></script>
 <script src="js/game.js"></script>
 <script src="js/layers.js"></script>
-<script src="js/debug.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/ui.js"></script>
 </body>

@@ -17,7 +17,7 @@ const mpick=a=>a[(Math.random()*a.length)|0];
 const ease=t=>t*t*(3-2*t);
 const angLerp=(a,b,t)=>{const d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t};
 
-// Debug cheats (debug menu: type "ghoul" while playing)
+// Test switches (no menu: the automated checks set these)
 // player settings (saved in this browser)
 const SET={sens:1,vol:0.9,invertY:false};
 try{Object.assign(SET,JSON.parse(localStorage.getItem('uncThiefSet')||'{}'))}catch(e){}

@@ -63,3 +63,7 @@ addEventListener('keydown',e=>{
 document.addEventListener('mouseover',e=>{if(e.target.closest&&e.target.closest('.mi'))blip()});
 setTimeout(()=>el('startBtn').focus(),100);
 }
+
+// on the shelf: a way back; on a phone: say it needs a keyboard
+if(location.pathname.includes('/games/'))document.getElementById('backShelf').hidden=false;
+if(matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches)document.getElementById('needsKeys').hidden=false;

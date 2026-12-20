@@ -19,6 +19,16 @@ The first commit in this folder is Sam's game exactly as he made it. Everything 
 
 `js/floors.js` builds the roof, cellar, attic and dog crate (loaded after `house.js`). `js/layers.js` holds the break-in, tools, dog, neighbours and police (loaded after `game.js`). Colliders carry a floor level (`lvl`: 0 ground, -1 cellar, 1 attic); the other files have small hooks for that.
 
-## Not changed yet (waiting on approval)
+## Shelf basics (Dec 20)
 
-Credit line, debug panel removal, vendoring three.js, phone controls, the shelf entry.
+- Title without "(Copy)", and "A game by Sam Mattick" on the title screen and the shelf card.
+- The debug menu ("ghoul") is gone; the spider form stays in the code, switched off. `DBG` is left as plain switches for automated checks.
+- three.js r128 is served from `vendor/three.min.js` instead of a CDN. Fonts still come from Google Fonts, like other shelf games, and fall back to Georgia.
+- `config.js` loads first; a "← The shelf" link shows when it runs under `/games/`; each night's result goes to the score pad (`arcade:result`, the thief against the owner).
+- On a touch-only device the title screen says it needs a keyboard and mouse.
+
+## Not done
+
+- Touch controls for phones and tablets.
+- Pause, save and come back (`save.js`): a night is about ten minutes and real-time, so there is no mid-night save yet.
+- The house rules' 1,000 bot games and two-tab online test do not apply (one player, no bots, no online play).
