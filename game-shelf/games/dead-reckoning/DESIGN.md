@@ -1,5 +1,7 @@
 # Dead Reckoning: design (map version)
 
+A game by **Sam Mattick** (credited on the shelf card, Dec 20, 2026).
+
 A one-player survival journey. The world has ended in a zombie outbreak. You lead a small band of people on foot across
 a hand-inked map to one far place, and the dead come along behind you. Every day you pick a **real place on the map**
 to walk to: a pharmacy, a church, a river bridge, a farmhouse. Your people walk there behind you as a line of
