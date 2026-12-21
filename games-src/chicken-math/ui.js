@@ -1322,7 +1322,7 @@
     $('app').hidden = true; const t = $('title'); t.hidden = false;
     const star = F.birds.slice().sort((a, b) => (b.rb.length - a.rb.length) || (b.eg - a.eg))[0];
     t.innerHTML = `<div class="wrap end">${Draw.logo(240)}<h1>${place === 0 ? 'You win the county!' : ['', 'Second place', 'Third place', 'Fourth place'][place]}</h1>
-      <div class="card"><h3>Final worth</h3>${rows.map((r, i) => `<div class="fin ${r.f === ME ? 'me' : ''}"><span>${i + 1}. ${esc(s.farms[r.f].name)}</span><span>${r.ribbons} ribbons</span><b>$${r.score}</b></div><div class="finparts">${esc(CM.worthWords(CM.worthParts(s.farms[r.f], s)))}</div>`).join('')}
+      <div class="card"><h3>Final worth</h3>${rows.map((r, i) => `<div class="fin ${r.f === ME ? 'me' : ''}"><span>${i + 1}. ${esc(s.farms[r.f].name)}</span><span>${r.ribbons} ribbon${r.ribbons === 1 ? "" : "s"}</span><b>$${r.score}</b></div><div class="finparts">${esc(CM.worthWords(CM.worthParts(s.farms[r.f], s)))}</div>`).join('')}
         <p class="hint">Worth = cash + every bird at today's market price + half what the buildings cost − anything owed on the land. Your birds: ${F.birds.length}, at $${wp.birds} today.</p></div>
       <div class="card endlot">${Draw.lot(F, { mini: true, season: (s.end - 1) % 4 })}</div>
       ${star ? `<div class="card"><h3>The star of the farm</h3><div class="brow">${Draw.portrait(star, 60)}<span class="bi"><b>${esc(star.nm)}</b><small>${star.eg ? `${star.eg} eggs` : ''}${star.eg && star.rb.length ? ', ' : ''}${star.rb.length ? `${star.rb.length} ribbon${star.rb.length > 1 ? 's' : ''}` : ''}. ${esc(cap(star.log[0] ? star.log[0][1] : ''))}.</small></span></div></div>` : ''}
