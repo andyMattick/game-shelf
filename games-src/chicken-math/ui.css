@@ -308,3 +308,7 @@ button.mrow { width: 100%; text-align: left; font: inherit; color: inherit; back
 .rainbow { display: inline-flex; gap: 1px; flex: 0 0 auto; }
 .eggw { display: inline-flex; align-items: center; gap: 4px; }
 .hl.pondl { background: #cfe7f5; color: #1d4f6e; font-size: 15px; }
+/* ---------- the special stall at market ---------- */
+.card.stall, .card.stallpre { border: 2px dashed #c98a3a; background: #fff6e4; }
+.card.stall .oi, .card.stallpre .oi { font-size: 28px; width: 48px; text-align: center; flex: none; }
+.swapc { display: flex; flex-direction: column; align-items: center; gap: 2px; }

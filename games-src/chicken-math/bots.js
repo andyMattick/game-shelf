@@ -163,6 +163,19 @@ var CMBot = (function () {
     // sell every other dozen eggs (they spoil tonight)
     const dz = Math.floor(C.eggTotal(F) / 12);
     if (dz > 0) return { t: 'sellEggs', dz };
+    // the special stall: swap a spare rooster for a pullet; groom fair birds before the Summer fair
+    const S = M.stall, SL = (S && S.left) || {};
+    if (S && !careless) {
+      if (S.k === 'swap' && SL.swap > 0) for (const Hm of C.homes(F)) {
+        const roos = Hm.birds.filter(b => b.s === 'r').sort((x, y) => C.has(y, 'guard') - C.has(x, 'guard') || C.showScore(y) - C.showScore(x) || y.a - x.a || x.id - y.id);
+        const spare = roos.slice(roos.some(b => C.has(b, 'guard')) ? 2 : 1)[0];
+        if (spare) { const a = { t: 'stall', what: 'swap', id: spare.id }; if (ok(a)) return a; }
+      }
+      if (S.k === 'groom' && SL.groom > 0 && (style === 'showman' ? F.cash > 40 : s === 1 && F.cash > 90)) for (const c of Object.keys(C.CLASSES)) {
+        const b = C.bestFor(F, c); if (!b || b.gk || (style !== 'showman' && c !== 'hen')) continue;
+        const a = { t: 'stall', what: 'groom', id: b.id }; if (ok(a)) return a;
+      }
+    }
     // sell spare roosters (one grown rooster a coop), and old hens unless they are fair birds
     if (!careless) {
       const sell = [];
@@ -195,8 +208,18 @@ var CMBot = (function () {
       const pref = style === 'showman' ? ['silkie', 'orpington', 'barred', 'eeg'] : style === 'guard' ? ['barred', 'eeg', 'orpington', 'red'] : careless ? ['red', 'barred'] : ['red', 'leghorn', 'eeg', 'barred'];
       const breeds = pref.slice(st.t % pref.length).concat(pref.slice(0, st.t % pref.length));
       const after = n => F.cash - (needBags() + Math.ceil(n / C.BAG_UNITS) + (careless ? 0 : 1)) * C.BAG_P - (careless ? C.LAND : 6 + C.LAND + F.owed + C.homes(F).length * C.BEDDING);
-      // chicks for the brooder in Spring and Summer
+      // chicks for the brooder in Spring and Summer: sexed pullet chicks on chick days, a Marans pullet or a box of
+      // rare hatching eggs from the travelling trader
       const br = C.brooderRoom(F);
+      if (S && !careless && S.k === 'chickday' && SL.chick > 0 && br >= 3 && s <= 1 && left > 3 && C.tilesOf(F, 'brooder').length) {
+        const p = C.BUY.chick[S.br] + C.STALL_P.chickUp; let n = Math.min(br, SL.chick, 6); while (n > 0 && after(n) < n * p) n--;
+        if (n >= 2) { const a = { t: 'stall', what: 'chick', n }; if (ok(a)) return a; }
+      }
+      if (S && !careless && S.k === 'trader') {
+        if (SL.pullet > 0 && room >= 1 && style !== 'guard' && after(1) >= C.STALL_P.pullet + 10) { const a = { t: 'stall', what: 'pullet' }; if (ok(a)) return a; }
+        const inc = C.tilesOf(F, 'incubator').find(k => !(F.lot[k].inc));
+        if (SL.eggs > 0 && inc && left > 3 && br >= C.STALL_P.box && C.fertN(F) < 6 && after(0) >= C.STALL_P.eggs + 10) { const a = { t: 'stall', what: 'eggs' }; if (ok(a)) return a; }
+      }
       if (br >= 4 && s <= 1 && left > 3 && C.tilesOf(F, 'brooder').length) {
         for (const b of breeds) {
           const n = Math.min(br, M.stock.chick[b], 10);
@@ -221,6 +244,14 @@ var CMBot = (function () {
         const Hm = C.homes(F).find(x => !x.rooster && x.birds.filter(b => b.s === 'h').length >= 3 && !x.birds.some(b => b.s === 'r'));
         if (Hm) for (const b of breeds) { const a = { t: 'buy', item: 'rooster', breed: b, n: 1 }; if (after(1) >= C.BUY.rooster[b] && ok(a)) return a; }
       }
+    }
+    // the mill: cheaper feed, and heritage grain when enough hens lay to pay for it
+    if (S && !careless && S.k === 'mill') {
+      const layers = F.birds.filter(b => b.s === 'h' && !C.isDuck(b) && b.a >= 2 && b.a < C.OLD && !b.br).length;
+      if (SL.grain > 0 && !F.grain && layers >= 6 && F.cash - C.STALL_P.grain >= Math.max(0, C.feedNeed(F, st.t) - F.feed) * C.BAG_P + C.LAND + F.owed + 10 && ok({ t: 'stall', what: 'grain' })) return { t: 'stall', what: 'grain' };
+      let mb = Math.max(0, C.feedNeed(F, st.t) + 2 - F.feed);
+      mb = Math.min(mb, SL.feed || 0, C.storeCap(F) - F.feed, C.TRUCK - C.slotsUsed(F), Math.floor(F.cash / C.STALL_P.feed));
+      if (mb > 0 && ok({ t: 'stall', what: 'feed', n: mb })) return { t: 'stall', what: 'feed', n: mb };
     }
     // feed for tonight, plus one bag spare
     let bags = Math.max(0, C.feedNeed(F, st.t) + (careless ? -1 : 1) - F.feed);

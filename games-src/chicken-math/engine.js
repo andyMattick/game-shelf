@@ -57,7 +57,7 @@ var CM = (function () {
   const EGG_COL = { white: { n: 'white', c: '#f7f4ee' }, cream: { n: 'cream', c: '#f1e2c4' }, brown: { n: 'brown', c: '#d29a62' }, blue: { n: 'blue', c: '#a9d4dc' },
     olive: { n: 'olive', c: '#9ba66a' }, choc: { n: 'chocolate', c: '#7a4a2e' }, duck: { n: 'duck', c: '#eef0e6' } };
   // duck eggs have their own stall: DUCK_DZ dozens a season at the eating price plus COLOUR_P.duck
-  const COLOUR_P = { blue: 4, olive: 4, choc: 5, rainbow: 8, duck: 5 }, COLOUR_DZ = 2, RAINBOW = 4, DUCK_DZ = 3;
+  const COLOUR_P = { blue: 4, olive: 4, choc: 5, rainbow: 8, duck: 4 }, COLOUR_DZ = 2, RAINBOW = 4, DUCK_DZ = 2;
   const eggCol = br => (BREED[br] && BREED[br].egg) || 'brown';
   const SEASON_LAY = [1, 1, 0.7, 0.4];
   // each quirk as it reads on a hen (n, d) and on a rooster or cockerel (r): the same rule, his own words
@@ -77,7 +77,20 @@ var CM = (function () {
     guard: { n: 'Guard', d: 'Trained to keep watch.',
       r: { n: 'Guard', d: 'Trained at chick school: foxes and raccoons take 2 birds fewer from his coop (a plain rooster: 1 fewer), and he keeps the peace with another rooster.' } }
   };
-  const quirkOf = (q, b) => (b && b.s === 'r' && QUIRKS[q].r) || QUIRKS[q];
+  // a duck's quirks in pond words (same rules; ducks never go broody or get out of runs: they have none)
+  const DUCK_Q = {
+    bossy: { n: 'Bossy', d: 'Rules the pond: the other ducks there lose a heart each season, unless she is content (4+ hearts).',
+      r: { n: 'Bossy', d: 'Rules the pond: the ducks there lose a heart each season, unless he is content (4+ hearts).' } },
+    broody: { n: 'Motherly', d: 'A born mother at heart, but ducks don\'t sit here: duck eggs hatch in the incubator.',
+      r: { n: 'Family man', d: 'From a line of born mothers. Duck eggs hatch in the incubator all the same.' } },
+    escape: { n: 'Wanderer', d: 'Waddles off around the lot now and then, and always comes back to the pond.',
+      r: { n: 'Wanderer', d: 'Waddles off around the lot now and then, and always comes back to the pond.' } },
+    early: { n: 'Early riser', d: 'Lays 2 extra eggs a season.',
+      r: { n: 'Early riser', d: 'Quacks before dawn. His daughters may take after him and lay 2 extra eggs a season.' } },
+    timid: { n: 'Timid', d: 'Lays nothing the night a predator comes to her pond. Petting her counts double.',
+      r: { n: 'Timid', d: 'Jumps at shadows. Petting him counts double.' } }
+  };
+  const quirkOf = (q, b) => { const Q = (b && b.b === 'duck' && DUCK_Q[q]) || QUIRKS[q]; return (b && b.s === 'r' && Q.r) || Q; };
   const QUIRK_KEYS = Object.keys(QUIRKS).filter(k => k !== 'guard');   // the quirks a bird can be born with
   const BUILD = {
     coop: { n: 'Coop', p: 30, d: 'A home for a flock. Room for 2 birds, plus 2 for each run joined to it (up to 4 runs). Holds 2 bags of feed.' },
@@ -115,6 +128,16 @@ var CM = (function () {
   const BUY = { chick: { red: 2, barred: 3, silkie: 5, leghorn: 2, eeg: 4, marans: 5, orpington: 4, duck: 4 }, pullet: { red: 7, barred: 8, silkie: 12, leghorn: 7, eeg: 10, marans: 12, orpington: 10, duck: 10 },
     hen: { red: 10, barred: 11, silkie: 15, leghorn: 9, eeg: 13, marans: 15, orpington: 13, duck: 13 }, rooster: { red: 8, barred: 9, silkie: 12, leghorn: 7, eeg: 9, marans: 11, orpington: 10, duck: 9 } };
   // chick school: $ a chick for each lesson
+  // the market's special stall: a different one each season, the same for every farm, with stock they share
+  const STALLS = {
+    trader: { n: 'The travelling trader', d: 'Marans pullets, sold nowhere else, and boxes of rare hatching eggs to set tonight.' },
+    chickday: { n: 'Chick days', d: 'Chicks already sexed at the hatchery: every one a pullet.' },
+    swap: { n: 'The swap meet', d: 'Swap a spare rooster for a pullet, bird for bird.' },
+    mill: { n: 'The feed mill', d: 'Feed for less than the usual bag, and heritage grain: tonight each hen who lays lays 2 more eggs.' },
+    groom: { n: 'The show-grooming kit', d: 'Wash, trim and polish a bird: +1 show score at the next fair.' } };
+  const STALL_KEYS = Object.keys(STALLS);
+  const STALL_P = { pullet: 14, eggs: 8, box: 6, chickUp: 2, feed: 5, grain: 8, groom: 4 }, GRAIN = 2;
+  const STALL_BREEDS = ['red', 'barred', 'silkie', 'leghorn', 'eeg', 'orpington'];
   const SCHOOL = { sex: { n: 'Vent-sex', p: 1 }, vax: { n: 'Vaccinate', p: 1 }, train: { n: 'Lesson', p: 2 } };
   const SELL = { hen: { red: 6, barred: 7, silkie: 10, sexlink: 7, redsilkie: 7, barredsilkie: 8, mix: 5, leghorn: 6, eeg: 9, marans: 10, orpington: 9, olive: 8, duck: 8 },
     rooster: { red: 5, barred: 6, silkie: 8, sexlink: 4, redsilkie: 6, barredsilkie: 6, mix: 4, leghorn: 4, eeg: 6, marans: 7, orpington: 7, olive: 5, duck: 5 },
@@ -241,7 +264,7 @@ var CM = (function () {
   function eggLots(F) {
     const out = {};
     for (const x of F.eggs.f) {
-      const k = lotKey(x), L = out[k] || (out[k] = { key: k, ck: x.ck, letter: homeLetter(F, x.ck), sire: x.sire, sireNm: x.sireNm, sireB: x.sireB, damB: x.damB, breed: chickBreed(x), n: 0, dams: [] });
+      const k = lotKey(x), L = out[k] || (out[k] = { key: k, ck: x.ck, letter: x.ck === 'trader' ? 'the trader' : homeLetter(F, x.ck), sire: x.sire, sireNm: x.sireNm, sireB: x.sireB, damB: x.damB, breed: chickBreed(x), n: 0, dams: [] });
       L.n += x.n; if (L.dams.indexOf(x.damNm) < 0) L.dams.push(x.damNm);
     }
     return Object.keys(out).map(k => out[k]).sort((a, b) => b.n - a.n || (a.key < b.key ? -1 : 1));
@@ -273,7 +296,7 @@ var CM = (function () {
   const birdName = b => b.nm;
   function stageOf(b) { return b.s === 'c' ? 'chick' : b.a < 2 ? 'young' : b.s === 'h' && b.a >= OLD ? 'old' : b.s === 'r' ? 'rooster' : 'hen'; }
   const has = (b, q) => b.q.indexOf(q) >= 0;
-  const showScore = b => BREED[b.b].show + b.c + (b.gs || 0) + (has(b, 'showoff') ? 2 : 0);
+  const showScore = b => BREED[b.b].show + b.c + (b.gs || 0) + (has(b, 'showoff') ? 2 : 0) + (b.gk ? 1 : 0);
   function birdValue(b) {
     const s = stageOf(b);
     if (s === 'chick') return b.sx === 'h' ? SELL.pulletChick : b.sx === 'r' ? SELL.cockChick : SELL.chick;
@@ -403,6 +426,22 @@ var CM = (function () {
     for (const k of ks) { r -= PRED[k].w[s]; if (r < 0) return k; }
     return 'fox';
   }
+  // which stall comes this season: never last season's; chick days only in Spring and Summer, the grooming kit
+  // only before the Summer fair
+  const aOr = w => (/^[AEIOU]/i.test(w) ? 'an ' : 'a ') + w;
+  function pickStall(st, s, last) {
+    const ok = STALL_KEYS.filter(k => k !== last && (k !== 'chickday' || s <= 1) && (k !== 'groom' || s <= 1));
+    return ok[Math.floor(rnd(st) * ok.length)];
+  }
+  function makeStall(st, k) {
+    const nF = st.farms.length, S = { k, n: STALLS[k].n, left: {} };
+    if (k === 'trader') { S.eggs = rnd(st) < 0.6 ? 'marans' : 'eeg'; S.left = { pullet: nF, eggs: nF }; }
+    else if (k === 'chickday') { S.br = pickR(st, STALL_BREEDS); S.left = { chick: 4 * nF }; }
+    else if (k === 'swap') { S.br = pickR(st, STALL_BREEDS); S.left = { swap: nF + 1 }; }
+    else if (k === 'mill') S.left = { feed: 3 * nF, grain: nF };
+    else if (k === 'groom') S.left = { groom: 2 * nF };
+    return S;
+  }
   function dawn(st) {
     const t = st.t, s = t % 4;
     ev(st, 'season', null, `${SEASONS[s]}, year ${yearOf(t)}`, { big: true });
@@ -410,8 +449,9 @@ var CM = (function () {
     M.stock = {};
     for (const it in STOCK) { M.stock[it] = {}; for (const b of BREEDS) M.stock[it][b] = STOCK[it][b][s]; }
     M.demand = DEMAND * st.farms.length; M.sold = 0;
+    M.stall = makeStall(st, pickStall(st, s, M.stall && M.stall.k));
     for (const F of st.farms) {
-      F.trip = null; F.tripped = false; F.pets = 0; F.bill = null; F.hdz = 0; F.cdz = 0; F.ddz = 0;
+      F.trip = null; F.tripped = false; F.pets = 0; F.bill = null; F.hdz = 0; F.cdz = 0; F.ddz = 0; F.grain = 0;
       // tonight's new visitor: its kind and which edge are known; tracks narrow the column to two
       const type = drawKind(st, s), P = PRED[type], n = { type };
       if (P.ground) {
@@ -645,7 +685,8 @@ var CM = (function () {
       let e = 0;
       const roo = sireOf(F, H.key);   // a coop with a grown rooster lays fertile eggs: he is their father, the hen who laid them their mother
       for (const b of H.birds) {
-        const x = eggsOf(b, s, H.crowded, hungry, st.t); b.eg += x; e += x; if (x > bestN) { best = b; bestN = x; }
+        let x = eggsOf(b, s, H.crowded, hungry, st.t); if (x && F.grain && !isDuck(b)) x += GRAIN;   // heritage grain from the mill
+        b.eg += x; e += x; if (x > bestN) { best = b; bestN = x; }
         if (x && roo) F.eggs.f.push(eggBatch(F, b, roo, H.key, x));
         else if (x) { const col = eggCol(b.b); if (col === 'brown') F.eggs.p += x; else F.eggs.c[col] = (F.eggs.c[col] || 0) + x; }   // duck eggs: eggs.c.duck
       }
@@ -684,7 +725,7 @@ var CM = (function () {
       const live = H.birds.filter(b => F.birds.indexOf(b) >= 0 && !b.sick && b.s !== 'c' && !b.vx);   // vaccinated birds never fall ill
       if (live.length) { const r = d6(st), r2 = d6(st); if ((H.crowded || bare) ? r <= 2 : (r === 1 && r2 <= 2)) { const b = pickR(st, live); b.sick = 1; blog(b, st.t, 'fell ill'); ev(st, 'sick', F.id, `${b.nm} ${H.pond ? 'at' : 'in'} ${H.name} is off ${b.s === 'r' ? 'his feed. He needs' : 'her feed. She needs'} the vet (a bill at the end of next season).`, { warn: F.id === 0, at: H.key, who: [b.nm], quiet: F.id !== 0 }); } }
       // escape artists in runs without netting
-      if (!H.netted && H.runs.length) for (const b of H.birds) if ((has(b, 'escape') || (BREED[b.b].flighty && b.s !== 'c')) && F.birds.indexOf(b) >= 0 && d6(st) === 1) {
+      if (!H.netted && H.runs.length) for (const b of H.birds) if (b.s !== 'c' && (has(b, 'escape') || BREED[b.b].flighty) && F.birds.indexOf(b) >= 0 && d6(st) === 1) {   // chicks stay close
         const spots = Object.keys(F.lot).filter(k => F.lot[k].k === 'garden' || F.lot[k].k === 'shed');
         const where = spots.length ? (F.lot[spots[0]].k === 'garden' ? 'in the garden' : 'behind the feed shed') : 'by the road';
         b.c = Math.max(0, b.c - 1); blog(b, st.t, `escaped and was found ${where}`);
@@ -836,7 +877,7 @@ var CM = (function () {
       res.bis = { f: w.f, nm: w.nm, id: w.id };
     }
     st.fairs.push(res);
-    for (const F of st.farms) F.entries = [];
+    for (const F of st.farms) { F.entries = []; for (const b of F.birds) if (b.gk) { delete b.gk; } }   // the grooming is used up
     const mine = st.farms[0].ribbons.filter(r => r.t === st.t);
     ev(st, 'fair', null, `The county fair! ${st.farms[0].name} took home ${mine.length} ribbon${mine.length === 1 ? '' : 's'}.`, { big: true, fair: st.fairs.length - 1 });
   }
@@ -870,7 +911,7 @@ var CM = (function () {
     const cash = c => F.cash >= c ? null : `You need $${c} (you have $${F.cash}).`;
     const posInt = (x, max) => Number.isInteger(x) && x > 0 && x <= max;
     const bird = id => F.birds.find(x => x.id === id);
-    const atMarket = ['buy', 'sellEggs', 'sellHatch', 'sellColour', 'sellBirds', 'back'], anywhere = ['name'];
+    const atMarket = ['buy', 'stall', 'sellEggs', 'sellHatch', 'sellColour', 'sellBirds', 'back'], anywhere = ['name'];
     // fertile eggs to hatch: from one lot (a.lot, see eggLots), or from all of them
     const fertIn = lot => lot == null ? fertN(F) : F.eggs.f.filter(x => lotKey(x) === lot).reduce((n, x) => n + x.n, 0);
     const noFert = lot => { const n = fertIn(lot); return lot != null && fertN(F) ? (n ? `That lot has ${n} eggs.` : 'Those eggs are gone.') : n ? `You have ${n} fertile eggs.` : 'No fertile eggs: they come from a coop with a grown rooster.'; };
@@ -1005,6 +1046,49 @@ var CM = (function () {
         else if (BREED[a.breed].duck) { if (!ponds(F).length) return 'Ducks need a pond at home. Build one first.'; const fr = pondRoom(F); if (fr < a.n) return fr ? `Your pond has room for ${fr} more ducks.` : `Your pond is full (${POND_ROOM} ducks).`; }
         else { const fr = freeRoom(F); if (fr < a.n) return fr ? `Your coops have room for ${fr} more birds.` : 'Your coops are full. Build a run or a coop first.'; }
         return cash(a.n * BUY[a.item][a.breed]);
+      }
+      case 'stall': {
+        const S = M.stall; if (!S || !S.k) return 'There is no special stall at the market today.';
+        const L = S.left || {}, mine = (k, what) => S.k === k ? null : `${STALLS[S.k].n} is at the stall today, not ${what}.`;
+        const truck = (bags, chicks, grown) => T.bags + bags + Math.ceil((T.chicks + chicks) / 10) + Math.ceil((T.grown + grown) / 3) > TRUCK ? `The truck is full (${TRUCK} spaces).` : null;
+        const out = left => left > 0 ? null : 'Sold out: the other farms got there first.';
+        const b = a.id != null ? F.birds.find(x => x.id === a.id) : null;
+        switch (a.what) {
+          case 'pullet': return mine('trader', 'the trader') || out(L.pullet) || truck(0, 0, 1) || (freeRoom(F) < 1 ? 'Your coops are full. Build a run or a coop first.' : null) || cash(STALL_P.pullet);
+          case 'eggs': return mine('trader', 'the trader') || out(L.eggs) || cash(STALL_P.eggs);
+          case 'chick': {
+            const w = mine('chickday', 'chick days'); if (w) return w;
+            if (!posInt(a.n, 20)) return 'Pick how many.';
+            if ((L.chick || 0) < a.n) return L.chick ? `Only ${L.chick} left.` : out(0);
+            if (!tilesOf(F, 'brooder').length) return 'Chicks need a brooder at home.';
+            if (brooderRoom(F) < a.n) return `Your brooder has room for ${brooderRoom(F)} more chicks.`;
+            return truck(0, a.n, 0) || cash(a.n * (BUY.chick[S.br] + STALL_P.chickUp));
+          }
+          case 'swap': {
+            const w = mine('swap', 'the swap meet') || out(L.swap); if (w) return w;
+            if (!b) return 'Pick a rooster to swap.';
+            if (b.s !== 'r' || isDuck(b)) return 'The swap meet takes spare roosters, and gives pullets for them.';
+            if (b.a < 1) return `${b.nm} is too young: bring him once he's a cockerel.`;
+            { const hk = homeAt(F, b.h); if (freeRoom(F) < 1 && !(hk && homeOf(F, hk).free >= 0)) return 'Your coops are too crowded for a pullet, even with him gone.'; }
+            return truck(0, 0, 1);
+          }
+          case 'feed': {
+            const w = mine('mill', 'the mill'); if (w) return w;
+            if (!posInt(a.n, 40)) return 'Pick how many.';
+            if ((L.feed || 0) < a.n) return L.feed ? `Only ${L.feed} bags left.` : out(0);
+            if (F.feed + a.n > storeCap(F)) return `No room to store it: you can keep ${storeCap(F)} bags.`;
+            return truck(a.n, 0, 0) || cash(a.n * STALL_P.feed);
+          }
+          case 'grain': return mine('mill', 'the mill') || out(L.grain) || (F.grain ? 'One sack a season is all the hens can eat.' : null) || truck(1, 0, 0) || cash(STALL_P.grain);
+          case 'groom': {
+            const w = mine('groom', 'the grooming kit') || out(L.groom); if (w) return w;
+            if (!b) return 'Pick a bird to groom.';
+            if (b.s === 'c') return 'Chicks are too small to show.';
+            if (b.gk) return `${b.nm} is already groomed for the fair.`;
+            return cash(STALL_P.groom);
+          }
+          default: return 'Nothing like that at the stall.';
+        }
       }
       case 'sellEggs': return posInt(a.dz, 200) && eggTotal(F) >= a.dz * 12 ? null : 'Not that many eggs.';
       case 'sellHatch': {
@@ -1192,6 +1276,43 @@ var CM = (function () {
         ev(st, 'buy', pid, `${me} brought home ${andList(markAll(got))}.`, { quiet: true, who: markAll(got) });
         break;
       }
+      case 'stall': {
+        const T = F.trip, S = M.stall, L = S.left, b = a.id != null ? bird(a.id) : null, wn = when(st.t);
+        const pay = (p, what, cat) => { money(F, -p, cat || 'stock'); T.cashOut += p; T.bought.push(what); };
+        if (a.what === 'pullet') {
+          const x = newBird(st, F, { b: 'marans', s: 'h', a: 1, h: null, c: 1, from: `bought from the travelling trader, ${wn}` }); placeBird(F, x);
+          L.pullet--; T.grown++; F.stats.bought++; pay(STALL_P.pullet, 'a Marans pullet');
+          ev(st, 'stall', pid, `${me} bought ${x.nm}, a Marans pullet, from the travelling trader.`, { quiet: pid !== 0, who: [x.nm] });
+        } else if (a.what === 'eggs') {
+          F.eggs.f.push({ dam: 0, damNm: "the trader's hen", damB: S.eggs, sire: 0, sireNm: "the trader's rooster", sireB: S.eggs, n: STALL_P.box, ck: 'trader', g: ['', '', '', ''] });
+          L.eggs--; pay(STALL_P.eggs, `${STALL_P.box} ${BREED[S.eggs].n} hatching eggs`);
+          ev(st, 'stall', pid, `${me} bought a box of ${STALL_P.box} ${BREED[S.eggs].n} hatching eggs from the travelling trader. Set them tonight, or they spoil.`, { quiet: pid !== 0 });
+        } else if (a.what === 'chick') {
+          const got = [];
+          for (let i = 0; i < a.n; i++) {
+            const bk = tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX);
+            const c = newBird(st, F, { b: S.br, s: 'c', a: 0, h: bk, from: `bought as a chick at chick days, ${wn}` }); c.sx = 'h'; blog(c, st.t, 'sexed at the hatchery: a pullet'); got.push(c);
+          }
+          L.chick -= a.n; T.chicks += a.n; F.stats.bought += a.n; pay(a.n * (BUY.chick[S.br] + STALL_P.chickUp), `${a.n} ${BREED[S.br].n} pullet chick${a.n > 1 ? 's' : ''}`);
+          ev(st, 'stall', pid, `${me} brought home ${andList(markAll(got))}: pullet chicks from chick days.`, { quiet: pid !== 0, who: markAll(got) });
+        } else if (a.what === 'swap') {
+          for (const c of F.birds) if (c.m === b.id) delete c.m;
+          F.birds.splice(F.birds.indexOf(b), 1);
+          const x = newBird(st, F, { b: S.br, s: 'h', a: 1, h: null, c: 1, from: `swapped for ${b.nm} at the swap meet, ${wn}` }); placeBird(F, x);
+          L.swap--; T.grown++; T.sold.push(`${b.nm} (swapped)`); T.bought.push(`${aOr(BREED[S.br].n)} pullet from the swap meet`);
+          ev(st, 'stall', pid, `${me} swapped ${b.nm} the ${BREED[b.b].n} rooster at the swap meet. In his place: ${x.nm}, ${aOr(BREED[S.br].n)} pullet.`, { quiet: pid !== 0, who: [x.nm] });
+        } else if (a.what === 'feed') {
+          F.feed += a.n; T.bags += a.n; L.feed -= a.n; pay(a.n * STALL_P.feed, `${a.n} bag${a.n > 1 ? 's' : ''} of mill feed`, 'feed');
+        } else if (a.what === 'grain') {
+          F.grain = 1; T.bags++; L.grain--; pay(STALL_P.grain, 'a sack of heritage grain', 'feed');
+          ev(st, 'stall', pid, `${me} bought a sack of heritage grain at the mill: tonight each hen who lays lays ${GRAIN} more eggs.`, { quiet: pid !== 0 });
+        } else if (a.what === 'groom') {
+          b.gk = 1; L.groom--; blog(b, st.t, 'was washed, trimmed and polished for the fair');
+          pay(STALL_P.groom, 'a grooming at the stall', 'upkeep');
+          ev(st, 'stall', pid, `${me} groomed ${b.nm} for the fair (+1 show score).`, { quiet: pid !== 0, who: [b.nm] });
+        }
+        break;
+      }
       case 'sellEggs': {
         const T = F.trip, pay = eatingSale(st, F, a.dz);
         takeEggs(F, a.dz * 12);
@@ -1247,7 +1368,7 @@ var CM = (function () {
     SEASONS, W, H0, STRIP_P, STRIP_ROWS, BREED, BREEDS, ALL_BREEDS, HATCH_P, HATCH_DZ, crossOf, quirkOf, fertN, eggLots, hatchKinds, chickBreed, lotKey, sireOf, SEASON_LAY, QUIRKS, QUIRK_KEYS, BUILD, BUILD_KEYS, UP, MAX_RUNS, COOP_ROOM, RUN_ROOM, COOP_BAGS, SHED_BAGS,
     BAG_UNITS, BAG_P, NEIGHBOUR_BAG, BROOD_MAX, INC_MAX, SIT_MAX, TRUCK, EGG_P, EGG_LOW, DEMAND, STOCK, BUY, SELL, PRED, FOX_TAKES, CLASSES, PRIZE, BIS, OLD, GARDEN_UNITS,
     HEARTS, PETS, COMFORT, HEART_LAY, BEDDING, VET, LAND, LATE, PROCESS, PROCESS_OLD,
-    SCHOOL, squabblers, newGame, apply, check, actor, result, worth, worthParts, threats, wouldMeet, bills, billTotal, hungerVictims,
+    SCHOOL, STALLS, STALL_KEYS, STALL_P, GRAIN, makeStall, squabblers, newGame, apply, check, actor, result, worth, worthParts, threats, wouldMeet, bills, billTotal, hungerVictims,
     key, rc, tile, near, tilesOf, runsOf, coops, homes, homeOf, homeAt, homeLetter, birdsIn, roomOf, storeCap, brooderRoom, feedNeed, gardenUnits, runOwners,
     eggTotal, totalBirds, birdName, stageOf, showScore, birdValue, processValue, eggsOf, fairClass, isFair, slotsUsed, eggPrice, freeRoom, entriesOf, bestFor, adult, has,
     seasonName, yearOf, when

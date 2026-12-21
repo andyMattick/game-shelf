@@ -40,6 +40,7 @@ function at(seed, kind) {
   let st = toMe(CM.newGame(seed, { farms: 2, years: 3 }));
   const F = st.farms[0]; F.cash = 400; F.feed = 2;
   F.lot[INC] = { k: 'incubator', inc: 0 }; F.lot[BR] = { k: 'brooder', lock: 0 };
+  F.lot[CM.key(0, 5)] = { k: 'shed', lock: 0 };   // room to store mill feed (the start farm stores only 2 bags, and has 2)
   if (!CM.makeStall) throw new Error('no CM.makeStall(st, kind)');
   st.market.stall = CM.makeStall(st, kind);
   return CM.apply(st, 0, { t: 'go' });
