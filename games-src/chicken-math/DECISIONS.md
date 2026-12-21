@@ -206,3 +206,93 @@ Before: average worth $390 (10th $234, 90th $535), careful farms broke 5 of 900,
 grower 50%. Before tuning it was $425: duck eggs went from + $5 to + $4 and 3 to 2 dozen a season, the trader's pullet
 $12 to $14 and heritage grain $6 to $8. The game is about 5% richer with the new options, and the showman (who now
 grooms and keeps Orpingtons) wins more often, which evens the styles.
+
+## Motherly hens, smarter bots, and the market's birds in tabs (Dec 21, 2026)
+Andy asked how Motherly hens differ from broody ones, and suggested broody hens sit on eggs while Motherly hens take
+chicks and protect them, maybe instead of a brooder. He also asked for bots that hatch ducklings and buy rare eggs, and
+said the market's bird list was "terrible": it should be in categories and tabs, each with a picture of what's in it.
+
+### Broody and Motherly are two different jobs
+- **Broody** stays as it was. She sits on up to 6 eggs (yours, or the trader's box), or adopts incubator chicks when her
+  nest is empty.
+- **Motherly** is the hen quirk that used to say only "goes broody often". Now a grown, healthy Motherly hen raises
+  up to 6 chicks in her own coop, in any season, instead of a brooder:
+  - bought chicks (the market and chick days ask "Bought chicks go to: the brooder or Clover");
+  - chicks from the brooder (her card has "Give her chicks"; a brooder chick's card offers her);
+  - chicks hatched in the incubator when the brooder is full.
+- Her chicks start a heart happier. Snakes and cold snaps pass them by: the news says she "puffed up and drove it
+  off". She lays half while she has chicks.
+- Each chick takes half a place in her coop. That is the real cost: a coop full of chicks is a coop not full of
+  layers. Grown chicks stay if there is room, and otherwise move to the coop with the most room (the news says so).
+- Ducks are never mothered, and no hen mothers ducklings: ducklings need a brooder, then a pond.
+- Motherly still means she wants to sit on eggs twice as often. A Motherly hen in the incubator's or broody hen's path
+  can do both jobs, one at a time.
+- On screen her card says "Mothering 3 chicks: Peep, Bean, Sprout, with her in coop A, safe from snakes and the
+  cold. She lays half while she has chicks." A broody hen's card talks about eggs.
+
+### Bots
+- Growers and guards start a pond with a drake. They hatch ducklings in the incubator, but only as many as the pond
+  will hold.
+- With the trader at market, a farm that wants his eggs does two things:
+  - before the trip, it keeps 6 incubator places, or one broody hen's nest, empty;
+  - at the stall, it buys a box when it has room for the chicks, or can add a run or a coop. It sets the box that night.
+  - Who wants a box: showmen and growers always; guards when they have more than $40.
+- Chick days: the grower always buys, the guard when it has cash, and the showman for a show breed.
+- Motherly hens:
+  - an old pet, or a showman's low-laying Motherly hen, takes the brooder's chicks;
+  - when the brooder is full, bots buy chicks for a Motherly hen.
+- 300 all-bot games, counted by the new `tests/regress-bots-new-stuff.js`. Before → after:
+  - ducklings hatched: 0 → 639 (in 159 of 300 games);
+  - rare boxes bought: 0 of 2878 trader visits → 446 (38% of the 1176 visits with incubator room or an empty broody
+    nest); 338.5 boxes' worth were set to hatch;
+  - chick-day buys: 77 → 296;
+  - chicks given to Motherly hens: 0 → 876 (in 183 games).
+
+### The market's birds, in tabs
+- Four tabs: Hens (pullets and laying hens), Roosters, Chicks and Ducks. Each tab shows how many are for sale, and
+  the picked tab stays picked for the trip.
+- On top of each tab is a picture drawn from the birds in stock: hens by the fence and the coop, a rooster up on a
+  post, chicks under a heat lamp in straw, ducks on a pond with ducklings on the bank.
+- Rows are grouped by breed. Each group has one line about the breed; tap ⓘ for the whole description. A row is a
+  portrait, then "Pullet / $7 each · 6 left · lays next season", then +1 and +3 (44px tall), all on one line.
+- The rooster rows no longer read "Red chicks: a great layer ... plain at the fair". The Roosters tab says once what a
+  rooster does.
+- Three breed descriptions had a lowercase word after a colon (Leghorn, Orpington, Pekin) and now use a comma or a
+  full stop.
+- The "Bought chicks go to" choice is in the Chicks tab. The room line at the top also counts places with Motherly
+  hens. Hens in one coop share its room, so two of them are not counted twice.
+
+### Test corrections after the red commits
+- `regress-motherly.js`:
+  - The browser setup now removes three of the starting hens. Coop A was full (8.5 of 8), so Clover had no room for
+    chicks, and the test was checking a farm where the rule says no.
+  - The quirk text check accepts "sit on eggs" as well as "broody". The older broody-picker test forbids the word
+    "broody" on a hen who isn't broody, and both rules hold.
+  - Screenshots scroll to the control they show.
+  - Selector update after part C: the test taps the market's Chicks tab before looking for the chick choice.
+- `regress-bots-new-stuff.js`:
+  - The rare-box bar was "1 box in 5 trader visits", counted over every farm. The request was to buy "when they have
+    incubator space or a broody hen", so it now counts only visits where the farm has incubator room or an empty
+    broody nest.
+  - The bar on those visits went up from 1 in 5 to 1 in 3.
+
+### A word fix found once bots bought rare boxes
+Chicks from the trader's box said "hatched here to the trader's hen and the trader's rooster". The rooster-words test
+read "hen" in a cockerel's story and "rooster" in a pullet's, 9 kinds of it, once bots set boxes often. A chick from a
+box now says "hatched here from the travelling trader's eggs". The news says "(the travelling trader's eggs: Marans
+chicks)", and the family tree shows "♀ the trader's Marans ♂ the trader's Marans".
+
+### Balance (300 all-bot games, 3 years)
+Before: average worth $411, careful farms broke 2 of 900, wins showman 17%, guard 35%, grower 50%. With Motherly
+hens only: $403, 2 of 900, 15/37/50. With the bots' new habits: $394 (10th $242, 90th $541), 5 of 900, 20/34/48.
+
+The bots are about 4% poorer, which makes the game a little easier for you. The money goes on boxes, coops for their
+chicks, and ponds with drakes.
+
+Tuning:
+- Coops built for a box's chicks need $25 to spare.
+- Hatches are capped by the coop room the chicks will grow into.
+- Ducklings are capped by the pond's room.
+- Bots no longer keep a pond place empty for a drake.
+
+Without that tuning, average worth was $383 with 6 of 900 farms broke.
