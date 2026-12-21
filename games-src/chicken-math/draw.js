@@ -394,12 +394,21 @@ var Draw = (function () {
   const HELPER_PROP = {
     strawhat: `<path d="M-8 -1 h16 l-3 -4 h-10 z" fill="#d9b45a"/><path d="M9 4 v26" stroke="#8a6a3a" stroke-width="1.6"/><path d="M6 2 l3 2 l3 -2" stroke="#8a6a3a" stroke-width="1.4" fill="none"/>`,
     lantern: `<path d="M-6 -1 q6 -7 12 0 z" fill="#26324f"/><path d="M6 12 l4 4" stroke="#333" stroke-width="1.2"/><rect x="8" y="15" width="6" height="8" rx="1.5" fill="#ffd85a" stroke="#8a6a00"/>`,
-    hair: `<path d="M-5.5 1 q5.5 -9 11 0" fill="#7a4a22"/>` };
+    hair: `<path d="M-5.5 1 q5.5 -9 11 0" fill="#7a4a22"/>`,
+    basket: `<path d="M-5.5 1 q5.5 -9 11 0" fill="#c98a3a"/><path d="M5 16 h10 l-2 7 h-6 z" fill="#c98a3a" stroke="#7a5428" stroke-width="1"/><path d="M6 16 q4 -6 8 0" stroke="#7a5428" fill="none" stroke-width="1.2"/><ellipse cx="8.5" cy="15.5" rx="1.8" ry="2.2" fill="#fbf4e4"/><ellipse cx="11.5" cy="15.8" rx="1.8" ry="2.2" fill="#d29a62"/>`,
+    broom: `<path d="M-5.5 1 q5.5 -9 11 0" fill="#3a3a3a"/><path d="M9 6 l3 22" stroke="#8a6a3a" stroke-width="1.6"/><path d="M8 27 l8 0 l-1 6 l-6 0 z" fill="#d9b45a" stroke="#8a6a3a" stroke-width=".8"/>` };
   function helperFig(x, X, Y) {
     const H = CM.HELP[x.k] || CM.HELP.hand, [shirt, legs, sc, prop] = H.look;
     let f = `<rect x="-6" y="8" width="12" height="14" rx="4" fill="${shirt}"/><rect x="-5" y="21" width="4" height="10" fill="${legs}"/><rect x="1" y="21" width="4" height="10" fill="${legs}"/><circle cx="0" cy="3" r="5.5" fill="#f0c8a0"/>`;
     f += HELPER_PROP[prop] || HELPER_PROP.hair;
     return `<g class="helper" data-a="helper" data-k="${x.k}" role="button" tabindex="0" aria-label="${x.nm}, your hired help" transform="translate(${X} ${Y})"><rect x="-20" y="-6" width="40" height="40" fill="transparent"/><g transform="scale(${sc}) translate(0 ${sc < 1 ? 6 : 0})">${f}</g><text x="0" y="38" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">${x.nm}</text></g>`;
+  }
+  // a basket of eggs over a coop, with how many wait: a 46 x 34 tap target
+  function eggBadge(k, x, y, n) {
+    return `<g class="eggbadge" data-a="eggs" data-k="${k}" role="button" tabindex="0" aria-label="${n} eggs waiting: collect them" transform="translate(${x} ${y})"><rect x="0" y="0" width="46" height="34" rx="10" fill="#fffbe9" stroke="#c98a3a" stroke-width="2"/>
+      <path d="M6 15 h20 l-3 12 h-14 z" fill="#c98a3a" stroke="#7a5428" stroke-width="1.2"/><path d="M8 15 q8 -10 16 0" stroke="#7a5428" fill="none" stroke-width="1.6"/>
+      <ellipse cx="12" cy="14" rx="3.6" ry="4.4" fill="#fbf4e4" stroke="#b89462" stroke-width=".7"/><ellipse cx="19" cy="13.5" rx="3.6" ry="4.4" fill="#d29a62" stroke="#a8743e" stroke-width=".7"/>
+      <text x="36" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#7a3b12">${n}</text><animateTransform attributeName="transform" type="translate" values="${x} ${y};${x} ${y - 2};${x} ${y}" dur="1.6s" repeatCount="indefinite"/></g>`;
   }
   function lot(F, o) {
     o = o || {};
@@ -434,6 +443,8 @@ var Draw = (function () {
       }
       chicks.forEach((b, i) => { const mom = grown.find(m => m.id === b.m); const t = tileXY(F, H.key); const bx = t.x + 10 + (i % 5) * 9, by = t.y + 60 - Math.floor(i / 5) * 6; s += `<g class="bird" ${o.mini ? '' : `data-a="bird" data-id="${b.id}" role="button" aria-label="${b.nm}"`}>${chickLook(b, bx, by, 0.6)}${b.fs && !o.mini ? saleTag(bx, by - 12) : ''}</g>`; void mom; });
     }
+    // the night's eggs waiting in a home's nest boxes: a basket to tap (opens the egg game)
+    if (!o.mini && !o.night && CM.nestN) for (const H of homes) { const n = CM.nestN(F, H.key); if (!n) continue; const t = tileXY(F, H.key); s += eggBadge(H.key, t.x + 2, t.y - 4, n); }
     // hired help stand by the road
     if (!o.mini) (F.help || []).forEach((x, i) => { s += helperFig(x, w - 34 - i * 46, h - ROAD + 4); });
     for (const bk of CM.tilesOf(F, 'brooder')) { const t = tileXY(F, bk); CM.birdsIn(F, bk).forEach((b, i) => { s += `<g class="bird" ${o.mini ? '' : `data-a="bird" data-id="${b.id}" role="button" aria-label="${b.nm}"`}>${chickLook(b, t.x + 14 + (i % 5) * 9, t.y + 48 - Math.floor(i / 5) * 9, 0.7)}</g>`; }); }

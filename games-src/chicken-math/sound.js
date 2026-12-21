@@ -11,6 +11,8 @@
  *                a predator calls as it comes in (fox yip, owl hoot, hawk screech, snake hiss, raccoon or possum
  *                chitter), then a fence or net thuds, a lock rattles, a trap snaps, or a low sad note for a bird
  *                lost; a hatch cracks and peeps; the fair claps, with a fanfare for your ribbons; a tune at the end.
+ *   chores       (chores.js plays these) an egg into the basket plips, a wobbling egg cracks, and a perfect job
+ *                sparkles.
  *
  * It reads the game, never changes it: ui.js passes each new state (CMSound.take) and each news line it shows
  * (CMSound.news); taps on birds are heard here directly. Every cue has a minimum gap and a few at most sound at
@@ -227,6 +229,20 @@
       });
       return 1.1;
     },
+    eggpick(c, o, t) {            // an egg into the basket: a soft wooden plip
+      tone(c, o, t, { type: 'sine', f: 880, f2: 1320, glide: 0.04, dur: 0.07, vol: 0.13 });
+      noise(c, o, t, { dur: 0.03, vol: 0.05, f: 2400, q: 2 });
+      return 0.1;
+    },
+    crack(c, o, t) {              // an egg left too long: a dry crack and a little splat
+      for (let i = 0; i < 3; i++) noise(c, o, t + i * 0.035, { dur: 0.02, vol: 0.2 - i * 0.04, f: R(2600, 3800), q: 4 });
+      tone(c, o, t + 0.1, { type: 'sine', f: 240, f2: 120, dur: 0.12, vol: 0.12, lp: 700 });
+      return 0.25;
+    },
+    sparkle(c, o, t) {            // a perfect job: three bright chimes up
+      [1568, 2093, 2637].forEach((f, i) => tone(c, o, t + i * 0.08, { type: 'sine', f, dur: 0.35, vol: 0.07 }));
+      return 0.6;
+    },
     end(c, o, t, x) {             // the last season: a little tune, brighter if you won
       const win = x && x.win, notes = win ? [523.3, 659.3, 784, 1046.5, 784, 1046.5] : [440, 523.3, 659.3, 587.3, 523.3, 440];
       notes.forEach((f, i) => tone(c, o, t + i * 0.2, { type: 'triangle', f, dur: i === notes.length - 1 ? 0.7 : 0.24, vol: 0.12, lp: 2500 }));
@@ -236,7 +252,7 @@
   const PRED_CUE = { fox: 'fox', owl: 'owl', hawk: 'hawk', snake: 'snake', raccoon: 'raccoon', possum: 'possum' };
   CUE.possum = (c, o, t) => CUE.raccoon(c, o, t, { lo: true });
   // the shortest gap between two of one cue, in seconds
-  const GAP = { cluck: 0.35, rooster: 0.6, quack: 0.45, drake: 0.4, peep: 0.25, coin: 0.09, tally: 1.5, hammer: 0.5, bustle: 3, crow: 2, lost: 1.6, hatch: 1, applause: 2, fanfare: 2, end: 3, bell: 1, broody: 0.8 };
+  const GAP = { cluck: 0.35, rooster: 0.6, quack: 0.45, drake: 0.4, peep: 0.25, coin: 0.09, tally: 1.5, hammer: 0.5, bustle: 3, crow: 2, lost: 1.6, hatch: 1, applause: 2, fanfare: 2, end: 3, bell: 1, broody: 0.8, eggpick: 0.06, crack: 0.2, sparkle: 1 };
   const last = {};
   let busyUntil = [];
   const now = () => (G.performance ? performance.now() : Date.now()) / 1000;
