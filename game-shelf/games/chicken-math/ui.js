@@ -412,6 +412,7 @@
       const home = CM.homeAt(F, b.h);
       const coops = CM.homes(F).filter(H => H.key !== b.h);
       let acts = '';
+      if (b.br && !b.sit && (!myTurn() || F.trip)) acts += `<p class="hint nestwhy">${esc(b.nm)} is broody. ${F.trip ? 'You are at the market: drive home, then tap her to give her fertile eggs.' : 'Give her fertile eggs on your turn.'} If her nest is still empty when the incubator hatches, she adopts up to ${CM.SIT_MAX} of its chicks.</p>`;
       if (myTurn() && !F.trip) {
         acts += `<button class="btn go" data-a="pet" data-id="${b.id}" type="button" ${dis({ t: 'pet', id: b.id })}>🤲 Spend time with ${esc(b.nm)} (${CM.PETS - F.pets} left)</button>${whyNot({ t: 'pet', id: b.id })}`;
         if (b.br && (b.sit || 0) < CM.SIT_MAX) acts += nestPicker(F, b);
@@ -444,7 +445,7 @@
       return `${closeBtn}<div class="bcard"><div class="bhead">${Draw.portrait(b, 120)}<div><h2>${esc(b.nm)} <button class="linkbtn" data-a="rename" data-id="${b.id}" type="button" aria-label="Rename">✎</button></h2>
         <p>${esc(B.full)} ${esc(stageWord(b))}, ${b.a} season${b.a === 1 ? '' : 's'} old${home ? `, coop ${esc(CM.homeLetter(F, home))}` : ', brooder'}</p>
         ${B.cross ? `<p class="hint">${esc(crossWords(b))}</p>` : ''}
-        <p>${hearts(b.c)} ${b.c >= 4 ? 'Adores you' : b.c >= 3 ? 'Content' : b.c >= 2 ? 'Settling in' : b.c >= 1 ? 'Unsettled' : 'Miserable'}${b.miss ? ` · misses ${esc(b.miss)}` : ''}${b.sick ? ' · <b class="bad">poorly</b>' : ''}</p>
+        <p>${hearts(b.c)} ${b.c >= 4 ? 'Adores you' : b.c >= 3 ? 'Content' : b.c >= 2 ? 'Settling in' : b.c >= 1 ? 'Unsettled' : 'Miserable'}${b.miss ? ` · misses ${esc(b.miss)}` : ''}${b.sick ? ' · <b class="bad">poorly</b>' : ''}</p>${b.br ? `<p class="nowbroody">🪺 <b>Broody now</b>: ${b.sit ? `sitting on ${b.sit} eggs; they hatch tonight` : 'her nest is empty. Give her fertile eggs, or she adopts incubator chicks tonight'}. She lays nothing this season.</p>` : ''}
         <p>${b.q.map(q => `<span class="quirk" title="${esc(CM.quirkOf(q, b).d)}">${esc(CM.quirkOf(q, b).n)}</span>`).join(' ')}</p></div></div>
         <div class="quirkd">${b.q.map(q => `<p><b>${esc(CM.quirkOf(q, b).n)}:</b> ${esc(CM.quirkOf(q, b).d)}</p>`).join('')}</div>
         <div class="kvs">${facts}</div>
@@ -462,7 +463,7 @@
   // a broody hen's nest: pick which fertile eggs she sits on, and see what they will hatch into
   function nestPicker(F, b) {
     const H = CM.homeOf(F, b.h), lots = CM.eggLots(F), room = SIT => CM.SIT_MAX - (b.sit || 0);
-    let h = `<div class="nest"><p class="hint">${b.sit ? `${esc(b.nm)} is sitting on ${b.sit} eggs; she has room for ${room()} more.` : `${esc(b.nm)} is broody: give her fertile eggs and they hatch tonight.`} Chicks stay in coop ${esc(H ? H.letter : '?')} with her; two chicks take one bird's place (room now: ${H ? H.free : 0}).</p>`;
+    let h = `<div class="nest"><p class="hint">${b.sit ? `${esc(b.nm)} is sitting on ${b.sit} eggs; she has room for ${room()} more.` : `${esc(b.nm)} is broody: give her fertile eggs and they hatch tonight. Or leave her nest empty: if the incubator hatches tonight, she adopts up to ${CM.SIT_MAX} of its chicks.`} Chicks stay in coop ${esc(H ? H.letter : '?')} with her; two chicks take one bird's place (room now: ${H ? H.free : 0}).</p>`;
     if (!lots.length) return h + '<p class="hint">No fertile eggs today: eggs from a coop with a grown rooster are fertile.</p></div>';
     for (const L of lots) {
       const ns = [...new Set([2, 4, 6, L.n].map(n => Math.min(n, L.n, room())))].filter(n => n > 0).sort((x, y) => x - y).slice(-3);
