@@ -260,3 +260,15 @@ body[data-season="3"] #sub { background: #eef3f7; }
   #sheet { align-items: center; }
   .sheetin { border-radius: 18px; max-height: 86vh; }
 }
+
+/* fertile eggs: lots in the side panel, the nest and incubator pickers, the hatching-egg stall */
+.fert { margin: 2px 0 4px; }
+.fertrow { display: flex; align-items: center; gap: 6px; font-size: 14px; padding: 2px 2px; }
+.fertrow .portrait, .lotpick .portrait { flex: 0 0 auto; }
+.lotpick { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.lotpick > span:nth-child(2) { flex: 1 1 auto; display: flex; flex-direction: column; font-size: 15px; }
+.lotpick small { font-size: 13px; color: var(--muted); }
+.lotpick .btns { display: flex; gap: 6px; flex: 0 0 auto; }
+.lotpick .btn.small { min-width: 44px; min-height: 44px; }
+.nest { margin: 6px 0; }
+.gen span small { display: block; font-size: 11px; opacity: .8; }
