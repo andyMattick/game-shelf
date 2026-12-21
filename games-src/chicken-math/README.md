@@ -33,6 +33,11 @@ Every design call, with its reason, is in `DECISIONS.md`.
   `draw.js`. Phone first (390 by 844 upright); on a desktop the lot sits beside a list of every bird.
 - Saves after every move (`save.js` from the arcade kit); `?resume=1` reopens the saved game. Pause, Save and quit,
   End this game. Saves from an older version (save version below 4, before fertile eggs had parents) are refused with a message.
+- Sound, all made with Web Audio as it plays (`sound.js`: no sound files, nothing from the network): the yard by day
+  (birdsong, a breeze, the odd cluck), quieter in Winter, crickets and a low hum while the night plays; a cue for each
+  thing on screen (a hen clucks when tapped, the rooster crows each season, coins, the market, a hammer, each
+  predator's call and what stopped it, a low note for a bird lost, hatching, the fair). It starts on the first tap.
+  Menu (☰): Sound on/off and a volume slider, saved as `cm:sound`; default on at 50%.
 - Posts `arcade:result` when a game ends. Shows a back link when it sits under `/games/`.
 
 ## Files
@@ -43,6 +48,7 @@ Every design call, with its reason, is in `DECISIONS.md`.
 | `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or which of the two forecast columns a predator will really take. |
 | `api.js` | The standard engine API for the pipeline checks and a Unity/C# port. |
 | `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, tracks and dens at the edges with tonight's path, memorial markers, dice, ribbons. |
+| `sound.js` | Sound (`CMSound`): synthesised cues and the yard's ambience. It only listens: `ui.js` hands it each new state and each news line it shows, and it hears taps on birds itself. Each cue has a minimum gap and at most 4 sound at once. `CMSound.count[cue]` counts cue calls for the tests; `CMSound.render(cue)` renders one offline. |
 | `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
 | `save.js`, `net.js`, `lobby.js`, `config.js` | The arcade kit, unchanged (there is no online play). |
 
@@ -64,6 +70,7 @@ node tests/regress-market-stall.js  # a different stall each season, shared stoc
 node tests/regress-motherly.js      # Motherly hens raise chicks in their coop instead of a brooder; broody unchanged (needs the browser)
 node tests/regress-bots-new-stuff.js 300  # bots hatch ducklings, buy rare-egg boxes and chick-day chicks, use Motherly hens
 node tests/regress-market-birds.js  # the market's birds in tabs, a picture each, rows grouped by breed (needs the browser)
+node tests/regress-sound.js       # Sound toggle and volume kept, first-tap audio, cues in a short game, no AudioContext (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
 node tests/pacing-test.js       # rival turns shown step by step at about a second a beat; Skip; Fast bots
