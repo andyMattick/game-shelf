@@ -225,7 +225,7 @@ tryIt('broody and Motherly', () => {
 tryIt('words', () => {
   const hen = { b: 'red', s: 'h' }, roo = { b: 'red', s: 'r' }, q = CM.quirkOf('broody', hen), r = CM.quirkOf('broody', roo);
   if (q.n !== 'Motherly') fail(`the quirk is called "${q.n}" on a hen`);
-  if (!/brooder/i.test(q.d) || !/6 chicks/.test(q.d) || !/guard|protect/i.test(q.d) || !/broody/i.test(q.d)) fail(`Motherly doesn't say what she does (raises 6 chicks, no brooder, guards them, goes broody more): "${q.d}"`); else ok(`Motherly: "${q.d}"`);
+  if (!/brooder/i.test(q.d) || !/6 chicks/.test(q.d) || !/guard|protect/i.test(q.d) || !/broody|sit on eggs/i.test(q.d)) fail(`Motherly doesn't say what she does (raises 6 chicks, no brooder, guards them, sits on eggs more often): "${q.d}"`); else ok(`Motherly: "${q.d}"`);
   if (r.n !== 'Family man' || /\b(laid|lays|laying|broody|sitting on|sat on|she|her|hen)\b/i.test(r.d)) fail(`Family man: "${r.n}: ${r.d}"`); else ok(`Family man: "${r.d}"`);
   if (!/Motherly/.test(CM.BUILD.brooder.d)) fail(`the brooder doesn't mention Motherly hens: "${CM.BUILD.brooder.d}"`); else ok(`brooder: "${CM.BUILD.brooder.d}"`);
 });
@@ -248,6 +248,7 @@ async function screen() {
     const ids = await pg.evaluate(() => {
       const st = CM_UI.S.st, F = st.farms[0];
       F.cash = 200; F.lot['0,0'] = { k: 'brooder', lock: 0 };
+      F.birds.splice(0, 3);   // three of the starting hens go, so coop A has room for Clover and her chicks
       const add = (nm, s, h, o) => { st.nid++; F.birds.push(Object.assign({ id: st.nid, nm, b: 'red', s, a: s === 'c' ? 0 : 4, h, c: 3, q: ['showoff'], lk: { col: 1, comb: 1, mark: 0 }, gs: 0, fam: null, log: [[st.t, 'came to the farm']], eg: 0, rb: [], pt: -9 }, o || {})); return st.nid; };
       const clover = add('Clover', 'h', '1,2', { q: ['broody'], b: 'orpington' });
       const r = { clover, sprout: add('Sprout', 'c', '1,2', { m: clover, c: 3 }), peep: add('Peep', 'c', '0,0', { c: 2 }), bean: add('Bean', 'c', '0,0', { c: 2 }) };
@@ -264,7 +265,7 @@ async function screen() {
     const give = await pg.$(`#sheet [data-a="mother"][data-id="${ids.clover}"]`);
     if (!give) fail(`${tag}: Clover's card has no control to give her brooder chicks ([data-a="mother"])`);
     else {
-      await shot('give-chicks');
+      await give.scrollIntoViewIfNeeded(); await shot('give-chicks');
       await give.click(); await pg.waitForTimeout(150);
       t = await sheet();
       if (!/Mothering [2-3] chicks/.test(t)) fail(`${tag}: after giving her brooder chicks her card says: "${(t.match(/Mothering[^.]*/) || [t.slice(0, 120)])[0]}"`); else ok(`${tag}: gave her brooder chicks: "${t.match(/Mothering \d chicks/)[0]}"`);
@@ -276,6 +277,7 @@ async function screen() {
     else {
       t = await sheet();
       if (!(await pg.$(`#sheet [data-a="mother"][data-id="${ids.clover}"]`)) || !/Clover/.test(t)) fail(`${tag}: a brooder chick's card doesn't offer Clover: "${t.slice(0, 300)}"`); else ok(`${tag}: a brooder chick's card offers Clover`);
+      const m = await pg.$(`#sheet [data-a="mother"][data-id="${ids.clover}"]`); if (m) await m.scrollIntoViewIfNeeded();
       await shot('brooder-chick-card');
     }
     // her chick's card names her

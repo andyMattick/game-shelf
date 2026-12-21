@@ -64,8 +64,8 @@ var CM = (function () {
   const QUIRKS = {
     bossy: { n: 'Bossy', d: 'Rules the coop: the other hens there lose a heart each season, unless she is content (4+ hearts) or an old pet hen keeps the peace.',
       r: { n: 'Bossy', d: 'Rules the coop: the hens there lose a heart each season, unless he is content (4+ hearts) or an old pet keeps the peace.' } },
-    broody: { n: 'Motherly', d: 'A born mother: wants to sit on eggs twice as often as other hens.',
-      r: { n: 'Family man', d: 'From a line of born mothers: his daughters may take after his side and sit on eggs twice as often.' } },
+    broody: { n: 'Motherly', d: 'A born mother: raises up to 6 chicks in her coop, no brooder needed, and guards them from snakes and the cold. Lays half while she has chicks. Wants to sit on eggs twice as often.',
+      r: { n: 'Family man', d: 'From a line of born mothers: his daughters may take after his side and raise chicks of their own.' } },
     escape: { n: 'Escape artist', d: 'Gets out of runs without netting now and then, and gives herself a fright.',
       r: { n: 'Escape artist', d: 'Gets out of runs without netting now and then, and gives himself a fright.' } },
     early: { n: 'Early riser', d: 'Lays 2 extra eggs a season.',
@@ -81,7 +81,7 @@ var CM = (function () {
   const DUCK_Q = {
     bossy: { n: 'Bossy', d: 'Rules the pond: the other ducks there lose a heart each season, unless she is content (4+ hearts).',
       r: { n: 'Bossy', d: 'Rules the pond: the ducks there lose a heart each season, unless he is content (4+ hearts).' } },
-    broody: { n: 'Motherly', d: 'A born mother at heart, but ducks don\'t sit here: duck eggs hatch in the incubator.',
+    broody: { n: 'Motherly', d: 'A born mother at heart, but ducks don\'t sit or mother here: duck eggs hatch in the incubator and ducklings grow up in the brooder.',
       r: { n: 'Family man', d: 'From a line of born mothers. Duck eggs hatch in the incubator all the same.' } },
     escape: { n: 'Wanderer', d: 'Waddles off around the lot now and then, and always comes back to the pond.',
       r: { n: 'Wanderer', d: 'Waddles off around the lot now and then, and always comes back to the pond.' } },
@@ -95,7 +95,7 @@ var CM = (function () {
   const BUILD = {
     coop: { n: 'Coop', p: 30, d: 'A home for a flock. Room for 2 birds, plus 2 for each run joined to it (up to 4 runs). Holds 2 bags of feed.' },
     run: { n: 'Run', p: 6, d: 'A fenced yard for one coop: room for 2 more birds. It must touch that coop or one of its runs.' },
-    brooder: { n: 'Brooder', p: 15, d: 'A heat lamp for up to 10 chicks in their first season. Bought chicks need one.' },
+    brooder: { n: 'Brooder', p: 15, d: 'A heat lamp for up to 10 chicks in their first season. Bought chicks need one, unless a Motherly hen takes them under her wing (up to 6, in her coop).' },
     incubator: { n: 'Incubator', p: 20, d: 'Hatches up to 10 fertile eggs by next season (each hatches on 3+). A broody hen with an empty nest adopts up to 6 of the chicks; the rest go to the brooder.' },
     shed: { n: 'Feed shed', p: 12, d: 'Holds 8 bags of feed.' },
     garden: { n: 'Garden', p: 8, d: 'Greens and scraps for the coop next to it: feeds 6 of its birds (not in Winter).' },
@@ -112,6 +112,7 @@ var CM = (function () {
   };
   const POND_ROOM = 4, POND_WATER = 2, DUCK_HATCH = 2;   // a pond holds 4 ducks; clean water $2 a season; duck eggs take 2 nights
   const MAX_RUNS = 4, COOP_ROOM = 2, RUN_ROOM = 2, COOP_BAGS = 2, SHED_BAGS = 8, BAG_UNITS = 6, BAG_P = 6, NEIGHBOUR_BAG = 8;
+  const MOTHER_MAX = 6;   // a Motherly hen raises up to 6 chicks in her own coop, instead of a brooder
   const BROOD_MAX = 10, INC_MAX = 10, SIT_MAX = 6, TRUCK = 8, MAX_DENS = 1, OLD = 12, GARDEN_UNITS = 6;
   const HEARTS = 5, PETS = 3, COMFORT = 3;                   // hearts go to 5; a fed, roomy coop brings a bird up to 3; above that takes petting
   const HEART_LAY = [0.5, 0.75, 1, 1, 1.15, 1.3];
@@ -296,6 +297,30 @@ var CM = (function () {
   const birdName = b => b.nm;
   function stageOf(b) { return b.s === 'c' ? 'chick' : b.a < 2 ? 'young' : b.s === 'h' && b.a >= OLD ? 'old' : b.s === 'r' ? 'rooster' : 'hen'; }
   const has = (b, q) => b.q.indexOf(q) >= 0;
+  // Motherly hens: a grown, healthy hen with the 'broody' quirk (shown as Motherly) raises chicks in her own coop
+  const motherly = b => !!b && b.s === 'h' && !isDuck(b) && has(b, 'broody');
+  const canMother = b => motherly(b) && b.a >= 2 && !b.sick;
+  const chicksOf = (F, hen) => F.birds.filter(c => c.s === 'c' && c.m === hen.id);
+  // the Motherly hen guarding this chick: its mother (or foster mother), alive and in its home
+  function guardOf(F, c) { if (!c || c.s !== 'c' || !c.m) return null; const h = F.birds.find(b => b.id === c.m); return h && h.h === c.h && motherly(h) ? h : null; }
+  const mothering = (F, b) => motherly(b) && F.birds.some(c => c.s === 'c' && c.m === b.id);
+  // why this hen can't take n more chicks under her wing (or null)
+  function motherWhy(F, hen, n) {
+    if (!hen) return 'Pick a hen.';
+    if (isDuck(hen)) return `${hen.nm} is a duck: ducks don't mother chicks here.`;
+    if (hen.s !== 'h') return 'Only a hen mothers chicks.';
+    if (!has(hen, 'broody')) return `${hen.nm} isn't Motherly: only a Motherly hen raises chicks without a brooder.`;
+    if (hen.a < 2) return `${hen.nm} is too young to mother chicks (from her 2nd season).`;
+    if (hen.sick) return `${hen.nm} is poorly: she can't take chicks until she is well.`;
+    const k = chicksOf(F, hen).length;
+    if (k + n > MOTHER_MAX) return k >= MOTHER_MAX ? `${hen.nm} has ${k} chicks: she mothers ${MOTHER_MAX} at most.` : `${hen.nm} has room under her wing for ${MOTHER_MAX - k} more chick${MOTHER_MAX - k === 1 ? '' : 's'} (${MOTHER_MAX} at most).`;
+    const hk = homeAt(F, hen.h); if (!hk) return `${hen.nm} has no coop.`;
+    const left = roomOf(F, hk) - units(birdsIn(F, hk));
+    if (left < n / 2) return `No room in ${homeName(F, hk)} (${Math.ceil(units(birdsIn(F, hk)))} of ${roomOf(F, hk)}): two chicks take one bird's place.`;
+    return null;
+  }
+  // a chick goes under a hen's wing: in her coop, with her; a Motherly hen's chicks start a heart happier
+  function underWing(c, hen) { c.h = hen.h; c.m = hen.id; if (motherly(hen)) c.c = Math.min(HEARTS, c.c + 1); }
   const showScore = b => BREED[b.b].show + b.c + (b.gs || 0) + (has(b, 'showoff') ? 2 : 0) + (b.gk ? 1 : 0);
   function birdValue(b) {
     const s = stageOf(b);
@@ -305,11 +330,12 @@ var CM = (function () {
     return SELL[b.s === 'r' ? 'rooster' : 'hen'][b.b];
   }
   const processValue = b => stageOf(b) === 'old' ? PROCESS_OLD : PROCESS;
-  function eggsOf(b, s, crowded, hungry, t) {
+  function eggsOf(b, s, crowded, hungry, t, mum) {
     if (b.s !== 'h' || b.a < 2 || b.a >= OLD || b.br || b.sick) return 0;
     if (has(b, 'timid') && b.scare === t) return 0;
     let e = BREED[b.b].lay * SEASON_LAY[s] * HEART_LAY[b.c];
     if (crowded || hungry) e /= 2;
+    if (mum) e /= 2;   // a Motherly hen with chicks to raise lays half
     if (has(b, 'early')) e += 2;
     return Math.round(e);
   }
@@ -359,6 +385,7 @@ var CM = (function () {
   function killBird(st, F, b, how, at) {
     const i = F.birds.indexOf(b); if (i < 0) return;
     F.birds.splice(i, 1); F.stats.lost++;
+    for (const c of F.birds) if (c.m === b.id) delete c.m;   // her chicks stay in the coop, motherless
     if (b.s === 'c' && !b.nm) return;
     const kin = F.birds.concat(F.graves).filter(x => x.fam);
     const g = { id: b.id, nm: b.nm, b: b.b, s: b.s, lk: b.lk, t: st.t, how, at: at || b.h, eg: b.eg, rb: b.rb.length, a: b.a,
@@ -607,11 +634,16 @@ var CM = (function () {
       if (T.k === 'brooder' && birdsIn(F, k).length) { const v = eat(birdsIn(F, k), 2, k); return { txt: `It ate ${andList(markAll(v))} in the brooder.`, kills: v.length, who: markAll(v) }; }
       if (T.k === 'incubator' && T.inc > 0) { const e = Math.min(3, T.inc); T.inc -= e; T.clutch = loseFrom(T.clutch || [], e); return { txt: `It swallowed ${e} eggs from the incubator.`, eggs: e }; }
       if (T.k === 'coop') {
-        const ch = birdsIn(F, k).filter(b => b.s === 'c');
+        const all = birdsIn(F, k).filter(b => b.s === 'c'), ch = all.filter(b => !guardOf(F, b)), safe = all.filter(b => guardOf(F, b));
         if (ch.length) { const v = eat(ch, 2, k); return { txt: `It ate ${andList(markAll(v))}, chicks in coop ${homeLetter(F, k)}.`, kills: v.length, who: markAll(v) }; }
+        // a Motherly hen puffs up over her chicks and drives it off them
+        const mums = []; for (const c of safe) { const m = guardOf(F, c); if (mums.indexOf(m) < 0) mums.push(m); }
+        for (const m of mums) blog(m, st.t, 'drove a snake off her chicks');
+        const drove = mums.length ? `It went for ${andList(markAll(safe))}, but ${andList(markAll(mums))} puffed up and drove it off ${mums.length > 1 ? 'their' : 'her'} chicks.` : '';
         const sitter = birdsIn(F, k).find(b => b.sit > 0);
-        if (sitter) { const e = Math.min(3, sitter.sit); sitter.sit -= e; sitter.clutch = loseFrom(sitter.clutch || [], e); blog(sitter, st.t, `lost ${e} eggs to a snake`); return { txt: `It ate ${e} of the eggs under ${sitter.nm}.`, eggs: e }; }
-        if (eggTotal(F) > 0) { const e = takeEggs(F, 4); return { txt: `It ate ${e} eggs from coop ${homeLetter(F, k)}.`, eggs: e }; }
+        if (sitter) { const e = Math.min(3, sitter.sit); sitter.sit -= e; sitter.clutch = loseFrom(sitter.clutch || [], e); blog(sitter, st.t, `lost ${e} eggs to a snake`); return { txt: `${drove ? drove + ' ' : ''}It ate ${e} of the eggs under ${sitter.nm}${drove ? ' instead' : ''}.`, eggs: e, guarded: mums.length }; }
+        if (eggTotal(F) > 0) { const e = takeEggs(F, 4); return { txt: `${drove ? drove + ' ' : ''}It ate ${e} eggs from coop ${homeLetter(F, k)}${drove ? ' instead' : ''}.`, eggs: e, guarded: mums.length }; }
+        if (drove) return { txt: drove, kills: 0, guarded: mums.length };
       }
       return null;
     }
@@ -685,7 +717,7 @@ var CM = (function () {
       let e = 0;
       const roo = sireOf(F, H.key);   // a coop with a grown rooster lays fertile eggs: he is their father, the hen who laid them their mother
       for (const b of H.birds) {
-        let x = eggsOf(b, s, H.crowded, hungry, st.t); if (x && F.grain && !isDuck(b)) x += GRAIN;   // heritage grain from the mill
+        let x = eggsOf(b, s, H.crowded, hungry, st.t, mothering(F, b)); if (x && F.grain && !isDuck(b)) x += GRAIN;   // heritage grain from the mill
         b.eg += x; e += x; if (x > bestN) { best = b; bestN = x; }
         if (x && roo) F.eggs.f.push(eggBatch(F, b, roo, H.key, x));
         else if (x) { const col = eggCol(b.b); if (col === 'brown') F.eggs.p += x; else F.eggs.c[col] = (F.eggs.c[col] || 0) + x; }   // duck eggs: eggs.c.duck
@@ -716,7 +748,8 @@ var CM = (function () {
       if (roos.length > 1) for (const b of roos) b.c = Math.max(0, b.c - 1);
       if (boss && !H.pet && H.birds.some(b => b !== boss && b.s === 'h')) { blog(boss, st.t, 'bossed the other hens about'); ev(st, 'boss', F.id, `${boss.nm} bossed the ${flock} of ${H.name} about: they lost a heart. Time with ${boss.s === 'r' ? 'him (4 hearts makes him' : 'her (4 hearts makes her'} content) or an old pet hen keeps the peace.`, { at: H.key, who: [boss.nm], quiet: F.id !== 0 }); }
       if (roos.length > 1) ev(st, 'squabble', F.id, H.pond ? `${andList(markAll(roos))} squabbled at ${H.name}: two drakes on one pond never settle. Sell one.` : `${andList(markAll(roos))} squabbled in coop ${H.letter}: two roosters in one coop never settle. Move one, sell one, or raise a guard at chick school (he keeps the peace).`, { at: H.key, who: markAll(roos), quiet: F.id !== 0 });
-      if (winter && bare) for (const b of H.birds.slice()) if ((b.s === 'c' || b.a >= OLD) && d6(st) === 1) { killBird(st, F, b, 'died in the cold snap', H.key); ev(st, 'cold', F.id, `The cold snap took ${b.nm} ${H.pond ? 'at' : 'in'} ${H.name}, which had no ${H.pond ? 'clean water' : 'fresh bedding'}.`, { warn: F.id === 0, who: [b.nm], at: H.key }); }
+      // the cold snap takes old and young birds in a coop with no bedding; a Motherly hen keeps her chicks warm
+      if (winter && bare) for (const b of H.birds.slice()) if (((b.s === 'c' && !guardOf(F, b)) || b.a >= OLD) && d6(st) === 1) { killBird(st, F, b, 'died in the cold snap', H.key); ev(st, 'cold', F.id, `The cold snap took ${b.nm} ${H.pond ? 'at' : 'in'} ${H.name}, which had no ${H.pond ? 'clean water' : 'fresh bedding'}.`, { warn: F.id === 0, who: [b.nm], at: H.key }); }
       if (H.over >= 3) {
         const v = victims(st, H.birds.filter(b => b.s !== 'c' && F.birds.indexOf(b) >= 0), 1); v.forEach(b => killBird(st, F, b, 'lost in the crush', H.key));
         if (v.length) ev(st, 'crowd', F.id, `${cap(H.name)} is badly crowded (${H.units} birds, room for ${H.room}): ${v[0].nm} was lost in the crush.`, { warn: F.id === 0, at: H.key, kills: 1, who: [v[0].nm] });
@@ -743,22 +776,28 @@ var CM = (function () {
       T.inc = waitN; T.clutch = wait;
       if (!tried) { ev(st, 'hatch', F.id, `${waitN} duck eggs are warming in the incubator: duck eggs take ${DUCK_HATCH} nights. They hatch tomorrow night.`, { at: ik, n: 0, quiet: F.id !== 0 }); continue; }
       const good = hatchRolls(st, ready, tried), ok = good.length;
-      const born = [], took = {};
+      const born = [], took = {}, wing = {};
       // a broody hen with an empty nest adopts incubator chicks first (up to SIT_MAX each, as her coop has room)
       const fosters = F.birds.filter(b => b.br && !b.sit && b.s === 'h' && !b.sick);
       for (const egg of good) {
         const hen = !isDuck({ b: egg.damB }) && fosters.find(h => (took[h.id] || []).length < SIT_MAX && (homeOf(F, h.h) || { free: 0 }).free >= 0.5);
-        if (hen) { const c = chickOf(st, F, egg, hen.h, hen); c.m = hen.id; c.nb = 1; (took[hen.id] = took[hen.id] || []).push(c); born.push(c); continue; }
-        const bk = tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX); if (!bk) break; const c = chickOf(st, F, egg, bk, null); c.nb = 1; born.push(c);
+        if (hen) { const c = chickOf(st, F, egg, hen.h, hen); underWing(c, hen); c.nb = 1; (took[hen.id] = took[hen.id] || []).push(c); born.push(c); continue; }
+        const bk = tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX);
+        if (bk) { const c = chickOf(st, F, egg, bk, null); c.nb = 1; born.push(c); continue; }
+        // no room in a brooder: a Motherly hen with room takes them under her wing, rather than lose them to a neighbour
+        const mum = !isDuck({ b: egg.damB }) && F.birds.find(h => !h.br && !motherWhy(F, h, 1));
+        if (!mum) break;
+        const c = chickOf(st, F, egg, mum.h, mum); underWing(c, mum); c.nb = 1; (wing[mum.id] = wing[mum.id] || []).push(c); born.push(c);
       }
       F.stats.hatched += born.length;
-      const adopt = fosters.filter(h => took[h.id]).map(h => { blog(h, st.t, `adopted ${andList(markAll(took[h.id]))} from the incubator`); return `${h.nm} adopted ${andList(markAll(took[h.id]))} into coop ${homeLetter(F, h.h)}`; });
+      const adopt = fosters.filter(h => took[h.id]).map(h => { blog(h, st.t, `adopted ${andList(markAll(took[h.id]))} from the incubator`); return `${h.nm} adopted ${andList(markAll(took[h.id]))} into coop ${homeLetter(F, h.h)}`; })
+        .concat(F.birds.filter(h => wing[h.id]).map(h => { blog(h, st.t, `took ${andList(markAll(wing[h.id]))} under her wing from the incubator`); return `With no room in a brooder, ${h.nm} took ${andList(markAll(wing[h.id]))} under her wing in coop ${homeLetter(F, h.h)}`; }));
       ev(st, 'hatch', F.id, `${ok} of ${tried} eggs in the incubator hatched${born.length ? ': ' + whoHatched(born) : ''}.${waitN ? ` ${waitN} duck eggs stay in a night more.` : ''}${adopt.length ? ' ' + adopt.join('; ') + '.' : ''}${born.length < ok ? ` No room for ${ok - born.length}: they went to a neighbour.` : ''}`, { at: ik, n: born.length, quiet: F.id !== 0, warn: F.id === 0 && born.length < ok, who: born.map(c => c.nm) });
     }
     for (const b of F.birds.slice()) if (b.br) {
       if (b.sit > 0) {
         const good = hatchRolls(st, b.clutch || [], b.sit, BREED[b.b].mother ? 2 : 3), ok = good.length;   // a good mother hatches on a 2+
-        const born = good.map(egg => { const c = chickOf(st, F, egg, b.h, b); c.m = b.id; c.nb = 1; return c; });
+        const born = good.map(egg => { const c = chickOf(st, F, egg, b.h, b); underWing(c, b); c.nb = 1; return c; });
         const layers = []; for (const x of b.clutch || []) if (x.dam !== b.id && layers.indexOf(x.damNm) < 0) layers.push(x.damNm);
         F.stats.hatched += ok;
         blog(b, st.t, ok ? `hatched ${andList(markAll(born))}` : `sat on ${b.sit} eggs; none hatched`);
@@ -773,7 +812,7 @@ var CM = (function () {
     }
     // growing up
     for (const b of F.birds) { if (b.nb) { delete b.nb; continue; } b.a++; if (b.miss && st.t - b.mt > 1) { delete b.miss; delete b.mt; } }  // hatched tonight: a chick all next season
-    const grads = [], gone = [];
+    const grads = [], gone = [], moved = [];
     for (const b of F.birds.slice()) if (b.s === 'c' && b.a >= 1) {
       b.s = b.sx || (rnd(st) < 0.5 ? 'r' : 'h'); delete b.m; delete b.sx;   // sexed at school (or a Sex-link by colour): as sexed
       const duck = isDuck(b);
@@ -782,8 +821,13 @@ var CM = (function () {
         // chicks move to the coop with the most room; ducklings to a pond with room, or a neighbour takes them
         const hs = (duck ? pondHomes(F).filter(H => H.free > 0) : homes(F)).sort((x, y) => y.free - x.free || byKey(x.key, y.key));
         if (hs.length) { b.h = hs[0].key; grads.push(b); } else { F.birds.splice(F.birds.indexOf(b), 1); if (duck) gone.push(b.nm); }
+      } else if (homeAt(F, b.h) && !isPond(F, b.h)) {
+        // raised in a coop (by a hen): stays if there is room, else moves to the coop with the most room
+        const H = homeOf(F, b.h);
+        if (H.crowded) { const to = homes(F).filter(x => x.key !== H.key && x.free >= 1).sort((x, y) => y.free - x.free || byKey(x.key, y.key))[0]; if (to) { b.h = to.key; blog(b, st.t, `moved to coop ${to.letter}: no room left in coop ${H.letter}`); moved.push(b.nm + ' to coop ' + to.letter); } }
       }
     }
+    if (moved.length) ev(st, 'grow', F.id, `Grown up, with no room left in the coop where ${moved.length > 1 ? 'they were' : 'it was'} raised: ${andList(moved)}.`, { quiet: F.id !== 0 });
     if (gone.length) ev(st, 'grow', F.id, `${andList(gone)} grew up with no room at a pond, and went to a neighbour's.`, { warn: F.id === 0, quiet: F.id !== 0 });
     const newly = F.birds.filter(b => b.a === 1 && b.s !== 'c');
     if (newly.length) {
@@ -1001,6 +1045,19 @@ var CM = (function () {
         return null;
       }
       case 'land': return F.strip ? 'You already bought the back strip.' : cash(STRIP_P);
+      case 'mother': {
+        // chicks from the brooder (or motherless ones) go under a Motherly hen's wing, in her coop
+        if (!Array.isArray(a.ids) || !a.ids.length) return 'Pick chicks.';
+        const hen = bird(a.id), w = motherWhy(F, hen, a.ids.length); if (w) return w;
+        for (const id of a.ids) {
+          const c = bird(id); if (!c) return 'That chick is gone.';
+          if (c.s !== 'c') return `${c.nm} is grown: a hen mothers chicks in their first season.`;
+          if (isDuck(c)) return `${c.nm} is a duckling: ducklings grow up in the brooder, not under a hen.`;
+          if (c.m === hen.id) return `${c.nm} is already under ${hen.nm}'s wing.`;
+          if (c.m && F.birds.some(x => x.id === c.m)) return `${c.nm} already has a mother hen.`;
+        }
+        return null;
+      }
       case 'school': {
         const L = SCHOOL[a.what]; if (!L) return 'Which lesson?';
         if (!tilesOf(F, 'school').length) return 'Build a chick school on the lot first.';
@@ -1042,7 +1099,8 @@ var CM = (function () {
         const chicks = a.item === 'chick';
         const slots = T.bags + Math.ceil((T.chicks + (chicks ? a.n : 0)) / 10) + Math.ceil((T.grown + (chicks ? 0 : a.n)) / 3);
         if (slots > TRUCK) return `The truck is full (${TRUCK} spaces).`;
-        if (chicks) { if (!tilesOf(F, 'brooder').length) return 'Chicks need a brooder at home.'; if (brooderRoom(F) < a.n) return `Your brooder has room for ${brooderRoom(F)} more chicks.`; }
+        if (a.to != null) { if (!chicks) return 'Only chicks go under a mother hen.'; if (BREED[a.breed].duck) return 'Ducklings grow up in the brooder, not under a hen.'; const w = motherWhy(F, bird(a.to), a.n); if (w) return w; }
+        else if (chicks) { if (!tilesOf(F, 'brooder').length) return 'Chicks need a brooder at home, or a Motherly hen to raise them.'; if (brooderRoom(F) < a.n) return `Your brooder has room for ${brooderRoom(F)} more chicks.`; }
         else if (BREED[a.breed].duck) { if (!ponds(F).length) return 'Ducks need a pond at home. Build one first.'; const fr = pondRoom(F); if (fr < a.n) return fr ? `Your pond has room for ${fr} more ducks.` : `Your pond is full (${POND_ROOM} ducks).`; }
         else { const fr = freeRoom(F); if (fr < a.n) return fr ? `Your coops have room for ${fr} more bird${fr === 1 ? '' : 's'}.` : 'Your coops are full. Build a run or a coop first.'; }
         return cash(a.n * BUY[a.item][a.breed]);
@@ -1060,8 +1118,9 @@ var CM = (function () {
             const w = mine('chickday', 'chick days'); if (w) return w;
             if (!posInt(a.n, 20)) return 'Pick how many.';
             if ((L.chick || 0) < a.n) return L.chick ? `Only ${L.chick} left.` : out(0);
-            if (!tilesOf(F, 'brooder').length) return 'Chicks need a brooder at home.';
-            if (brooderRoom(F) < a.n) return `Your brooder has room for ${brooderRoom(F)} more chicks.`;
+            if (a.to != null) { const mw = motherWhy(F, bird(a.to), a.n); if (mw) return mw; }
+            else if (!tilesOf(F, 'brooder').length) return 'Chicks need a brooder at home, or a Motherly hen to raise them.';
+            else if (brooderRoom(F) < a.n) return `Your brooder has room for ${brooderRoom(F)} more chicks.`;
             return truck(0, a.n, 0) || cash(a.n * (BUY.chick[S.br] + STALL_P.chickUp));
           }
           case 'swap': {
@@ -1107,7 +1166,7 @@ var CM = (function () {
       }
       case 'sellBirds': {
         if (!Array.isArray(a.ids) || !a.ids.length) return 'Pick birds.';
-        for (const id of a.ids) { const b = bird(id); if (!b) return 'That bird is gone.'; if (b.br && b.sit) return `${b.nm} is sitting on eggs.`; if (b.s === 'c' && b.m) return 'Chicks stay with their mother.'; }
+        for (const id of a.ids) { const b = bird(id); if (!b) return 'That bird is gone.'; if (b.br && b.sit) return `${b.nm} is sitting on eggs.`; if (b.s === 'c' && b.m && F.birds.some(x => x.id === b.m)) return 'Chicks stay with their mother.'; }
         return null;
       }
       default: return 'Unknown action.';
@@ -1233,6 +1292,13 @@ var CM = (function () {
         ev(st, 'sit', pid, `${me} put ${a.n} eggs in the incubator${clutchWords(got, null)}. They hatch tonight, if they hatch.`, { at: a.at });
         break;
       }
+      case 'mother': {
+        const hen = bird(a.id), got = a.ids.map(bird);
+        for (const c of got) { underWing(c, hen); blog(c, st.t, `went under ${hen.nm}'s wing in coop ${homeLetter(F, hen.h)}`); }
+        blog(hen, st.t, `took ${andList(markAll(got))} under her wing`);
+        ev(st, 'mother', pid, `${hen.nm} took ${andList(markAll(got))} under her wing in coop ${homeLetter(F, hen.h)}: ${chicksOf(F, hen).length} chick${chicksOf(F, hen).length > 1 ? 's' : ''} to raise, no brooder needed.`, { quiet: pid !== 0, who: markAll(got), at: hen.h });
+        break;
+      }
       case 'land': {
         money(F, -STRIP_P, 'build'); F.strip = true; F.H += STRIP_ROWS;
         ev(st, 'land', pid, `${me} bought the back strip of the field: 2 more rows of land ($${STRIP_P}).`, { big: pid === 0 });
@@ -1267,7 +1333,9 @@ var CM = (function () {
         const got = [];
         if (a.item === 'chick') {
           T.chicks += a.n;
-          for (let i = 0; i < a.n; i++) { const bk = tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX); got.push(newBird(st, F, { b: a.breed, s: 'c', a: 0, h: bk, from: `bought as a chick, ${when(st.t)}` })); }
+          const hen = a.to != null ? bird(a.to) : null;
+          for (let i = 0; i < a.n; i++) { const bk = hen ? hen.h : tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX); const c = newBird(st, F, { b: a.breed, s: 'c', a: 0, h: bk, from: `bought as a chick, ${when(st.t)}` }); if (hen) { underWing(c, hen); blog(c, st.t, `went under ${hen.nm}'s wing`); } got.push(c); }
+          if (hen) { blog(hen, st.t, `took ${andList(markAll(got))} under her wing`); T.bought.push(`${a.n} ${BREED[a.breed].n.toLowerCase()} chick${a.n > 1 ? 's' : ''} for ${hen.nm} to raise`); ev(st, 'buy', pid, `${me} brought home ${andList(markAll(got))} for ${hen.nm} to raise in coop ${homeLetter(F, hen.h)}.`, { quiet: true, who: markAll(got) }); break; }
         } else {
           T.grown += a.n;
           for (let i = 0; i < a.n; i++) { const b = newBird(st, F, { b: a.breed, s: a.item === 'rooster' ? 'r' : 'h', a: a.item === 'pullet' ? 1 : 3, h: null, c: 1, from: `bought at market, ${when(st.t)}` }); placeBird(F, b); got.push(b); }
@@ -1290,11 +1358,11 @@ var CM = (function () {
         } else if (a.what === 'chick') {
           const got = [];
           for (let i = 0; i < a.n; i++) {
-            const bk = tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX);
-            const c = newBird(st, F, { b: S.br, s: 'c', a: 0, h: bk, from: `bought as a chick at chick days, ${wn}` }); c.sx = 'h'; blog(c, st.t, 'sexed at the hatchery: a pullet'); got.push(c);
+            const hen = a.to != null ? bird(a.to) : null, bk = hen ? hen.h : tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX);
+            const c = newBird(st, F, { b: S.br, s: 'c', a: 0, h: bk, from: `bought as a chick at chick days, ${wn}` }); c.sx = 'h'; blog(c, st.t, 'sexed at the hatchery: a pullet'); if (hen) { underWing(c, hen); blog(c, st.t, `went under ${hen.nm}'s wing`); } got.push(c);
           }
           L.chick -= a.n; T.chicks += a.n; F.stats.bought += a.n; pay(a.n * (BUY.chick[S.br] + STALL_P.chickUp), `${a.n} ${BREED[S.br].n} pullet chick${a.n > 1 ? 's' : ''}`);
-          ev(st, 'stall', pid, `${me} brought home ${andList(markAll(got))}: pullet chicks from chick days.`, { quiet: pid !== 0, who: markAll(got) });
+          ev(st, 'stall', pid, `${me} brought home ${andList(markAll(got))}: pullet chicks from chick days${a.to != null ? `, for ${bird(a.to).nm} to raise` : ''}.`, { quiet: pid !== 0, who: markAll(got) });
         } else if (a.what === 'swap') {
           for (const c of F.birds) if (c.m === b.id) delete c.m;
           F.birds.splice(F.birds.indexOf(b), 1);
@@ -1368,6 +1436,7 @@ var CM = (function () {
     SEASONS, W, H0, STRIP_P, STRIP_ROWS, BREED, BREEDS, ALL_BREEDS, HATCH_P, HATCH_DZ, crossOf, quirkOf, fertN, eggLots, hatchKinds, chickBreed, lotKey, sireOf, SEASON_LAY, QUIRKS, QUIRK_KEYS, BUILD, BUILD_KEYS, UP, MAX_RUNS, COOP_ROOM, RUN_ROOM, COOP_BAGS, SHED_BAGS,
     BAG_UNITS, BAG_P, NEIGHBOUR_BAG, BROOD_MAX, INC_MAX, SIT_MAX, TRUCK, EGG_P, EGG_LOW, DEMAND, STOCK, BUY, SELL, PRED, FOX_TAKES, CLASSES, PRIZE, BIS, OLD, GARDEN_UNITS,
     HEARTS, PETS, COMFORT, HEART_LAY, BEDDING, VET, LAND, LATE, PROCESS, PROCESS_OLD,
+    MOTHER_MAX, motherly, canMother, chicksOf, guardOf, motherWhy, mothering,
     SCHOOL, STALLS, STALL_KEYS, STALL_P, GRAIN, makeStall, squabblers, newGame, apply, check, actor, result, worth, worthParts, threats, wouldMeet, bills, billTotal, hungerVictims,
     key, rc, tile, near, tilesOf, runsOf, coops, homes, homeOf, homeAt, homeLetter, birdsIn, roomOf, storeCap, brooderRoom, feedNeed, gardenUnits, runOwners,
     eggTotal, totalBirds, birdName, stageOf, showScore, birdValue, processValue, eggsOf, fairClass, isFair, slotsUsed, eggPrice, freeRoom, entriesOf, bestFor, adult, has,
