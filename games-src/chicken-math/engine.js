@@ -264,6 +264,14 @@ var CM = (function () {
   };
   const FOX_TAKES = [1, 1, 1, 2, 2, 3];
   const CLASSES = { hen: { n: 'Best hen', d: 'A grown hen (2 seasons or older)' }, rooster: { n: 'Best rooster', d: 'A grown rooster' }, young: { n: 'Best young bird', d: 'A pullet or cockerel in its second season' } };
+  // the fair's games: one a class, each worth 0 to FAIRG_MAX points added to that class's entry in the ring. Small
+  // against the show score and the judge's die (1 to 6), so they help but never decide alone. Bots play by style:
+  // the chance of each score (0, 1, 2).
+  const FAIR_GAMES = { guess: { n: 'Guess the rooster', cls: 'rooster', icon: '⚖️', d: 'Guess his weight from a picture and hints: the closer, the better.', w: 'the weight guess' },
+    hunt: { n: 'Egg hunt for the broody hen', cls: 'hen', icon: '🥚', d: 'Find the eggs she hid around the fair pen before time runs out.', w: 'the egg hunt' },
+    seek: { n: 'Chicken hide and seek', cls: 'young', icon: '🙈', d: 'A young bird hides among the bales and crates: find it in few taps.', w: 'hide and seek' } };
+  const FAIRG_KEYS = Object.keys(FAIR_GAMES), FAIRG_MAX = 2;
+  const FAIRG_BOT = { showman: [0.15, 0.45, 0.4], guard: [0.25, 0.5, 0.25], grower: [0.3, 0.5, 0.2], careless: [0.7, 0.3, 0] };
   const PRIZE = [20, 8], BIS = 10, MAX_ACTS = 90;
 
   // ---------- the generator (in the state, so saves and replays are exact) ----------
@@ -573,6 +581,15 @@ var CM = (function () {
   // a chick goes under a hen's wing: in her coop, with her; a Motherly hen's chicks start a heart happier
   function underWing(c, hen) { c.h = hen.h; c.m = hen.id; if (motherly(hen)) c.c = Math.min(HEARTS, c.c + 1); }
   const showScore = b => BREED[b.b].show + b.c + (b.gs || 0) + (has(b, 'showoff') ? 2 : 0) + (b.gk ? 1 : 0) + (has(b, 'strut') ? 1 : 0);
+  // the same score in its parts, for the fair tips (they always add up to showScore)
+  function showParts(b) {
+    const out = [{ k: 'breed', n: BREED[b.b].n, v: BREED[b.b].show }, { k: 'hearts', n: 'hearts', v: b.c }];
+    if (b.gs) out.push({ k: 'stock', n: 'show stock', v: b.gs });
+    if (has(b, 'showoff')) out.push({ k: 'showoff', n: 'Show-off', v: 2 });
+    if (b.gk) out.push({ k: 'kit', n: 'grooming kit', v: 1 });
+    if (has(b, 'strut')) out.push({ k: 'strut', n: 'Show strut', v: 1 });
+    return out;
+  }
   // a bird's score in the ring with the judge's die: Show manners makes a 1 or 2 count as 3
   const ringRoll = (b, roll) => has(b, 'manners') ? Math.max(3, roll) : roll;
   const ringScore = (b, roll) => showScore(b) + ringRoll(b, roll);
@@ -810,6 +827,7 @@ var CM = (function () {
     st.order = st.farms.map((F, i) => (i + t) % st.farms.length);
     st.turn = 0; st.acts = 0;
     if (isFair(t)) ev(st, 'fairsoon', null, 'The county fair is at the end of this Summer. Pack your best hen, rooster and young bird.', { big: true });
+    if (isFair(t)) for (const F of st.farms) { F.fg = {}; if (F.bot) botFairGames(st, F); }
   }
 
   // what a farmer can see coming: dens, tonight's tracks, the seasons ahead. A ground visitor's warning names the
@@ -898,6 +916,7 @@ var CM = (function () {
     const sch = tilesOf(F, 'school')[0];
     if (sch) { const n = F.birds.filter(b => b.s === 'c' && !isDuck(b) && !b.sx && !b.vx && !b.les).length; if (n) add('school', `${n} chick${n > 1 ? 's' : ''} can go to chick school`, { tile: sch }); }
     if (isFair(st.t) && !F.entries.length) add('fair', 'Pack the crate for the county fair', { tab: 'fair' });
+    if (isFair(st.t) && FAIRG_KEYS.some(g => !F.fg || F.fg[g] == null)) add('fairgames', `Fair games: up to +${FAIRG_MAX} for each entry (optional)`, { tab: 'fair' });
     if (!F.tripped) {
       const n = eggTotal(F); if (n >= 12) add('eggs', `${n} eggs go bad tonight: sell them at market`, { tab: 'market' });
       const fs = F.birds.filter(b => b.fs).length; if (fs) add('sale', `${fs} bird${fs > 1 ? 's' : ''} marked for sale: drive to market`, { tab: 'market' });
@@ -1490,12 +1509,30 @@ var CM = (function () {
     for (const c in CLASSES) if (!out[c]) { const b = bestFor(F, c); if (b) out[c] = b; }
     return out;
   }
+  // a bot's go at each fair game, by its style (an old save in mid-Summer has none yet: they play at the judging)
+  function botFairGames(st, F) {
+    const p = FAIRG_BOT[F.style] || FAIRG_BOT.grower;
+    F.fg = F.fg || {};
+    FAIRG_KEYS.forEach((g, i) => {
+      if (F.fg[g] != null) return;
+      // a hash of the seed, the season, the farm and the game, so the game's own dice are untouched
+      let h = (st.seed | 0) ^ Math.imul(st.t + 11, 0x9e3779b1) ^ Math.imul(F.id + 7, 0x85ebca6b) ^ Math.imul(i + 3, 0xc2b2ae35);
+      h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); h ^= h >>> 16;
+      const r = (h >>> 0) / 4294967296; F.fg[g] = r < p[0] ? 0 : r < p[0] + p[1] ? 1 : 2;
+    });
+  }
+  // a farm's points from the game for a class: [points, skipped]
+  function fairGameFor(F, c) {
+    const g = FAIRG_KEYS.find(k => FAIR_GAMES[k].cls === c), v = g && F.fg ? F.fg[g] : null;
+    return { g, pts: v > 0 ? Math.min(FAIRG_MAX, v) : 0, skip: v === -1 };
+  }
   function judgeFair(st) {
     const res = { t: st.t, classes: [] }, winners = [];
     const ent = st.farms.map(F => entriesOf(F));
+    for (const F of st.farms) if (F.bot) botFairGames(st, F);
     for (const c in CLASSES) {
       const rows = [];
-      st.farms.forEach((F, i) => { const b = ent[i][c]; if (b) { const r = d6(st); rows.push({ f: F.id, id: b.id, nm: b.nm, b: b.b, s: b.s, a: b.a, c: b.c, gs: b.gs, q: b.q.slice(), lk: b.lk, show: showScore(b), roll: r, eff: ringRoll(b, r), score: ringScore(b, r) }); } });
+      st.farms.forEach((F, i) => { const b = ent[i][c]; if (b) { const r = d6(st), m = fairGameFor(F, c); rows.push({ f: F.id, id: b.id, nm: b.nm, b: b.b, s: b.s, a: b.a, c: b.c, gs: b.gs, q: b.q.slice(), lk: b.lk, show: showScore(b), roll: r, eff: ringRoll(b, r), mini: m.pts, mg: m.g, skip: m.skip, score: ringScore(b, r) + m.pts }); } });
       rows.sort((a, b) => b.score - a.score || b.show - a.show || a.f - b.f);
       rows.forEach((r, i) => {
         const F = st.farms[r.f], b = F.birds.find(x => x.id === r.id);
@@ -1516,7 +1553,7 @@ var CM = (function () {
       res.bis = { f: w.f, nm: w.nm, id: w.id };
     }
     st.fairs.push(res);
-    for (const F of st.farms) { F.entries = []; for (const b of F.birds) if (b.gk) { delete b.gk; } }   // the grooming is used up
+    for (const F of st.farms) { F.entries = []; F.fg = {}; for (const b of F.birds) if (b.gk) { delete b.gk; } }   // the grooming and the games are used up
     const mine = st.farms[0].ribbons.filter(r => r.t === st.t);
     ev(st, 'fair', null, `The county fair! ${st.farms[0].name} took home ${mine.length} ribbon${mine.length === 1 ? '' : 's'}.`, { big: true, fair: st.fairs.length - 1 });
   }
@@ -1768,6 +1805,12 @@ var CM = (function () {
         const [r, c] = rc(a.to); if (!inLot(F, r, c)) return 'That is off your lot.';
         if (F.lot[a.to]) return 'Something is already there. Pick an empty tile.';
         if (birdsIn(F, a.at).some(b => b.sit)) return 'A hen is sitting on eggs in it: wait until they hatch.';
+        return null;
+      }
+      case 'fairgame': {
+        if (!isFair(st.t)) return 'The fair games are on fair day, in Summer.';
+        if (!FAIR_GAMES[a.g]) return 'There is no such game at the fair.';
+        if (F.fg && F.fg[a.g] != null) return `You have had your go at ${FAIR_GAMES[a.g].w} this fair.`;
         return null;
       }
       case 'go': return F.tripped ? 'You have been to the market this season.' : null;
@@ -2122,6 +2165,12 @@ var CM = (function () {
         break;
       }
       case 'enter': { F.entries = a.ids.slice(); ev(st, 'enter', pid, `${me} packed the crate for the fair.`, { quiet: true }); break; }
+      case 'fairgame': {
+        const G = FAIR_GAMES[a.g], pts = a.skip ? -1 : clamp(Math.round(+a.pts || 0), 0, FAIRG_MAX);
+        F.fg = F.fg || {}; F.fg[a.g] = pts;
+        ev(st, 'fairgame', pid, a.skip ? `${me} skipped ${G.w}: no points for the ${CLASSES[G.cls].n.toLowerCase()} entry.` : `${me} played ${G.w}: +${pts} for the ${CLASSES[G.cls].n.toLowerCase()} entry.`, { quiet: true, g: a.g, pts: Math.max(0, pts) });
+        break;
+      }
       case 'go': {
         // eggs still in the nest boxes are grabbed on the way out, all at once (1 in COLLECT.all cracks)
         if (nestN(F)) { const r = collectAll(F, nestKeys(F), COLLECT.all); ev(st, 'collect', pid, `On the way to market you collected ${r.got} of ${r.n} eggs from the nest boxes${r.cracked ? ` · ${r.cracked} cracked in the rush` : ''}.`, Object.assign({ quiet: pid !== 0, how: 'all' }, r)); }
@@ -2252,7 +2301,7 @@ var CM = (function () {
     NAME_POOLS: { hen: HEN_NAMES, roo: ROO_NAMES, chick: CHICK_NAMES, duck: DUCK_NAMES, drake: DRAKE_NAMES }, LESSONS, LESSON_KEYS, TAUGHT, ringScore, ringRoll, bolts, HELP, HELP_KEYS, helpOf, wages, reminders,
     SCHOOL, STALLS, STALL_KEYS, STALL_P, GRAIN, makeStall, squabblers, newGame, apply, check, actor, result, worth, worthParts, threats, wouldMeet, bills, billTotal, hungerVictims,
     key, rc, tile, near, tilesOf, runsOf, coops, homes, homeOf, homeAt, homeLetter, birdsIn, roomOf, storeCap, brooderRoom, feedNeed, gardenUnits, runOwners,
-    CLEAN, cleanOf, dirtTonight: (st, F, k) => { const H = homeOf(F, k); return H && !H.pond ? dirtOf(st, F, H, false) : 0; }, ratsDrawn, eggTotal, allEggs, COLLECT, nestN, nestKeys, nestPiles, crackPreview, totalBirds, birdName, stageOf, showScore, birdValue, processValue, eggsOf, fairClass, isFair, slotsUsed, eggPrice, freeRoom, entriesOf, bestFor, adult, has,
+    CLEAN, cleanOf, dirtTonight: (st, F, k) => { const H = homeOf(F, k); return H && !H.pond ? dirtOf(st, F, H, false) : 0; }, ratsDrawn, eggTotal, allEggs, COLLECT, nestN, nestKeys, nestPiles, crackPreview, totalBirds, birdName, stageOf, showScore, showParts, FAIR_GAMES, FAIRG_KEYS, FAIRG_MAX, fairGameFor, birdValue, processValue, eggsOf, fairClass, isFair, slotsUsed, eggPrice, freeRoom, entriesOf, bestFor, adult, has,
     seasonName, yearOf, when,
     EDGES, EDGE_N, EDGE_FROM, laneCount, laneOf, laneSteps, clueOf, wayIn, defence, defWords, placeName, dogReach, kennelOf, trained, isTractor, REPAIR, LOCK_HP, TRACTOR_ROOM, ANIMALS, RATS, netOk, lockOk, fenceOk, freshGrass, tileWord, nestRaiders
   };

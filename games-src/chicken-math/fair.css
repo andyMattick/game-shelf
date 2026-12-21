@@ -1,0 +1,86 @@
+/* Chicken Math: the county fair's tips and games (fair-games.js), and the first-game guide notes (guide.js). */
+.fairkey { font-size: 14px; color: var(--muted); margin: 4px 0 10px; }
+.tips .tiphead { display: flex; gap: 8px; align-items: center; }
+.tips .tiphead small { display: block; color: var(--muted); }
+.tips h4 { margin: 10px 0 4px; font-size: 14px; color: var(--barn2); }
+.tips h4 small { color: var(--muted); font-weight: 400; }
+.parts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0 2px; font-size: 14px; }
+.parts .pt { background: #fff3d1; border: 1px solid #e2c27a; border-radius: 10px; padding: 2px 8px; white-space: nowrap; }
+.parts i { font-style: normal; color: var(--muted); }
+.parts .tot { font-size: 18px; color: var(--grass2); background: #eaf4dc; border-radius: 10px; padding: 0 8px; }
+.parts .die, .parts .fgp { color: var(--muted); white-space: nowrap; }
+.parts .fgp.done { color: var(--grass2); font-weight: 700; }
+.raise { margin: 0; padding-left: 4px; list-style: none; font-size: 14px; }
+.raise li { padding: 2px 0; }
+.rivals { display: flex; flex-direction: column; gap: 4px; }
+.rv { display: flex; align-items: center; gap: 6px; font-size: 14px; background: #fffaf0; border: 1px solid var(--line); border-radius: 10px; padding: 3px 8px; }
+.rv > span:first-of-type { flex: 1; min-width: 0; }
+.rv small { color: var(--muted); }
+.rv .est { white-space: nowrap; font-weight: 700; }
+.rv .est small { display: block; font-weight: 400; font-size: 11px; }
+.rv em { font-style: normal; font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 8px; white-space: nowrap; }
+.rv.ahead em { background: #eaf4dc; color: var(--grass2); } .rv.behind em { background: #fde0d8; color: var(--bad); } .rv.even em { background: #fff3d1; color: #8a6a00; }
+.tipsmini { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; text-align: left; }
+.tips.compact { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; background: #fffaf0; border: 1px solid var(--line); border-radius: 12px; padding: 4px 8px; }
+.tips.compact .tn small { color: var(--muted); }
+.tips.compact .parts { margin: 0; flex: 1 1 100%; }
+.entrant .minib { display: block; color: #6a4fa0; font-weight: 700; }
+.entrant .why { display: block; margin-top: 2px; color: var(--ink); background: #ffffffb0; border-radius: 8px; padding: 2px 6px; }
+.fairgames .fgrow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.fairgames .fgi { font-size: 26px; }
+.fairgames .fgt { flex: 1; } .fairgames .fgt small { display: block; color: var(--muted); }
+.fairgames .fgdone { color: var(--grass2); }
+.fairgames .btn { min-height: 44px; min-width: 72px; }
+
+#fairgame { position: fixed; inset: 0; z-index: 46; background: #2a1b0e88; display: flex; align-items: center; justify-content: center; padding: 8px; }
+#fairgame .mgcard { background: var(--card); width: min(100%, 620px); max-height: calc(100vh - 16px); overflow-y: auto; border-radius: 18px; padding: 12px 12px 16px; touch-action: manipulation; }
+#fairgame .mgcard.rise { animation: rise .2s ease-out; }
+#fairgame .mghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#fairgame .mghead h2 { font-size: 20px; margin: 0; }
+#fairgame .mghead .iconbtn { min-width: 44px; min-height: 44px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+#fairgame .mghint { background: #fff3d1; border: 2px solid #e2c27a; border-radius: 12px; padding: 8px 12px; margin-top: 8px; }
+#fairgame .mghint p { margin: 4px 0; } #fairgame .mghint ul { margin: 4px 0; padding-left: 20px; } #fairgame .mghint li { margin: 3px 0; }
+#fairgame .mgbar { height: 8px; border-radius: 4px; background: #eadfc4; margin: 10px 0 6px; overflow: hidden; }
+#fairgame .mgbar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c0612b, #e7b33a, #5b8c32); transition: width .1s linear; }
+#fairgame .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+#fairgame .btn { min-height: 44px; }
+#fairgame .trays { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 15px; }
+#fairgame .trays span { background: #fffaf0; border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; }
+#fairgame .scorecard { text-align: center; padding: 10px 8px 4px; }
+#fairgame .scorecard h3 { font-size: 20px; color: var(--grass2); margin: 0 0 6px; }
+#fairgame .scorecard p { margin: 4px 0; }
+#fairgame .fgpts { display: inline-block; font-size: 34px; font-weight: 800; color: #fff; background: #b9a98a; border-radius: 50%; width: 70px; height: 70px; line-height: 70px; margin-bottom: 6px; animation: pop .35s ease-out; }
+#fairgame .fgpts.p1 { background: #e2a93a; } #fairgame .fgpts.p2 { background: var(--grass); }
+@keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+/* guess the rooster */
+#fairgame .scalepic { background: #f6ecd2; border-radius: 12px; overflow: hidden; }
+#fairgame .hints { margin: 8px 0; padding-left: 22px; font-size: 15px; }
+#fairgame .hints li { margin: 2px 0; animation: rise .25s ease-out; }
+#fairgame .hints .more { color: var(--muted); font-style: italic; list-style: none; }
+#fairgame .guessrow { display: flex; align-items: center; gap: 8px; }
+#fairgame .guessrow input { flex: 1; min-width: 0; height: 44px; }
+#fairgame .guessrow .btn { min-width: 44px; font-size: 22px; padding: 0 10px; }
+#fairgame .guessrow .lbv { min-width: 64px; text-align: right; font-size: 20px; }
+/* egg hunt */
+#fairgame .pen { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 52vh; border-radius: 12px; overflow: hidden; border: 3px solid #8a6a3a; touch-action: manipulation; }
+#fairgame .pen svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#fairgame .pen svg.tufts { pointer-events: none; }
+#fairgame .hegg { position: absolute; width: 40px; height: 40px; transform: translate(-50%, -50%); border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; }
+#fairgame .hegg.found { opacity: 1; animation: pop .3s ease-out; } #fairgame .hegg.found svg { filter: drop-shadow(0 0 4px #ffe17a); }
+#fairgame .pen .miss { position: absolute; transform: translate(-50%, -50%); font-weight: 800; color: var(--bad); pointer-events: none; animation: rise .4s ease-out; }
+/* hide and seek */
+#fairgame .clue { font-weight: 700; min-height: 24px; margin: 4px 0; }
+#fairgame .hide { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#fairgame .spot { position: relative; min-height: 70px; border: 2px solid #c9a868; border-radius: 12px; background: #f3e2b3; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; }
+#fairgame .spot .prop { font-size: 32px; line-height: 1; }
+#fairgame .spot.tried { background: #eadfc4; opacity: .85; }
+#fairgame .spot.tried .prop { opacity: .45; }
+#fairgame .spot small { font-size: 12px; font-weight: 800; color: var(--barn2); }
+#fairgame .spot.found { background: #eaf4dc; border-color: var(--grass); opacity: 1; }
+#fairgame .spot .tail { position: absolute; right: 6px; top: 4px; width: 10px; height: 18px; border-radius: 10px 10px 2px 2px; background: #6b4428; transform: rotate(20deg); animation: wobble .4s ease-in-out infinite alternate; }
+
+/* the first-game guide: one short note at a time */
+.gnote { display: flex; align-items: center; gap: 8px; margin: 6px 8px 0; padding: 6px 8px 6px 10px; background: #eef5ff; border: 2px solid #8fb4e0; border-radius: 12px; font-size: 15px; animation: rise .25s ease-out; }
+.gnote .gi { font-size: 20px; }
+.gnote .gt { flex: 1; }
+.gnote .btn { min-height: 40px; white-space: nowrap; }

@@ -13,6 +13,8 @@
  *                lost; a hatch cracks and peeps; the fair claps, with a fanfare for your ribbons; a tune at the end.
  *   chores       (chores.js plays these) an egg into the basket plips, a wobbling egg cracks; a broom, a scrub
  *                or straw swishes, the waterer splashes; and a perfect job sparkles.
+ *   fair games   (fair-games.js plays these) a fairground organ's little run as a game starts, a pop and a chime for
+ *                an egg or a hen found, a soft thud for a miss, and a tada at the end (brighter for +2).
  *
  * It reads the game, never changes it: ui.js passes each new state (CMSound.take) and each news line it shows
  * (CMSound.news); taps on birds are heard here directly. Every cue has a minimum gap and a few at most sound at
@@ -252,6 +254,25 @@
       [1568, 2093, 2637].forEach((f, i) => tone(c, o, t + i * 0.08, { type: 'sine', f, dur: 0.35, vol: 0.07 }));
       return 0.6;
     },
+    fgstart(c, o, t) {            // a fair game starts: a fairground organ's quick run up
+      [392, 523.3, 659.3, 784].forEach((f, i) => { tone(c, o, t + i * 0.07, { type: 'square', f, dur: 0.09, vol: 0.05, lp: 1800 }); tone(c, o, t + i * 0.07, { type: 'triangle', f: f / 2, dur: 0.09, vol: 0.05 }); });
+      return 0.4;
+    },
+    fgfind(c, o, t) {             // an egg or a hidden hen found: a pop and a bright chime
+      noise(c, o, t, { dur: 0.04, vol: 0.12, f: 1500, q: 1.5 });
+      tone(c, o, t + 0.02, { type: 'sine', f: 1046.5, f2: 1568, glide: 0.06, dur: 0.18, vol: 0.1 });
+      return 0.22;
+    },
+    fgmiss(c, o, t) {             // a miss: a soft thud in the straw
+      tone(c, o, t, { type: 'sine', f: 180, f2: 110, dur: 0.12, vol: 0.12, lp: 500 });
+      noise(c, o, t, { dur: 0.06, vol: 0.05, f: 600, q: 0.8 });
+      return 0.15;
+    },
+    fgdone(c, o, t, x) {          // a fair game over: ta-da (brighter for full points)
+      const n = x && x.good ? [523.3, 784, 1046.5] : [440, 523.3, 659.3];
+      n.forEach((f, i) => tone(c, o, t + i * 0.11, { type: 'triangle', f, dur: i === 2 ? 0.45 : 0.12, vol: 0.11, lp: 2600 }));
+      return 0.7;
+    },
     end(c, o, t, x) {             // the last season: a little tune, brighter if you won
       const win = x && x.win, notes = win ? [523.3, 659.3, 784, 1046.5, 784, 1046.5] : [440, 523.3, 659.3, 587.3, 523.3, 440];
       notes.forEach((f, i) => tone(c, o, t + i * 0.2, { type: 'triangle', f, dur: i === notes.length - 1 ? 0.7 : 0.24, vol: 0.12, lp: 2500 }));
@@ -294,7 +315,7 @@
   const PRED_CUE = { fox: 'fox', owl: 'owl', hawk: 'hawk', snake: 'snake', raccoon: 'raccoon', possum: 'possum', rat: 'rat', weasel: 'weasel', stray: 'stray' };
   CUE.possum = (c, o, t) => CUE.raccoon(c, o, t, { lo: true });
   // the shortest gap between two of one cue, in seconds
-  const GAP = { cluck: 0.35, rooster: 0.6, quack: 0.45, drake: 0.4, peep: 0.25, coin: 0.09, tally: 1.5, hammer: 0.5, bustle: 3, crow: 2, lost: 1.6, hatch: 1, applause: 2, fanfare: 2, end: 3, bell: 1, broody: 0.8, eggpick: 0.06, crack: 0.2, sparkle: 1, sweep: 0.08, splash: 0.15, rat: 0.6, weasel: 0.6, stray: 0.8, bark: 0.8, meow: 1, creak: 0.4, mend: 0.5 };
+  const GAP = { cluck: 0.35, rooster: 0.6, quack: 0.45, drake: 0.4, peep: 0.25, coin: 0.09, tally: 1.5, hammer: 0.5, bustle: 3, crow: 2, lost: 1.6, hatch: 1, applause: 2, fanfare: 2, end: 3, bell: 1, broody: 0.8, eggpick: 0.06, crack: 0.2, sparkle: 1, sweep: 0.08, splash: 0.15, rat: 0.6, weasel: 0.6, stray: 0.8, bark: 0.8, meow: 1, creak: 0.4, mend: 0.5, fgstart: 1, fgfind: 0.06, fgmiss: 0.08, fgdone: 1 };
   const last = {};
   let busyUntil = [];
   const now = () => (G.performance ? performance.now() : Date.now()) / 1000;

@@ -46,6 +46,16 @@ breaks, and it does nothing until you **repair** it ($2 a tap, or the chore hand
 **barn cat** (catches rats) and a **farm dog** pup (train him and he guards the squares round his kennel). A **chicken
 tractor** is a pen on wheels for 3 birds that you move to fresh grass each season.
 
+At the **county fair** (every Summer) your best hen, rooster and young bird each walk the ring: breed + hearts + extras
++ the judge's die. The Fair tab breaks each likely entry into those parts, says what would raise it ("+1 ❤️ time with
+her: 2 visits left") and sets it beside the rivals' likely entries, from what you can see. On fair day three short
+games each add 0 to 2 to one entry: **Guess the rooster** (his weight), **Egg hunt for the broody hen** and **Chicken
+hide and seek**. Skip one and its points are lost; the other farms play too. After the judging each placing says why,
+in numbers.
+
+A **first game** brings things in over its first two seasons: one short guide note at a time, when each thing matters,
+with a few buttons (hired help, the back strip, the price board) waiting until then. The menu turns the guide off.
+
 Every design call, with its reason, is in `DECISIONS.md`.
 
 - Open `index.html` from any static server. No build step, no libraries, no image files: every picture is SVG drawn in
@@ -68,6 +78,8 @@ Every design call, with its reason, is in `DECISIONS.md`.
 | `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or which way in from its side a predator will really take. |
 | `api.js` | The standard engine API for the pipeline checks and a Unity/C# port. |
 | `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, the cat and dog, the four sides with tonight's ways in (red where it would get in, green where something stops it), broken defences and rats, memorial markers, dice, ribbons. |
+| `fair-games.js`, `fair.css` | The county fair's tips (`CMFair`: each likely entry's score parts, what would raise it, the rivals' likely entries from what anyone can see, the reasons for each placing) and its three fair-day games, which send one `fairgame` action when they end. |
+| `guide.js` | The first-game guide (`CMGuide`): one note at a time when a thing matters, and which buttons wait until it is pointed out. |
 | `chores.js` | The chores as mini games (`Chores`): collecting the eggs and cleaning out a coop. Each only reads the state and sends one action when it ends (`collect` or `clean`), like any other tap. |
 | `sound.js` | Sound (`CMSound`): synthesised cues and the yard's ambience. It only listens: `ui.js` hands it each new state and each news line it shows, and it hears taps on birds itself. Each cue has a minimum gap and at most 4 sound at once. `CMSound.count[cue]` counts cue calls for the tests; `CMSound.render(cue)` renders one offline. |
 | `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
@@ -106,6 +118,9 @@ node tests/regress-pred-sides.js URL    # predators come from a side (four sides
 node tests/regress-pred-repair.js URL   # fences, netting and locks break or bend when they stop something; repairs (red first, Dec 21)
 node tests/regress-pred-new.js URL      # rats, weasels and stray dogs (red first, Dec 21)
 node tests/regress-pred-animals.js URL  # the barn cat, the farm dog and the chicken tractor (red first, Dec 21)
+node tests/regress-fair-tips.js URL     # the score's parts add up, what would raise it, rivals without peeking, placing reasons (red first, Dec 21)
+node tests/regress-fair-games.js URL    # three fair games, capped bonus, skip forfeits, bots by style, the judge's line (red first, Dec 21)
+node tests/regress-first-game.js URL    # Spring of year 1 shows at most 420 words and 13 things; notes one at a time; guide off (red first, Dec 21)
 node tests/regress-sound.js       # Sound toggle and volume kept, first-tap audio, cues in a short game, no AudioContext (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
@@ -130,6 +145,9 @@ average $411 (was $390 on the same test), careful farms broke 2 of 900 (was 5), 
 
 After Motherly hens and the bots' new habits (ducklings, rare-egg boxes, chick days): $394 (10th $242, 90th $541),
 broke 5 of 900, wins showman 20%, guard 34%, grower 48%.
+
+After the fair's tips and games (Dec 21, 2026): $366 (10th $222, 90th $518), broke 4 of 900, wins showman 27%, guard 27%,
+grower 47% (before: $366, broke 4, showman 26%, guard 27%, grower 48%).
 
 After predators from four sides with hidden ways in, repairs, rats, weasels, stray dogs, the cat, the dog and the
 chicken tractor (Dec 21, 2026): $319 (10th $172, 90th $462; was $366 on the same test just before), careful farms broke

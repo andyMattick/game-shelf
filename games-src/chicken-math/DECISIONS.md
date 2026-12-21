@@ -424,6 +424,62 @@ Tuned on the way: the guard first paid the crew for every clean ($340 average, 2
 and pays only for the yearly clean-out; the showman first cleaned at 3 instead of 2.5 and won 37%, so all bots clean
 at 2.5.
 
+## The county fair: tips and fair-day games; an easier first game (Dec 21, 2026)
+
+Andy: "I'm not sure how I can get better at the fair... so maybe we get tips on that as well?" and "If we're adding mini
+games, let's add some for the fair? Best guess for rooster, find the most eggs for broody, chicken hide and seek, etc?
+These don't decide the winner, but they go toward the decision." And: a first game should not show everything at once.
+Red first, three tests, each committed alone and run red on the old game: `tests/regress-fair-tips.js` (no breakdown,
+no "what would raise it", no reasons after judging), `tests/regress-fair-games.js` (no games, no bonus, no bot scores),
+`tests/regress-first-game.js` (Spring of year 1 showed 536 to 563 words and 15 things to do, no notes, no way to turn
+guidance off).
+
+### Fair tips
+
+| Decision | Why |
+|---|---|
+| `CM.showParts(b)` splits a show score into its parts: breed, hearts, show stock ★, Show-off, the grooming kit, Show strut. They always add up to `showScore` (the test checks 1,500 birds). | One source for the numbers the tips show, next to the formula, so they can't drift apart. |
+| The Fair tab, in every season, shows each class's likely entry as chips (🐔 Silkie 3 + ❤️ 4 + 🧴 kit 1 = 8 + 🎲 1–6, 3–6 with Show manners, + 🎪 0–2 on fair day). The Summer morning card shows the same chips, smaller. | Numbers and icons, not prose. Seen before the fair, when you can still do something. |
+| "To raise it": up to 4 lines, each starting with what it adds: +N ❤️ visits (with the visits left this season; out of season, "in Spring and Summer"), +1 🧴 the grooming kit (today's stall, or when it comes), +0–2 🎪 the fair game, +2 a Silkie or Orpington over a Red, +1 🎓 Show strut / +0–2 Show manners at chick school, +1 ★ show stock. | Every way to do better that the game has, in the order that is quickest to act on. |
+| The rivals' likely entries are chosen and scored only from what anyone can see: breed, show stock, and the show score the bird had at an earlier fair; hearts are guessed at 3 ("breed 3 + ~3❤️"). Each says "you lead", "close: the die decides" or "they lead". | No peeking: the test changes every rival's hearts and style and the tab must not change. |
+| After the judging, each of your placings says why: "Blanche placed 2nd of 3: 9 + roll 3 = 12; Maple Hollow's Hazel had 13." The winner's says who came next. A die lifted by Show manners says so ("a 1, steadied"). | The fair stops being a black box: you see the margin and what it came down to. |
+
+### Fair-day games
+
+| Decision | Why |
+|---|---|
+| Three games, one for each class (`CM.FAIR_GAMES`): **Guess the rooster** (the rooster entry), **Egg hunt for the broody hen** (the hen), **Chicken hide and seek** (the young bird). Each is played once a fair, from the Fair tab in Summer (and a to-do line), in 10 to 20 seconds, by tap or mouse. | One game each keeps it short and makes each entry's bonus its own. |
+| Each scores 0, 1 or 2 (`FAIRG_MAX`), added to that entry's ring score. The engine clamps whatever it is sent. | The ring score (show 3 to 12 + a die of 1 to 6) still decides; 2 is less than half the die's spread, so a good game tips a close class but never wins a lopsided one. |
+| Skip (before or during a game) records the game as skipped: 0, and no second go. Closing mid-game counts what you had. | "Skipping forfeits the bonus." No replaying for a better score. |
+| Guess the rooster: your rooster entry on a scale beside a sack of feed; the slider starts at 7 lb; three hints come as the clock runs (the breed's usual range, heavier or lighter than the sack, and the judge's 2 lb window). Within ½ lb: +2; within 1½ lb: +1. 20 s. | Waiting for hints is the choice; putting the hints together is the skill. |
+| Egg hunt: 6 small eggs in a fair pen of bales, a bucket, a crate and grass tufts, some tucked under a tuft, with feathers and pebbles to fool you. A miss costs a second. 5 or more in 15 s: +2; 3 or more: +1. | A looking game: tapping everywhere costs time. |
+| Hide and seek: 12 bales, crates, buckets and barrels; the young bird hides behind one. An empty spot clucks how near: CLUCK! next door, cluck two away, faint farther. After 9 s a tail peeks out. Found in 2 taps: +2; in 4: +1. 8 looks, 20 s. | Warmer and colder as sound and words; the peeking tail stops it from dragging. |
+| Each game ends on a score card: the points (a big +0, +1 or +2), what it was ("Found Pip in 3 taps"), what would have scored more, and the rivals' points at the same game. | A short, clear result. |
+| The judge's sheet shows the points on their own line ("🥚 +2 from the egg hunt", "skipped: +0") and in the sum ("Show 9 + judge 🎲3 + 🎪 2 = 14"). | The bonus is visible where the result is. |
+| Bots play by style, rolled at Summer's dawn from a hash of the seed, the season and the farm, so the game's own dice are untouched: the showman scores 0/1/2 with 15/45/40% (1.25 on average), the guard 25/50/25 (1.0), the grower 30/50/20 (0.9). | The showman is the farm that practises, a little better, not a lot; the sims stay comparable with the old dice. |
+| Sounds (`sound.js`): a fairground organ's run as a game starts, a pop and chime for a find, a soft thud for a miss, a ta-da at the end (brighter for +2). | Each game sounds like the fair. |
+
+### First-game easing
+
+| Decision | Why |
+|---|---|
+| A game is a first game when the tour had not been seen when it began (`S.first`, kept in the save with the notes seen, `gseen`). The menu has "First-game guide notes: on/off" (`cm.guide`); off shows everything at once and no notes. | Experienced players are never slowed down; a new player gets it without asking. |
+| `guide.js`: one short note at a time, under the to-do row, with "Got it"; the next comes when it is due. Spring Y1: time with the birds, collecting eggs (when there are any), the market (on the Market tab), ending the season. From Summer Y1: the fair (its tips and games), the special stall, the price board, hired help, chick school (when there are chicks), hatching fertile eggs, a dirty coop, more land (from Fall). | "One short note at a time, at the moment it matters." |
+| Held until pointed out: the Hired help button, Just now, the fertile-egg lots (a count instead), and before the first drive the special stall's preview and the price board (Spring Y1 only); the back strip until Fall Y1. Nothing else is hidden and nothing for good. | They are noise in the first season: the prices have no history yet, help costs wages a new farm can't spare, and the strip costs $50. |
+| The tour keeps its 4 steps at half the words (191 → 94). The details it dropped (Motherly hens, flies, price charts, the stall) come as notes when they matter, and all are in How to play. | Less to read before the first tap. |
+| Measured by `regress-first-game.js` (words on the first morning card, the tour, the notes, the Lot and the Market tab; distinct things to do): Spring Y1 went from 536–563 words and 15 things to about 350–380 words and 12. The test caps it at 420 and 13. | A number to hold the line. |
+| How to play has a section on the county fair (the score, the tips, the games) and a line on the guide. | |
+
+A trip's news line lists named birds before counted ones ("bought Truffle (from Maple Hollow), 1 easter egger hen"): the old
+order ("1 easter egger hen, Truffle (from ...)") read as if Truffle was the hen; the rooster-words check caught it once the
+dice changed.
+
+Sim, 300 games, before → after: average worth $366 → $366 (10th $221 → $222, 90th $517 → $518), careful farms broke 4 → 4
+of 900, wins showman 26% → 27%, guard 27% → 27%, grower 48% → 47%, prize money a farm $75 → $74. Tuned on the way: the
+bots' games first took their rolls from the game's dice, which reshuffled every later die (average $359, broke 6 of
+900: noise, not the games), so they now come from a hash; then the showman scored 0/1/2 at 5/35/60% and won 33% of
+games, so it is 15/45/40%.
+
 ## Predators from four sides, repairs, and new animals (Dec 21, 2026)
 
 Andy: "I think it's too easy to stop them when they say which columns they are coming through." "If they are stopped by
