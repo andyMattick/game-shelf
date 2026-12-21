@@ -23,9 +23,9 @@ window.ARCADE_GAMES = [
   },
   {
     id: 'cryonation', prefix: 'cn', name: 'CryoNation', by: 'Jeremy Mattick', players: '1 player vs 3 bots', time: 'about 30 to 45 minutes', band: '#6fb3a8',
-    blurb: 'The AI woke you on a frozen planet, and it is all you know. Lead one of four factions as colonists wake from cryo with hidden traits and hidden loyalties. Send crews out to the wreck, the ice caves and down the Hole, take private orders from the AI and choose to obey, change them or defy them. The ruins you find look strangely like your own ship. Work out what the AI is doing before it is too late: when you find out decides how the game ends.',
-    how: 'Play against three bots. A guided first round shows each step. Saves after every move.',
-    added: '2026-12-20'
+    blurb: 'The AI woke you on a frozen planet. Build your colony on a 6 by 6 grid: mines, farms, labs and forges from a five-line tech tree, each worked by colonists whose loyalty decides which faction gets the bonus. Watch the planet threats count down and build what stops them. The AI HALCYON hands you private orders; every one you obey or expose tips the colony between Trust and Doubt, and the fear cards hit differently depending on where it sits. The strongest faction passes the laws, the leader in that faction rules, and elections come every four rounds.',
+    how: 'Play against three bots, each with its own lean. A guided first round shows each step. Saves after every move.',
+    added: '2026-12-21'
   },
   {
     id: 'treasure-chase', prefix: 'tc', name: 'The Great Treasure Chase', players: '1 player, or a race: vs the computer or 2 to 4 on one device', time: 'about 10 to 25 minutes a case', band: '#c4402f',

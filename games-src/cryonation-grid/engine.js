@@ -1,0 +1,1266 @@
+/* CryoNation: the rules. Pure, seeded and DOM-free: a state is plain JSON, an action is plain JSON.
+ *   CG.newGame(seed, opts)  CG.apply(st, seat, action) -> new state  CG.applyInPlace(st, seat, action)
+ *   CG.choices(st)  CG.botAction(st, seat) (bots.js)  CG.standings(st)  CG.finalScore(st, seat)
+ * The engine runs every automatic phase itself and stops at the next decision: st.step = { k, who, ... }.
+ * st.ev collects what happened since the last decision, for the screen to play back (payouts, dice, strikes). */
+(function (G) {
+  'use strict';
+  const X = G.CG_DATA, B = X.buildings, TR = X.TR, N = X.game.grid;
+  const CG = G.CG = {};
+  const clone = x => JSON.parse(JSON.stringify(x));
+  const RES3 = ['o2', 'food', 'energy'];
+  const SEATS = ['s0', 's1', 's2', 's3'];
+  CG.SEATS = SEATS; CG.clone = clone;
+
+  // ---------- randomness (mulberry32; its state lives in st.rng) ----------
+  function rand(st) { let t = (st.rng = (st.rng + 0x6D2B79F5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  const d6 = st => 1 + Math.floor(rand(st) * 6);
+  const pick = (st, a) => a[Math.floor(rand(st) * a.length)];
+  function wpick(st, w) { const ks = Object.keys(w); let t = ks.reduce((a, k) => a + w[k], 0) * rand(st); for (const k of ks) { t -= w[k]; if (t < 0) return k; } return ks[ks.length - 1]; }
+  function shuffle(st, a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rand(st) * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  CG.rand = rand;
+
+  // ---------- geometry ----------
+  const idx = (x, y) => y * N + x;
+  const zoneOf = (x, y) => (y >= 3 ? 2 : 0) + (x >= 3 ? 1 : 0);
+  CG.zoneOf = zoneOf;
+  CG.ZNAME = ['north-west', 'north-east', 'south-west', 'south-east'];
+  const ZADJ = [[1, 2], [0, 3], [0, 3], [1, 2]];
+  CG.ZADJ = ZADJ;
+  function cellsOf(b) { const out = []; for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) out.push([x, y]); return out; }
+  CG.cellsOf = cellsOf;
+  function bZone(b) { const n = [0, 0, 0, 0]; for (const [x, y] of cellsOf(b)) n[zoneOf(x, y)]++; let best = zoneOf(b.x, b.y); for (let z = 0; z < 4; z++) if (n[z] > n[best]) best = z; return best; }
+  CG.bZone = bZone;
+  function bZones(b) { const s = {}; for (const [x, y] of cellsOf(b)) s[zoneOf(x, y)] = 1; return Object.keys(s).map(Number); }
+  function adjacent(a, b) { for (const [x, y] of cellsOf(a)) for (const [u, v] of cellsOf(b)) if (Math.abs(x - u) + Math.abs(y - v) === 1) return true; return false; }
+  CG.adjacent = adjacent;
+  const dims = (bid, rot) => { const s = B[bid].size; return rot ? [s[1], s[0]] : [s[0], s[1]]; };
+  CG.dims = dims;
+
+  // ---------- small readers ----------
+  const P = (st, s) => st.P[s];
+  const fname = (st, s) => st.P[s].name;
+  CG.fname = fname;
+  const blds = (st, s) => Object.values(st.B).filter(b => b.owner === s);
+  CG.blds = blds;
+  const has = (st, s, bid) => blds(st, s).some(b => b.id === bid);
+  CG.has = has;
+  const awake = (st, s) => Object.values(st.col).filter(c => c.owner === s && c.state === 'awake');
+  CG.awake = awake;
+  CG.living = st => Object.values(st.col).filter(c => c.state === 'awake');
+  const total = (st, s) => TR.reduce((a, k) => a + st.P[s].tr[k], 0);
+  CG.total = total;
+  const lawIs = (st, id) => !!(st.law && st.law.id === id);
+  CG.lawIs = lawIs;
+  const perk = (st, s, id) => st.P[s].perks.indexOf(id) >= 0;
+  CG.perk = perk;
+  const zoneAt = m => X.zones.find(z => m >= z.min && m <= z.max).id;
+  CG.zoneAt = zoneAt;
+  const aiZone = (st, s) => st.reckoned ? 'neutral' : zoneAt(st.P[s].meter);
+  CG.aiZone = aiZone;
+  const band = st => X.doubt.bands.find(b => st.doubt >= b.min && st.doubt <= b.max);
+  CG.band = band;
+  const isDark = (st, b) => b.dark >= st.round;
+  CG.isDark = isDark;
+  function gridAeth(st, s) { return st.zA[s].reduce((a, b) => a + b, 0); }
+  CG.gridAeth = gridAeth;
+  const dirtiest = (st, s) => { const z = st.zA[s]; let b = 0; for (let i = 1; i < 4; i++) if (z[i] > z[b]) b = i; return b; };
+  CG.dirtiest = dirtiest;
+
+  function log(st, text, o) { st.log.push(Object.assign({ r: st.round, text }, o || {})); if (st.log.length > 400) st.log.shift(); }
+  function ev(st, e) { st.ev.push(e); }
+  function track(st, s, k, n, why) {
+    if (!n || st.over) return;
+    st.P[s].tr[k] += n; ev(st, { t: 'track', s, k, n, why });
+  }
+  function meter(st, s, n, why) {
+    if (!n || st.reckoned) return;
+    const p = st.P[s], was = p.meter; p.meter = Math.max(-5, Math.min(5, p.meter + n));
+    if (p.meter !== was) ev(st, { t: 'meter', s, n: p.meter - was, why, to: p.meter });
+    if (zoneAt(p.meter) === 'devoted' && !p.freeBp) { p.freeBp = 1; p.bps++; log(st, `The AI gives ${p.name} a free blueprint.`, { s }); }
+  }
+  function doubt(st, n, s, why) {
+    if (!n || st.reckoned || st.over) return;
+    const was = st.doubt; st.doubt = Math.max(0, Math.min(X.doubt.max, st.doubt + n));
+    if (st.doubt !== was) { ev(st, { t: 'doubt', n: st.doubt - was, why, s, to: st.doubt }); if (s && n > 0) st.P[s].doubtBy += st.doubt - was; }
+  }
+  CG.track = track; CG.meter = meter; CG.doubtMove = doubt;
+
+  // ---------- seats and standings ----------
+  // lowest/highest on a track is one player; ties go by the seat order drawn at the start
+  function extreme(st, k, hi) {
+    let best = null;
+    for (const s of st.prio) { const v = st.P[s].tr[k]; if (best === null || (hi ? v > st.P[best].tr[k] : v < st.P[best].tr[k])) best = s; }
+    return best;
+  }
+  CG.extreme = extreme;
+  function eligible(st, cz, s) {
+    const d = X.czars[cz];
+    if (st.noHold[s] && st.noHold[s][cz] >= st.round) return false;
+    if (d.not) for (const [w, k] of d.not) if (extreme(st, k, w === 'high') === s) return false;
+    if (d.only) return d.only.some(([w, k]) => extreme(st, k, w === 'high') === s);
+    return true;
+  }
+  CG.eligible = eligible;
+  function fillSeats(st) {
+    for (const cz of X.CZ) {
+      if (cz === 'president') continue;
+      const h = st.cz[cz];
+      if (h && eligible(st, cz, h)) continue;
+      if (h) { log(st, `${fname(st, h)} gives up the ${X.czars[cz].name}'s seat.`); }
+      const cand = st.prio.filter(s => eligible(st, cz, s));
+      if (!cand.length) { st.cz[cz] = null; continue; }
+      const seats = s => X.CZ.filter(c => st.cz[c] === s).length;
+      cand.sort((a, b) => seats(a) - seats(b) || total(st, a) - total(st, b));
+      st.cz[cz] = cand[0];
+      if (h !== cand[0]) log(st, `The President seats ${fname(st, cand[0])} as ${X.czars[cz].name}.`, { s: cand[0] });
+    }
+  }
+  CG.czarsOf = (st, s) => X.CZ.filter(c => st.cz[c] === s);
+
+  // ---------- a new game ----------
+  CG.newGame = function (seed, opts) {
+    opts = opts || {};
+    const st = { game: 'cryonation-grid', v: 1, seed: seed >>> 0, rng: (seed >>> 0) ^ 0x9e3779b9, round: 0, step: null, over: false,
+      player: opts.noPlayer ? null : 's0', P: {}, zA: {}, B: {}, nB: 0, col: {}, nC: 0, pods: X.game.pods,
+      pot: { o2: 16, food: 16, energy: 14, metal: 8, rare: 0, art: 0 }, cz: {}, noHold: {}, crisis: {}, law: null, ruling: null,
+      board: [], run: [], recAI: null, recPres: null, plan: {}, mods: {}, order: null, doubt: X.doubt.start, fear: null, threats: [], nT: 0,
+      anger: 0, angerLine: X.anger.first, secret: null, truthDeck: [], reckoned: null, ending: null, core: null, drunk: 0, hole: 1,
+      todo: [], log: [], ev: [], flags: {}, met: [], stats: { built: 0, strikes: 0, fizzled: 0, wrecked: 0, killed: 0, hurt: 0, ok: 0, great: 0, fail: 0, short: { o2: 0, food: 0, energy: 0 }, finds: 0, shared: 0, harvests: 0, exposed: 0, laws: [] } };
+    st.botSeed = Math.imul((seed >>> 0) ^ 0x2545f491, 0x9e3779b1) >>> 0; // the bots' own coin stream, apart from the game's dice
+    st.secret = X.SECRETS[(seed >>> 0) % X.SECRETS.length];
+    st.truthDeck = shuffle(st, Object.keys(X.truths));
+    const leaders = shuffle(st, X.LEADERS.slice());
+    SEATS.forEach((s, i) => {
+      const bot = st.player === s ? null : (opts.leaders && opts.leaders[i]) || leaders.pop();
+      const L = bot ? X.leaders[bot] : null;
+      st.P[s] = { name: L ? L.name : (opts.name || 'You'), lead: bot, open: Array(N * N).fill(0), plots: 0, stash: { metal: 4, rare: 0, art: 0, goods: 0, o2: 0, food: 0, energy: 0 }, bps: 0, bpFor: {},
+        tr: { zenith: 3, dusk: 3, verdant: 3, forge: 3 }, meter: 0, aethMade: 0, doubtBy: 0, perks: [], perkDone: {}, made: { o2: 0, food: 0, energy: 0 }, use: { o2: 0, food: 0, energy: 0 },
+        cover: 1, freeBp: 0, truths: [], rec: { obey: 0, change: 0, defy: 0, expose: 0, shared: 0, sold: 0, kept: 0, home: 0 }, builtR: 0, cleanAcc: 0, collab: 0, ward: 0, podsShut: 0, cut: {} };
+      const [a, b] = X.game.startOpen;
+      for (let y = a; y <= b; y++) for (let x = a; x <= b; x++) st.P[s].open[idx(x, y)] = 1;
+      st.zA[s] = [0, 0, 0, 0];
+      const specs = ['engineer', 'farmer', 'farmer', 'miner', 'soldier'];
+      for (const sp of specs) newColonist(st, s, sp, true);
+    });
+    st.prio = shuffle(st, SEATS.slice());
+    st.todo = SEATS.filter(s => s !== st.player).concat(st.player ? [st.player] : []).map(s => 'place:' + s).concat(['round']);
+    log(st, 'The pods open. Five of you wake on the ice, and a voice says good morning.');
+    advance(st);
+    return st;
+  };
+
+  function newColonist(st, s, spec, start) {
+    const id = 'c' + (st.nC++);
+    const name = X.names[(st.nC * 7 + (st.seed % 13)) % X.names.length];
+    spec = spec || wpick(st, X.specW);
+    const loyal = pick(st, TR);
+    const guess = rand(st) < X.loyalMiss ? pick(st, TR.filter(t => t !== loyal)) : loyal;
+    const tw = {}; for (const k of Object.keys(X.traits)) tw[k] = X.traits[k].w;
+    const c = { id, name, owner: s, spec, vein: spec === 'miner' ? pick(st, Object.keys(X.veins)) : null, health: 2, skill: start ? 1 : Math.floor(rand(st) * 2), xp: 0,
+      loyal, guess, lk: perk(st, s, 'reader') || !!st.reckoned, trait: wpick(st, tw), tk: !!st.reckoned, state: 'awake', rest: 0, healAt: 0, quar: 0, away: 0, woke: st.round };
+    if (c.trait === 'none') c.tk = true;
+    st.col[id] = c;
+    return c;
+  }
+
+  // ---------- the engine loop: run automatic phases until someone must decide ----------
+  function advance(st) {
+    let guard = 0;
+    while (!st.over && st.todo.length) {
+      if (++guard > 500) throw new Error('advance runaway at ' + st.todo[0]);
+      const t = st.todo[0], [k, arg] = t.split(':');
+      const step = st.flags['done:' + t] ? null : PH[k](st, arg);
+      if (step) { st.step = step; return; }
+      st.todo.shift();
+    }
+    if (!st.over && !st.todo.length) st.step = null;
+  }
+  const PH = {};
+  const push = (st, ...ts) => st.todo.splice(1, 0, ...ts); // right after the current phase
+
+  // setup: place the two starting buildings
+  PH.place = (st, s) => {
+    const p = st.P[s];
+    if (!p.startPlaced) p.startPlaced = [];
+    const need = ['extractor', 'hydro'].filter(b => p.startPlaced.indexOf(b) < 0);
+    if (!need.length) return null;
+    return { k: 'place', who: s, need };
+  };
+
+  PH.round = st => {
+    if (st.round >= X.game.rounds) { finish(st); return null; }
+    st.round++;
+    const r = st.round;
+    st.flags = {}; st.recAI = null; st.recPres = null; st.order = null; st.run = []; st.plan = {}; st.fear = null;
+    for (const s of SEATS) { const p = st.P[s]; p.made = { o2: 0, food: 0, energy: 0 }; p.use = { o2: 0, food: 0, energy: 0 }; p.cut = {}; p.builtR = 0; p.req = 0; p.stashFill = 0; }
+    st.crisis = {};
+    ev(st, { t: 'round', r });
+    log(st, `Round ${r}.`, { big: 1 });
+    const seq = ['wake', 'fear'];
+    if (X.game.elections.indexOf(r) >= 0) seq.push('election');
+    seq.push('seats');
+    if (!st.reckoned) seq.push('order');
+    seq.push('board', 'recommend', 'pitboss');
+    const order = SEATS.filter(s => s !== st.player).concat(st.player ? [st.player] : []);
+    for (const s of order) seq.push('assign:' + s);
+    seq.push('resolve', 'grant', 'produce');
+    if (r === 7) for (const s of order) seq.push('perkOffer:' + s + '-r7');
+    const pres = st.cz.president, border = pres ? [pres].concat(SEATS.filter(s => s !== pres)) : SEATS.slice();
+    for (const s of border) seq.push('build:' + s);
+    seq.push('foodcut', 'energycut', 'burn', 'threats', 'rep', 'land', 'roundEnd', 'round');
+    st.todo.splice(1, 0, ...seq);
+    return null;
+  };
+
+  // ---------- 1. wake and orders ----------
+  function wakeCount(st, s) {
+    const p = st.P[s];
+    if (p.podsShut >= st.round) return 0;
+    if (st.reckoned) return (st.round % 2) + (st.core && st.core.pods === s ? 1 : 0);
+    const z = aiZone(st, s);
+    let n = { rebel: 0, doubted: st.round % 3 === 0 ? 1 : 0, neutral: st.round % 2, favoured: 1, devoted: 1 + (st.round % 3 === 0 ? 1 : 0) }[z];
+    if (st.fear && st.fear.id === 'podsfast') n++;
+    if (st.fear && st.fear.id === 'podsjam') n = 0;
+    if (p.truths.indexOf('manifest') >= 0) n++;
+    return n;
+  }
+  CG.wakeCount = wakeCount;
+  PH.wake = st => {
+    // bring back those the AI borrowed
+    for (const c of Object.values(st.col)) if (c.state === 'away' && c.away <= st.round) { c.state = 'awake'; if (!c.volunteered) { c.health = 1; c.healAt = st.round + 1; } c.volunteered = 0; ev(st, { t: 'back', s: c.owner, cid: c.id }); log(st, `${c.name} comes back up from the AI's work below, hurt and quiet.`, { s: c.owner }); }
+    for (const s of SEATS) {
+      const p = st.P[s]; let n = Math.min(wakeCount(st, s), st.pods);
+      const w = wakeCost(st, s);
+      for (let i = 0; i < n; i++) {
+        const c = newColonist(st, s); st.pods--;
+        for (const k of RES3) p.use[k] += w[k] || 0;
+        ev(st, { t: 'wake', s, cid: c.id });
+      }
+      if (n) log(st, `The AI wakes ${n} for ${p.name}.`, { s });
+      else if (!st.reckoned && aiZone(st, s) === 'rebel') log(st, `${p.name}'s pods stay shut. The AI is punishing them.`, { s });
+    }
+    if (!st.reckoned) {
+      // rebels: the AI switches off one building; planet-loyal people may come over
+      for (const s of SEATS) if (aiZone(st, s) === 'rebel' && st.round % 2 === 0) {
+        const bs = blds(st, s).filter(b => !isDark(st, b)).sort((a, b) => outBase(b.id) - outBase(a.id));
+        if (bs.length) { bs[0].dark = st.round; ev(st, { t: 'dark', s, iid: bs[0].iid, why: 'ai' }); log(st, `The AI switches off ${st.P[s].name}'s ${B[bs[0].id].short}.`, { s }); }
+        if (rand(st) < 0.3) {
+          const turn = Object.values(st.col).filter(c => c.owner !== s && c.state === 'awake' && c.loyal === 'verdant' && aiZone(st, c.owner) !== 'rebel');
+          if (turn.length) { const c = pick(st, turn); const from = c.owner; unassign(st, c); c.owner = s; c.lk = true; log(st, `${c.name} leaves ${fname(st, from)} and comes over to ${fname(st, s)}: they were loyal to the planet all along.`, { s }); ev(st, { t: 'defect', s, from, cid: c.id }); }
+        }
+      }
+    }
+    return null;
+  };
+  function wakeCost(st, s) {
+    const w = Object.assign({}, X.burn.wake), m = st.mods[s];
+    if (m && m.wake) for (const k of Object.keys(m.wake)) w[k] = Math.max(0, (w[k] || 0) + m.wake[k]);
+    return w;
+  }
+  const outBase = bid => { const m = B[bid].make; const k = Object.keys(m)[0]; return k ? m[k] : (B[bid].clean || 0); };
+
+  // the fear deck: one card a round, by where the colony's mood stands
+  PH.fear = st => {
+    if (st.reckoned) return null;
+    const bd = band(st), pool = X.fear[bd.side];
+    const card = pick(st, pool);
+    st.fear = { id: card.id, side: bd.side };
+    const id = card.id;
+    if (id === 'czarno') { const cs = ['food', 'energy', 'resource', 'pitboss', 'rep'].filter(c => st.cz[c]); st.fear.cz = cs.length ? pick(st, cs) : null; }
+    ev(st, { t: 'fear', id, side: bd.side, cz: st.fear.cz || null });
+    log(st, `Fear deck (${bd.name}): ${card.name}. ${card.text}${st.fear.cz ? ' (The ' + X.czars[st.fear.cz].name + '.)' : ''}`, { big: 1 });
+    if (id === 'gift') for (const s of SEATS) if (st.P[s].meter >= 2) st.P[s].stash.energy += 2;
+    if (id === 'aether') for (const s of SEATS) for (let z = 0; z < 4; z++) addAeth(st, s, z, 1, 'fear');
+    if (id === 'volunteers') for (const s of SEATS) {
+      const c = awake(st, s).filter(c => c.health === 2 && !(c.quar >= st.round)).sort((a, b) => b.skill - a.skill || (a.id < b.id ? -1 : 1))[0];
+      if (c && awake(st, s).length > 2) { unassign(st, c); c.state = 'away'; c.away = st.round + 1; c.volunteered = 1; ev(st, { t: 'volunteer', s, cid: c.id }); log(st, `${c.name} of ${fname(st, s)} goes below on the AI's errand.`, { s }); }
+    }
+    if (id === 'rumour') for (const s of SEATS) { const hid = awake(st, s).filter(c => !c.lk); if (hid.length) { const c = pick(st, hid); c.lk = true; ev(st, { t: 'loyal', s, cid: c.id, all: 1 }); } }
+    if (id === 'thaw') st.pot.o2 += 2;
+    if (id === 'sabotage') for (const s of SEATS) { const b = blds(st, s).sort((a, b) => b.w * b.h - a.w * a.h || outBase(b.id) - outBase(a.id))[0]; if (b) { b.dark = Math.max(b.dark, st.round); ev(st, { t: 'dark', s, iid: b.iid, why: 'fear' }); } }
+    return null;
+  };
+  const czarOff = (st, cz) => !!(st.fear && st.fear.id === 'czarno' && st.fear.cz === cz);
+  CG.czarOff = czarOff;
+
+  // elections: the faction with the most combined standing rules; its strongest leader is President and passes a law
+  PH.election = st => {
+    if (st.flags.elected) return st.flags.lawDone ? null : { k: 'law', who: st.cz.president, opts: st.flags.lawOpts };
+    const sum = {}; for (const k of TR) sum[k] = SEATS.reduce((a, s) => a + st.P[s].tr[k], 0);
+    let fac = TR[0]; for (const k of TR) if (sum[k] > sum[fac]) fac = k;
+    let pres = null; for (const s of st.prio) if (pres === null || st.P[s].tr[fac] > st.P[pres].tr[fac]) pres = s;
+    st.ruling = fac; st.cz.president = pres; st.flags.elected = 1;
+    st.flags.lawOpts = shuffle(st, X.laws[fac].map(l => l.id)).slice(0, 3);
+    ev(st, { t: 'election', fac, s: pres, sums: sum });
+    log(st, `Election: ${X.tracks[fac].name} holds the most power (${sum[fac]}). ${fname(st, pres)} becomes President.`, { big: 1, s: pres });
+    return { k: 'law', who: pres, opts: st.flags.lawOpts };
+  };
+  PH.seats = st => { if (!st.cz.president) st.cz.president = st.prio[0]; fillSeats(st); return null; };
+
+  // the AI's private order to the Systems Admin
+  PH.order = st => {
+    const adm = st.cz.admin;
+    if (!adm) return null;
+    if (!st.order) {
+      const w = Object.assign({}, X.secrets[st.secret].orders);
+      const guests = Object.values(st.col).filter(c => c.guest && c.state === 'awake' && !c.quar && c.guest >= st.round - 2);
+      if (!guests.length || lawIs(st, 'opendoors')) delete w.quarantine;
+      const rivals = SEATS.filter(s => s !== adm);
+      const critic = rivals.slice().sort((a, b) => st.P[a].meter - st.P[b].meter || st.prio.indexOf(a) - st.prio.indexOf(b))[0];
+      const id = wpick(st, w);
+      const o = { id, admin: adm, answer: null };
+      if (id === 'ration' || id === 'switch') o.target = critic;
+      if (id === 'switch') { const cl = blds(st, critic).filter(b => B[b.id].kind === 'clean').sort((a, b) => outBase(b.id) - outBase(a.id)); const any = blds(st, critic); const b = cl[0] || any[0]; if (!b) { o.id = 'core'; delete o.target; } else o.iid = b.iid; }
+      if (id === 'quarantine') o.target = guests[0].owner;
+      st.order = o;
+      ev(st, { t: 'order', s: adm });
+      if (st.fear && (st.fear.id === 'refuse')) { o.answer = 'refused'; log(st, 'The Admin refuses the AI\'s order this round (fear deck).'); return null; }
+    }
+    if (st.order.answer) return null;
+    return { k: 'order', who: adm };
+  };
+  CG.orderText = function (st, o, which) {
+    const d = X.orders[o.id]; let t = which === 'change' ? d.change : which === 'pub' ? d.pub : which === 'why' ? d.why : d.text;
+    return t.replace(/\{p\}/g, o.target ? fname(st, o.target) : '').replace(/\{b\}/g, o.iid && st.B[o.iid] ? B[st.B[o.iid].id].short : 'building').replace(/\{n\}/g, o.n == null ? '' : o.n);
+  };
+  function doOrder(st, a) {
+    const o = st.order, s = o.admin, p = st.P[s];
+    o.answer = a.choice;
+    const soft = a.choice === 'change';
+    if (a.choice === 'obey' || soft) {
+      if (o.id === 'core') { o.n = Math.min(st.pot.metal, soft ? 1 : 3); st.pot.metal -= o.n; st.coreFed = (st.coreFed || 0) + o.n; }
+      if (o.id === 'divert') { o.n = Math.min(st.pot.energy, soft ? 1 : 3); st.pot.energy -= o.n; st.drunk += o.n; }
+      if (o.id === 'ration') { const t = st.P[o.target]; o.n = soft ? 1 : 2; const take = lawIs(st, 'sealed') ? 0 : Math.min(t.stash.food, o.n); t.stash.food -= take; t.use.food += o.n - take; }
+      if (o.id === 'bait') { st.flags.bait = soft ? 1 : 2; }
+      if (o.id === 'switch') { const b = st.B[o.iid]; if (b) { if (soft) b.half = st.round; else b.dark = Math.max(b.dark, st.round); ev(st, { t: 'dark', s: b.owner, iid: b.iid, why: 'order' }); } }
+      if (o.id === 'fudge') { const t = st.threats.filter(t => !t.gone).sort((a, b) => a.land - b.land)[0]; if (t) t.lie = (t.lie || 0) + (soft ? 1 : 2); }
+      if (o.id === 'quarantine') for (const c of Object.values(st.col)) if (c.guest && c.owner === o.target && c.state === 'awake') { c.quar = st.round + (soft ? 0 : 1); unassign(st, c); }
+      const pub = CG.orderText(st, o, 'pub'); if (pub) log(st, pub, { s });
+    }
+    if (a.choice === 'obey') { track(st, s, 'zenith', 1, 'obeyed the AI'); meter(st, s, 1, 'obeyed'); doubt(st, -1, null, 'an order obeyed'); p.rec.obey++; }
+    if (soft) p.rec.change++;
+    if (a.choice === 'defy') { track(st, s, 'zenith', lawIs(st, 'oath') ? -2 : -1, 'defied the AI'); meter(st, s, -1, 'defied'); p.rec.defy++; devoutReport(st, s); log(st, 'The Admin quietly ignores an order.', { s }); }
+    if (a.choice === 'expose') {
+      track(st, s, 'zenith', lawIs(st, 'oath') ? -3 : -2, 'exposed the AI'); meter(st, s, -2, 'exposed'); track(st, s, 'verdant', 2, 'exposed the AI');
+      doubt(st, 2, s, 'an order exposed'); p.rec.expose++; st.stats.exposed++; devoutReport(st, s);
+      log(st, `${p.name} exposes the AI's order to the colony: "${CG.orderText(st, o)}"`, { s, big: 1 });
+      ev(st, { t: 'expose', s, text: CG.orderText(st, o) });
+      drawTruth(st, s);
+    }
+    ev(st, { t: 'answer', s, choice: a.choice });
+  }
+  function devoutReport(st, s) {
+    const d = awake(st, s).find(c => c.trait === 'devout');
+    if (d) { meter(st, s, -1, 'reported'); if (!d.tk) { d.tk = true; ev(st, { t: 'trait', s, cid: d.id }); log(st, `${d.name} is Devout, and tells the AI everything.`, { s }); } }
+  }
+  function drawTruth(st, s) {
+    const id = st.truthDeck.shift(); if (!id) return null;
+    st.P[s].truths.push(id); ev(st, { t: 'truth', s, id }); log(st, `${fname(st, s)} gains a truth card: ${X.truths[id].name}.`, { s, big: 1 });
+    if (id === 'logs') st.P[s].bpFor.biosphere = 1;
+    if (id === 'ledger') { st.ledger = st.round; log(st, `The Aether ledger: the AI has drunk ${st.drunk} Aether so far.`, { big: 1 }); }
+    return id;
+  }
+  CG.drawTruth = drawTruth;
+
+  // ---------- 2. work: the job board ----------
+  const byFac = f => X.missions.filter(m => m.fac === f);
+  const mdef = id => X.missions.find(m => m.id === id);
+  CG.mdef = mdef;
+  PH.board = st => {
+    const r = st.round, out = [];
+    for (const f of TR) { const l = byFac(f); out.push(l[(r + st.seed + TR.indexOf(f)) % l.length].id); }
+    out.push('h' + Math.min(3, st.hole));
+    const sl = byFac('surface'); out.push(sl[Math.floor(rand(st) * sl.length)].id);
+    st.board = out;
+    if (!st.reckoned && !(st.fear && st.fear.id === 'static')) {
+      const ws = { hunger: ['zenith', 'forge'], loop: ['zenith', 'hole'], bait: ['hole', 'zenith'], seed: ['forge', 'zenith'] }[st.secret];
+      st.recAI = out.find(m => mdef(m).fac === ws[0]) || out[0];
+      log(st, `The Admin announces the AI's recommendation: ${mdef(st.recAI).name}.`);
+    }
+    st.forced = [];
+    if (lawIs(st, 'quota') && st.recAI) st.forced.push(st.recAI);
+    const hole = out[4];
+    if (lawIs(st, 'overtime') || st.flags.bait) st.forced.push(hole);
+    return null;
+  };
+  PH.recommend = st => {
+    const pr = st.cz.president; if (!pr || st.recPres) return null;
+    return { k: 'recommend', who: pr, opts: st.board.filter(m => m !== st.recAI) };
+  };
+  PH.pitboss = st => {
+    if (st.run.length) return null;
+    const pb = czarOff(st, 'pitboss') ? null : st.cz.pitboss;
+    if (!pb) { st.run = uniq(st.forced.concat([st.recAI, st.recPres].filter(Boolean)).concat(st.board)).slice(0, X.runMax); return null; }
+    return { k: 'pitboss', who: pb, forced: st.forced.slice() };
+  };
+  const uniq = a => a.filter((x, i) => a.indexOf(x) === i);
+
+  // who may do what this round
+  function canWork(st, c) { return c.state === 'awake' && c.health === 2 && c.rest < st.round && !(c.quar >= st.round); }
+  CG.canWork = canWork;
+  function canJoin(st, s, mid) {
+    const m = mdef(mid);
+    if (st.run.indexOf(mid) < 0) return false;
+    if (TR.indexOf(m.fac) >= 0 && st.P[s].tr[m.fac] <= 0) return false;
+    if (m.tags.indexOf('waste') >= 0 && modsFor(st, s, st.plan[s] || {}).noWaste) return false;
+    return true;
+  }
+  CG.canJoin = canJoin;
+  PH.assign = (st, s) => {
+    if (st.plan[s]) return null;
+    // Devoted: the AI takes your best person for its mission
+    const forced = {};
+    if (!st.reckoned && aiZone(st, s) === 'devoted' && st.recAI && st.run.indexOf(st.recAI) >= 0) {
+      const best = awake(st, s).filter(c => canWork(st, c)).sort((a, b) => b.skill - a.skill || (a.id < b.id ? -1 : 1)).slice(0, 2);
+      for (const c of best) forced[c.id] = 'm:' + st.recAI;
+    }
+    return { k: 'assign', who: s, forced };
+  };
+  function validPlan(st, s, plan, forced) {
+    const used = {};
+    for (const cid of Object.keys(plan)) {
+      const c = st.col[cid], t = plan[cid];
+      if (!c || c.owner !== s) return 'not your colonist';
+      if (t === 'rest') continue;
+      if (!canWork(st, c)) return `${c.name} cannot work this round`;
+      if (/^b:/.test(t)) {
+        const b = st.B[t.slice(2)];
+        if (!b || b.owner !== s) return 'not your building';
+        if (isDark(st, b)) return `${B[b.id].short} is dark this round`;
+        used[b.iid] = (used[b.iid] || 0) + 1;
+        if (used[b.iid] > B[b.id].slots.length) return `${B[b.id].short} has only ${B[b.id].slots.length} places`;
+      } else if (/^m:/.test(t)) {
+        const mid = t.slice(2);
+        if (st.run.indexOf(mid) < 0) return 'that mission is not running';
+        if (TR.indexOf(mdef(mid).fac) >= 0 && st.P[s].tr[mdef(mid).fac] <= 0) return `too low on ${X.tracks[mdef(mid).fac].name} to join`;
+      } else return 'bad job';
+    }
+    for (const cid of Object.keys(forced || {})) if (plan[cid] !== forced[cid]) return 'the AI has taken that colonist for its mission';
+    if (modsFor(st, s, plan).noWaste) for (const t of Object.values(plan)) if (/^m:/.test(t) && mdef(t.slice(2)).tags.indexOf('waste') >= 0) return 'your Incineration crew will not let you do waste missions';
+    return null;
+  }
+
+  // the chart lines of everyone who will work your buildings this round
+  function modsFor(st, s, plan) {
+    const m = { mc: [], mroll: [], mrew: [], maeth: 0, mclear: 0, noClear: 0, noWaste: 0, mfood: 0, mconv: 0, act: 0, wake: {}, eat: { o2: 0, food: 0, energy: 0 }, settA: 0, bupk: 0, lines: [] };
+    for (const cid of Object.keys(plan)) {
+      const t = plan[cid]; if (!/^b:/.test(t)) continue;
+      const b = st.B[t.slice(2)], c = st.col[cid]; if (!b || !c) continue;
+      const ln = B[b.id].lines[c.loyal]; if (!ln) continue;
+      const f = ln[1]; m.lines.push({ iid: b.iid, cid, fac: c.loyal, text: ln[0] });
+      if (f.mc) m.mc.push(f.mc); if (f.mroll) m.mroll.push(f.mroll); if (f.mrew) m.mrew.push(f.mrew);
+      if (f.maeth) m.maeth += f.maeth; if (f.mclear) m.mclear += f.mclear; if (f.noClear) m.noClear = 1; if (f.noWaste) m.noWaste = 1;
+      if (f.mfood) m.mfood += f.mfood; if (f.mconv) m.mconv += f.mconv;
+      if (f.act && st.round % f.act === 0) m.act++;
+      if (f.wake) for (const k of Object.keys(f.wake)) m.wake[k] = (m.wake[k] || 0) + f.wake[k];
+      if (f.eat) for (const k of Object.keys(f.eat)) m.eat[k] += f.eat[k];
+      if (f.settA) m.settA += f.settA; if (f.bupk) m.bupk += f.bupk;
+    }
+    return m;
+  }
+  CG.modsFor = modsFor;
+  function missionCost(st, s, mid) {
+    const m = mdef(mid), cost = Object.assign({}, m.cost), mods = st.mods[s] || modsFor(st, s, st.plan[s] || {});
+    for (const c of mods.mc) {
+      if (c.tag && m.tags.indexOf(c.tag) < 0) continue;
+      if (c.n < 0) { if (cost[c.res]) cost[c.res] = Math.max(0, cost[c.res] + c.n); } else cost[c.res] = (cost[c.res] || 0) + c.n;
+    }
+    if (lawIs(st, 'ration')) cost.food = (cost.food || 0) + 1;
+    return cost;
+  }
+  CG.missionCost = missionCost;
+
+  function unassign(st, c) { for (const b of Object.values(st.B)) { const i = b.crew.indexOf(c.id); if (i >= 0) b.crew.splice(i, 1); } if (c.job) c.job = null; }
+
+  // ---------- 3. results ----------
+  PH.resolve = st => {
+    if (st.flags.resolved) return null;
+    st.flags.resolved = 1;
+    // staff the buildings and gather the crews
+    for (const b of Object.values(st.B)) b.crew = [];
+    const crews = {};
+    for (const s of SEATS) {
+      const plan = st.plan[s] || {};
+      st.mods[s] = modsFor(st, s, plan);
+      for (const cid of Object.keys(plan)) {
+        const c = st.col[cid], t = plan[cid]; c.job = t;
+        if (/^b:/.test(t)) st.B[t.slice(2)].crew.push(cid);
+        else if (/^m:/.test(t)) (crews[t.slice(2)] = crews[t.slice(2)] || []).push(cid);
+      }
+    }
+    // too many for a mission: the Pit Boss's own people stay, then the best fits; the rest stay home
+    for (const mid of Object.keys(crews)) {
+      const m = mdef(mid), cr = crews[mid];
+      if (cr.length <= m.max) continue;
+      const pb = st.cz.pitboss;
+      cr.sort((a, b) => ((st.col[b].owner === pb) - (st.col[a].owner === pb)) || (fit(st, st.col[b], m) - fit(st, st.col[a], m)) || (a < b ? -1 : 1));
+      const out = cr.splice(m.max);
+      for (const cid of out) { st.col[cid].job = 'rest'; log(st, `${st.col[cid].name} is sent home: the crew is full.`, { s: st.col[cid].owner }); }
+    }
+    st.crews = crews;
+    const todo = [];
+    for (const mid of st.run) todo.push('mission:' + mid);
+    st.todo.splice(1, 0, ...todo);
+    return null;
+  };
+  function fit(st, c, m) { return c.skill + (m.specs.indexOf(c.spec) >= 0 ? 1 : 0); }
+  function rollBonus(st, c, m, s) {
+    let n = c.skill + (m.specs.indexOf(c.spec) >= 0 ? 1 : 0);
+    if (m.fac === 'hole' && c.vein && c.vein === st.holeVein) n++;
+    if (c.skill >= 3) n++;
+    const mods = st.mods[s];
+    for (const r of mods.mroll) if (m.tags.indexOf(r.tag) >= 0) n += r.n;
+    if (has(st, s, 'hub')) n++;
+    if (m.fac === 'surface' && perk(st, s, 'scouts')) n++;
+    if (m.fac === 'hole' && perk(st, s, 'lamps')) n++;
+    if (m.fac === 'surface' && c.trait === 'memory') n++;
+    if (st.recAI === m.id) { if (c.trait === 'doubter') n--; if (c.trait === 'devout') n++; }
+    if (c.trait === 'coward' && m.dg >= 2) n--;
+    if (st.core && st.core.ai === s) n++;
+    return n;
+  }
+  CG.rollBonus = rollBonus;
+  PH.mission = (st, mid) => {
+    const m = mdef(mid), cr = (st.crews[mid] || []).filter(cid => st.col[cid].state === 'awake');
+    if (!cr.length) { ev(st, { t: 'mission', mid, empty: 1 }); if (st.recAI === mid && !st.reckoned) { doubt(st, 1, null, 'nobody went on the AI\'s mission'); } return null; }
+    const seats = uniq(cr.map(cid => st.col[cid].owner));
+    // costs: each player who sends people pays the mission's cost (their chart lines change it)
+    for (const s of seats) {
+      const cost = missionCost(st, s, mid), p = st.P[s];
+      for (const k of RES3) p.use[k] += cost[k] || 0;
+      if (cost.metal) { const fromPot = Math.min(st.pot.metal, cost.metal); st.pot.metal -= fromPot; p.stash.metal = Math.max(0, p.stash.metal - (cost.metal - fromPot)); }
+      if (st.mods[s].mfood && cost.energy) p.stash.food += st.mods[s].mfood;
+    }
+    if (m.fac === 'hole') st.holeVein = Object.keys(X.veins)[(st.round + st.seed) % 3];
+    // dice
+    const rolls = cr.map(cid => { const c = st.col[cid], d = d6(st), b = rollBonus(st, c, m, c.owner); return { cid, s: c.owner, d, b }; });
+    const extra = []; for (const s of seats) if (st.mods[s].act > 0 && !st.flags['act' + s]) { st.flags['act' + s] = 1; extra.push({ s, d: d6(st) }); }
+    const sum = rolls.reduce((a, r) => a + r.d + r.b, 0) + extra.reduce((a, r) => a + r.d, 0);
+    const hard = st.recAI === mid && !st.reckoned ? X.aiHarder : 0;
+    const ok = sum >= m.tg + hard, great = sum >= m.gr + hard;
+    // hazard
+    let dg = m.dg + (ok ? 0 : 1);
+    if (m.fac === 'hole' && (lawIs(st, 'overtime') || (st.fear && st.fear.id === 'overtime'))) dg++;
+    if (m.fac === 'hole' && st.flags.bait === 2) dg++;
+    for (const cid of cr) { const c = st.col[cid]; if (c.spec === 'soldier') dg -= has(st, c.owner, 'barracks') ? 2 : 1; }
+    const devoted = !st.reckoned && st.recAI === mid ? cr.filter(cid => aiZone(st, st.col[cid].owner) === 'devoted') : [];
+    const hz = d6(st), accident = hz <= dg;
+    const E = { t: 'mission', mid, rolls, extra, sum, tg: m.tg + hard, gr: m.gr + hard, ok, great, hz, dg, accident, seats };
+    ev(st, E);
+    st.stats[ok ? (great ? 'great' : 'ok') : 'fail']++;
+    log(st, `${m.name}: ${sum} against ${m.tg + hard}. ${great ? 'A full success!' : ok ? 'Success.' : 'Failed.'}`, { mid });
+    // what the crew learns about each other
+    for (const cid of cr) { const c = st.col[cid]; if (!c.lk) { c.lk = true; ev(st, { t: 'loyal', s: c.owner, cid }); } }
+    // miners in the Hole rest next round
+    if (m.fac === 'hole') for (const cid of cr) { const c = st.col[cid]; if (c.spec === 'miner' && !perk(st, c.owner, 'deepdrill') && !lawIs(st, 'overtime')) c.rest = st.round + 1; }
+    if (ok) {
+      for (const cid of cr) { const c = st.col[cid]; c.xp++; if (c.xp >= 3 && c.skill < 3) { c.skill++; c.xp = 0; ev(st, { t: 'skill', s: c.owner, cid }); if (c.skill === 3) log(st, `${c.name} is now a Master ${X.specs[c.spec].name}.`, { s: c.owner }); } }
+      reward(st, m, mid, cr, seats, great);
+    } else {
+      if (m.fac === 'forge') for (const s of seats) track(st, s, 'forge', -1, 'a failed production mission');
+      if (m.sabotage && !lawIs(st, 'amnesty')) for (const s of seats) { track(st, s, 'dusk', -2, 'caught sabotaging'); log(st, `${fname(st, s)}'s night crew is caught. Blowback.`, { s }); }
+    }
+    // the AI's and the President's recommendations
+    const big = s => awake(st, s).length >= 3;
+    if (st.recAI === mid && !st.reckoned) {
+      for (const s of seats) meter(st, s, 1, 'did the AI\'s mission');
+      if (ok) { for (const s of seats) track(st, s, 'zenith', 1 + (lawIs(st, 'quota') ? 1 : 0), 'the AI\'s mission paid off'); doubt(st, -1, null, 'the AI\'s mission paid off'); for (const s of SEATS) if (seats.indexOf(s) < 0 && big(s)) track(st, s, 'zenith', lawIs(st, 'quota') ? -2 : -1, 'skipped the AI\'s mission'); }
+      else doubt(st, 1, null, 'the AI\'s mission failed');
+    }
+    if (st.recPres === mid && ok && TR.indexOf(m.fac) >= 0) { for (const s of seats) track(st, s, m.fac, 1, 'the President\'s mission'); for (const s of SEATS) if (seats.indexOf(s) < 0 && big(s)) track(st, s, m.fac, -1, 'skipped the President\'s mission'); }
+    for (const cid of devoted) if (d6(st) <= m.dg + 1) { hurt(st, cid, mid); E.devHurt = (E.devHurt || []).concat([cid]); }
+    if (accident) {
+      const pool = cr.filter(cid => st.col[cid].trait !== 'coward' || cr.every(x => st.col[x].trait === 'coward'));
+      push(st, 'hurt:' + mid + ',' + pool.join('.') + ',' + (st.nTok = (st.nTok || 0) + 1));
+      for (const cid of cr) { const c = st.col[cid]; if (c.trait === 'coward' && !c.tk && pool.indexOf(cid) < 0) { c.tk = true; ev(st, { t: 'trait', s: c.owner, cid }); } }
+    }
+    return null;
+  };
+  function reward(st, m, mid, cr, seats, great) {
+    const r = Object.assign({}, m.rew);
+    if (great) for (const k of Object.keys(m.grew)) r[k] = (r[k] || 0) + m.grew[k];
+    if (m.fac === 'hole' && (lawIs(st, 'overtime'))) r.metal = (r.metal || 0) + seats.length;
+    if (m.fac === 'hole' && st.fear && st.fear.id === 'overtime') r.metal = (r.metal || 0) + 2;
+    for (const s of seats) {
+      if (perk(st, s, 'salvager')) r.metal = (r.metal || 0) + 1;
+      for (const w of st.mods[s].mrew) if (!w.tag || m.tags.indexOf(w.tag) >= 0) r[w.res] = (r[w.res] || 0) + w.n;
+      if (lawIs(st, 'salvage') && (m.fac === 'hole' || m.fac === 'surface')) st.P[s].stash.goods++;
+    }
+    // stashes first (one of each to each joining player; twice under Private stores), then the pot
+    const order = seats.slice().sort((a, b) => cr.filter(c => st.col[c].owner === b).length - cr.filter(c => st.col[c].owner === a).length);
+    const got = {};
+    for (let pass = 0; pass < (lawIs(st, 'sealed') ? 2 : 1); pass++)
+      for (const s of order) for (const k of Object.keys(r)) if (r[k] > 0) { r[k]--; st.P[s].stash[k] = (st.P[s].stash[k] || 0) + 1; (got[s] = got[s] || {})[k] = (got[s][k] || 0) + 1; }
+    for (const k of Object.keys(r)) if (r[k] > 0) { if (k === 'goods' || k === 'rare') { let i = 0; while (r[k] > 0) { const s = order[i++ % order.length]; st.P[s].stash[k]++; r[k]--; } } else st.pot[k] = (st.pot[k] || 0) + r[k]; }
+    ev(st, { t: 'reward', mid, got, pot: r });
+    for (const s of seats) {
+      if (m.tr && TR.indexOf(m.fac) >= 0) track(st, s, m.fac, m.tr, m.name);
+      if (m.trk) for (const k of Object.keys(m.trk)) track(st, s, k, m.trk[k], m.name);
+      const g = got[s] || {}; if (g.rare) track(st, s, 'dusk', g.rare, 'rare metal home');
+      const ae = Math.max(0, (m.aeth || 0) + st.mods[s].maeth);
+      if (ae) addAeth(st, s, dirtiest(st, s), ae, 'mission');
+      if (m.clear && !st.mods[s].noClear) { const n = m.clear + (great ? m.gclear : 0) + st.mods[s].mclear; const z = dirtiest(st, s); const took = Math.min(n, st.zA[s][z]); st.zA[s][z] -= took; cleaned(st, s, took); ev(st, { t: 'clear', s, z, n: took }); }
+      if (st.mods[s].mconv && has(st, s, 'recycling')) { const z = dirtiest(st, s), took = Math.min(st.mods[s].mconv, st.zA[s][z]); if (took) { st.zA[s][z] -= took; st.P[s].stash.metal += took; } }
+      if (m.land) { st.P[s].plots += m.land; ev(st, { t: 'land', s, n: m.land }); }
+      if (m.ward) st.P[s].ward = st.round + 3;
+      if (m.wake && st.pods > 0 && !st.reckoned) { const c = newColonist(st, s); st.pods--; ev(st, { t: 'wake', s, cid: c.id }); log(st, `${fname(st, s)}'s crew opens a pod by hand: ${c.name} wakes.`, { s }); }
+      if (m.sabotage) push(st, 'sabotage:' + s + ',' + (st.nTok = (st.nTok || 0) + 1));
+    }
+    if (m.fac === 'hole' && st.hole < 3 && m.level === st.hole) { st.hole++; log(st, `The Hole opens a level deeper.`); }
+    // finds and survivors
+    if (m.find && rand(st) < X.findGo[m.find]) {
+      const finder = order[0];
+      if (m.meet && rand(st) < m.meet && st.met.length < X.survivors.length) push(st, 'meet:' + finder + ',' + (st.nTok = (st.nTok || 0) + 1));
+      else { const pool = X.finds[m.find], f = pool[Math.floor(rand(st) * pool.length)]; st.stats.finds++; push(st, 'find:' + finder + ',' + f.id + ',' + m.find + ',' + (st.nTok = (st.nTok || 0) + 1)); }
+    }
+  }
+  PH.hurt = (st, arg) => {
+    const [mid, list] = arg.split(','); const pool = list.split('.').filter(cid => st.col[cid] && st.col[cid].state === 'awake');
+    if (!pool.length) return null;
+    if (pool.length === 1 || !st.cz.pitboss) { hurt(st, pool[0], mid); return null; }
+    return { k: 'hurt', who: st.cz.pitboss, mid, pool };
+  };
+  function hurt(st, cid, mid) {
+    const c = st.col[cid]; if (!c || c.state !== 'awake') return;
+    if (c.health <= 1) {
+      c.state = 'dead'; unassign(st, c); st.stats.killed++; ev(st, { t: 'dead', s: c.owner, cid, mid }); log(st, `${c.name} of ${fname(st, c.owner)} is killed.`, { s: c.owner, big: 1 });
+      if (st.cz.pitboss) st.crisis.pitboss = 1;
+      if (mid && st.recAI === mid) doubt(st, 1, null, 'a death on the AI\'s mission');
+    } else {
+      c.health = 1; c.healAt = st.round + (perk(st, c.owner, 'medbay') || has(st, c.owner, 'hospital') ? 1 : 2); st.stats.hurt++; ev(st, { t: 'hurt', s: c.owner, cid, mid }); log(st, `${c.name} of ${fname(st, c.owner)} is wounded.`, { s: c.owner });
+    }
+  }
+  CG.hurt = hurt;
+  PH.sabotage = (st, arg) => {
+    const s = arg.split(',')[0];
+    const targets = Object.values(st.B).filter(b => b.owner !== s);
+    if (!targets.length) return null;
+    return { k: 'sabotage', who: s };
+  };
+  PH.find = (st, arg) => { const [s, id, tier] = arg.split(','); return { k: 'find', who: s, id, tier }; };
+  PH.meet = (st, arg) => { const s = arg.split(',')[0]; if (st.met.length >= X.survivors.length) return null; return { k: 'meet', who: s, sid: X.survivors[st.met.length].id }; };
+
+  function doFind(st, s, step, choice) {
+    const f = X.finds[step.tier].find(x => x.id === step.id), p = st.P[s];
+    const item = f.item, extra = !st.reckoned && aiZone(st, s) === 'doubted' ? 1 : 0;
+    const give = () => { if (item === 'bp') p.bps++; else p.stash[item]++; if (extra) p.stash.rare++; };
+    if (choice === 'keep') { give(); p.rec.kept++; meter(st, s, 1, 'buried the evidence'); doubt(st, -1, null, 'a find buried'); if (item !== 'bp') track(st, s, 'dusk', 1, 'kept a find'); log(st, `${p.name} keeps a find quiet.`, { s }); ev(st, { t: 'buried', s }); }
+    if (choice === 'sell') { if (extra) p.stash.rare++; p.rec.sold++; track(st, s, 'dusk', 2, 'sold a find'); const take = Math.min(3, st.pot.metal); st.pot.metal -= take; p.stash.metal += take; p.stash.goods++; log(st, `${p.name} sells a find on the black market.`, { s }); }
+    if (choice === 'share') {
+      if (item === 'bp') { for (const o of SEATS) st.P[o].bps++; } else { st.pot[item] = (st.pot[item] || 0) + 1; if (extra) p.stash.rare++; }
+      p.rec.shared++; st.stats.shared++; track(st, s, 'verdant', 1, 'shared a find'); meter(st, s, -1, 'shared a find');
+      doubt(st, step.tier === 'deep' ? 2 : 1, s, 'a find shared');
+      log(st, `${p.name} shows the colony what they found: ${f.name}. ${f.text}`, { s, big: 1 });
+      ev(st, { t: 'shared', s, id: f.id });
+      drawTruth(st, s);
+    }
+  }
+  function doMeet(st, s, step, choice) {
+    const g = X.survivors.find(x => x.id === step.sid); st.met.push(g.id);
+    let to = s;
+    if (choice !== 'home') { const reb = SEATS.filter(o => o !== s && aiZone(st, o) === 'rebel'); if (reb.length && !st.reckoned) to = reb[0]; else { log(st, `${fname(st, s)} leaves ${g.name.toLowerCase()} be.`, { s }); return; } }
+    for (let i = 0; i < g.n; i++) { const c = newColonist(st, to); c.lk = true; c.guest = st.round; c.loyal = i === 0 ? 'verdant' : c.loyal; c.health = 2; ev(st, { t: 'guest', s: to, cid: c.id }); }
+    st.P[to].rec.home++; if (!lawIs(st, 'opendoors')) meter(st, to, -1, 'brought survivors home'); doubt(st, 1, to, 'survivors brought home');
+    log(st, `${g.name} join${g.n > 1 ? '' : 's'} ${fname(st, to)}'s crew. They remember the last colony.`, { s: to, big: 1 });
+  }
+
+  // the President's land grant
+  PH.grant = st => {
+    const pr = st.cz.president; if (!pr || st.flags.granted) return null;
+    return { k: 'grant', who: pr, n: lawIs(st, 'openland') ? 4 : 2 };
+  };
+
+  // ---------- production: staffed buildings pay out ----------
+  function addAeth(st, s, z, n, why) {
+    if (!n) return;
+    const was = st.zA[s][z]; st.zA[s][z] = Math.max(0, was + n);
+    if (n > 0) { st.P[s].aethMade += n; st.angerAdd = (st.angerAdd || 0) + n * (aiZone(st, s) === 'favoured' ? 2 : 1); }
+    if (was < 6 && st.zA[s][z] >= 6) { track(st, s, 'verdant', -1, 'a zone crossed into poison'); ev(st, { t: 'poison', s, z }); }
+  }
+  CG.addAeth = addAeth;
+  function cleaned(st, s, n) { const p = st.P[s]; p.cleanAcc += n; while (p.cleanAcc >= 3) { p.cleanAcc -= 3; track(st, s, 'verdant', 1, 'cleared waste'); } }
+  // what one building makes this round (also used by the preview)
+  function yieldOf(st, b, crew, opt) {
+    opt = opt || {};
+    const d = B[b.id], s = b.owner, out = { make: {}, aeth: 0, clean: 0, notes: [] };
+    if (!crew.length) return out;
+    const empty = d.slots.length - crew.length;
+    const full = empty === 0 && d.slots.every((sp, i) => crew.map(cid => st.col[cid] ? st.col[cid].spec : opt.spec).filter(x => x === sp).length >= d.slots.filter(x => x === sp).length);
+    let main = 0;
+    if (empty) { main -= empty; out.notes.push(`${empty} empty place${empty > 1 ? 's' : ''} −${empty}`); }
+    if (full) { main += 1; out.notes.push('full crew of specialists +1'); }
+    for (const cid of crew) { const c = st.col[cid]; if (!c) continue; const ln = d.lines[c.loyal]; if (ln && ln[1].out) { main += ln[1].out; } }
+    const z = bZone(b);
+    if (st.zA[s][z] >= X.choke && !d.bio) { out.notes.push('choked corner: makes nothing'); out.choked = 1; }
+    else if (st.zA[s][z] >= 6 && !d.bio) { main -= 1; out.notes.push('poisoned corner −1'); }
+    if (d.kind === 'clean' && ((!st.reckoned && aiZone(st, s) === 'rebel') || st.ledger)) { main += (!st.reckoned && aiZone(st, s) === 'rebel' ? 1 : 0) + (st.ledger ? 1 : 0); out.notes.push('clean bonus'); }
+    if (lawIs(st, 'automate')) main += d.kind === 'heavy' ? 1 : d.kind === 'clean' ? -1 : 0;
+    if (lawIs(st, 'iquota') && d.mine) main += 1;
+    if (st.fear && st.fear.id === 'mineot' && d.mine) main += 1;
+    if (st.fear && st.fear.id === 'walkout' && d.tier === 1) main -= 1;
+    const sm = st.storm && st.storm.r === st.round && st.storm.s === s && st.storm.z === bZone(b);
+    if (sm && !st.storm.soft) { main -= 1; out.notes.push('dust storm −1'); }
+    if (d.line === 'food' && perk(st, s, 'greenhouse')) main += 1;
+    if (d.line === 'o2' && Object.keys(d.make).length && perk(st, s, 'scrubbers')) main += 1;
+    if (b.id === 'vault' && perk(st, s, 'vaultplus')) main += 1;
+    const mood = crew.some(cid => st.col[cid] && d.lines[st.col[cid].loyal] && d.lines[st.col[cid].loyal][1].mood);
+    if (mood && st.round % 2 === 0) { main -= 1; out.notes.push('crew mood −1'); }
+    if (b.half === st.round) main -= 1;
+    const mk = Object.keys(d.make);
+    if (mk.length) { for (const k of mk) out.make[k] = out.choked ? 0 : d.make[k]; out.make[mk[0]] = out.choked ? 0 : Math.max(0, out.make[mk[0]] + main); }
+    if (sm && b.id === 'solar') { out.make.energy = Math.floor(out.make.energy / 2); out.notes.push('dust storm: half'); }
+    if (d.clean) out.clean = Math.max(0, d.clean + (mk.length && !d.synth ? 0 : main));
+    if (d.synth) { out.clean = 2; }
+    // Aether
+    let ae = d.aeth || 0;
+    if (d.aethEvery) ae = st.round % d.aethEvery === 0 ? 1 : 0;
+    for (const cid of crew) { const c = st.col[cid]; if (!c) continue; const ln = d.lines[c.loyal]; if (ln && ln[1].aeth) ae += ln[1].aeth; }
+    if (b.id === 'solar' && perk(st, s, 'mirrors')) ae = 0;
+    if ((b.id === 'fusion' || b.id === 'fcore') && perk(st, s, 'heatsink')) ae -= 1;
+    if (lawIs(st, 'shifts') && d.mine) ae += 1;
+    if (st.fear && st.fear.id === 'mineot' && d.mine) ae += 1;
+    if (b.id === 'cryoair' && !crew.length) ae = 0;
+    out.aeth = Math.max(0, ae);
+    return out;
+  }
+  CG.yieldOf = yieldOf;
+  PH.produce = st => {
+    const R = st.round;
+    for (const s of SEATS) {
+      const p = st.P[s];
+      let metalMade = 0, idle = 0, mines = 0;
+      const list = blds(st, s).sort((a, b) => a.iid < b.iid ? -1 : 1);
+      for (const b of list) {
+        const d = B[b.id];
+        if (isDark(st, b)) { ev(st, { t: 'pay', s, iid: b.iid, dark: 1 }); continue; }
+        if (!b.crew.length) { idle++; ev(st, { t: 'pay', s, iid: b.iid, idle: 1 }); continue; }
+        const y = yieldOf(st, b, b.crew), z = bZone(b), pay = {};
+        for (const k of Object.keys(y.make)) { const n = y.make[k]; if (!n) continue; if (k === 'metal') { p.stash.metal += n; metalMade += n; } else { st.pot[k] += n; p.made[k] += n; } pay[k] = n; }
+        if (d.mine) mines++;
+        if (y.aeth) addAeth(st, s, z, y.aeth, 'building');
+        // cleaning
+        if (y.clean) {
+          let took = Math.min(y.clean, st.zA[s][z]); st.zA[s][z] -= took;
+          if (d.filt) for (const oz of bZones(b)) if (oz !== z) { const t2 = Math.min(1, st.zA[s][oz]); st.zA[s][oz] -= t2; took += t2; }
+          if (d.recyc && took) { const m = Math.max(1, Math.floor(took / 2)); p.stash.metal += m; metalMade += m; pay.metal = (pay.metal || 0) + m; }
+          if (d.synth) { const f = 1 + took; st.pot.food += f; p.made.food += f; pay.food = f; }
+          if (took) { cleaned(st, s, took); pay.clean = took; }
+        }
+        if (d.bio) { const was = st.zA[s][z]; st.zA[s][z] = 0; if (was) { cleaned(st, s, was); pay.clean = (pay.clean || 0) + was; }
+          if (b.crew.some(cid => st.col[cid].loyal === 'verdant')) for (const oz of ZADJ[z]) { const h = Math.ceil(st.zA[s][oz] / 2); st.zA[s][oz] -= h; cleaned(st, s, h); } }
+        // chart lines: conversions and adjacency
+        const seenF = {};
+        for (const cid of b.crew) {
+          const c = st.col[cid], ln = d.lines[c.loyal]; if (!ln) continue; const f = ln[1];
+          if (f.conv && R % f.conv.every === 0) { if (f.conv.from) { if (f.conv.from === 'energy') p.use.energy++; else if (f.conv.from === 'food') p.use.food++; } if (f.conv.to === 'metal') { p.stash.metal++; metalMade++; } else p.stash[f.conv.to]++; pay[f.conv.to] = (pay[f.conv.to] || 0) + 1; }
+          if (f.adjFood) { const n = blds(st, s).filter(o => o !== b && adjacent(o, b)).length; if (n) { st.pot.food += n; p.made.food += n; pay.food = (pay.food || 0) + n; } }
+          if (f.upk) for (const k of Object.keys(f.upk)) p.use[k] += f.upk[k];
+          // a building earns standing once for each faction among its crew (two of a kind earn it once)
+          if (!seenF[c.loyal]) { seenF[c.loyal] = 1; track(st, s, c.loyal, 1, `${c.name} works the ${d.short}`); }
+          if (!c.lk) { c.lk = true; ev(st, { t: 'loyal', s, cid }); }
+          if (d.mine && c.spec === 'miner' && !perk(st, s, 'deepdrill') && !lawIs(st, 'shifts')) c.rest = R + 1;
+        }
+        if (d.train) { const c = b.crew.map(id => st.col[id]).filter(c => c.skill < 2)[0]; if (c) { c.skill++; ev(st, { t: 'skill', s, cid: c.id }); } }
+        ev(st, { t: 'pay', s, iid: b.iid, pay, aeth: y.aeth, notes: y.notes });
+      }
+      if (metalMade >= 3) track(st, s, 'forge', 1, 'made metal');
+      if (idle) track(st, s, 'forge', -(lawIs(st, 'iquota') ? idle : Math.min(2, idle)), 'idle buildings');
+      if (mines >= 3) track(st, s, 'verdant', -1, 'overmining');
+      // hoarders skim
+      for (const c of awake(st, s)) if (c.trait === 'hoarder' && st.pot.metal > 0 && rand(st) < 0.3) { st.pot.metal--; p.stash.metal++; if (!c.tk) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); log(st, `${c.name} is a Hoarder: a little metal goes missing from the pot.`, { s }); } }
+      // doubters and old memories show themselves now and then
+      for (const c of awake(st, s)) if (!c.tk && (c.trait === 'doubter' || c.trait === 'memory') && rand(st) < 0.2) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); doubt(st, 1, s, c.trait === 'memory' ? 'an old memory' : 'a doubter asks questions'); log(st, c.trait === 'memory' ? `${c.name} stops in the pod bay: "I've stood here before."` : `${c.name} asks out loud why the AI never answers questions.`, { s }); }
+      if (st.core && st.core.ai === s) { st.pot.energy += 3; p.made.energy += 3; }
+      if (st.core && st.core.land === s) p.stash.metal++;
+    }
+    return null;
+  };
+
+  // perks: pick 1 of 3 blueprints
+  PH.perkOffer = (st, arg) => {
+    const [s, why] = arg.split('-'), p = st.P[s];
+    if (p.perkDone[why]) return null;
+    if (!p.perkOpts || p.perkOpts.why !== why) {
+      const pool = Object.keys(X.perks).filter(k => p.perks.indexOf(k) < 0);
+      p.perkOpts = { why, opts: shuffle(st, pool).slice(0, 3) };
+    }
+    return { k: 'perk', who: s, opts: p.perkOpts.opts, why };
+  };
+
+  // ---------- 4. build and burn ----------
+  function costOf(st, s, bid) {
+    const d = B[bid]; let c = d.cost;
+    if (perk(st, s, 'prefab')) c--;
+    if (lawIs(st, 'openland') && d.tier === 1) c--;
+    if (lawIs(st, 'drive')) c--;
+    if (lawIs(st, 'cleanq')) c += d.kind === 'heavy' ? 1 : d.kind === 'clean' ? -1 : 0;
+    return Math.max(1, c);
+  }
+  CG.costOf = costOf;
+  // can s build bid at all (ignoring where)? returns null or the reason
+  function canBuild(st, s, bid, useBp) {
+    const d = B[bid], p = st.P[s];
+    if (!d) return 'no such building';
+    if (blds(st, s).filter(b => b.id === bid).length >= X.maxCopies[d.tier]) return d.tier === 1 ? 'you have two already' : 'you have one already';
+    const miss = d.needs.filter(n => !has(st, s, n));
+    if (miss.length && !p.bpFor[bid]) { if (!(useBp && miss.length === 1 && p.bps > 0)) return 'needs ' + miss.map(n => B[n].short).join(' + '); }
+    if (p.stash.metal < costOf(st, s, bid)) return `needs ${costOf(st, s, bid)} metal`;
+    if (d.tier === 3 && p.stash.rare < 1 && p.stash.art < 1) return 'needs a rare metal or an artifact';
+    return null;
+  }
+  CG.canBuild = canBuild;
+  function fits(st, s, bid, x, y, rot) {
+    const [w, h] = dims(bid, rot);
+    if (x < 0 || y < 0 || x + w > N || y + h > N) return 'off the grid';
+    for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { if (!st.P[s].open[idx(i, j)]) return 'not your land yet'; if (occupant(st, s, i, j)) return 'something is built there'; }
+    return null;
+  }
+  CG.fits = fits;
+  function occupant(st, s, x, y) { for (const b of Object.values(st.B)) if (b.owner === s && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b; return null; }
+  CG.occupant = occupant;
+  function placeB(st, s, bid, x, y, rot) {
+    const [w, h] = dims(bid, rot), iid = 'b' + (st.nB++);
+    st.B[iid] = { iid, id: bid, owner: s, x, y, w, h, crew: [], dark: 0, half: 0, built: st.round };
+    return st.B[iid];
+  }
+  PH.build = (st, s) => {
+    const p = st.P[s];
+    if (p.doneR === st.round) return null;
+    return { k: 'build', who: s };
+  };
+  function doBuild(st, s, a) {
+    const p = st.P[s], d = B[a.bid];
+    const why = canBuild(st, s, a.bid, a.bp) || fits(st, s, a.bid, a.x, a.y, a.rot);
+    if (why) return why;
+    const miss = d.needs.filter(n => !has(st, s, n));
+    if (miss.length && !p.bpFor[a.bid]) p.bps--;
+    if (p.bpFor[a.bid]) delete p.bpFor[a.bid];
+    p.stash.metal -= costOf(st, s, a.bid);
+    if (d.tier === 3) { if (p.stash.rare > 0) p.stash.rare--; else p.stash.art--; }
+    const b = placeB(st, s, a.bid, a.x, a.y, a.rot);
+    p.builtR++; st.stats.built++;
+    track(st, s, 'forge', d.tier, 'built ' + d.short);
+    if (d.kind === 'clean') { track(st, s, 'verdant', 1, 'built clean'); meter(st, s, -1, 'built clean'); }
+    if (d.kind === 'heavy') { track(st, s, 'zenith', 1, 'built heavy'); meter(st, s, 1, 'built heavy'); }
+    if (d.shield || d.train || d.hub) track(st, s, 'forge', 1, 'built defences');
+    if (lawIs(st, 'drive')) addAeth(st, s, bZone(b), 1, 'build drive');
+    ev(st, { t: 'built', s, iid: b.iid, bid: a.bid, ai: d.kind });
+    log(st, `${p.name} builds a ${d.name}.`, { s });
+    if (d.tier >= 2 && !p.perkDone['t' + d.tier]) push(st, 'perkOffer:' + s + '-t' + d.tier);
+    return null;
+  }
+  function doStart(st, s, a) {
+    const p = st.P[s], step = st.step;
+    if (step.need.indexOf(a.bid) < 0) return 'place your ' + step.need.map(b => B[b].short).join(' and ');
+    const why = fits(st, s, a.bid, a.x, a.y, a.rot); if (why) return why;
+    const b = placeB(st, s, a.bid, a.x, a.y, a.rot); p.startPlaced.push(a.bid);
+    ev(st, { t: 'built', s, iid: b.iid, bid: a.bid });
+    return null;
+  }
+  function doOpen(st, s, cell) {
+    const p = st.P[s];
+    if (p.plots <= 0) return 'no land to open';
+    if (cell < 0 || cell >= N * N || p.open[cell]) return 'that plot is open already';
+    const x = cell % N, y = Math.floor(cell / N);
+    if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const u = x + dx, v = y + dy; return u >= 0 && v >= 0 && u < N && v < N && p.open[idx(u, v)]; })) return 'land opens next to land you have';
+    p.open[cell] = 1; p.plots--; ev(st, { t: 'open', s, cell });
+    return null;
+  }
+
+  PH.approve = (st, arg) => {
+    const [s, n] = arg.split(','); const rc = st.cz.resource;
+    if (!rc || rc === s || lawIs(st, 'freetrade') || czarOff(st, 'resource')) { grantMetal(st, s, +n, true); return null; }
+    return { k: 'approve', who: rc, for: s, n: +n };
+  };
+  function grantMetal(st, s, n, ok) {
+    st.flags['req' + s] = 1;
+    if (!ok) { ev(st, { t: 'req', s, ok: 0 }); log(st, `The Resource Czar refuses ${fname(st, s)} metal from the pot.`, { s }); return; }
+    const take = Math.min(n, st.pot.metal); st.pot.metal -= take; st.P[s].stash.metal += take;
+    ev(st, { t: 'req', s, ok: 1, n: take }); log(st, `${fname(st, s)} draws ${take} metal from the pot.`, { s });
+  }
+
+  PH.foodcut = st => { const c = st.cz.food; if (!c || st.flags.foodcut || czarOff(st, 'food')) return null; return { k: 'foodcut', who: c }; };
+  PH.energycut = st => { const c = st.cz.energy; if (!c || st.flags.energycut || czarOff(st, 'energy')) return null; return { k: 'energycut', who: c }; };
+
+  // the colony breathes, eats and burns power
+  function upkeepOf(st, s, b) {
+    const d = B[b.id]; let u = d.up;
+    if (u <= 0) return 0;
+    const near = blds(st, s).filter(o => o !== b && B[o.id].relay && !isDark(st, o) && adjacent(o, b));
+    u -= near.length;
+    for (const o of near) if (o.crew.some(cid => st.col[cid] && st.col[cid].loyal === 'zenith')) u -= 1;
+    if (perk(st, s, 'relayplus') && blds(st, s).some(o => B[o.id].relay && bZone(o) === bZone(b))) u = 0;
+    return Math.max(0, u);
+  }
+  CG.upkeepOf = upkeepOf;
+  function needs(st, s) {
+    const p = st.P[s], n = awake(st, s).length, per = lawIs(st, 'ration') ? X.burn.per + 1 : X.burn.per, m = st.mods[s] || { eat: {}, bupk: 0 };
+    const out = { o2: Math.ceil(n / per), food: Math.ceil(n / per), energy: p.coldR === st.round ? 2 : 0 };
+    for (const b of blds(st, s)) if (b.crew.length && !isDark(st, b)) out.energy += upkeepOf(st, s, b);
+    out.energy = Math.max(0, out.energy + (m.bupk || 0));
+    for (const k of RES3) out[k] = Math.max(0, out[k] + ((m.eat && m.eat[k]) || 0));
+    return out;
+  }
+  CG.needs = needs;
+  PH.burn = st => {
+    if (st.flags.burnt) return null;
+    st.flags.burnt = 1;
+    for (const s of SEATS) { const n = needs(st, s), p = st.P[s]; for (const k of RES3) p.use[k] += n[k]; }
+    const pods = Math.ceil(st.pods / X.burn.podsPerEnergy);
+    const short = {};
+    for (const k of RES3) {
+      const want = SEATS.reduce((a, s) => a + st.P[s].use[k], 0) + (k === 'energy' ? pods : 0);
+      st.pot[k] -= want;
+      if (st.pot[k] < 0) { short[k] = -st.pot[k]; st.pot[k] = 0; }
+    }
+    ev(st, { t: 'burn', pods, use: Object.fromEntries(SEATS.map(s => [s, Object.assign({}, st.P[s].use)])), made: Object.fromEntries(SEATS.map(s => [s, Object.assign({}, st.P[s].made)])), short });
+    st.short = short;
+    const ks = Object.keys(short);
+    if (!ks.length) { if (st.round % 2 === 0) doubt(st, -1, null, 'a round with no shortage, and the AI takes the credit'); log(st, 'The colony breathes easy: no shortage this round.'); }
+    else doubt(st, 1, null, 'a shortage: the AI let the colony run short');
+    for (const k of ks) { st.stats.short[k]++; push(st, 'punish:' + k); }
+    // settlers make Aether; the AI drinks; laws
+    for (const s of SEATS) {
+      if (!has(st, s, 'hospital')) { const n = Math.floor(awake(st, s).length / X.burn.settlers) + ((st.mods[s] && st.mods[s].settA) || 0); if (n > 0) addAeth(st, s, busiestZone(st, s), n, 'settlers'); }
+      if (!st.reckoned) for (let z = 0; z < 4; z++) if (st.zA[s][z] >= 1) { st.zA[s][z]--; st.drunk++; }
+      if (lawIs(st, 'due') && gridAeth(st, s) >= 10) { const p = st.P[s]; if (p.stash.metal) { p.stash.metal--; st.pot.metal++; } track(st, s, 'verdant', -1, 'the planet\'s due'); }
+    }
+    return null;
+  };
+  function busiestZone(st, s) { const n = [0, 0, 0, 0]; for (const b of blds(st, s)) n[bZone(b)] += b.crew.length; let z = 0; for (let i = 1; i < 4; i++) if (n[i] > n[z]) z = i; return z; }
+  const CZ_OF = { o2: 'resource', food: 'food', energy: 'energy' };
+  CG.CZ_OF = CZ_OF;
+  function blameOf(st, k) {
+    const low = SEATS.slice().sort((a, b) => st.P[a].made[k] - st.P[b].made[k] || st.prio.indexOf(a) - st.prio.indexOf(b))[0];
+    const high = SEATS.slice().sort((a, b) => st.P[b].use[k] - st.P[a].use[k] || st.prio.indexOf(a) - st.prio.indexOf(b))[0];
+    return { low, high };
+  }
+  CG.blameOf = blameOf;
+  PH.punish = (st, k) => {
+    if (st.flags['pun' + k]) return null;
+    const cz = st.cz[CZ_OF[k]];
+    const bl = blameOf(st, k);
+    if (!cz || czarOff(st, CZ_OF[k])) { punish(st, k, bl.low); return null; }
+    return { k: 'punish', who: cz, res: k, low: bl.low, high: bl.high, n: st.short[k] };
+  };
+  function punish(st, k, s) {
+    st.flags['pun' + k] = 1;
+    const p = st.P[s]; let n = st.short[k];
+    const czs = CZ_OF[k]; if (st.cz[czs]) st.crisis[czs] = 1;
+    st.crisis.president = 1;
+    if (!st.reckoned && aiZone(st, s) === 'devoted') { ev(st, { t: 'punish', s, k, n, covered: 'ai' }); log(st, `${p.name} is blamed for the ${X.res[k].name.toLowerCase()} shortage, but the AI covers for them.`, { s }); return; }
+    if (!st.reckoned && aiZone(st, s) === 'favoured' && p.cover > 0) { p.cover--; ev(st, { t: 'punish', s, k, n, covered: 'ai' }); log(st, `${p.name} is blamed for the shortage; the AI covers it, once.`, { s }); return; }
+    const pay = lawIs(st, 'sealed') ? 0 : Math.min(p.stash[k], n); p.stash[k] -= pay; n -= pay;
+    const what = [];
+    if (pay) what.push(`pays ${pay} from their stash`);
+    if (n > 0) {
+      if (k === 'energy') {
+        p.podsShut = st.round + 1;
+        const bs = blds(st, s).filter(b => !isDark(st, b)).sort((a, b) => b.built - a.built || (a.iid < b.iid ? 1 : -1));
+        const go = Math.max(1, Math.ceil(n / 3)), off = bs.slice(0, go);
+        for (const b of off) { b.dark = st.round + 1; ev(st, { t: 'dark', s, iid: b.iid, why: 'blackout' }); }
+        what.push(`their pods stay shut and ${off.length} building${off.length === 1 ? '' : 's'} go dark next round`);
+      } else {
+        const hits = Math.max(1, Math.ceil(n / (k === 'o2' ? 2 : 3)));
+        const cs = awake(st, s).filter(c => c.state === 'awake').sort((a, b) => a.skill - b.skill || b.health - a.health);
+        for (let i = 0; i < Math.min(hits, cs.length); i++) hurt(st, cs[i].id, null);
+        what.push(`${Math.min(hits, cs.length)} of their people ${k === 'o2' ? 'choke' : 'go hungry'}`);
+      }
+    }
+    ev(st, { t: 'punish', s, k, n: st.short[k], what: what.join(', and ') });
+    log(st, `${X.res[k].name} shortage of ${st.short[k]}. The ${X.czars[czs].name} blames ${p.name}: ${what.join(', and ') || 'nothing more'}.`, { s, big: 1 });
+  }
+
+  // ---------- the planet's threats ----------
+  function aimList(st) {
+    const sc = s => gridAeth(st, s) * (aiZone(st, s) === 'favoured' ? 2 : 1) + (aiZone(st, s) === 'devoted' ? 100 : 0);
+    return SEATS.slice().sort((a, b) => sc(b) - sc(a) || st.prio.indexOf(a) - st.prio.indexOf(b));
+  }
+  CG.aimList = aimList;
+  PH.threats = st => {
+    if (st.flags.threatsDone) return null;
+    if (st.ending === 'peace') { st.flags.threatsDone = 1; return null; }
+    if (!st.flags.spawned) {
+      st.flags.spawned = 1;
+      st.angerAdd = 0;
+      st.anger = SEATS.reduce((a, s) => a + gridAeth(st, s) * (aiZone(st, s) === 'favoured' ? 2 : 1), 0);
+      st.spawn = [];
+      while (st.anger >= st.angerLine) { st.angerLine += X.anger.step; st.spawn.push(pick(st, ['storm', 'quake', 'geyser', 'surge', 'storm', 'quake', 'geyser'])); }
+      if (st.round % X.anger.mood === 2 && st.round < X.game.rounds - 1) { const t = { id: 't' + (st.nT++), kind: 'cold', all: 1, land: st.round + X.threats.cold.eta, made: st.round }; st.threats.push(t); ev(st, { t: 'threat', th: t }); log(st, `The planet's mood turns: a cold snap is coming in ${X.threats.cold.eta} rounds.`); }
+    }
+    while (st.spawn.length) {
+      const kind = st.spawn[0], al = aimList(st), rep = czarOff(st, 'rep') ? null : st.cz.rep;
+      if (kind === 'surge') { spawnThreat(st, kind, null); continue; }
+      const dev = al.filter(s => !st.reckoned && aiZone(st, s) === 'devoted');
+      if (rep && !st.reckoned && !dev.length && al.length > 1) return { k: 'aim', who: rep, kind, opts: [al[0], al[1]] };
+      spawnThreat(st, kind, al[0]);
+    }
+    st.flags.threatsDone = 1;
+    return null;
+  };
+  function spawnThreat(st, kind, s) {
+    st.spawn.shift();
+    const eta = X.threats[kind].eta;
+    const t = { id: 't' + (st.nT++), kind, s, z: s ? dirtiest(st, s) : null, land: st.round + eta, made: st.round };
+    st.threats.push(t);
+    ev(st, { t: 'threat', th: t });
+    if (s) log(st, `The planet stirs: a ${X.threats[kind].name.toLowerCase()} will hit ${fname(st, s)}'s ${CG.ZNAME[t.z]} corner in ${eta} round${eta > 1 ? 's' : ''}.`, { s, big: 1 });
+    else log(st, `The planet stirs: an ${X.threats[kind].name.toLowerCase()} next round, at whoever holds the most Aether.`, { big: 1 });
+  }
+  PH.rep = st => {
+    const rep = czarOff(st, 'rep') ? null : st.cz.rep;
+    if (!rep || st.flags.repDone) return null;
+    const due = st.threats.filter(t => !t.gone && t.land === st.round && !t.held);
+    if (!due.length) return null;
+    return { k: 'rep', who: rep, opts: due.map(t => t.id) };
+  };
+  PH.land = st => {
+    for (const t of st.threats.filter(t => !t.gone && t.land <= st.round)) landThreat(st, t);
+    st.threats = st.threats.filter(t => !t.gone || t.land >= st.round - 1);
+    return null;
+  };
+  function shielded(st, s, b) {
+    return blds(st, s).some(v => B[v.id].shield && !isDark(st, v) && (v === b || adjacent(v, b)));
+  }
+  CG.shielded = shielded;
+  function joinedVerdant(st, s) { return Object.keys(st.crews || {}).some(mid => mdef(mid).fac === 'verdant' && st.crews[mid].some(cid => st.col[cid].owner === s)); }
+  function landThreat(st, t) {
+    t.gone = 1;
+    const T = X.threats[t.kind];
+    if (st.ending === 'peace') return;
+    const fizz = (why, s) => { ev(st, { t: 'strike', th: t, fizzle: why, s }); st.stats.fizzled++; log(st, `The ${T.name.toLowerCase()} comes to nothing${s ? ' for ' + fname(st, s) : ''}: ${why}.`, { s }); };
+    if (t.kind === 'cold') {
+      const hit = [];
+      for (const s of SEATS) { if (blds(st, s).some(b => b.id === 'relay' || b.id === 'fusion')) continue; st.P[s].coldR = st.round + 1; hit.push(s); }
+      if (!hit.length) return fizz('every grid has a relay or a reactor');
+      st.stats.strikes++; doubt(st, 1, null, 'the cold snap, and the AI did nothing'); ev(st, { t: 'strike', th: t, seats: hit }); log(st, `A cold snap: next round ${hit.map(s => fname(st, s)).join(', ')} burn 2 more energy.`, { big: 1 }); return;
+    }
+    if (t.kind === 'surge') {
+      const s = SEATS.slice().sort((a, b) => gridAeth(st, b) - gridAeth(st, a) || st.prio.indexOf(a) - st.prio.indexOf(b))[0];
+      t.s = s;
+      if (has(st, s, 'recycling')) return fizz('the Recycling Plant takes it', s);
+      if (joinedVerdant(st, s)) return fizz('their crews were out tending the planet', s);
+      for (let z = 0; z < 4; z++) addAeth(st, s, z, 2, 'surge');
+      st.stats.strikes++; doubt(st, 1, null, 'the surge, and the AI did nothing'); ev(st, { t: 'strike', th: t, s }); log(st, `An Aether surge floods ${fname(st, s)}'s grid: +2 in every corner.`, { s, big: 1 }); return;
+    }
+    const s = t.s, z = t.z, za = st.zA[s][z], p = st.P[s];
+    const inZ = blds(st, s).filter(b => bZone(b) === z);
+    if ((t.kind === 'storm' || t.kind === 'quake') && za < 3) return fizz('the corner is too clean to find', s);
+    if (!st.reckoned && aiZone(st, s) === 'doubted' && za < 6 && t.kind !== 'geyser') return fizz('the planet lets them be', s);
+    const hit = [];
+    if (t.kind === 'storm') {
+      if (inZ.some(b => b.id === 'filtration')) return fizz('the Filtration Station holds the dust', s);
+      st.storm = { s, z, r: st.round + 1, soft: !!(st.law && st.law.fac === 'verdant') };
+      for (const b of inZ) if (!st.storm.soft || b.id === 'solar') hit.push(b.iid);
+    }
+    if (t.kind === 'quake') {
+      if (p.ward >= st.round) return fizz('the windbreak holds', s);
+      const b = inZ.filter(b => !shielded(st, s, b)).sort((a, b) => b.w * b.h - a.w * a.h || B[b.id].tier - B[a.id].tier)[0];
+      if (!b) return fizz('every building there is shielded by a vault', s);
+      if (za >= 6) { for (const cid of b.crew) unassign(st, st.col[cid]); delete st.B[b.iid]; st.stats.wrecked++; hit.push(b.iid); log(st, `The quake wrecks ${p.name}'s ${B[b.id].name}.`, { s, big: 1 }); ev(st, { t: 'wreck', s, bid: b.id, x: b.x, y: b.y, w: b.w, h: b.h }); }
+      else { b.dark = st.round + 1; hit.push(b.iid); }
+      st.zA[s][z] = Math.floor(st.zA[s][z] / 2);
+    }
+    if (t.kind === 'geyser') {
+      if (inZ.some(b => (B[b.id].bio || b.id === 'incinerator'))) return fizz('the corner swallows it', s);
+      addAeth(st, s, z, 3, 'geyser');
+    }
+    st.stats.strikes++;
+    doubt(st, 1, null, 'the planet struck, and the AI did nothing');
+    if (st.cz.rep) st.crisis.rep = 1;
+    ev(st, { t: 'strike', th: t, hit, s });
+    log(st, `A ${T.name.toLowerCase()} hits ${p.name}'s ${CG.ZNAME[z]} corner. ${T.text}`, { s, big: 1 });
+  }
+
+  PH.roundEnd = st => {
+    const R = st.round;
+    // Czars: a crisis costs the seat next round; a clean round earns the colony's thanks
+    for (const cz of X.CZ) { const h = st.cz[cz]; if (!h) continue; if (st.crisis[cz]) { (st.noHold[h] = st.noHold[h] || {})[cz] = R + 1; if (cz !== 'president') st.cz[cz] = null; } else if (cz !== 'president') st.P[h].stash.metal++; }
+    // healing
+    for (const c of Object.values(st.col)) if (c.state === 'awake' && c.health === 1 && c.healAt <= R) { c.health = 2; ev(st, { t: 'healed', s: c.owner, cid: c.id }); }
+    // the colony's mood: the Reckoning, or the harvest
+    if (!st.reckoned && st.doubt >= X.doubt.max) reckon(st);
+    else if (!st.reckoned && st.doubt <= 0) harvest(st);
+    // collapse
+    if (CG.living(st).length <= 4) { st.collapsed = 1; log(st, 'The colony cannot go on. Too few are left alive.', { big: 1 }); finish(st); return null; }
+    return null;
+  };
+  function harvest(st) {
+    st.stats.harvests++;
+    ev(st, { t: 'harvest' });
+    log(st, X.harvest, { big: 1 });
+    const low = SEATS.slice().sort((a, b) => st.P[a].meter - st.P[b].meter || st.prio.indexOf(a) - st.prio.indexOf(b))[0];
+    for (const s of SEATS) {
+      const cs = awake(st, s).sort((a, b) => b.health - a.health || b.skill - a.skill || (a.id < b.id ? -1 : 1));
+      if (cs.length < 3) continue;
+      const c = cs[0]; unassign(st, c);
+      if (s === low) { c.state = 'dead'; st.stats.killed++; ev(st, { t: 'dead', s, cid: c.id, harvest: 1 }); log(st, `${c.name} of ${fname(st, s)} is taken below and never comes back.`, { s, big: 1 }); }
+      else { c.state = 'pod'; st.pods++; ev(st, { t: 'frozen', s, cid: c.id }); log(st, `${c.name} of ${fname(st, s)} is frozen back into the pods.`, { s }); }
+    }
+    st.doubt = X.doubt.swing;
+  }
+  function reckon(st) {
+    st.reckoned = st.round;
+    st.ending = st.round <= X.endings.peace.by ? 'peace' : st.round <= X.endings.uprising.by ? 'uprising' : 'toolate';
+    for (const c of Object.values(st.col)) { c.lk = true; c.tk = true; }
+    for (const s of SEATS) if (zoneAt(st.P[s].meter) === 'devoted') st.P[s].collab = 1;
+    const rank = SEATS.slice().sort((a, b) => st.P[b].doubtBy - st.P[a].doubtBy || st.P[b].rec.expose - st.P[a].rec.expose || st.prio.indexOf(a) - st.prio.indexOf(b));
+    st.core = { ai: rank[0], pods: rank[1], land: rank[2] };
+    st.P[rank[2]].plots += 2;
+    st.threats.forEach(t => { if (st.ending === 'peace') t.gone = 1; });
+    ev(st, { t: 'reckoning', ending: st.ending, core: st.core });
+    log(st, `THE RECKONING. ${X.secrets[st.secret].reveal}`, { big: 1 });
+    log(st, `The AI is shut down. ${fname(st, rank[0])} takes the AI core, ${fname(st, rank[1])} the cryo pods, ${fname(st, rank[2])} the landing site.`, { big: 1 });
+  }
+  CG.reckon = reckon;
+
+  // ---------- the end ----------
+  function finalScore(st, s) {
+    const p = st.P[s], base = total(st, s);
+    let sc = base;
+    const e = st.ending || 'ruin';
+    if (e === 'ruin') { const top = extreme(st, 'zenith', true); sc = s === top ? base : 0; }
+    if (e === 'peace') { sc += 2 * blds(st, s).filter(b => B[b.id].kind === 'clean').length - Math.floor(p.aethMade / 2); }
+    if (e === 'uprising') { sc += 2 * p.doubtBy - p.tr.zenith; }
+    if (e === 'toolate') { sc += 3 * awake(st, s).length + blds(st, s).filter(b => B[b.id].tier >= 2).length; }
+    if (p.collab) sc -= X.collaborator + (e === 'uprising' ? 0 : p.tr.zenith);
+    return sc;
+  }
+  CG.finalScore = finalScore;
+  CG.standings = st => SEATS.map(s => ({ s, score: st.over ? finalScore(st, s) : total(st, s) })).sort((a, b) => b.score - a.score || st.prio.indexOf(a.s) - st.prio.indexOf(b.s));
+  function finish(st) {
+    if (st.over) return;
+    if (!st.ending) st.ending = 'ruin';
+    st.over = true; st.step = null; st.todo = [];
+    st.final = SEATS.map(s => ({ s, score: finalScore(st, s), base: total(st, s) })).sort((a, b) => b.score - a.score || b.base - a.base || st.prio.indexOf(a.s) - st.prio.indexOf(b.s));
+    st.winner = st.final[0].s;
+    ev(st, { t: 'over', ending: st.ending });
+    log(st, `${X.endings[st.ending].name}. ${fname(st, st.winner)} leads the colony.`, { big: 1 });
+  }
+
+  // ---------- actions ----------
+  CG.applyInPlace = function (st, who, a) {
+    st.lastRefused = null; st.ev = [];
+    const refuse = why => { st.lastRefused = { why, a }; return st; };
+    if (st.over) return refuse('the game is over');
+    const s = st.step;
+    if (!s) return refuse('nothing to do');
+    if (who !== s.who) return refuse('not your turn');
+    if (!a || typeof a !== 'object') return refuse('no action');
+    const t = a.type;
+    let why = null;
+    switch (s.k) {
+      case 'place': if (t !== 'place') return refuse('place a building'); why = doStart(st, who, a); break;
+      case 'law': if (t !== 'law' || s.opts.indexOf(a.id) < 0) return refuse('pick one of the three laws');
+        st.law = { fac: st.ruling, id: a.id, by: who, round: st.round }; st.flags.lawDone = 1; st.stats.laws.push(a.id);
+        if (a.id === 'oath') for (const o of SEATS) meter(st, o, 1, 'the loyalty oath');
+        ev(st, { t: 'law', id: a.id, s: who }); log(st, `${fname(st, who)} passes a law: ${X.laws[st.ruling].find(l => l.id === a.id).name}.`, { big: 1, s: who }); break;
+      case 'order': if (t !== 'order' || ['obey', 'change', 'defy', 'expose'].indexOf(a.choice) < 0) return refuse('obey, change, defy or expose');
+        if (a.choice === 'expose' && st.fear && st.fear.id === 'quiet') return refuse('Quiet channel: nobody can expose an order this round'); doOrder(st, a); break;
+      case 'recommend': if (t !== 'recommend' || s.opts.indexOf(a.mid) < 0) return refuse('recommend one of the missions'); st.recPres = a.mid; log(st, `The President recommends ${mdef(a.mid).name}.`, { s: who }); break;
+      case 'pitboss': {
+        if (t !== 'run' || !Array.isArray(a.mids)) return refuse('pick the missions to run');
+        const ms = uniq(a.mids);
+        if (ms.some(m => st.board.indexOf(m) < 0)) return refuse('only missions on the board');
+        if (s.forced.some(m => ms.indexOf(m) < 0)) return refuse('those missions must run');
+        if (!ms.length || ms.length > X.runMax) return refuse(`pick 1 to ${X.runMax} missions`);
+        st.run = ms; log(st, `The Pit Boss runs: ${ms.map(m => mdef(m).name).join(', ')}.`); break;
+      }
+      case 'assign': {
+        if (t !== 'assign' || !a.plan || typeof a.plan !== 'object') return refuse('send your people');
+        why = validPlan(st, who, a.plan, s.forced); if (why) break;
+        const plan = {}; for (const c of awake(st, who)) plan[c.id] = a.plan[c.id] && canWork(st, c) ? a.plan[c.id] : 'rest';
+        for (const k of Object.keys(s.forced)) plan[k] = s.forced[k];
+        st.plan[who] = plan; break;
+      }
+      case 'hurt': if (t !== 'hurt' || s.pool.indexOf(a.cid) < 0) return refuse('pick who is hurt'); hurt(st, a.cid, s.mid); break;
+      case 'sabotage': {
+        if (t !== 'sabotage') return refuse('pick a building to switch off');
+        const b = st.B[a.iid]; if (!b || b.owner === who) return refuse('a rival\'s building');
+        b.dark = Math.max(b.dark, st.round + 1); st.flags['sab' + who] = 1; ev(st, { t: 'dark', s: b.owner, iid: b.iid, why: 'sabotage', by: who });
+        log(st, `Someone switches off ${fname(st, b.owner)}'s ${B[b.id].short} in the night.`, { s: b.owner }); break;
+      }
+      case 'find': if (t !== 'find' || ['keep', 'sell', 'share'].indexOf(a.choice) < 0) return refuse('keep, sell or share'); doFind(st, who, s, a.choice); break;
+      case 'meet': if (t !== 'meet' || ['home', 'leave'].indexOf(a.choice) < 0) return refuse('bring them home or leave them'); doMeet(st, who, s, a.choice); break;
+      case 'grant': if (t !== 'grant' || SEATS.indexOf(a.to) < 0) return refuse('give the land to a leader');
+        st.P[a.to].plots += s.n; st.flags.granted = 1; ev(st, { t: 'land', s: a.to, n: s.n, by: who }); log(st, `The President grants ${fname(st, a.to)} ${s.n} plots of land.`, { s: a.to }); break;
+      case 'perk': {
+        if (t !== 'perk' || s.opts.indexOf(a.id) < 0) return refuse('pick one of the three blueprints');
+        const p = st.P[who]; p.perks.push(a.id); p.perkDone[s.why] = 1; p.perkOpts = null;
+        if (a.id === 'surveyor') p.plots += 4;
+        if (a.id === 'skip') p.bps++;
+        if (a.id === 'reader') for (const c of awake(st, who)) c.lk = true;
+        ev(st, { t: 'perk', s: who, id: a.id }); log(st, `${p.name} takes a blueprint: ${X.perks[a.id].name}.`, { s: who }); break;
+      }
+      case 'build': {
+        const p = st.P[who];
+        if (t === 'build') why = doBuild(st, who, a);
+        else if (t === 'open') why = doOpen(st, who, a.cell);
+        else if (t === 'withdraw') { if (st.flags['req' + who]) why = 'you asked already this round'; else if (st.pot.metal <= 0) why = 'the pot has no metal'; else if (st.fear && st.fear.id === 'hoarding') why = 'Hoarding: no withdrawals this round'; else { st.todo.unshift('approve:' + who + ',' + (lawIs(st, 'freetrade') ? 3 : 2) + ',' + (st.nTok = (st.nTok || 0) + 1)); } }
+        else if (t === 'trade') { if (p.stash.goods <= 0) why = 'no trade goods'; else if (['o2', 'food', 'energy', 'metal'].indexOf(a.res) < 0) why = 'trade for oxygen, food, energy or metal'; else { const n = lawIs(st, 'amnesty') ? 2 : 1; if (a.res === 'metal') { const tk = Math.min(n, st.pot.metal); if (!tk) { why = 'the pot has no metal'; break; } st.pot.metal -= tk; p.stash.metal += tk; } else p.stash[a.res] += n; p.stash.goods--; track(st, who, 'dusk', 1, 'traded'); ev(st, { t: 'trade', s: who, res: a.res }); } }
+        else if (t === 'scrap') { const b = st.B[a.iid]; if (!b || b.owner !== who) why = 'not your building'; else { for (const cid of b.crew) unassign(st, st.col[cid]); delete st.B[b.iid]; p.stash.metal += Math.floor(B[b.id].cost / 2); ev(st, { t: 'scrap', s: who, bid: b.id }); log(st, `${p.name} scraps their ${B[b.id].short}.`, { s: who }); } }
+        else if (t === 'done') { if (p.plots > 0 && openable(st, who).length) why = 'open your new land first'; else p.doneR = st.round; }
+        else why = 'build, open land, ask for metal, trade, scrap, or done';
+        break;
+      }
+      case 'approve': if (t !== 'approve') return refuse('approve or refuse'); grantMetal(st, s.for, s.n, !!a.ok); break;
+      case 'foodcut': case 'energycut': {
+        if (t !== 'cut') return refuse('cut someone, or nobody');
+        st.flags[s.k] = 1;
+        if (a.target) {
+          if (SEATS.indexOf(a.target) < 0 || a.target === who) return refuse('cut a rival');
+          const tp = st.P[a.target];
+          if (s.k === 'foodcut') { if (tp.stash.food > 0 && !lawIs(st, 'sealed')) tp.stash.food--; else tp.use.food++; log(st, `The Food Czar cuts ${tp.name}'s rations.`, { s: a.target }); }
+          else { const b = blds(st, a.target).filter(b => !isDark(st, b)).sort((x, y) => y.built - x.built)[0]; if (b) { b.half = st.round + 1; } log(st, `The Energy Czar cuts ${tp.name}'s power: their newest building runs short next round.`, { s: a.target }); }
+          ev(st, { t: 'cut', s: a.target, by: who, k: s.k });
+        }
+        break;
+      }
+      case 'punish': if (t !== 'punish' || ['low', 'high'].indexOf(a.pick) < 0) return refuse('lowest producer or highest consumer'); punish(st, s.res, s[a.pick]); break;
+      case 'aim': if (t !== 'aim' || s.opts.indexOf(a.s) < 0) return refuse('aim at one of the two'); spawnThreat(st, s.kind, a.s); break;
+      case 'rep': if (t !== 'rep') return refuse('hold one back or let them land');
+        st.flags.repDone = 1;
+        if (a.id) { const th = st.threats.find(x => x.id === a.id); if (!th || s.opts.indexOf(a.id) < 0) return refuse('hold back a threat landing now'); th.land++; th.held = 1; ev(st, { t: 'held', th }); log(st, `The Planet Rep holds the ${X.threats[th.kind].name.toLowerCase()} back a round.`); }
+        break;
+      default: return refuse('unknown step');
+    }
+    if (why) { st.lastRefused = { why, a }; return st; }
+    if (ONE[s.k] && st.todo[0]) st.flags['done:' + st.todo[0]] = 1;
+    st.step = null;
+    advance(st);
+    return st;
+  };
+  const ONE = { order: 1, recommend: 1, pitboss: 1, assign: 1, hurt: 1, sabotage: 1, find: 1, meet: 1, grant: 1, perk: 1, approve: 1, foodcut: 1, energycut: 1, punish: 1, rep: 1 };
+  CG.apply = function (st, who, a) { return CG.applyInPlace(clone(st), who, a); };
+  function openable(st, s) {
+    const p = st.P[s], out = [];
+    for (let i = 0; i < N * N; i++) { if (p.open[i]) continue; const x = i % N, y = Math.floor(i / N); if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const u = x + dx, v = y + dy; return u >= 0 && v >= 0 && u < N && v < N && p.open[idx(u, v)]; })) out.push(i); }
+    return out;
+  }
+  CG.openable = openable;
+  CG.placements = function (st, s, bid) {
+    const out = [];
+    for (const rot of B[bid].size[0] === B[bid].size[1] ? [0] : [0, 1]) for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!fits(st, s, bid, x, y, rot)) out.push({ x, y, rot });
+    return out;
+  };
+  CG.choices = st => st.step ? Object.assign({}, st.step) : null;
+  // what the threats board shows a player (a Doubted player gets no warning about threats aimed at them)
+  CG.threatsFor = function (st, viewer) {
+    return st.threats.filter(t => !t.gone).map(t => {
+      const lie = t.lie || 0, blind = viewer && t.s === viewer && !st.reckoned && aiZone(st, viewer) === 'doubted';
+      return Object.assign({}, t, { eta: t.land - st.round + lie, blind });
+    }).sort((a, b) => a.eta - b.eta);
+  };
+  CG.nextUnlocks = function (st, s) {
+    // the tech tree: per line, the next building you don't have and what it still needs
+    const out = [];
+    for (const bid of X.BIDS) {
+      const d = B[bid];
+      if (has(st, s, bid)) continue;
+      const miss = d.needs.filter(n => !has(st, s, n));
+      out.push({ bid, tier: d.tier, line: d.line, miss, cost: costOf(st, s, bid), rare: d.tier === 3, ok: !canBuild(st, s, bid, true) });
+    }
+    return out;
+  };
+})(globalThis);

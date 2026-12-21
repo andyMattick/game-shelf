@@ -1,89 +1,191 @@
-# CryoNation (next): decisions
+# CryoNation (grid): calls made where the proposal and charts left a gap
 
-The user handed every design call to us. Each row is a call made to fill a gap or settle an ambiguity in the user's
-rules ("Cryo Miners") and the approved proposal. Please review.
+The proposal (`PROPOSAL.md`) and the building charts (`CHARTS.md`) are the rules. Where they were silent, or where
+play showed a number needed to move, the call is written here with the reason. Numbers live in `data.js`.
 
-## Step 1: the core colony
+## The grid and buildings
 
-| # | Call | Why |
-|---|---|---|
-| 1 | Built as a new folder `games-src/cryonation-next/`; the old game and its shelf entry are untouched. Reused: the top-down map and walking figures (`map.js`, recoloured for the new factions, a farmer figure added, the Aether haze turned orange), dice beside the site, one caption at a time, `save.js`, `sound.js`, speed 1×/2×/4×, the guided first round. Dropped: the stack simulation, doctrines, schisms, worms, the Overbuild, the nine Czars and the old factions. | The brief. |
-| 2 | Every faction has a marker on all four tracks (AI Favor, Relics, Planet, Steel). **Score = own track ×2 + the other three.** | The Czar rules talk about "lowest Zenith" etc., so every faction must stand on every track; "win track" then reads as the faction's main score. Doubling it keeps each faction's identity while the rest still matter. |
-| 3 | Verdant's track: **Planet** (cleanup, discovery, Aether-reducing buildings, +1 each round the Aether falls). Forge's: **Steel** (building, mining, metal). | The user left these open; both follow each faction's description. |
-| 4 | **AI Favor is the AI track** (Zenith's track), and it sets the wake rate: each round a faction's pod meter fills by 2 + AI/5; every 4 opens a pod (at most 2 a round). | The user's Zenith rewards say "AI favor boost (faster wake-ups)"; one number is easier to follow than two. |
-| 5 | 12 colonists start awake (3 a faction); 9 pods each sleep. 12 rounds; the President is elected in rounds 1, 6, 11 (highest total of all four tracks). | The defaults asked for. |
-| 6 | Burn: 1 O₂ and 1 food per 2 awake (rounded up); energy need = 1–2 per powered building + 1 per 9 sleeping pods. | Tuned so the colony is tight early and meets a shortage now and then (sim). |
-| 7 | **Staffing:** a building runs if at least one person stayed home for it (the most-needed kinds first: air, food, power); the right specialist adds +1 output. People sent on a mission can't staff that round. Automated buildings need nobody. | Full two-person crews for every building left nobody to send (sim: 1.1 people per mission). One person keeps the core tension (send people out or keep the lights on) without making missions impossible. |
-| 8 | Six missions a round (one per faction from its own list, one in the Hole at the depths open, one on the surface). The AI names two; the Admin announces one (target −1; joiners +1 AI Favor if it succeeds; skippers −1). The President backs one (joiners +1 own track; skippers −1 own track). The Pit Boss picks up to four. | The user's round, steps 2–5. "Not joining a mission that succeeds costs track points" is applied to the two backed missions only, or players would lose points for every mission they skip. |
-| 9 | Factions assign in secret; the player assigns last but never sees the bots' plans before the reveal. If a mission has more people than its maximum, the Pit Boss's own people stay first, then the best fits; the rest go home. | "Who goes if too many" is the Pit Boss's call; making it automatic keeps the turn short. |
-| 10 | Dice: each person rolls d6 + skill (0–2) + 1 if their specialty is on the mission's list + 1 for a matching ore + 1 if a Master. Beat the target to succeed; beat the higher number for the full reward. Hazard: one d6; an accident if it rolls the mission's danger or less (+1 if the mission failed, −1 per soldier, −2 per soldier with Barracks). The Pit Boss chooses who is hurt. | Readable at a glance beside the site; soldiers matter without a second dice row. |
-| 11 | Health is ♥ 1–3: a hurt colonist loses one ♥ and sits out a round; at one ♥ the next hurt kills. Master after 3 missions in their specialty. Overworked miners (Resource Overdrive) sit out the next round. | The user's "wounded first or killed outright" and master upgrades. |
-| 12 | Rewards: one unit of each resource to each joining faction's stash first, the rest to the pot. Alien material is kept entirely by whoever brought it out and counts 1 Relic each. Rare metal is only kept if an Ore Refinery stands (else it becomes metal). | "Stashes first, rest to the pot"; "each metal needs its own processing plant". |
-| 13 | One build a round. The President picks the building and its owner; the Resource Czar approves or blocks (blocked: nothing built). The owner gains Steel by tier; the President +1 for overseeing; automated buildings +1 AI Favor. | The user's "President gives out new buildings" and "Resource Czar approves withdrawals". |
-| 14 | Building likes/dislikes use three effects only: output ±1 while that faction owns it, +1 of a resource to their stash a round, or ± track points once when built. Every building has two likes and two dislikes (in `data.js`). | The user's examples, kept to a small vocabulary a player can learn. |
-| 15 | T2 and T3 both list a Fusion Reactor; the T3 one is **Fusion Reactor II** (automated). Costs were raised (T1 3–4, T2 6–8, T3 8–9 + rare) after the sim showed the colony building everything. | The user's charts; balance. |
-| 16 | Shortages: the Energy or Food Czar picks which of the two biggest users pays; that faction's stash covers what it can, then (energy) its buildings go dark next round, or (food) its people go hungry and are hurt. That Czar can't hold the seat next round. O₂ shortages come out of every stash, then hurt random people (no Czar). | The user's food war and energy crisis. "Cryopods are destroyed first" is kept only for factions the AI is punishing (step 2), or sleepers would die in nearly every crisis. |
-| 17 | Aether: a planet strike each time it passes a multiple of 8 (Dust Storm, Toxic Geyser, Quake, Acid Frost, Environmental Backlash). The Planet Rep aims it. Defense Protocols turn hurt aside. **The AI quietly drinks 4 Aether a round** (shown only as "it seems to sink a little each night"). | Thresholds bring attacks (the user). The drain is the step 3 secret, in from the start so it is there to be noticed. |
-| 18 | Czar seats: a holder keeps the seat while their standing allows it (first refusal after a clean round); after a crisis they must give it up. Empty seats go to an allowed faction with the fewest seats (the President's own faction breaks ties, then the lowest total). Lowest/highest ties go by a seat order drawn at the start. | Keeps the seats moving without a menu of six appointments every round. |
-| 19 | Faction traits for balance: Forge +1 Steel whenever anything is built; Dusk +1 Relic whenever someone else brings out alien material; Zenith +1 on rolls for the AI's mission; Verdant +1 Planet whenever the Aether falls in a round. Dusk's and Forge's missions pay +1 more on their track. | The sim: Dusk and Forge won 12–17% without them; 22–27% each with them. |
-| 20 | Phone layout: the map on top, the decision panel below (52% while you decide); at the whole-map zoom, sites with missions show only their mission badges and the rest are inked on the chart. | The old game's lesson: too much at once on a phone. |
+- **Zones are the four 3×3 quarters** of the 6×6 grid (north-west, north-east, south-west, south-east). A building
+  that straddles a line belongs to the zone holding most of its cells (ties: its top-left cell). Simple to see and
+  every building has exactly one corner for Aether.
+- **Starting land is the middle 4×4.** The outer ring opens through missions ("Prospect new ground"), the President's
+  land grant, the Surveyors blueprint and the landing site after the Reckoning. New land must touch land you have.
+  This is what makes the grid pinch: the big Tier 3 buildings (3×3, 3×2, 2×3) only fit once you have opened land.
+- **Rotation:** non-square buildings can be turned 90°.
+- **Copies:** two of each Tier 1 building, one of each Tier 2 and 3. Stops a grid of nothing but Solar Arrays.
+- **Prerequisites stand on your grid:** a building's chart prerequisites must be standing (built, any state) on your own
+  grid. A blueprint (from finds, the free Devoted blueprint, the Shortcut perk) skips one missing prerequisite.
+- **Tier 3 needs a rare metal or an artifact** on top of its metal cost, as the proposal says; rare metal comes from
+  the Hole, the wreck and finds.
+- **Staffing:** a building runs only if at least one worker is in it. Each empty place makes it produce 1 less. A full
+  crew of the right specialists makes 1 more. An unstaffed building is idle: it makes nothing and costs its owner Forge
+  (at most 2 a round).
+- **Waste Storage Vault** "stores" Aether: it takes 2 Aether a round out of its zone. It also shields the buildings
+  beside it from quakes (the proposal's "adjacent Waste Vault" threat counter).
+- **Power Relay Node:** buildings beside it pay 1 less energy upkeep (its Zenith line takes off another 1).
+- **Command Hub** (the chart gives no ability): +1 on every one of your crew's mission dice. Chosen because the Hub is
+  where missions are run from, and the colony had no other late-game mission booster.
+- **Scrapping** a building returns half its metal cost. Lets a pinched grid be rebuilt.
+- **Choked corners (added in play):** a zone holding 12 or more Aether is choked: its buildings make nothing (they
+  still clean). Poison at 6 alone (−1) did not stop grids reaching 30–50 Aether in one corner; a choked corner is a
+  pinch you can see on the tile.
 
-## Step 2: the AI's orders and hidden colonists
+## Chart lines
 
-| # | Call | Why |
-|---|---|---|
-| 21 | **One private order a round to every seated Czar** (7 kinds, one per seat: Admin announce, Pit Boss send a crew into the Hole, President release metal to the core, Energy divert power, Food cut a faction's rations, Resource seize a faction's metal, Planet Rep under-report the Aether). Each has three answers: **Obey**, **Change it** (a softer version), **Defy**. | The user: "the AI gives orders and depending on which tribe the czar is in they will choose which ones to follow." One order per seat keeps every Czar in the story without a hand of cards. |
-| 22 | The colony only hears what an obeying or changing Czar announces ("The Food Czar cuts Dusk's rations by 2"); never the order or the reason. Under-reporting the Aether is silent: the bar shows the lie. | "People only see the czars orders, not why." |
-| 23 | **Every order has a hidden purpose** (probe the planet, provoke the colony, use colonists as bait, feed itself Aether), told only to the Czar's faction after the order plays out ("What the AI wanted: ..."). | The user's purposes; learning them after the fact is what turns a player against the AI. |
-| 24 | **AI escalation, per faction: Helping → Silent → Hostile.** Defy: one step worse and −1 AI Favor. Obey: one step better. Change it: no step. Helping: 1 food + 1 energy a round to the stash, true Aether warnings, pods open. Silent: no supplies, no warnings, no wake-ups, −1 AI Favor a round. Hostile: worst of two missions on offer to your faction, false forecasts (the danger shown is lower than the real one), +1 danger to your Hole crews, your pods go first in a power cut. | "AI will start by not helping, then punishing"; obeying clears a step so a faction can climb back. |
-| 25 | Obeying gives **no** AI Favor (only eases the AI); defying an order that isn't meant to provoke gives **+1 Planet** ("the planet notices"). | First sim: Zenith won 52%, Verdant 6%. Removing the obey bonus and paying Planet for defiance brought it to 29/25/21/25. |
-| 26 | Bots lean by faction: Zenith obeys; Dusk mostly obeys orders that pay it or hurt a rival (seize, ration, fudge, the Hole, a good announcement) and changes the rest; Verdant mostly changes or defies orders that feed, bait or probe; Forge obeys orders that build or mine. Any faction the AI is punishing obeys more often (it wants out). Bots pick with a seeded coin, not a random call. | The user's faction leans. |
-| 27 | **Hidden traits, one per colonist:** Steady (most), Doubter (−1 on AI-picked missions), Devout (+1 on them; reports a defying Czar to the AI: −1 AI Favor), Hoarder (skims 1 from the pot to their faction's stash now and then), Coward (−1 on missions with danger 2+, never picked to be hurt), Old Memory (remembers something: a line in your log about the earlier ship). Shown as "?" until it shows itself in play. | The user's five traits; revealed by acting, not by a menu. |
-| 28 | **Hidden loyalty:** 16% of colonists secretly serve another faction. A turncoat sometimes passes part of a reward to their real faction; when it happens, the loyalty is revealed (a ring on the map and a mark on their chip). | "Hidden political alliances", hidden until they act against you. |
-| 29 | The AI's base wake rate: pods open at 3 + AI Favor/5 a round (was 2 + AI/5). | With Silent/Hostile factions waking nobody, the colony shrank too fast. |
+Each chart line is kept word for word as the text the player sees, and given one small effect:
 
-Checks for step 2: `tests/rules.js` passes (added: in-place and copying play give the same game, which caught a real bug where the order list and the order log came apart after a copy). Sim, 300 seeded games: win share Zenith 29%, Dusk 25%, Verdant 21%, Forge 25%; 33 alive at the end, 6 killed a game, Aether ends ~56, no colony collapses. Browser: a whole game as Zenith (always obeying) on phone 390x844 and desktop 1440x900, zero console errors, no tap target under 44 px.
+- "+1 oxygen-based missions offered" → +1 on your crew's dice on oxygen missions (the job board is fixed at six, so
+  "more missions" became "better at them").
+- "Turns 1 food into a tradeable resource" → trade goods, a token you can swap for 1 oxygen, food, energy or metal
+  (2 under the Black-market amnesty law). Trading gives +1 Dusk.
+- "+1 settler action every N rounds" / "+1 mission action" → one extra die added to that player's first mission roll
+  in that round.
+- "Crew mood −1" → the building makes 1 less on even rounds.
+- "Settler Aether impact +1" → +1 Aether a round from your settlers.
+- "Cannot do waste missions" / "Cannot lower Aether on missions" → enforced when you send people.
 
-## Step 3: ruins, survivors, Suspicion and the endings
+## Production, the pot and upkeep
 
-| # | Call | Why |
-|---|---|---|
-| 30 | **Finds** come from successful missions that can turn something up (every surface and Hole mission, and the four faction missions marked "find"): 75% on the surface and in the Hole, 50% on faction missions. Ten finds in four tiers: surface (wrecked lander, dead farm dome, graves in work suits, dead beacon), shallow Hole (strange alloy, "alien" artifacts), middle (empty pod bays, bones), deep (pod logs with the AI's mark, old orders). Each is drawn once; after that, "another" of the same tier is worth less. | The user's list, plus a beacon. Deeper is clearer: clue 1 near the top, 3 at the bottom. |
-| 31 | **The Czar who sees it first** is the Planet Rep on the surface and the Pit Boss in the Hole (the crew reports to them); if the seat is empty, the faction with most people on the crew. **Share** (the colony sees it; Suspicion + the find's clue; you keep what it is worth), **sell to Dusk** (Dusk takes it; you gain 2 on your own track; people talk: Suspicion +1; if you are Dusk this is "keep it quiet"), or **bury** (it is lost; +1 AI Favor; nobody else knows). | "Share, sell to Dusk, or bury." Burying is what the AI wants, so it pays in AI Favor. |
-| 32 | **Survivors**: a surface mission meets people instead of a find 35% of the time. Three groups, met once each, in a seeded order: a hermit (1), a small band (2 join), a wild settlement (the Groundborn; 2 join; it stays out there and can be met again). The faction with most people on that crew decides: **bring them home** (they join you, health 2, skill 1-2, and they remember: Suspicion +1 each round they live in the colony, at most +2 a round), **talk and trade** (1 food for a relic, +1 Relics, +1 Planet, and they tell you something: Suspicion +1 or +2), **fight** (a d6 + your crew there, soldiers double, against the group's strength: win 2 metal, 1 relic, +1 AI Favor, −1 Planet; lose and one of your crew is hurt), or **leave them be**. | The user's survivors, with the options they named. A settlement that keeps existing gives the AI's "clear them out" order something to aim at. |
-| 33 | **The AI's survivor orders** replace that Czar's usual order while they apply: the President is told to **quarantine** newcomers (obeyed: they can't work or go out, and stop raising Suspicion), the Pit Boss to **clear out** the settlement (obeyed: it is destroyed, the Pit Boss's faction loots it, −1 Planet, and when its purpose is revealed it counts as an order that cost lives), the Planet Rep to **write off** the people left outside (defied: they find their own way in and join the Rep's faction). All three have the new purpose "silence anyone who remembers". | "AI orders Czars to quarantine, abandon, clear them out." |
-| 34 | **Suspicion**: one shared track, 0-16, shown beside the AI's mood. Up: a shared find (its clue), a find sold (+1), survivors at home (+1 a round), talking with survivors (+1/+2), a forecast that lied (+1), a revealed order that cost lives (+1), a Doubter or Old Memory showing themselves (+1), a faction turning Hostile (+1), and a Czar who **exposes** an order (+1). Down: the AI's mission paying off in full (−1). Who raised it is kept per faction. | The user's list. "Falls when the AI delivers" applies to full successes only: on every success it cancelled most of the rest (sim: −5 a game). |
-| 35 | **New order answer: Expose it.** A Czar can refuse an order *and* tell the colony what the AI asked (it counts as defying, so the AI turns on them, and Suspicion +1). Bots expose sometimes: Verdant most, Dusk and Forge rarely, Zenith never; more often while Zenith leads. | Without it there was no way to push for the truth: a faction that shared every find and brought every survivor home still only reached the Reckoning by round 4 in under 2% of games. With it, a faction that goes all out reaches it by round 4 in about 20-27% of games (sim, 200 each): hard but reachable, as asked. Bots alone never do (0%). |
-| 36 | **The Reckoning**, when Suspicion fills (checked at the end of a round): every turncoat walks over to the faction they really serve (pods included), every loyalty is shown, each faction's record is read out (orders obeyed, changed, defied, exposed; finds shared, sold, buried), the AI is shut down (no more orders, supplies, AI picks, or its 4-a-round Aether drain), and the ending is fixed by the round. The game then plays on to round 12 under that ending. | Ending the game on the spot would make an early Reckoning a short game; playing on lets "the AI is gone" be felt (the Aether climbs without the AI drinking it). |
-| 37 | **Endings and their scoring.** Rounds 1-4: **Peace with the planet** (no more strikes; pods still open by hand, 3 a round; score + Planet once more, − half the Aether your faction made). Rounds 5-8: **the Uprising** (no more wake-ups; AI Favor counts for nothing; +2 for each point of Suspicion your faction raised). Rounds 9-12: **Too Late** (no more wake-ups; half your track score + 3 per living colonist + 1 per 3 things in your stash). Never: **the Next Ruin** (Zenith wins if it is still loyal: the AI is helping it and it obeyed more than it defied; otherwise nobody wins). | The user's four endings. "Only living colonists and stashes count" as written let the two factions with the biggest pods and stashes take 85% of Too Late games; half the track score keeps the rest in it. The Uprising bonus started as a flat +10 for the top raiser; per point rewards whoever pushed, which matters most to a player who chose to. |
-| 38 | Bots: finds (Zenith buries; Dusk keeps or buys; Verdant shares; Forge shares or sells, all a bit more ready to share while Zenith leads), survivors (Zenith fights when it would likely win, else leaves; Dusk talks; Verdant brings home or talks; Forge brings home, fights sometimes). The bots now value missions that can turn something up, and send up to three to a surface or Hole mission. | Before this, the bots almost never sent anyone to the surface (0.7 attempts a game), so there was nothing to find. |
-| 39 | Surface mission targets −2 and Hole targets −1. | Crews there stayed small (1.1 people on the surface); with the old targets only 1 in 4 surface missions succeeded. |
+- Staffed buildings pay oxygen, food and energy into the **shared pot**; metal goes to the builder's own stash
+  (metal is what you build with, so it is the private resource). The pot starts at 16 oxygen, 16 food, 14 energy,
+  8 metal.
+- **Consumption:** 1 oxygen and 1 food for every 4 awake (started at 1 per 3; play showed the pot empty from round 4
+  every game), energy upkeep for each staffed building, and 1 energy per 10 colonists still in the pods. Waking a
+  colonist costs 1 food.
+- **Settlers make Aether:** 1 a round for every 6 awake (started at 1 per 4), into the zone where most of your people
+  work.
+- **The AI drinks Aether:** every zone holding 1 or more loses 1 a round (started at 2 or more), and the AI keeps a tally (the Aether
+  ledger truth card shows it).
+- **Missions cost each joining player** their cost from the pot (oxygen, food, energy) and metal from the pot, then
+  from the joiner's stash. Mission rewards fill the joiners' stashes first, one of each to each, then the pot.
+- **Mission targets** were raised by 3 after the sims showed 27 of 30 missions a game succeeding; now about one in
+  three fails. The AI's recommended mission is 3 harder still (started at 2): its missions are where it spends people.
+- **Shortages:** the Czar for that resource blames the lowest producer or the highest consumer (bots pick the leader).
+  The blamed player pays from their stash; what is left hurts their people (oxygen, food) or shuts their pods and
+  darkens buildings (energy). A Devoted player is always covered; a Favoured one once a game.
+- **A round with no shortage moves the colony 1 toward Trust only in even rounds** ("the AI takes the credit").
+  Every round made the colony end in the Next Ruin in a quarter of games, and the Zenith-leaning leader won 42%; every
+  other round gives Next Ruin about 12%, every ending reachable, and each leader 19–34% of wins.
+- **A round with a shortage moves the colony 1 toward Doubt** (added: the approved list has "a round with no shortage"
+  toward Trust, and without the mirror the colony drifted to full Trust every game).
 
-## Step 4: the guided round, balance and polish
+- **Strikes cost the AI trust:** a threat that lands for real (quake, geyser, storm, cold snap, surge) moves the
+  colony 1 toward Doubt: "the planet struck, and the AI did nothing".
+- **Building upkeep:** the proposal gives no energy upkeep per building, so: Tier 1 free (mines and vaults too),
+  most Tier 2 cost 1 and Tier 3 cost 2 energy a round when staffed; Fusion, the Fusion Core, the Relay and the
+  Incinerator cost none. Solar makes 4
+  and a Relay 2 (Solar at 3 left energy short in 8 of 12 rounds).
+- **Track points for workers:** each building pays +1 on a faction's track once per faction it is staffed by, not once
+  per worker (per worker let one full building pay 3 points a round and swamped every other way to score).
 
-| # | Call | Why |
-|---|---|---|
-| 40 | **Silent now halves your pod rate instead of stopping it; Hostile stops it.** | A faction that defied early (usually Verdant) sank to 3 people for the whole game and scored under 20 in 7% of games. With half speed: 2%. Win shares stay fair. |
-| 41 | After the AI is shut down, the planet heals a little by itself: the Aether falls 2 a round instead of the AI's 4. | Without any drain the Aether ran to 90 and the planet struck 11 times in one game. |
-| 42 | Lines a card already says (the AI's supplies after round 1, "you carry out the order", the Reckoning's record and turncoat lines) stay in the log but get no caption. | One caption at a time is only readable if there are fewer of them. |
-| 43 | The guided round's notes now mention exposing an order, and its last note hints at what is out there. Finds, survivors and Suspicion explain themselves on their own cards (Suspicion with a one-time card the first time it rises), since they rarely come up in round 1. | The guide covers round 1 only. |
-| 45 | **The AI turns at most one step worse a round.** A faction holding two seats that defied both orders went from Helping to Hostile in one round. | In one test game Forge exposed two orders in round 1 and played the whole game with one colonist. |
-| 46 | **A faction with 3 or fewer awake loses nothing for skipping the AI's or the President's mission.** | Small factions bled a point every round for missions they had nobody to send to (Dusk fell from 15 to 5 in one test game). |
-| 47 | Bots value the President's backed mission more (skipping it costs a point on their own track, which counts double). | They kept skipping it and bleeding a point a round; the share of factions finishing under 20 fell from 2.5% to 2%. |
-| 44 | `tests/peek.js` drives the page into the rarer moments (a find, a meeting, an exposed order, the Reckoning, the ending card, three end screens) on phone and desktop, from seeded games, so they are checked without waiting for them to come up. | A full game only shows some of them. |
+## Wake-ups and the AI meter
 
-**Final checks (step 4).** Rules: `node tests/rules.js` passes (determinism, saves, in-place vs copy, refusals, the Reckoning). Sim, 500 seeded bot games (`node tests/sim.js 500 --strict`, passes): wins Zenith 22%, Dusk 28%, Verdant 26%, Forge 24%; endings Too Late 56%, Uprising 36%, Next Ruin 8%, Peace 0.4%; nobody-wins 0%; the Reckoning on average in round 9; 6.7 finds a game; 32 alive and 5 killed at the end; the Aether ends near 68 (the AI's drain stops at the Reckoning); no colony collapsed; the pot holds steady through round 9 (about 7-11 O2, 7-9 food, 4-11 energy) and builds up after the Reckoning (about 20 O2 and 19 food at the end, since nobody new wakes). A faction that exposes every order, shares every find and brings every survivor home (300 games each): Peace in 19-31% of games, the Reckoning by round 6 in 77-90%; it wins 16% (Zenith) to 44% (Verdant). Spread: the median gap between first and last is about 67 points; a faction finishes under 20 in about 2% of faction-games (mostly Zenith after an Uprising).
+- **Wake-ups by AI zone** (changed in play): Rebel none; Doubted one every third round; Neutral one every other round;
+  Favoured one a round; Devoted one a round and a second every third round (two a round emptied the pods and made
+  Devoted the best seat). A Rebel player's buildings are switched off by the AI only every other round. The first numbers (0/½/1/2/3) emptied the 26 pods by round 5 in every game, after
+  which the AI had nothing left to give its favourites. Now the pods last to about round 9, so the AI's favour matters
+  all game.
+- **Pods: 26** (started at 30, then 22). With 20 colonists at the start this gives a colony of about 45.
+- **Devoted cost:** the AI takes your two best workers for its mission each round, each with their own hazard roll.
+  Play showed Devoted was the best place to be with only one; two makes it a real trade.
+- **Collaborator at the Reckoning:** Devoted players lose their Zenith and 10 more (in the Uprising, where Zenith
+  already counts for nothing, just the 10).
 
-## Open questions
+## The Trust–Doubt seesaw (approved numbers)
 
-- Should the President appoint Czars by hand (a menu) rather than by the fewest-seats rule?
-- Should stashes be tradeable between factions (the user's "trades", approved by the Resource Czar)? Not built.
-- Land plots (sizes 1x1, 2x2 in the charts) are shown but not used: the colony ring has room for 20 buildings.
-- An always-obedient player (the browser test) came last with 38 points; obeying is meant to feel safe and be quietly costly, but it may read as unfair to a first-time Zenith player. Watch in play.
-- The Peace ending stops the planet's strikes but the Aether still climbs, so its scoring penalty for Aether made grows the longer the game runs. That fits the ending's theme, but a player may expect peace to mean "Aether no longer matters".
-- Too Late and the Uprising both stop wake-ups for good; a faction that spent the early game defying (and so woke nobody) can be stuck small for the rest. The per-point Uprising bonus offsets it, but a player who exposes everything and still loses on headcount may feel cheated.
-- Should Dusk be able to refuse to buy a find (and should the seller set a price)? Now it always buys.
-- Games are often lopsided (median gap first to last ~68). Endings swing scores a lot (the Uprising wipes Zenith's AI Favor). That is the point of the endings, but a catch-up rule may be wanted.
-- Peace with the planet is almost never reached by bots (0.2%); only a player who pushes hard gets it (about a quarter of the time). Is that the right rarity?
-- Zenith's bot buries finds and obeys, so the Next Ruin (Zenith wins alone) happens 4% of the time; a human Zenith who plays loyal may find it more often. Watch whether that feels like a real path.
-- An early Uprising (round 5) can leave a thin colony with full stores and little to do for seven rounds (the browser test game, seed 4242: 9 missions succeeded, 35 failed, 78 O2 in the pot at the end, Dusk on 5 points). Wake-ups by hand after the Uprising, or ending the game a few rounds after the Reckoning, would fix it; neither is built.
+- Stored internally as Doubt 0..16 and shown as Trust +8 .. Doubt −8, starting at 0. Bands and fear cards are as
+  approved; extra cards added so no band repeats every round: The Aether rises (deep trust), The AI's gift (trust),
+  A thaw (uneasy), Walkout (doubt), The Admin refuses (deep doubt).
+- **A Czar refuses** picks one of the Food, Energy, Resource, Pit Boss or Planet Rep seats at random.
+- **Sabotage** darkens each player's biggest building (ties: the higher producer).
+- **Full Trust (the harvest):** each player with 3 or more awake loses their healthiest, most skilled colonist: the
+  player lowest on the AI meter loses theirs for good, the others have theirs frozen back into the pods. The marker
+  returns to Trust +5.
+- **The Reckoning** at full Doubt: the AI's systems go to the three players who pushed the colony furthest toward
+  Doubt (AI core: +3 energy a round to the pot and +1 on every die; cryo pods: +1 wake-up a round; landing site:
+  2 plots now and 1 metal a round). Play continues to round 12 so the ending's scoring has something to count.
+  After the Reckoning: no orders, no AI recommendation, every loyalty and trait shown, wake-ups every other round.
+- **Endings** as approved. Peace (Reckoning by round 4): +2 per clean building, −1 per 2 Aether you made, and the
+  planet stops striking. Uprising (5–8): +2 per step you moved toward Doubt, Zenith counts nothing. Too Late (9+):
+  +3 per living colonist, +1 per Tier 2/3 building. Next Ruin (never): only the player highest on Zenith scores.
+
+## Laws and elections (approved)
+
+- Elections in rounds 1, 5 and 9. Each faction's standing is summed over all players; the highest rules (ties go to
+  the seat order drawn at the start). Its strongest player is President and picks 1 of 3 of that faction's 4 laws.
+- Laws added beside the approved examples, one more per faction so the 1-of-3 pick varies: Zenith "Automation
+  mandate", "The AI's quota"; Dusk "Salvage rights", "Free trade"; Verdant "Rationing", "The planet's due"; Forge
+  "Open land", "Double shifts".
+- **Obedience act** moves everyone 1 toward the AI when passed, and defying costs 2 Zenith.
+- **Clean quota:** heavy buildings cost +1 metal, clean ones 1 less.
+
+## Czars
+
+- The President fills empty seats at the start of each round, giving each to the eligible player with the fewest seats
+  (then the lowest score), so seats spread out. A Czar who causes a crisis (a death on the Pit Boss's watch, a shortage
+  on the food, energy or resource Czar's) is unseated for a round.
+- A Czar who gets through a round without a crisis is paid 1 metal (the colony's thanks): gives the seats a reason to
+  be wanted.
+
+## The planet's threats (approved table)
+
+- New threats come each time the colony's standing Aether (all grids, a Favoured player's counted twice) passes 16,
+  then every 14 more. A cold snap comes every 4 rounds as the planet's mood (rounds 2, 6, 10).
+- Aimed at the dirtiest grid's dirtiest corner; Devoted players first; the Planet Rep picks between the top two.
+- **Added:** a dust storm or a quake passes over a corner holding under 3 Aether. So cleaning a corner protects it,
+  which makes the threats board something you can act on.
+- **Quake damage:** the biggest unshielded building in the corner goes dark a round; if the corner holds 6+ Aether it
+  is wrecked.
+- A Doubted player's threats board does not show threats aimed at them (the AI stops warning them); "Fudge" orders
+  make the board show a threat further off than it is.
+
+## The AI and its secret
+
+- The AI is HALCYON, the ship's mind. Its secret is one of four, chosen by seed, so each colony's truth cards and the
+  Reckoning's reveal differ: it is drinking the planet; this is the seventh colony; you are the lure; it is growing a
+  body. The secret also weights which private orders it sends.
+- **Its voice grows colder:** its lines come in four registers (caring, brisk, cold, bare). The register rises at
+  round 4 and round 8, and with the colony's Doubt (at Doubt −3 and −6); deep Trust warms it one step.
+- **Private orders** go to the AI Systems Admin only: obey (+1 Zenith, meter +1, Trust +1), change (a softer version,
+  no standing change), defy (−1 Zenith, meter −1), expose (−2 Zenith, meter −2, +2 Verdant, Doubt +2 and a truth
+  card). A Devout colonist reports any defiance (meter −1 more).
+
+## Finds, survivors and truths
+
+- Finds come from surface missions, the Hole's levels and the wreck. Keep (meter +1, Trust +1, +1 Dusk), sell (+2
+  Dusk, up to 3 metal from the pot, 1 trade goods) or share (+1 Verdant, meter −1, Doubt +1, +2 for the deep finds,
+  and a truth card).
+- Four truth cards, each with a lasting power and a line of the AI's secret.
+- Survivors: three groups; bringing them home gives known-loyalty colonists, meter −1 and Doubt +1.
+
+## The screen
+
+- The grid is the main screen; rivals' grids are drawn small (with their buildings, Aether and aimed threats) and open
+  full size on a tap. Missions roll on the old planet map: the crews walk out, the dice land beside the site.
+- **Placement preview:** pointing at a plot with a building picked shows what it will make, the Aether it adds to that
+  corner and the corner's total after, its upkeep (with relay and vault effects), threats aimed at that corner, the
+  track points and AI meter change for building it, and all four loyalty lines with which of your colonists would fire
+  each one.
+- **Payouts on the tile:** each staffed building's output floats up from its tile at the payout, and the pot's numbers
+  tick up.
+- **Pick 1 of 3 blueprints** at your first Tier 2, first Tier 3 and in round 7. Fifteen small permanent perks.
+- **Suggested plan:** the assign step has a button that fills in a sensible plan (the same logic the bots use) and
+  last round's building crews carry over, so a settled colony is not re-sent every round.
+- **Guided first round:** a short note at each new kind of step, shown once.
+- The proposal's menu settings, difficulty levels, controller and packaging work were dropped for this prototype.
+
+## Bots and the checks
+
+- Bots flip their coins from their own number (`st.botSeed`, made from the seed once at the start), never from the
+  game's dice, so a bot's choice does not change when only the dice to come change.
+- The rival leaders lean hard, as approved: the Baron mines and builds heavy; the Green leader builds clean, shares
+  finds and defies or exposes the AI's orders (exposing less once the AI has turned on her); the Loyalist obeys,
+  builds heavy, buries finds and goes on the AI's missions; the Smuggler keeps and sells finds, trades and sabotages
+  the leader.
+- A bot weighs staffing: a building it cannot staff counts against it (1.5 a missing worker), which stopped bot grids
+  filling with idle buildings.
+- **Pause:** the ⏸ button opens the shelf's standard pause sheet (the game stops while it is open). **Fast bots**
+  (menu) shortens every beat to 40%. **Skip ahead** runs the rivals' moves at 4×.
+- **First-game tour:** seven steps over the grid, the pot, the seesaw, your standing, the threats board, the rivals and
+  the action panel; offered again from the menu. A 💡 line under the step says what to do next. Tapping a threat twice
+  opens its card; a building you can't build yet shows a checklist of what is missing.

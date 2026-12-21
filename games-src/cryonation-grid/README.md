@@ -1,0 +1,48 @@
+# CryoNation (grid)
+
+A game by **Jeremy Mattick**.
+
+You wake from cryo on an ice planet with four other colonists. HALCYON, the ship's mind, says good morning and
+promises to keep you safe. You and three rival colony leaders each build a colony on your own 6×6 grid, staff it with
+the colonists the AI wakes for you, and climb a tech tree from survival buildings to Tier 3. Every colonist is secretly
+loyal to one of four factions, and that loyalty changes what they do in each building. The planet strikes the
+dirtiest corners. And the AI wants something.
+
+This is a prototype built beside the other CryoNation versions. It is not on the shelf.
+
+## Play
+
+Serve `games-src/` and open the game:
+
+```
+cd games-src && python3 -m http.server 8822
+# then open http://localhost:8822/cryonation-grid/index.html   (options: ?seed=N, ?resume=1)
+```
+
+Plays at 1280×800 and on a phone (390×844). The first game explains each step once. Saves after every move.
+
+## A round
+
+1. **Wake.** The AI wakes colonists: more for leaders it likes. A fear card is drawn from the band the colony's
+   Trust–Doubt marker sits in. In rounds 1, 5 and 9 there is an election. The AI sends the Systems Admin a private
+   order: obey, change it, defy it, or expose it.
+2. **Work.** Send each colonist to a building on your grid (it runs only when staffed) or to a mission on the planet.
+   Each worker fires their faction's line on the building's chart and earns you +1 on that faction's track.
+3. **Results.** Missions roll on the planet map; staffed buildings pay out on their tiles into the shared pot.
+4. **Build.** Spend metal on the next building in your tech lines, open new land, ask the pot for metal. Then the
+   colony breathes, eats and burns power; shortages are blamed on someone; the planet's threats move closer.
+
+Score: the sum of your four tracks (Zenith, Dusk, Verdant, Forge), changed by how the story ends.
+
+## Files
+
+- `data.js` every number and line of text; `engine.js` the rules (pure, seeded); `bots.js` the three rival leaders.
+- `ui.js` the screen; `map.js` the planet map; `sound.js` synthesised sound; `save.js`, `net.js`, `config.js` the
+  shelf's shared pieces; `api.js` the shelf hook.
+- `PROPOSAL.md` and `CHARTS.md` the design; `DECISIONS.md` the calls made on the gaps.
+- `lobby.js` the shelf's online lobby, carried for the kit check and not loaded (this game is single-player).
+- `tests/rules.js` engine checks; `tests/sim.js` bot-only games (`node tests/sim.js --strict`); `tests/nopeek.js` bots
+  never read what they cannot see. Browser tests (need Playwright and the server above on port 8731, or `CG_URL`):
+  `tests/smoke.js` whole games by clicking at 1280×800 and 390×844; `tests/save-test.js` pause, save and quit,
+  Continue and `?resume=1`; `tests/explain.js` the tour, advice line, cards and checklists; `tests/pacing-test.js`
+  rivals shown one beat at a time, Skip ahead, Fast bots.
