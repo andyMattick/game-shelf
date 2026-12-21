@@ -30,12 +30,13 @@ var CMBot = (function () {
     if (!careless) for (const k of C.tilesOf(F, 'trap')) if (!F.lot[k].armed && spend(C.UP.reset.p)) return { t: 'up', k: 'reset', at: k };
 
     // 1a. coops: cleaned out when they get grubby (2.5 or less), are overdue, or the yearly clean-out is due and Summer
-    //     has come. The grower does it by hand (a good job: 4), the showman by hand and sooner (a perfect job: happy
-    //     birds show better), the guard pays the crew
+    //     has come. The grower does it by hand (a good job: 4), the showman by hand (a perfect job: happy
+    //     birds show better), the guard by hand too but pays the crew for the yearly clean-out (paying for every clean
+    //     cost it about $40 a game and a third of its wins)
     if (!careless && C.cleanOf) for (const Hm of homes) if (Hm.birds.length) {
       const c = C.cleanOf(F, Hm.key), show = style === 'showman';
-      if (!(c.lvl <= (show ? 3 : 2.5) || c.overdue || (c.due && s >= 1))) continue;
-      const a = style === 'guard' ? { t: 'clean', k: Hm.key, how: 'crew' } : { t: 'clean', k: Hm.key, how: 'self', score: show ? 1 : 0.8 };
+      if (!(c.lvl <= 2.5 || c.overdue || (c.due && s >= 1))) continue;
+      const a = style === 'guard' && (c.due || c.overdue) ? { t: 'clean', k: Hm.key, how: 'crew' } : { t: 'clean', k: Hm.key, how: 'self', score: show ? 1 : 0.8 };
       if (ok(a) && (a.how !== 'crew' || spend(C.CLEAN.fee))) return a;
     }
 

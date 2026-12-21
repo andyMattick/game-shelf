@@ -143,7 +143,8 @@ var CM = (function () {
   // higher (comfort), half the illness. Dirty (under 2): lays x lay.dirty, a heart lost a night, more illness. Cleaning it
   // out yourself sets it from your score (never lower than it was; a perfect job is 5 and a sparkle: no dirt the next
   // night); the crew costs fee for a 4; the coop cleaner keeps every coop at keep or better. The yearly clean-out is
-  // due by the end of Fall. A new game's coop starts at start, due; a coop you build at 5; an old save's coop at old.
+  // due by the end of Fall, and a clean-out counts as it only if it leaves the coop at keep or better. A new game's coop
+  // starts at start, due; a coop you build at 5; an old save's coop at old.
   const CLEAN = { max: 5, clean: 4, dirty: 2, start: 3, old: 4, drop: 0.5, wet: 0.5, crowd: 0.5, ducks: 0.5, bare: 1, overdue: 2,
     fee: 3, crew: 4, keep: 3, comfort: 4, lay: { clean: 1.1, dirty: 0.75 } };
   const CLEAN_WORDS = ['Filthy', 'Dirty', 'Grubby', 'Fine', 'Clean', 'Spotless'];

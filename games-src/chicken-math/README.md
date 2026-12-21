@@ -27,6 +27,13 @@ A **broody** hen sits on eggs. A **Motherly** hen raises up to 6 chicks in her o
 from the brooder, or hatched): they start a heart happier and she keeps snakes and the cold off them, but she lays
 half while she has chicks and each chick takes half a place in her coop.
 
+Two chores, each a short mini game or a fee. The night's eggs wait in the **nest boxes**: tap the basket on a coop and
+tap each pile into your basket before it wobbles and cracks (shoo the hen off the one she sits on), or collect all at
+once and lose about 1 in 10 to cracks; a hired collector does it at dawn. Eggs left a night are lost. Each coop has a
+**cleanliness** from Filthy (0) to Spotless (5) that drops every night: clean coops lay a little more, keep hearts up and
+fall ill less; dirty ones draw flies. Clean it out yourself (sweep, scrub, wash, fresh straw: your score sets the new
+level) or pay the crew $3 for a Clean (4), and give every coop its yearly clean-out by the end of Fall.
+
 Every design call, with its reason, is in `DECISIONS.md`.
 
 - Open `index.html` from any static server. No build step, no libraries, no image files: every picture is SVG drawn in
@@ -36,7 +43,8 @@ Every design call, with its reason, is in `DECISIONS.md`.
 - Sound, all made with Web Audio as it plays (`sound.js`: no sound files, nothing from the network): the yard by day
   (birdsong, a breeze, the odd cluck), quieter in Winter, crickets and a low hum while the night plays; a cue for each
   thing on screen (a hen clucks when tapped, the rooster crows each season, coins, the market, a hammer, each
-  predator's call and what stopped it, a low note for a bird lost, hatching, the fair). It starts on the first tap.
+  predator's call and what stopped it, a low note for a bird lost, hatching, the fair; in the chores an egg plips into
+  the basket or cracks, a broom swishes, the waterer splashes and a perfect job sparkles). It starts on the first tap.
   Menu (☰): Sound on/off and a volume slider, saved as `cm:sound`; default on at 50%.
 - Posts `arcade:result` when a game ends. Shows a back link when it sits under `/games/`.
 
@@ -48,6 +56,7 @@ Every design call, with its reason, is in `DECISIONS.md`.
 | `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or which of the two forecast columns a predator will really take. |
 | `api.js` | The standard engine API for the pipeline checks and a Unity/C# port. |
 | `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, tracks and dens at the edges with tonight's path, memorial markers, dice, ribbons. |
+| `chores.js` | The chores as mini games (`Chores`): collecting the eggs and cleaning out a coop. Each only reads the state and sends one action when it ends (`collect` or `clean`), like any other tap. |
 | `sound.js` | Sound (`CMSound`): synthesised cues and the yard's ambience. It only listens: `ui.js` hands it each new state and each news line it shows, and it hears taps on birds itself. Each cue has a minimum gap and at most 4 sound at once. `CMSound.count[cue]` counts cue calls for the tests; `CMSound.render(cue)` renders one offline. |
 | `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
 | `save.js`, `net.js`, `lobby.js`, `config.js` | The arcade kit, unchanged (there is no online play). |
@@ -79,6 +88,8 @@ node tests/regress-names.js              # names differ from game to game, stay 
 node tests/regress-farm-market.js URL    # birds come from other farms' listings; warned, then processed; the trader fills gaps (needs the browser)
 node tests/regress-prices.js URL         # prices move with supply and demand; history, reasons and charts (needs the browser)
 node tests/regress-market-hover.js URL   # hover or tap a bird at market for its card (needs the browser)
+node tests/regress-egg-collect.js URL    # eggs wait in the nest boxes; by hand, all at once, the collector, bots; old saves (red first, Dec 21)
+node tests/regress-coop-clean.js URL     # cleanliness, its effects, the yearly clean-out, the cleaning game, the crew, bots (red first, Dec 21)
 node tests/regress-sound.js       # Sound toggle and volume kept, first-tap audio, cues in a short game, no AudioContext (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded

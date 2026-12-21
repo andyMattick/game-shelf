@@ -452,7 +452,7 @@ var Draw = (function () {
     }
     // the night's eggs waiting in a home's nest boxes: a basket to tap (opens the egg game)
     if (!o.mini && !o.night && CM.nestN) for (const H of homes) { const n = CM.nestN(F, H.key); if (!n) continue; const t = tileXY(F, H.key); s += eggBadge(H.key, t.x + 2, t.y - 4, n); }
-    // flies buzz over a dirty coop (2 or below): tap the coop to clean it
+    // flies buzz over a dirty coop (below 2): tap the coop to clean it
     if (!o.night && !o.mini && CM.cleanOf) for (const k of CM.tilesOf(F, 'coop')) {
       if (!CM.cleanOf(F, k).dirty) continue;
       const t = tileXY(F, k), cx = t.x + 32, cy = t.y + 10;
