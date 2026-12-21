@@ -213,3 +213,40 @@ outweighed everything that pulls toward Trust, and the player had almost no Trus
 - Bots keep 4 metal in the pot (6 when a strike is due within 2 rounds) before withdrawing, trading for it or
   approving a withdrawal; the smuggler keeps none.
 - Sims: about 2 braces a game; the pot rises and falls between 0 and 16 instead of sitting at 0.
+
+## Telling the player what happened and why (2026-12-21)
+
+Andy: "just focus on letting people know when things happen and what they did to trigger it." The rule we kept to:
+every time something happens to the player, the screen says what happened and what caused it, at that moment.
+No rules changed except Replace, and the sims are the same as before (300 games, same numbers to the decimal).
+
+- **Every change carries its reason.** The engine now attaches a plain reason to every standing change and every
+  change to a stash (metal, rare, artifacts, goods, food, oxygen, energy, blueprints): "your Extractor", "paid for the
+  survey mission", "half its cost back", "drawn from the shared pot", "blamed for the food shortage", and so on.
+- **One message per beat.** Changes are grouped: after each payout, one message lists your gains and losses with
+  their reasons (4 lines on a computer, 3 on a phone, then "and N more" pointing at the full list). Floats over the
+  buildings show what each building made and what its neighbours added. Rivals' changes are summed into one line each
+  and go to the list, not the screen, so their turns don't flood it.
+- **"Latest, with why".** The last 12 lines stay under Your standing (the You tab on a phone); the full round's lines
+  are in "This round, for you" while waiting and in What happened. They are saved with the game.
+- **Your stash sits beside the shared pot** in the top bar ("Shared pot" and "Your stash" labelled), with a +/− badge
+  when it changes. The numbers only move when the message explaining them plays, so the two never disagree.
+- **Czar seats.** Each seat change says who, which seat, why (the rule that seated or removed them, with the numbers)
+  and what the seat does. Your own changes get their own message; others go to the list. The election sheet says why
+  the President won and when the next election is. The Czars panel shows how each holder got the seat.
+  A crisis that bars a Czar now says which crisis. No log line was added for it: the bots' dice read the log's length,
+  and one more line changed every sim.
+- **Wake-ups.** Each round says how many colonists woke for you, who they are, and why that many (the AI's rule), or
+  why none woke. New colonists carry a "new" badge for the round.
+- **Placement.** The preview over the grid now names the corner, its Aether before and after, poison or choke, what a
+  Relay or Vault next door does for it, and the threats aimed at that corner. One sentence in the tour and in How to
+  play says that placement matters.
+- **Scrap and Replace (the one new rule).** The build step has a "Scrap or replace" chip on each building. Scrap gives
+  half its cost back (rounded down), as before. Replace scraps it and builds a different building that must overlap
+  the old spot, in one step: you pay the new cost less the scrap money. A building you can afford but can't fit says
+  "no room: tap to make room" and offers the buildings you could replace. Bots don't replace (left off so balance
+  doesn't move).
+- **End screen.** "Your score" lists each part: the four tracks, then the ending's bonus or penalty.
+
+Found and left alone (would move balance): the fear cards "Pods open faster" and "Pods jam" never change wake-ups,
+because wake-ups happen before the fear card is drawn.

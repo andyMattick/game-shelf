@@ -69,15 +69,23 @@
 
   function log(st, text, o) { st.log.push(Object.assign({ r: st.round, text }, o || {})); if (st.log.length > 400) st.log.shift(); }
   function ev(st, e) { st.ev.push(e); }
-  function track(st, s, k, n, why) {
+  function track(st, s, k, n, why, iid) {
     if (!n || st.over) return;
-    st.P[s].tr[k] += n; ev(st, { t: 'track', s, k, n, why });
+    st.P[s].tr[k] += n; ev(st, iid ? { t: 'track', s, k, n, why, iid } : { t: 'track', s, k, n, why });
   }
+  // every change to a leader's own stash (and blueprints) goes through here, with the reason, for the screen
+  function stash(st, s, k, n, why) {
+    if (!n) return;
+    const p = st.P[s];
+    if (k === 'bps') p.bps += n; else p.stash[k] = (p.stash[k] || 0) + n;
+    ev(st, { t: 'stash', s, k, n, why });
+  }
+  CG.stashAdd = stash;
   function meter(st, s, n, why) {
     if (!n || st.reckoned) return;
     const p = st.P[s], was = p.meter; p.meter = Math.max(-5, Math.min(5, p.meter + n));
     if (p.meter !== was) ev(st, { t: 'meter', s, n: p.meter - was, why, to: p.meter });
-    if (zoneAt(p.meter) === 'devoted' && !p.freeBp) { p.freeBp = 1; p.bps++; log(st, `The AI gives ${p.name} a free blueprint.`, { s }); }
+    if (zoneAt(p.meter) === 'devoted' && !p.freeBp) { p.freeBp = 1; stash(st, s, 'bps', 1, 'the AI gives its Devoted a free blueprint'); log(st, `The AI gives ${p.name} a free blueprint.`, { s }); }
   }
   function doubt(st, n, s, why) {
     if (!n || st.reckoned || st.over) return;
@@ -102,18 +110,39 @@
     return true;
   }
   CG.eligible = eligible;
+  // why s may not hold cz now (for the screen), or null
+  function notEligibleWhy(st, cz, s) {
+    const d = X.czars[cz], tn = k => X.tracks[k].name, can = d.can[0].toLowerCase() + d.can.slice(1);
+    if (st.noHold[s] && st.noHold[s][cz] >= st.round) return 'barred for a round after a crisis';
+    if (d.not) for (const [w, k] of d.not) if (extreme(st, k, w === 'high') === s) return `now ${w === 'high' ? 'highest' : 'lowest'} on ${tn(k)} (the seat needs: ${can})`;
+    if (d.only && !d.only.some(([w, k]) => extreme(st, k, w === 'high') === s)) return `no longer ${d.only.map(([w, k]) => (w === 'high' ? 'highest' : 'lowest') + ' on ' + tn(k)).join(' or ')} (the seat needs: ${can})`;
+    return null;
+  }
+  CG.notEligibleWhy = notEligibleWhy;
+  function czWhy(st, cz, s, why, how) { (st.czWhy = st.czWhy || {})[cz] = { s, r: st.round, why, how }; }
   function fillSeats(st) {
     for (const cz of X.CZ) {
       if (cz === 'president') continue;
       const h = st.cz[cz];
       if (h && eligible(st, cz, h)) continue;
-      if (h) { log(st, `${fname(st, h)} gives up the ${X.czars[cz].name}'s seat.`); }
+      if (h) {
+        const why = 'had to give it up: ' + notEligibleWhy(st, cz, h);
+        log(st, `${fname(st, h)} gives up the ${X.czars[cz].name}'s seat.`);
+        ev(st, { t: 'czar', cz, s: null, from: h, how: 'gaveup', why });
+      }
       const cand = st.prio.filter(s => eligible(st, cz, s));
-      if (!cand.length) { st.cz[cz] = null; continue; }
+      if (!cand.length) { st.cz[cz] = null; if (h) czWhy(st, cz, null, 'nobody qualifies', 'none'); continue; }
       const seats = s => X.CZ.filter(c => st.cz[c] === s).length;
       cand.sort((a, b) => seats(a) - seats(b) || total(st, a) - total(st, b));
       st.cz[cz] = cand[0];
-      if (h !== cand[0]) log(st, `The President seats ${fname(st, cand[0])} as ${X.czars[cz].name}.`, { s: cand[0] });
+      if (h !== cand[0]) {
+        const d = X.czars[cz], n = seats(cand[0]) - 1, can = d.can[0].toLowerCase() + d.can.slice(1);
+        const why = cand.length === 1 ? `appointed by the President: the only leader who qualifies (${can})`
+          : `appointed by the President: qualifies (${can}) and held the fewest seats${n ? ` (${n})` : ' (none)'}${cand.length > 1 && seats(cand[1]) - (cand[1] === cand[0] ? 1 : 0) === n ? ', then the lowest score' : ''}`;
+        log(st, `The President seats ${fname(st, cand[0])} as ${d.name}.`, { s: cand[0] });
+        ev(st, { t: 'czar', cz, s: cand[0], from: h || null, how: 'appointed', why });
+        czWhy(st, cz, cand[0], why, 'appointed');
+      }
     }
   }
   CG.czarsOf = (st, s) => X.CZ.filter(c => st.cz[c] === s);
@@ -123,7 +152,7 @@
     opts = opts || {};
     const st = { game: 'cryonation-grid', v: 1, seed: seed >>> 0, rng: (seed >>> 0) ^ 0x9e3779b9, round: 0, step: null, over: false,
       player: opts.noPlayer ? null : 's0', P: {}, zA: {}, B: {}, nB: 0, col: {}, nC: 0, pods: X.game.pods,
-      pot: { o2: 16, food: 16, energy: 14, metal: 8, rare: 0, art: 0 }, cz: {}, noHold: {}, crisis: {}, law: null, ruling: null,
+      pot: { o2: 16, food: 16, energy: 14, metal: 8, rare: 0, art: 0 }, cz: {}, czWhy: {}, noHold: {}, crisis: {}, law: null, ruling: null,
       board: [], run: [], recAI: null, recPres: null, plan: {}, mods: {}, order: null, doubt: X.doubt.start, fear: null, threats: [], nT: 0,
       anger: 0, angerLine: X.anger.first, secret: null, truthDeck: [], reckoned: null, ending: null, core: null, drunk: 0, hole: 1,
       todo: [], log: [], ev: [], flags: {}, met: [], stats: { built: 0, strikes: 0, fizzled: 0, wrecked: 0, killed: 0, hurt: 0, ok: 0, great: 0, fail: 0, short: { o2: 0, food: 0, energy: 0 }, finds: 0, shared: 0, harvests: 0, exposed: 0, laws: [] } };
@@ -226,17 +255,35 @@
     return n;
   }
   CG.wakeCount = wakeCount;
+  // the same rule in words, for the screen: why s wakes as many as they do this round
+  function wakeWhy(st, s) {
+    const p = st.P[s], out = [];
+    if (p.podsShut >= st.round) return 'your pods stay shut after the blackout you were blamed for';
+    if (st.reckoned) { out.push(st.round % 2 ? 'after the Reckoning the pods open every other round' : 'after the Reckoning the pods open every other round, and not this one'); if (st.core && st.core.pods === s) out.push('+1: you hold the cryo pods'); return out.join('; '); }
+    const z = aiZone(st, s), r = st.round;
+    out.push({ rebel: 'the AI keeps your pods shut: you are a Rebel',
+      doubted: r % 3 === 0 ? 'you are Doubted: the AI wakes one every third round' : 'the AI keeps your pods shut: you are Doubted (one every third round)',
+      neutral: r % 2 ? 'you are Neutral: the AI wakes one every other round' : 'you are Neutral: the AI wakes one every other round, and not this one',
+      favoured: 'you are Favoured: the AI wakes one a round',
+      devoted: r % 3 === 0 ? 'you are Devoted: one a round, and a second every third round' : 'you are Devoted: the AI wakes one a round (two every third round)' }[z]);
+    if (st.fear && st.fear.id === 'podsfast') out.push('+1: pods open faster (fear card)');
+    if (st.fear && st.fear.id === 'podsjam') out.push('the pods jam (fear card): nobody wakes');
+    if (p.truths.indexOf('manifest') >= 0) out.push('+1: your Pod bay manifests truth card');
+    return out.join('; ');
+  }
+  CG.wakeWhy = wakeWhy;
   PH.wake = st => {
     // bring back those the AI borrowed
     for (const c of Object.values(st.col)) if (c.state === 'away' && c.away <= st.round) { c.state = 'awake'; if (!c.volunteered) { c.health = 1; c.healAt = st.round + 1; } c.volunteered = 0; ev(st, { t: 'back', s: c.owner, cid: c.id }); log(st, `${c.name} comes back up from the AI's work below, hurt and quiet.`, { s: c.owner }); }
     for (const s of SEATS) {
-      const p = st.P[s]; let n = Math.min(wakeCount(st, s), st.pods);
-      const w = wakeCost(st, s);
+      const p = st.P[s], want = wakeCount(st, s); let n = Math.min(want, st.pods);
+      const w = wakeCost(st, s), cids = [];
       for (let i = 0; i < n; i++) {
         const c = newColonist(st, s); st.pods--;
         for (const k of RES3) p.use[k] += w[k] || 0;
-        ev(st, { t: 'wake', s, cid: c.id });
+        ev(st, { t: 'wake', s, cid: c.id }); cids.push(c.id);
       }
+      ev(st, { t: 'wakes', s, n, cids, why: wakeWhy(st, s) + (n < want ? (st.pods ? '; the pods ran low' : '; the pods are empty') : '') });
       if (n) log(st, `The AI wakes ${n} for ${p.name}.`, { s });
       else if (!st.reckoned && aiZone(st, s) === 'rebel') log(st, `${p.name}'s pods stay shut. The AI is punishing them.`, { s });
     }
@@ -270,7 +317,7 @@
     if (id === 'czarno') { const cs = ['food', 'energy', 'resource', 'pitboss', 'rep'].filter(c => st.cz[c]); st.fear.cz = cs.length ? pick(st, cs) : null; }
     ev(st, { t: 'fear', id, side: bd.side, cz: st.fear.cz || null });
     log(st, `Fear deck (${bd.name}): ${card.name}. ${card.text}${st.fear.cz ? ' (The ' + X.czars[st.fear.cz].name + '.)' : ''}`, { big: 1 });
-    if (id === 'gift') for (const s of SEATS) if (st.P[s].meter >= 2) st.P[s].stash.energy += 2;
+    if (id === 'gift') for (const s of SEATS) if (st.P[s].meter >= 2) stash(st, s, 'energy', 2, 'the AI\'s gift (fear card)');
     if (id === 'aether') for (const s of SEATS) for (let z = 0; z < 4; z++) addAeth(st, s, z, 1, 'fear');
     if (id === 'volunteers') for (const s of SEATS) {
       const c = awake(st, s).filter(c => c.health === 2 && !(c.quar >= st.round)).sort((a, b) => b.skill - a.skill || (a.id < b.id ? -1 : 1))[0];
@@ -290,13 +337,16 @@
     const sum = {}; for (const k of TR) sum[k] = SEATS.reduce((a, s) => a + st.P[s].tr[k], 0);
     let fac = TR[0]; for (const k of TR) if (sum[k] > sum[fac]) fac = k;
     let pres = null; for (const s of st.prio) if (pres === null || st.P[s].tr[fac] > st.P[pres].tr[fac]) pres = s;
+    const was = st.cz.president || null;
     st.ruling = fac; st.cz.president = pres; st.flags.elected = 1;
+    { const why = `won the election: ${X.tracks[fac].name} has the most standing (${sum[fac]} across all leaders), and the President is the leader with the most ${X.tracks[fac].name} (${st.P[pres].tr[fac]})`;
+      ev(st, { t: 'czar', cz: 'president', s: pres, from: was, how: 'elected', why }); czWhy(st, 'president', pres, why, 'elected'); }
     st.flags.lawOpts = shuffle(st, X.laws[fac].map(l => l.id)).slice(0, 3);
     ev(st, { t: 'election', fac, s: pres, sums: sum });
     log(st, `Election: ${X.tracks[fac].name} holds the most power (${sum[fac]}). ${fname(st, pres)} becomes President.`, { big: 1, s: pres });
     return { k: 'law', who: pres, opts: st.flags.lawOpts };
   };
-  PH.seats = st => { if (!st.cz.president) st.cz.president = st.prio[0]; fillSeats(st); return null; };
+  PH.seats = st => { if (!st.cz.president) { st.cz.president = st.prio[0]; const why = 'took the chair: first in the seat order, with no election held'; ev(st, { t: 'czar', cz: 'president', s: st.prio[0], from: null, how: 'first', why }); czWhy(st, 'president', st.prio[0], why, 'first'); } fillSeats(st); return null; };
 
   // the AI's private order to the Systems Admin
   PH.order = st => {
@@ -331,7 +381,7 @@
     if (a.choice === 'obey' || soft) {
       if (o.id === 'core') { o.n = Math.min(st.pot.metal, soft ? 1 : 3); st.pot.metal -= o.n; st.coreFed = (st.coreFed || 0) + o.n; }
       if (o.id === 'divert') { o.n = Math.min(st.pot.energy, soft ? 1 : 3); st.pot.energy -= o.n; st.drunk += o.n; }
-      if (o.id === 'ration') { const t = st.P[o.target]; o.n = soft ? 1 : 2; const take = lawIs(st, 'sealed') ? 0 : Math.min(t.stash.food, o.n); t.stash.food -= take; t.use.food += o.n - take; }
+      if (o.id === 'ration') { const t = st.P[o.target]; o.n = soft ? 1 : 2; const take = lawIs(st, 'sealed') ? 0 : Math.min(t.stash.food, o.n); stash(st, o.target, 'food', -take, 'the Admin cut your rations on the AI\'s order'); t.use.food += o.n - take; }
       if (o.id === 'bait') { st.flags.bait = soft ? 1 : 2; }
       if (o.id === 'switch') { const b = st.B[o.iid]; if (b) { if (soft) b.half = st.round; else b.dark = Math.max(b.dark, st.round); ev(st, { t: 'dark', s: b.owner, iid: b.iid, why: 'order' }); } }
       if (o.id === 'fudge') { const t = st.threats.filter(t => !t.gone).sort((a, b) => a.land - b.land)[0]; if (t) t.lie = (t.lie || 0) + (soft ? 1 : 2); }
@@ -529,8 +579,8 @@
     for (const s of seats) {
       const cost = missionCost(st, s, mid), p = st.P[s];
       for (const k of RES3) p.use[k] += cost[k] || 0;
-      if (cost.metal) { const own = Math.min(p.stash.metal, cost.metal); p.stash.metal -= own; st.pot.metal = Math.max(0, st.pot.metal - (cost.metal - own)); }
-      if (st.mods[s].mfood && cost.energy) p.stash.food += st.mods[s].mfood;
+      if (cost.metal) { const own = Math.min(p.stash.metal, cost.metal); stash(st, s, 'metal', -own, 'paid for ' + m.name); st.pot.metal = Math.max(0, st.pot.metal - (cost.metal - own)); }
+      if (st.mods[s].mfood && cost.energy) stash(st, s, 'food', st.mods[s].mfood, 'a worker\'s chart line pays food back on ' + m.name);
     }
     if (m.fac === 'hole') st.holeVein = Object.keys(X.veins)[(st.round + st.seed) % 3];
     // dice
@@ -585,14 +635,14 @@
     for (const s of seats) {
       if (perk(st, s, 'salvager')) r.metal = (r.metal || 0) + 1;
       for (const w of st.mods[s].mrew) if (!w.tag || m.tags.indexOf(w.tag) >= 0) r[w.res] = (r[w.res] || 0) + w.n;
-      if (lawIs(st, 'salvage') && (m.fac === 'hole' || m.fac === 'surface')) st.P[s].stash.goods++;
+      if (lawIs(st, 'salvage') && (m.fac === 'hole' || m.fac === 'surface')) stash(st, s, 'goods', 1, 'Salvage rights (law) on ' + m.name);
     }
     // stashes first (one of each to each joining player; twice under Private stores), then the pot
     const order = seats.slice().sort((a, b) => cr.filter(c => st.col[c].owner === b).length - cr.filter(c => st.col[c].owner === a).length);
     const got = {};
     for (let pass = 0; pass < (lawIs(st, 'sealed') ? 2 : 1); pass++)
-      for (const s of order) for (const k of Object.keys(r)) if (r[k] > 0) { r[k]--; st.P[s].stash[k] = (st.P[s].stash[k] || 0) + 1; (got[s] = got[s] || {})[k] = (got[s][k] || 0) + 1; }
-    for (const k of Object.keys(r)) if (r[k] > 0) { if (k === 'goods' || k === 'rare') { let i = 0; while (r[k] > 0) { const s = order[i++ % order.length]; st.P[s].stash[k]++; r[k]--; } } else st.pot[k] = (st.pot[k] || 0) + r[k]; }
+      for (const s of order) for (const k of Object.keys(r)) if (r[k] > 0) { r[k]--; stash(st, s, k, 1, 'brought home from ' + m.name); (got[s] = got[s] || {})[k] = (got[s][k] || 0) + 1; }
+    for (const k of Object.keys(r)) if (r[k] > 0) { if (k === 'goods' || k === 'rare') { let i = 0; while (r[k] > 0) { const s = order[i++ % order.length]; stash(st, s, k, 1, 'brought home from ' + m.name); r[k]--; } } else st.pot[k] = (st.pot[k] || 0) + r[k]; }
     ev(st, { t: 'reward', mid, got, pot: r });
     for (const s of seats) {
       if (m.tr && TR.indexOf(m.fac) >= 0) track(st, s, m.fac, m.tr, m.name);
@@ -601,10 +651,10 @@
       const ae = Math.max(0, (m.aeth || 0) + st.mods[s].maeth);
       if (ae) addAeth(st, s, dirtiest(st, s), ae, 'mission');
       if (m.clear && !st.mods[s].noClear) { const n = m.clear + (great ? m.gclear : 0) + st.mods[s].mclear; const z = dirtiest(st, s); const took = Math.min(n, st.zA[s][z]); st.zA[s][z] -= took; cleaned(st, s, took); ev(st, { t: 'clear', s, z, n: took }); }
-      if (st.mods[s].mconv && has(st, s, 'recycling')) { const z = dirtiest(st, s), took = Math.min(st.mods[s].mconv, st.zA[s][z]); if (took) { st.zA[s][z] -= took; st.P[s].stash.metal += took; } }
+      if (st.mods[s].mconv && has(st, s, 'recycling')) { const z = dirtiest(st, s), took = Math.min(st.mods[s].mconv, st.zA[s][z]); if (took) { st.zA[s][z] -= took; stash(st, s, 'metal', took, 'your Recycling Plant turns mission waste into metal'); } }
       if (m.land) { st.P[s].plots += m.land; ev(st, { t: 'land', s, n: m.land }); }
       if (m.ward) st.P[s].ward = st.round + 3;
-      if (m.wake && st.pods > 0 && !st.reckoned) { const c = newColonist(st, s); st.pods--; ev(st, { t: 'wake', s, cid: c.id }); log(st, `${fname(st, s)}'s crew opens a pod by hand: ${c.name} wakes.`, { s }); }
+      if (m.wake && st.pods > 0 && !st.reckoned) { const c = newColonist(st, s); st.pods--; ev(st, { t: 'wake', s, cid: c.id, why: `your crew opened a pod by hand on ${m.name}` }); log(st, `${fname(st, s)}'s crew opens a pod by hand: ${c.name} wakes.`, { s }); }
       if (m.sabotage) push(st, 'sabotage:' + s + ',' + (st.nTok = (st.nTok || 0) + 1));
     }
     if (m.fac === 'hole' && st.hole < 3 && m.level === st.hole) { st.hole++; log(st, `The Hole opens a level deeper.`); }
@@ -625,7 +675,7 @@
     const c = st.col[cid]; if (!c || c.state !== 'awake') return;
     if (c.health <= 1) {
       c.state = 'dead'; unassign(st, c); st.stats.killed++; ev(st, { t: 'dead', s: c.owner, cid, mid }); log(st, `${c.name} of ${fname(st, c.owner)} is killed.`, { s: c.owner, big: 1 });
-      if (st.cz.pitboss) st.crisis.pitboss = 1;
+      if (st.cz.pitboss) st.crisis.pitboss = `${c.name} died on a mission`;
       if (mid && st.recAI === mid) doubt(st, 1, null, 'a death on the AI\'s mission');
     } else {
       c.health = 1; c.healAt = st.round + (perk(st, c.owner, 'medbay') || has(st, c.owner, 'hospital') ? 1 : 2); st.stats.hurt++; ev(st, { t: 'hurt', s: c.owner, cid, mid }); log(st, `${c.name} of ${fname(st, c.owner)} is wounded.`, { s: c.owner });
@@ -644,11 +694,11 @@
   function doFind(st, s, step, choice) {
     const f = X.finds[step.tier].find(x => x.id === step.id), p = st.P[s];
     const item = f.item, extra = !st.reckoned && aiZone(st, s) === 'doubted' ? 1 : 0;
-    const give = () => { if (item === 'bp') p.bps++; else p.stash[item]++; if (extra) p.stash.rare++; };
+    const give = () => { if (item === 'bp') stash(st, s, 'bps', 1, 'kept a find quiet'); else stash(st, s, item, 1, 'kept a find quiet'); if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet gives you a rare metal with a find'); };
     if (choice === 'keep') { give(); p.rec.kept++; meter(st, s, 1, 'buried the evidence'); doubt(st, -1, null, 'a find buried'); if (item !== 'bp') track(st, s, 'dusk', 1, 'kept a find'); log(st, `${p.name} keeps a find quiet.`, { s }); ev(st, { t: 'buried', s }); }
-    if (choice === 'sell') { if (extra) p.stash.rare++; p.rec.sold++; track(st, s, 'dusk', 2, 'sold a find'); const take = Math.min(3, st.pot.metal); st.pot.metal -= take; p.stash.metal += take; p.stash.goods++; log(st, `${p.name} sells a find on the black market.`, { s }); }
+    if (choice === 'sell') { if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet gives you a rare metal with a find'); p.rec.sold++; track(st, s, 'dusk', 2, 'sold a find'); const take = Math.min(3, st.pot.metal); st.pot.metal -= take; stash(st, s, 'metal', take, 'sold a find on the black market'); stash(st, s, 'goods', 1, 'sold a find on the black market'); log(st, `${p.name} sells a find on the black market.`, { s }); }
     if (choice === 'share') {
-      if (item === 'bp') { for (const o of SEATS) st.P[o].bps++; } else { st.pot[item] = (st.pot[item] || 0) + 1; if (extra) p.stash.rare++; }
+      if (item === 'bp') { for (const o of SEATS) stash(st, o, 'bps', 1, o === s ? 'shared a blueprint find with everyone' : fname(st, s) + ' shared a blueprint find'); } else { st.pot[item] = (st.pot[item] || 0) + 1; if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet gives you a rare metal with a find'); }
       p.rec.shared++; st.stats.shared++; track(st, s, 'verdant', 1, 'shared a find'); meter(st, s, -1, 'shared a find');
       doubt(st, step.tier === 'deep' ? 2 : 1, s, 'a find shared');
       log(st, `${p.name} shows the colony what they found: ${f.name}. ${f.text}`, { s, big: 1 });
@@ -736,14 +786,14 @@
         if (isDark(st, b)) { ev(st, { t: 'pay', s, iid: b.iid, dark: 1 }); continue; }
         if (!b.crew.length) { idle++; ev(st, { t: 'pay', s, iid: b.iid, idle: 1 }); continue; }
         const y = yieldOf(st, b, b.crew), z = bZone(b), pay = {};
-        for (const k of Object.keys(y.make)) { const n = y.make[k]; if (!n) continue; if (k === 'metal') { const tithe = n >= 2 ? 1 : 0; st.pot.metal += tithe; p.stash.metal += n - tithe; metalMade += n; if (tithe) pay.tithe = tithe; } else { st.pot[k] += n; p.made[k] += n; } pay[k] = n; }
+        for (const k of Object.keys(y.make)) { const n = y.make[k]; if (!n) continue; if (k === 'metal') { const tithe = n >= 2 ? 1 : 0; st.pot.metal += tithe; stash(st, s, 'metal', n - tithe, `your ${d.short}${tithe ? ' (1 more went to the pot)' : ''}`); metalMade += n; if (tithe) pay.tithe = tithe; } else { st.pot[k] += n; p.made[k] += n; } pay[k] = n; }
         if (d.mine) mines++;
         if (y.aeth) addAeth(st, s, z, y.aeth, 'building');
         // cleaning
         if (y.clean) {
           let took = Math.min(y.clean, st.zA[s][z]); st.zA[s][z] -= took;
           if (d.filt) for (const oz of bZones(b)) if (oz !== z) { const t2 = Math.min(1, st.zA[s][oz]); st.zA[s][oz] -= t2; took += t2; }
-          if (d.recyc && took) { const m = Math.max(1, Math.floor(took / 2)); p.stash.metal += m; metalMade += m; pay.metal = (pay.metal || 0) + m; }
+          if (d.recyc && took) { const m = Math.max(1, Math.floor(took / 2)); stash(st, s, 'metal', m, `your ${d.short} recycles waste`); metalMade += m; pay.metal = (pay.metal || 0) + m; }
           if (d.synth) { const f = 1 + took; st.pot.food += f; p.made.food += f; pay.food = f; }
           if (took) { cleaned(st, s, took); pay.clean = took; }
         }
@@ -753,26 +803,27 @@
         const seenF = {};
         for (const cid of b.crew) {
           const c = st.col[cid], ln = d.lines[c.loyal]; if (!ln) continue; const f = ln[1];
-          if (f.conv && R % f.conv.every === 0) { if (f.conv.from) { if (f.conv.from === 'energy') p.use.energy++; else if (f.conv.from === 'food') p.use.food++; } if (f.conv.to === 'metal') { p.stash.metal++; metalMade++; } else p.stash[f.conv.to]++; pay[f.conv.to] = (pay[f.conv.to] || 0) + 1; }
-          if (f.adjFood) { const n = blds(st, s).filter(o => o !== b && adjacent(o, b)).length; if (n) { st.pot.food += n; p.made.food += n; pay.food = (pay.food || 0) + n; } }
+          if (f.conv && R % f.conv.every === 0) { if (f.conv.from) { if (f.conv.from === 'energy') p.use.energy++; else if (f.conv.from === 'food') p.use.food++; } stash(st, s, f.conv.to, 1, `${c.name}'s line at the ${d.short}`); if (f.conv.to === 'metal') metalMade++; pay[f.conv.to] = (pay[f.conv.to] || 0) + 1; }
+          if (f.adjFood) { const n = blds(st, s).filter(o => o !== b && adjacent(o, b)).length; if (n) { st.pot.food += n; p.made.food += n; pay.food = (pay.food || 0) + n; pay.adj = (pay.adj || 0) + n; } }
           if (f.upk) for (const k of Object.keys(f.upk)) p.use[k] += f.upk[k];
           // a building earns standing once for each faction among its crew (two of a kind earn it once)
-          if (!seenF[c.loyal]) { seenF[c.loyal] = 1; track(st, s, c.loyal, 1, `${c.name} works the ${d.short}`); }
+          if (!seenF[c.loyal]) { seenF[c.loyal] = 1; track(st, s, c.loyal, 1, `${c.name} works the ${d.short}`, b.iid); }
           if (!c.lk) { c.lk = true; ev(st, { t: 'loyal', s, cid }); }
           if (d.mine && c.spec === 'miner' && !perk(st, s, 'deepdrill') && !lawIs(st, 'shifts')) c.rest = R + 1;
         }
         if (d.train) { const c = b.crew.map(id => st.col[id]).filter(c => c.skill < 2)[0]; if (c) { c.skill++; ev(st, { t: 'skill', s, cid: c.id }); } }
-        ev(st, { t: 'pay', s, iid: b.iid, pay, aeth: y.aeth, notes: y.notes });
+        const relayUp = d.up > 0 ? d.up - upkeepOf(st, s, b) : 0; // what the Relays beside it save (shown on the tile)
+        ev(st, { t: 'pay', s, iid: b.iid, pay, aeth: y.aeth, notes: y.notes, relayUp });
       }
       if (metalMade >= 3) track(st, s, 'forge', 1, 'made metal');
       if (idle) track(st, s, 'forge', -(lawIs(st, 'iquota') ? idle : Math.min(2, idle)), 'idle buildings');
       if (mines >= 3) track(st, s, 'verdant', -1, 'overmining');
       // hoarders skim
-      for (const c of awake(st, s)) if (c.trait === 'hoarder' && st.pot.metal > 0 && rand(st) < 0.3) { st.pot.metal--; p.stash.metal++; if (!c.tk) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); log(st, `${c.name} is a Hoarder: a little metal goes missing from the pot.`, { s }); } }
+      for (const c of awake(st, s)) if (c.trait === 'hoarder' && st.pot.metal > 0 && rand(st) < 0.3) { st.pot.metal--; stash(st, s, 'metal', 1, `${c.name} skims the pot (a Hoarder)`); if (!c.tk) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); log(st, `${c.name} is a Hoarder: a little metal goes missing from the pot.`, { s }); } }
       // doubters and old memories show themselves now and then
       for (const c of awake(st, s)) if (!c.tk && (c.trait === 'doubter' || c.trait === 'memory') && rand(st) < 0.2) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); if (c.trait === 'memory') doubt(st, 1, s, 'an old memory'); log(st, c.trait === 'memory' ? `${c.name} stops in the pod bay: "I've stood here before."` : `${c.name} asks out loud why the AI never answers questions.`, { s }); }
       if (st.core && st.core.ai === s) { st.pot.energy += 3; p.made.energy += 3; }
-      if (st.core && st.core.land === s) p.stash.metal++;
+      if (st.core && st.core.land === s) stash(st, s, 'metal', 1, 'the landing site you took at the Reckoning');
     }
     return null;
   };
@@ -834,10 +885,10 @@
     const why = canBuild(st, s, a.bid, a.bp) || fits(st, s, a.bid, a.x, a.y, a.rot);
     if (why) return why;
     const miss = d.needs.filter(n => !has(st, s, n));
-    if (miss.length && !p.bpFor[a.bid]) p.bps--;
+    if (miss.length && !p.bpFor[a.bid]) stash(st, s, 'bps', -1, 'used to build ' + d.short + ' without its ' + miss.map(n => B[n].short).join(' + '));
     if (p.bpFor[a.bid]) delete p.bpFor[a.bid];
-    p.stash.metal -= costOf(st, s, a.bid);
-    if (d.tier === 3) { if (p.stash.rare > 0) p.stash.rare--; else p.stash.art--; }
+    stash(st, s, 'metal', -costOf(st, s, a.bid), 'built ' + d.short);
+    if (d.tier === 3) { if (p.stash.rare > 0) stash(st, s, 'rare', -1, 'built ' + d.short); else stash(st, s, 'art', -1, 'built ' + d.short); }
     const b = placeB(st, s, a.bid, a.x, a.y, a.rot);
     p.builtR++; st.stats.built++;
     track(st, s, 'forge', d.tier, 'built ' + d.short);
@@ -848,6 +899,38 @@
     ev(st, { t: 'built', s, iid: b.iid, bid: a.bid, ai: d.kind });
     log(st, `${p.name} builds a ${d.name}.`, { s });
     if (d.tier >= 2 && !p.perkDone['t' + d.tier]) push(st, 'perkOffer:' + s + '-t' + d.tier);
+    return null;
+  }
+  // scrapping gives back half the metal; replacing is a scrap and a build in one step, in the old building's spot
+  function scrapB(st, s, b) {
+    const p = st.P[s];
+    for (const cid of b.crew) unassign(st, st.col[cid]);
+    delete st.B[b.iid];
+    stash(st, s, 'metal', Math.floor(B[b.id].cost / 2), 'scrapped ' + B[b.id].short + ' (half its cost back)');
+    ev(st, { t: 'scrap', s, bid: b.id, iid: b.iid, x: b.x, y: b.y, w: b.w, h: b.h });
+    log(st, `${p.name} scraps their ${B[b.id].short}.`, { s });
+  }
+  // can s put bid where b stands (after scrapping b)? null or the reason; also used by the screen and the bots
+  function replaceWhy(st, s, iid, bid, x, y, rot, useBp) {
+    const b = st.B[iid];
+    if (!b || b.owner !== s) return 'not your building';
+    if (!B[bid]) return 'no such building';
+    const t = clone(st); scrapB(t, s, t.B[iid]);
+    const why = canBuild(t, s, bid, useBp); if (why) return why;
+    if (x == null) return CG.placements(t, s, bid).some(pl => overlaps(b, bid, pl)) ? null : 'it does not fit where the ' + B[b.id].short + ' stands';
+    const w2 = fits(t, s, bid, x, y, rot); if (w2) return w2;
+    if (!overlaps(b, bid, { x, y, rot })) return 'the new building goes where the old one stood';
+    return null;
+  }
+  CG.replaceWhy = replaceWhy;
+  function overlaps(b, bid, pl) { const [w, h] = dims(bid, pl.rot); return !(pl.x + w <= b.x || b.x + b.w <= pl.x || pl.y + h <= b.y || b.y + b.h <= pl.y); }
+  CG.overlaps = overlaps;
+  function doReplace(st, s, a) {
+    const why = replaceWhy(st, s, a.iid, a.bid, a.x, a.y, a.rot, a.bp); if (why) return why;
+    const old = st.B[a.iid].id;
+    scrapB(st, s, st.B[a.iid]);
+    const w2 = doBuild(st, s, a); if (w2) return w2;
+    ev(st, { t: 'replaced', s, from: old, bid: a.bid });
     return null;
   }
   function doStart(st, s, a) {
@@ -876,7 +959,7 @@
   function grantMetal(st, s, n, ok) {
     st.flags['req' + s] = 1;
     if (!ok) { ev(st, { t: 'req', s, ok: 0 }); log(st, `The Resource Czar refuses ${fname(st, s)} metal from the pot.`, { s }); return; }
-    const take = Math.min(n, st.pot.metal); st.pot.metal -= take; st.P[s].stash.metal += take;
+    const take = Math.min(n, st.pot.metal); st.pot.metal -= take; stash(st, s, 'metal', take, 'drawn from the shared pot');
     ev(st, { t: 'req', s, ok: 1, n: take }); log(st, `${fname(st, s)} draws ${take} metal from the pot.`, { s });
   }
 
@@ -924,7 +1007,7 @@
     for (const s of SEATS) {
       if (!has(st, s, 'hospital')) { const n = Math.floor(awake(st, s).length / X.burn.settlers) + ((st.mods[s] && st.mods[s].settA) || 0); if (n > 0) addAeth(st, s, busiestZone(st, s), n, 'settlers'); }
       if (!st.reckoned) for (let z = 0; z < 4; z++) if (st.zA[s][z] >= 1) { st.zA[s][z]--; st.drunk++; }
-      if (lawIs(st, 'due') && gridAeth(st, s) >= 10) { const p = st.P[s]; if (p.stash.metal) { p.stash.metal--; st.pot.metal++; } track(st, s, 'verdant', -1, 'the planet\'s due'); }
+      if (lawIs(st, 'due') && gridAeth(st, s) >= 10) { const p = st.P[s]; if (p.stash.metal) { stash(st, s, 'metal', -1, 'The planet\'s due (law): 10+ Aether on your grid'); st.pot.metal++; } track(st, s, 'verdant', -1, 'the planet\'s due'); }
     }
     return null;
   };
@@ -947,11 +1030,11 @@
   function punish(st, k, s) {
     st.flags['pun' + k] = 1;
     const p = st.P[s]; let n = st.short[k];
-    const czs = CZ_OF[k]; if (st.cz[czs]) st.crisis[czs] = 1;
+    const czs = CZ_OF[k]; if (st.cz[czs]) st.crisis[czs] = `the colony ran short of ${X.res[k].name.toLowerCase()}`;
     st.crisis.president = 1;
     if (!st.reckoned && aiZone(st, s) === 'devoted') { ev(st, { t: 'punish', s, k, n, covered: 'ai' }); log(st, `${p.name} is blamed for the ${X.res[k].name.toLowerCase()} shortage, but the AI covers for them.`, { s }); return; }
     if (!st.reckoned && aiZone(st, s) === 'favoured' && p.cover > 0) { p.cover--; ev(st, { t: 'punish', s, k, n, covered: 'ai' }); log(st, `${p.name} is blamed for the shortage; the AI covers it, once.`, { s }); return; }
-    const pay = lawIs(st, 'sealed') ? 0 : Math.min(p.stash[k], n); p.stash[k] -= pay; n -= pay;
+    const pay = lawIs(st, 'sealed') ? 0 : Math.min(p.stash[k], n); stash(st, s, k, -pay, `blamed for the ${X.res[k].name.toLowerCase()} shortage`); n -= pay;
     const what = [];
     if (pay) what.push(`pays ${pay} from their stash`);
     if (n > 0) {
@@ -1077,7 +1160,7 @@
     }
     st.stats.strikes++;
     doubt(st, 1, null, 'the planet struck, and the AI did nothing');
-    if (st.cz.rep) st.crisis.rep = 1;
+    if (st.cz.rep) st.crisis.rep = `a ${T.name.toLowerCase()} struck ${p.name}`;
     ev(st, { t: 'strike', th: t, hit, s });
     log(st, `A ${T.name.toLowerCase()} hits ${p.name}'s ${CG.ZNAME[z]} corner. ${T.text}`, { s, big: 1 });
   }
@@ -1085,7 +1168,13 @@
   PH.roundEnd = st => {
     const R = st.round;
     // Czars: a crisis costs the seat next round; a clean round earns the colony's thanks
-    for (const cz of X.CZ) { const h = st.cz[cz]; if (!h) continue; if (st.crisis[cz]) { (st.noHold[h] = st.noHold[h] || {})[cz] = R + 1; if (cz !== 'president') st.cz[cz] = null; } else if (cz !== 'president') st.P[h].stash.metal++; }
+    for (const cz of X.CZ) {
+      const h = st.cz[cz]; if (!h) continue;
+      if (st.crisis[cz]) {
+        (st.noHold[h] = st.noHold[h] || {})[cz] = R + 1;
+        if (cz !== 'president') { st.cz[cz] = null; const why = `a crisis on this seat's watch (${typeof st.crisis[cz] === 'string' ? st.crisis[cz] : 'a crisis'}), so that leader is barred from it next round`; ev(st, { t: 'czar', cz, s: null, from: h, how: 'crisis', why }); czWhy(st, cz, null, why, 'crisis'); } // no log line here: the bots' coins read the log's length
+      } else if (cz !== 'president') stash(st, h, 'metal', 1, `the colony's thanks: a round as ${X.czars[cz].name} with no crisis`);
+    }
     // healing
     for (const c of Object.values(st.col)) if (c.state === 'awake' && c.health === 1 && c.healAt <= R) { c.health = 2; ev(st, { t: 'healed', s: c.owner, cid: c.id }); }
     // the colony's mood: the Reckoning, or the harvest
@@ -1137,6 +1226,18 @@
     return sc;
   }
   CG.finalScore = finalScore;
+  // the same sum in plain words, line by line, for the end screen (tests check it adds up to finalScore)
+  function scoreParts(st, s) {
+    const p = st.P[s], base = total(st, s), e = st.ending || 'ruin', out = [];
+    out.push({ t: `Your four tracks (${TR.map(k => X.tracks[k].name + ' ' + p.tr[k]).join(', ')})`, n: base });
+    if (e === 'ruin') { const top = extreme(st, 'zenith', true); out.push(s === top ? { t: 'The Next Ruin: only the leader highest on Zenith scores, and that is you', n: 0 } : { t: `The Next Ruin: only the leader highest on Zenith scores (${fname(st, top)}, with ${st.P[top].tr.zenith})`, n: -base }); }
+    if (e === 'peace') { const c = blds(st, s).filter(b => B[b.id].kind === 'clean').length; out.push({ t: `Peace: +2 for each clean building you have (${c})`, n: 2 * c }); out.push({ t: `Peace: −1 for every 2 Aether you made (${p.aethMade})`, n: -Math.floor(p.aethMade / 2) }); }
+    if (e === 'uprising') { out.push({ t: `The Uprising: +2 for each step you pushed the colony toward Doubt (${p.doubtBy})`, n: 2 * p.doubtBy }); out.push({ t: 'The Uprising: Zenith counts for nothing', n: -p.tr.zenith }); }
+    if (e === 'toolate') { const a = awake(st, s).length, t2 = blds(st, s).filter(b => B[b.id].tier >= 2).length; out.push({ t: `Too Late: +3 for each of your living colonists (${a})`, n: 3 * a }); out.push({ t: `Too Late: +1 for each Tier 2 or 3 building you have (${t2})`, n: t2 }); }
+    if (p.collab) out.push({ t: `Collaborator (Devoted when the AI fell): −${X.collaborator}${e === 'uprising' ? '' : ' and your Zenith'}`, n: -(X.collaborator + (e === 'uprising' ? 0 : p.tr.zenith)) });
+    return out;
+  }
+  CG.scoreParts = scoreParts;
   CG.standings = st => SEATS.map(s => ({ s, score: st.over ? finalScore(st, s) : total(st, s) })).sort((a, b) => b.score - a.score || st.prio.indexOf(a.s) - st.prio.indexOf(b.s));
   function finish(st) {
     if (st.over) return;
@@ -1198,7 +1299,7 @@
         if (t !== 'perk' || s.opts.indexOf(a.id) < 0) return refuse('pick one of the three blueprints');
         const p = st.P[who]; p.perks.push(a.id); p.perkDone[s.why] = 1; p.perkOpts = null;
         if (a.id === 'surveyor') p.plots += 4;
-        if (a.id === 'skip') p.bps++;
+        if (a.id === 'skip') stash(st, who, 'bps', 1, 'the ' + X.perks.skip.name + ' blueprint');
         if (a.id === 'reader') for (const c of awake(st, who)) c.lk = true;
         ev(st, { t: 'perk', s: who, id: a.id }); log(st, `${p.name} takes a blueprint: ${X.perks[a.id].name}.`, { s: who }); break;
       }
@@ -1207,10 +1308,11 @@
         if (t === 'build') why = doBuild(st, who, a);
         else if (t === 'open') why = doOpen(st, who, a.cell);
         else if (t === 'withdraw') { if (st.flags['req' + who]) why = 'you asked already this round'; else if (st.pot.metal <= 0) why = 'the pot has no metal'; else if (st.fear && st.fear.id === 'hoarding') why = 'Hoarding: no withdrawals this round'; else { st.todo.unshift('approve:' + who + ',' + (lawIs(st, 'freetrade') ? 3 : 2) + ',' + (st.nTok = (st.nTok || 0) + 1)); } }
-        else if (t === 'trade') { if (p.stash.goods <= 0) why = 'no trade goods'; else if (['o2', 'food', 'energy', 'metal'].indexOf(a.res) < 0) why = 'trade for oxygen, food, energy or metal'; else { const n = lawIs(st, 'amnesty') ? 2 : 1; if (a.res === 'metal') { const tk = Math.min(n, st.pot.metal); if (!tk) { why = 'the pot has no metal'; break; } st.pot.metal -= tk; p.stash.metal += tk; } else p.stash[a.res] += n; p.stash.goods--; track(st, who, 'dusk', 1, 'traded'); ev(st, { t: 'trade', s: who, res: a.res }); } }
-        else if (t === 'scrap') { const b = st.B[a.iid]; if (!b || b.owner !== who) why = 'not your building'; else { for (const cid of b.crew) unassign(st, st.col[cid]); delete st.B[b.iid]; p.stash.metal += Math.floor(B[b.id].cost / 2); ev(st, { t: 'scrap', s: who, bid: b.id }); log(st, `${p.name} scraps their ${B[b.id].short}.`, { s: who }); } }
+        else if (t === 'trade') { if (p.stash.goods <= 0) why = 'no trade goods'; else if (['o2', 'food', 'energy', 'metal'].indexOf(a.res) < 0) why = 'trade for oxygen, food, energy or metal'; else { const n = lawIs(st, 'amnesty') ? 2 : 1; if (a.res === 'metal') { const tk = Math.min(n, st.pot.metal); if (!tk) { why = 'the pot has no metal'; break; } st.pot.metal -= tk; stash(st, who, 'metal', tk, 'traded goods for metal from the pot'); } else stash(st, who, a.res, n, 'traded goods'); stash(st, who, 'goods', -1, 'traded for ' + X.res[a.res].name.toLowerCase()); track(st, who, 'dusk', 1, 'traded'); ev(st, { t: 'trade', s: who, res: a.res }); } }
+        else if (t === 'scrap') { const b = st.B[a.iid]; if (!b || b.owner !== who) why = 'not your building'; else scrapB(st, who, b); }
+        else if (t === 'replace') why = doReplace(st, who, a);
         else if (t === 'done') { if (p.plots > 0 && openable(st, who).length) why = 'open your new land first'; else p.doneR = st.round; }
-        else why = 'build, open land, ask for metal, trade, scrap, or done';
+        else why = 'build, open land, ask for metal, trade, scrap, replace, or done';
         break;
       }
       case 'approve': if (t !== 'approve') return refuse('approve or refuse'); grantMetal(st, s.for, s.n, !!a.ok); break;
@@ -1220,7 +1322,7 @@
         if (a.target) {
           if (SEATS.indexOf(a.target) < 0 || a.target === who) return refuse('cut a rival');
           const tp = st.P[a.target];
-          if (s.k === 'foodcut') { if (tp.stash.food > 0 && !lawIs(st, 'sealed')) tp.stash.food--; else tp.use.food++; log(st, `The Food Czar cuts ${tp.name}'s rations.`, { s: a.target }); }
+          if (s.k === 'foodcut') { if (tp.stash.food > 0 && !lawIs(st, 'sealed')) stash(st, a.target, 'food', -1, `the Food Czar (${fname(st, who)}) cut your rations`); else tp.use.food++; log(st, `The Food Czar cuts ${tp.name}'s rations.`, { s: a.target }); }
           else { const b = blds(st, a.target).filter(b => !isDark(st, b)).sort((x, y) => y.built - x.built)[0]; if (b) { b.half = st.round + 1; } log(st, `The Energy Czar cuts ${tp.name}'s power: their newest building runs short next round.`, { s: a.target }); }
           ev(st, { t: 'cut', s: a.target, by: who, k: s.k });
         }
