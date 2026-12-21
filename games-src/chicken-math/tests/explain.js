@@ -1,5 +1,6 @@
-// The game explains itself: the first-game tour, the 💡 advice line, How to play, reasons on blocked buttons,
-// predator cards, and the end-of-season checklist. node tests/explain.js [url]
+// The game explains itself: How to play, the first-game tour, the 💡 advice line, tonight's predator marked on the
+// lot, reasons on blocked buttons, building choices that say what they do, a bird's card with her story, a threat
+// card that says what stops it, and the season's bills naming who pays for a skipped one. node tests/explain.js [url]
 const { chromium } = require('playwright');
 const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/index.html';
 (async () => {
@@ -10,23 +11,35 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
   await pg.tap('[data-a="help"]'); ok(await pg.$('#sheet h2:has-text("How to play")'), 'How to play opens from the title'); await pg.tap('#sheet [data-a="close"]');
   await pg.tap('[data-a="setup"]'); await pg.tap('[data-a="begin"]');
-  for (let i = 0; i < 100 && !(await pg.$('.endbtn')); i++) { await pg.evaluate(() => CM_UI.skipAll()); await pg.waitForTimeout(50); }
+  ok(await pg.$('#big:not([hidden]) .bigcard'), 'the first morning card welcomes you to the farm');
+  for (let i = 0; i < 100 && !(await pg.$('#coach:not([hidden])')); i++) { if (await pg.$('#big:not([hidden]) [data-a="next"]')) await pg.tap('#big [data-a="next"]'); await pg.waitForTimeout(60); }
   ok(await pg.$('#coach:not([hidden]) .coachbox'), 'the tour starts on the first game');
-  let steps = 0; while (await pg.$('#coach:not([hidden])') && steps < 10) { await pg.tap('[data-a="tourNext"]'); steps++; }
-  ok(steps === 5, `the tour has 5 steps (${steps})`);
-  const adv = await pg.textContent('.advice'); ok(/💡/.test(adv) && adv.length > 10, 'advice line: ' + adv.trim().slice(0, 70));
-  await pg.tap('[data-a="tab"][data-tab="sell"]');
-  const why = await pg.$$eval('#main .why', xs => xs.map(x => x.textContent));
-  await pg.tap('[data-a="tab"][data-tab="farm"]');
-  ok(why.length > 0, `blocked buttons say why (${why.length}): ${why[0] || ''}`);
-  await pg.evaluate(() => CM_UI.U.sheet = null);
-  await pg.tap('[data-a="improve"]'); ok(await pg.$('#sheet .improw small'), 'improvements explain what they stop'); await pg.tap('#sheet [data-a="close"]');
-  await pg.tap('#main [data-a="flock"]'); ok(await pg.$('#sheet h3:has-text("Merge"), #sheet h3:has-text("Sell")'), 'a flock card lists what you can do'); await pg.tap('#sheet [data-a="close"]');
-  // a predator card (make one appear if none is about)
-  await pg.evaluate(() => { if (!CM_UI.S.st.predators.length) CM_UI.S.st.predators.push({ type: 'fox' }); CM_UI.render(); });
-  await pg.tap('[data-a="pred"]'); ok(await pg.$('#sheet .pred'), 'a predator card shows what stops it'); await pg.tap('#sheet [data-a="close"]');
+  let steps = 0; while (await pg.$('#coach:not([hidden])') && steps < 10) { await pg.tap('#coach [data-a="tourNext"]'); steps++; }
+  ok(steps === 4, `the tour has 4 steps (${steps})`);
+  const adv = await pg.textContent('.advice'); ok(/💡/.test(adv) && adv.length > 10, 'advice line: ' + adv.trim().slice(0, 80));
+  ok(await pg.$('#sub .tchip'), 'threat chips list what is coming and when');
+  // tonight's ground predator marked on the lot (force a fox forecast if tonight is quiet)
+  await pg.evaluate(() => { const F = CM_UI.S.st.farms[0]; F.next = { type: 'fox', edge: 'field', roll: 3, col: 2, lo: 2, hi: 3 }; CM_UI.render(); });
+  const mark = await pg.$$eval('#main svg .track text', xs => xs.map(x => x.textContent));
+  ok(mark.some(t => /OPEN|FENCE|SAFE|LOCKED|TRAP/.test(t)), 'tonight\'s fox is marked on the lot: ' + mark.join(', '));
+  ok(/fox/i.test(await pg.textContent('.advice')), 'the advice says how to stop tonight\'s fox: ' + (await pg.textContent('.advice')).trim().slice(0, 90));
+  await pg.tap('#sub [data-a="threatI"]'); ok(await pg.$('#sheet p:has-text("What stops it")'), 'a threat card says what stops it'); await pg.tap('#sheet [data-a="close"]');
+  // building choices explain themselves
+  await pg.tap('#main svg [data-a="tile"][data-k="4,0"]');
+  const opts = await pg.$$eval('#sheet .opt small', xs => xs.length); ok(opts >= 6, `an empty square lists what you can build, with what each does (${opts})`); await pg.tap('#sheet [data-a="close"]');
+  // a bird's card: name, hearts, quirk, story; after three visits the fourth is blocked and says why
+  const ids = await pg.$$eval('#main svg [data-a="bird"]', els => [...new Set(els.map(e => e.dataset.id))]);
+  for (let i = 0; i < 3; i++) await pg.evaluate(id => CM_UI.act({ t: 'pet', id: +id }), ids[i]);
+  await pg.evaluate(id => { CM_UI.U.sheet = null; document.querySelector(`#main svg [data-a="bird"][data-id="${id}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })); }, ids[3]);
+  ok(await pg.$('#sheet .bcard .hearts') && await pg.$('#sheet .quirk') && await pg.$('#sheet .life li'), 'a bird card shows her hearts, her quirk and her story');
+  const why = await pg.$$eval('#sheet .why', xs => xs.map(x => x.textContent));
+  ok(why.length > 0, `blocked buttons say why: ${why[0] || ''}`); await pg.tap('#sheet [data-a="close"]');
+  // the bills
   await pg.tap('[data-a="end"]');
-  ok(await pg.$('#sheet [data-a="endNow"]') || !(await pg.$('#sheet:not([hidden])')), 'ending the season lists what will go wrong first (when something will)');
+  const bills = await pg.$$eval('#sheet .bill', xs => xs.length);
+  await pg.tap('#sheet .bill');
+  const skipTxt = await pg.textContent('#sheet .bill.off small').catch(() => '');
+  ok(bills >= 2 && skipTxt.length > 5, `ending the season lists the bills, and says what skipping one costs: ${skipTxt.trim().slice(0, 80)}`);
   await b.close();
   console.log('page errors:', errs.length, errs.slice(0, 3));
   process.exit(fail || errs.length ? 1 : 0);

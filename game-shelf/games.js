@@ -5,7 +5,7 @@
 window.ARCADE_GAMES = [
   {
     id: 'chicken-math', prefix: 'cm', name: 'Chicken Math', players: '1 player vs 2 or 3 rival farms', time: 'about 20 to 40 minutes', band: '#6a9a3a',
-    blurb: 'Raise chickens season by season against rival farms. At home, keep your flocks fed, warm and safe: coops, fences, locks, roofs and traps against foxes, hawks, owls, raccoons, possums and snakes. Then go to market to buy feed and chicks and sell eggs and birds, because the money always runs short. Hatch chicks, train mother and broody hens, and take home ribbons at the county fair.',
+    blurb: 'Run a one-acre chicken farm next to an open field. Every bird has a name, a look, quirks and a life story. Build coops, runs, fences and traps on your lot, where space is tight, and watch the fox come down from the field at night. Spend time with your hens, breed chicks that take after their parents, pay the bills when money runs short, and walk your best bird into the ring at the county fair.',
     how: 'Tap to play, on a phone or a computer. A short tour on your first game. Saves after every move.',
     added: '2026-12-20'
   },
