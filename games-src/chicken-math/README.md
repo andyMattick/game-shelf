@@ -20,7 +20,12 @@ and chocolate eggs, and rainbow dozens of four colours, sell for the eating pric
 to guard); Sex-link chicks show their sex at hatch. A **pond** holds four Pekin ducks: duck eggs sell high, the pond
 needs clean water, foxes love ducks, and duck eggs hatch only in the incubator, in two nights. Each season the market
 has one **special stall**, never the same twice running and shared by every farm: the travelling trader, chick days, the
-swap meet, the feed mill or a show-grooming kit.
+swap meet, the feed mill or a show-grooming kit. The market's birds are in tabs (Hens, Roosters, Chicks, Ducks), each
+with a picture of what's for sale.
+
+A **broody** hen sits on eggs. A **Motherly** hen raises up to 6 chicks in her own coop instead of a brooder (bought,
+from the brooder, or hatched): they start a heart happier and she keeps snakes and the cold off them, but she lays
+half while she has chicks and each chick takes half a place in her coop.
 
 Every design call, with its reason, is in `DECISIONS.md`.
 
@@ -56,6 +61,9 @@ node tests/regress-chick-school.js  # sexing, vaccines, lessons, guard roosters,
 node tests/regress-new-breeds.js    # Leghorn, Easter Egger, Marans, Orpington, Olive Egger; colour eggs and rainbow dozens (needs the browser)
 node tests/regress-ducks.js         # the pond, duck eggs, slow incubator hatching, mud, foxes, drake words (needs the browser)
 node tests/regress-market-stall.js  # a different stall each season, shared stock, each stall's goods, bots use it (needs the browser)
+node tests/regress-motherly.js      # Motherly hens raise chicks in their coop instead of a brooder; broody unchanged (needs the browser)
+node tests/regress-bots-new-stuff.js 300  # bots hatch ducklings, buy rare-egg boxes and chick-day chicks, use Motherly hens
+node tests/regress-market-birds.js  # the market's birds in tabs, a picture each, rows grouped by breed (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
 node tests/pacing-test.js       # rival turns shown step by step at about a second a beat; Skip; Fast bots
@@ -76,3 +84,6 @@ two years to foxes and raccoons (tools only, not in `tests/`).
 
 After the first expansion (chick school, four breeds, ducks, the market stall; Dec 21, 2026): 300 all-bot games
 average $411 (was $390 on the same test), careful farms broke 2 of 900 (was 5), wins showman 17%, guard 35%, grower 50%.
+
+After Motherly hens and the bots' new habits (ducklings, rare-egg boxes, chick days): $394 (10th $242, 90th $541),
+broke 5 of 900, wins showman 20%, guard 34%, grower 48%.

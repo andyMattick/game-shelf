@@ -312,3 +312,33 @@ button.mrow { width: 100%; text-align: left; font: inherit; color: inherit; back
 .card.stall, .card.stallpre { border: 2px dashed #c98a3a; background: #fff6e4; }
 .card.stall .oi, .card.stallpre .oi { font-size: 28px; width: 48px; text-align: center; flex: none; }
 .swapc { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+/* Motherly hens: her chicks on her card, giving her chicks, and where bought chicks go */
+.mothering { background: #fff8d8; border: 1px solid #e8cf6a; border-radius: 10px; padding: 6px 10px; margin: 8px 0; font-size: 15px; }
+.wing { margin: 10px 0; }
+.wing h4 { margin: 4px 0; }
+.wing .row, .chickto .row { flex-wrap: wrap; gap: 6px; }
+.chickto { margin: 8px 0 12px; }
+.chickto p { margin: 4px 0; }
+.chickto .btn.on { border-color: var(--grass2); background: #e5f2d5; box-shadow: inset 0 0 0 2px var(--grass2); }
+.chickto .btn.on::before { content: '✓ '; color: var(--grass2); font-weight: 700; }
+
+/* the market's birds: tabs by kind, a picture of what's in stock, rows grouped by breed */
+.btabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 6px 0 8px; }
+.btab { min-height: 48px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); padding: 2px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.btab em { font-style: normal; font-weight: 400; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.btab.on { border-color: var(--grass2); background: #e5f2d5; box-shadow: inset 0 0 0 1px var(--grass2); }
+.bpic svg { display: block; width: 100%; height: auto; max-height: 150px; border-radius: 12px; }
+.bgroup { border-top: 2px solid var(--line); margin-top: 6px; }
+.bhead summary { list-style: none; cursor: pointer; min-height: 40px; display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 8px; padding: 6px 0 0; }
+.bhead summary::-webkit-details-marker { display: none; }
+.bhead summary::after { content: "ⓘ"; color: var(--muted); margin-left: auto; }
+.bhead[open] summary::after { content: "✕"; }
+.bhead summary small { font-size: 13px; }
+.bhead p { margin: 2px 0 4px; }
+.birds .buyrow { flex-wrap: nowrap; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.birds .buyrow:last-child { border-bottom: 0; }
+.birds .buyrow .portrait { flex: 0 0 auto; }
+.birds .bname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.birds .bname small { font-size: 13px; }
+.birds .btns { flex: 0 0 auto; margin: 0; flex-wrap: nowrap; }
+.birds .btn.small { min-width: 48px; padding: 0 8px; }

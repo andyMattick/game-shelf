@@ -216,6 +216,40 @@ var Draw = (function () {
     return `<svg viewBox="-34 -50 68 58" width="${s}" height="${Math.round(s * 58 / 68)}" class="portrait" aria-hidden="true"><rect x="-34" y="-50" width="68" height="58" rx="10" fill="${bg}"/><ellipse cx="0" cy="3" rx="22" ry="4" fill="#00000018"/>${b.br ? nest(0, 2, 1.1) : ''}${lookBird(b, 0, b.br ? -1 : 2, b.s === 'c' ? 2.4 : 1.25, { bow: b.pet })}${sexed}</svg>`;
   }
 
+  // the picture on top of a market tab: the birds in stock in it, at home in a little scene.
+  // kind: hens | roosters | chicks | ducks; list: [{ b, s }] of what to draw (up to 6), in stock order.
+  function marketScene(kind, list, w) {
+    list = kind === 'ducks' ? list.filter(x => x.s !== 'c').slice(0, 3).concat(list.filter(x => x.s === 'c').slice(0, 3)) : list.slice(0, kind === 'chicks' ? 6 : 4);
+    const W = 300, H = 92, n = list.length;
+    const sky = `<rect width="${W}" height="${H}" rx="12" fill="#dff0f8"/>`;
+    let bg = '', fg = '';
+    const look = (x, i) => ({ b: x.b, s: x.s, lk: { col: i % 2, comb: x.s === 'r' ? 0 : 1, mark: 0 } });
+    if (kind === 'chicks') {
+      // a heat lamp over a bed of straw
+      bg = `<rect y="52" width="${W}" height="40" fill="#f3e2b3"/><path d="M0 56 q20 -5 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" stroke="#d8b45c" stroke-width="2" fill="none"/>
+        <path d="M150 0 v14" stroke="#6b5b4a" stroke-width="2"/><path d="M136 26 q14 -16 28 0 z" fill="#c0612b"/><ellipse cx="150" cy="27" rx="9" ry="3" fill="#ffd36b"/><ellipse cx="150" cy="62" rx="70" ry="9" fill="#fff1b8" opacity=".7"/>`;
+      list.forEach((x, i) => { const cx = W / 2 + (i - (n - 1) / 2) * 42; fg += chickLook(look(x, i), cx, 78 - (i % 2) * 6, 2.1); });
+    } else if (kind === 'ducks') {
+      // a pond, the grown ducks on the water and the ducklings on the bank
+      bg = `<rect y="58" width="${W}" height="34" fill="#9ccc6a"/><ellipse cx="160" cy="70" rx="120" ry="18" fill="#6fb4d9"/><ellipse cx="160" cy="66" rx="100" ry="8" fill="#9fd3ec" opacity=".6"/>
+        <path d="M30 64 q4 -18 8 0 M40 64 q3 -14 6 0 M270 66 q4 -16 8 0" stroke="#4f8a2f" stroke-width="3" fill="none"/>`;
+      const big = list.filter(x => x.s !== 'c'), small = list.filter(x => x.s === 'c');
+      big.forEach((x, i) => { fg += duckLook(look(x, i), 110 + i * 52, 72, 1.25, { left: i % 2 === 1 }); });
+      small.forEach((x, i) => { fg += chickLook(look(x, i), 36 + i * 22, 86, 1.5); });
+    } else {
+      // grass, a fence, and the coop behind: hens scratching, or roosters with one up on the post
+      bg = `<rect y="56" width="${W}" height="36" fill="#a9cf78"/><g stroke="#a7815a" stroke-width="3"><path d="M0 50 h${W} M0 40 h${W}"/></g>
+        <g fill="#c79a6a">${[10, 70, 130, 190, 250, 290].map(x => `<rect x="${x}" y="30" width="6" height="28" rx="1"/>`).join('')}</g>
+        <path d="M222 22 l28 -16 l28 16 z" fill="#8e3420"/><rect x="226" y="22" width="48" height="30" fill="#b5452b"/><rect x="244" y="34" width="12" height="18" rx="2" fill="#5a2a18"/>`;
+      // a rooster crows from a stump
+      if (kind === 'roosters' && n) fg += `<rect x="122" y="54" width="24" height="26" rx="3" fill="#8a6a3a"/><ellipse cx="134" cy="54" rx="12" ry="3.5" fill="#b58c5a"/>`;
+      const at = kind === 'roosters' ? [[134, 54], [50, 86], [205, 86], [262, 88]] : [[40, 84], [92, 86], [144, 84], [196, 86]];
+      list.forEach((x, i) => { fg += lookBird(look(x, i), at[i][0], at[i][1], kind === 'roosters' && !i ? 1.1 : 1.35, { left: i % 2 === 1 }); });
+    }
+    const breeds = [...new Set(list.map(x => x.b))].join(' ');
+    return `<svg viewBox="0 0 ${W} ${H}" width="${w || W}" height="${Math.round((w || W) * H / W)}" class="bscene" style="overflow:hidden" role="img" aria-label="${escA(kind)}" data-breeds="${escA(breeds)}">${sky}${bg}${fg}</svg>`;
+  }
+
   // ---------- the lot ----------
   const TS = 64, FIELD = 58, ROAD = 42, SIDE = 8;
   const SEASON_GROUND = ['#a9cf78', '#8fc35a', '#b8b464', '#eef2f4'];
@@ -428,5 +462,5 @@ var Draw = (function () {
   }
   function predSvg(type, w) { return `<svg viewBox="0 0 64 50" width="${w}" height="${Math.round(w * 50 / 64)}">${PRED[type] || ''}</svg>`; }
   function predSvgInner(type) { return PRED[type] || ''; }
-  return { hen, rooster, chick, mother, broody, lookBird, chickLook, portrait, nest, lot, lotSize, tileXY, homeColor, predator, predSvg, predSvgInner, die, ribbon, egg, logo, TS, FIELD, ROAD, SIDE };
+  return { hen, rooster, chick, mother, broody, lookBird, chickLook, portrait, marketScene, nest, lot, lotSize, tileXY, homeColor, predator, predSvg, predSvgInner, die, ribbon, egg, logo, TS, FIELD, ROAD, SIDE };
 })();
