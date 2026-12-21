@@ -111,8 +111,10 @@ Each chart line is kept word for word as the text the player sees, and given one
 
 ## Laws and elections (approved)
 
-- Elections in rounds 1, 5 and 9. Each faction's standing is summed over all players; the highest rules (ties go to
-  the seat order drawn at the start). Its strongest player is President and picks 1 of 3 of that faction's 4 laws.
+- Elections in rounds 1, 5 and 9. Each faction's standing is summed over all players; the highest rules (a tie goes
+  to a runoff on how many leaders lean each way, then the AI's vote for Zenith, then lots: see "A varied start"
+  below). Its strongest player is President (ties: the seat order drawn at the start) and picks 1 of 3 of that
+  faction's 4 laws.
 - Laws added beside the approved examples, one more per faction so the 1-of-3 pick varies: Zenith "Automation
   mandate", "The AI's quota"; Dusk "Salvage rights", "Free trade"; Verdant "Rationing", "The planet's due"; Forge
   "Open land", "Double shifts".
@@ -250,3 +252,36 @@ No rules changed except Replace, and the sims are the same as before (300 games,
 
 Found and left alone (would move balance): the fear cards "Pods open faster" and "Pods jam" never change wake-ups,
 because wake-ups happen before the fear card is drawn.
+
+## A varied start (2026-12-21)
+
+Andy: "it's kind of stupid that we start off with 12 votes for each faction and zenith always wins... let's do a
+better job of randomizing who we are waking up." Every leader woke the same five (engineer, two farmers, miner,
+soldier) with 3 on every track, so the round-1 vote was a four-way tie at 12 that list order gave to Zenith in every
+game. Names came from a fixed stepping through one list, so the same faces woke every game.
+
+- **The starting crew is drawn.** Each leader wakes with a farmer, an engineer and a miner (so the starting Farm and
+  Extractor can be staffed and metal comes in: nobody gets a hopeless crew), plus two drawn by the usual specialist
+  weights, no more than three of one kind. Ten mixes are possible.
+- **Standing comes from who woke.** Each of the five is loyal to a faction drawn at random; a leader's standing on
+  each track starts at 2, +1 for each of their crew loyal to it (13 in all, as fair as before, but with a lean).
+- **The founding crew's loyalties are known.** They woke together, so the opening can say why your standing is what
+  it is. Colonists the AI wakes later keep their loyalty hidden as before.
+- **Bots tilt toward their lean:** a rival's own faction weighs 1.6× in its crew's loyalty draw and in the specialist
+  it favours (the Baron miners, the Green leader farmers, the Loyalist engineers, the Smuggler soldiers). Mild, so a
+  rival sometimes starts leaning somewhere unexpected.
+- **The opening says it.** The good-morning sheet lists who woke with you (name, specialist, loyalty) and each track's
+  starting number with who caused it ("Dusk 4: Ada and Bram are Dusk-loyal"), and what each rival's crew leans to.
+- **Ties are broken by a rule on screen.** Most combined standing wins. A tie goes to a runoff on the number of
+  leaders leaning each way (a leader leans to their single highest track). Still tied with Zenith in it: HALCYON
+  casts the deciding vote for its own faction (a slight, story-shaped edge). Otherwise lots are drawn from the game's
+  dice. The election sheet, the President's reason and the log say which rule decided.
+- **Names are shuffled per game** with the seed from a pool of 150 short names from many places; a game wakes
+  about 45, so none repeats (a second lap would add "II"). A save from before this keeps the old stepping, skipping
+  names already in its colony.
+- Round-1 winners over 2,000 all-bot games: Zenith 27%, Verdant 25%, Dusk 24%, Forge 24% (about 1 vote in 5 is tied:
+  half go to the runoff, a quarter to the AI's vote, a quarter to lots). With a player in seat 0: 26/24/24/26.
+- Sims (300): wins baron 23, green 15, loyal 42, smuggler 20 (were 27/16/39/18); endings ruin 103, uprising 97,
+  peace 49, too late 51 (were 92/109/49/50); harvest 17% (was 15%). Over 1,000 games the old code gives loyal 43% and
+  the new 44%, so the loyal lean is unchanged within the noise; it is still too high (left for later, as asked).
+  Leaving out the guaranteed miner (three drawn) cost the pot metal (1.95 average) and helped the Loyalist (46%).

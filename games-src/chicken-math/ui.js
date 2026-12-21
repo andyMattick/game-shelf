@@ -36,6 +36,7 @@
   const RIVAL_SHOW = { back: 1, build: 1, pred: 1, hunger: 1, fair: 1, season: 1, fairsoon: 1, over: 1, land: 1 };
   const MY_NIGHT = { unsold: 1, culled: 1, helper: 1, dig: 1, old: 1, boss: 1, squabble: 1, pred: 1, hunger: 1, spoil: 1, lay: 1, ill: 1, cold: 1, crowd: 1, sick: 1, escape: 1, hatch: 1, grow: 1, retire: 1, broody: 1 };
   function take(newSt, fromMe) {
+    if (window.CMSound) CMSound.take(S.st, newSt, fromMe);
     const old = S.st.evN; if (newSt.t > S.st.t) U.before = S.st; S.st = newSt;
     const fresh = newSt.ev.filter(e => e.n > old);
     for (const e of fresh) {
@@ -120,6 +121,7 @@
     return `<span class="whorow">${list.slice(0, 4).map(b => `<span class="mini">${Draw.portrait(Object.assign({ c: 0, q: [], rb: [] }, b), 34)}</span>`).join('')}</span>`;
   }
   function showNews(e) {
+    if (window.CMSound) CMSound.news(e);
     if (e.k === 'season') { U.before = null; if (U.night) { U.night = false; render(); } }
     if (e.big) { showBig(e); return e.k === 'season' || e.k === 'fair' || e.k === 'over' ? -1 : null; }
     const n = $('news'); n.hidden = false; n.className = 'news' + (e.warn ? ' warn' : '') + (e.f === ME ? ' mine' : '');
@@ -1253,6 +1255,7 @@
       <button class="btn" data-a="help" type="button">How to play</button>
       <button class="btn" data-a="log" type="button">Farm diary</button>
       <button class="btn" data-a="fast" type="button">Fast bots: ${fastBots() ? 'on' : 'off'}</button>
+      ${window.CMSound ? CMSound.menuHtml() : ''}
       <button class="btn" data-a="tour" type="button">Show the tour again</button>
       <button class="btn" data-a="savequit" type="button">Save and quit</button>
       <button class="btn ghost" data-a="endgame" type="button">End this game</button>
@@ -1279,6 +1282,7 @@
     <h3>Ducks</h3><p>Build a <b>pond</b> ($${CM.BUILD.pond.p}) and buy Pekin ducks at market: a pond holds ${CM.POND_ROOM}. Duck eggs are big and sell for the eating price + $${CM.COLOUR_P.duck} a dozen (${CM.DUCK_DZ} dozen a season). Ducks are messy: the pond needs clean water ($${CM.POND_WATER} a season); skip it and the pond turns to mud, and the ducks lose hearts and may fall ill. Foxes love ducks and walk down the pond's column; hawks, owls and snakes leave grown ducks alone. A drake makes the pond's eggs fertile, but no hen will sit on duck eggs: set them in the incubator, where they take ${CM.DUCK_HATCH} nights. Ducklings grow up in the brooder and move to the pond. Ducks and chickens never cross.</p>
     <h3>Building</h3><p><b>Coop:</b> room for 2, plus 2 for each run joined to it (up to 4 runs). Two roosters in one coop squabble. <b>Brooder</b> for chicks (or a Motherly hen instead), <b>incubator</b> for fertile eggs (from a coop with a grown rooster), <b>feed shed</b> (8 bags), <b>garden</b> (feeds 6 birds of the coop beside it), <b>fence</b>, <b>trap</b>. Locks go on coops, brooders and sheds; netting on runs.</p>
     <h3>Predators</h3><p>Each dawn you see what is coming tonight: tracks at the field (or road) edge show the columns. Foxes, raccoons, possums and snakes walk in down one column; a fence or set trap in that column stops them (snakes slip through fences), otherwise they take the first thing they can eat in that column or the one either side. Locks keep raccoons, possums and foxes out of coops. Hawks and owls drop on runs without netting. A predator that eats comes back next season the same way: its den shows at the edge.</p>
+    <h3>Sound</h3><p>The yard has its sounds: birdsong by day, crickets at night, a cluck when you tap a hen and a call when a predator comes in. Turn sound on or off, or change the volume, in the menu (☰).</p>
     <h3>A season</h3><ol><li>Build, move birds, spend time with them.</li><li>Drive to market once: sell hatching eggs and eating eggs (they keep one night), buy feed and the other farms' birds (in tabs: Hens, Roosters, Chicks, Ducks). The truck holds ${CM.TRUCK} loads.</li><li>End the season: pay the bills (feed from the neighbour if you are short, the vet, bedding, the land). Skip what you can't afford; the birds named pay for it.</li><li>Night: predators, feeding, laying, hatching, growing up. Every Summer night, the county fair.</li></ol>`;
   function helpSheet() { openSheet(() => `${closeBtn}${HELP()}`); }
   function logSheet() { openSheet(() => `${closeBtn}<h2>Farm diary</h2>${st().ev.filter(e => e.f === ME && e.k !== 'end').slice(-60).reverse().map(e => `<div class="logl"><small>${CM.seasonName(e.t)} Y${CM.yearOf(e.t)}</small> ${esc(e.txt)}</div>`).join('')}`); }

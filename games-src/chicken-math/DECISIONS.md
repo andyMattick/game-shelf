@@ -297,6 +297,7 @@ Tuning:
 
 Without that tuning, average worth was $383 with 6 of 900 farms broke.
 
+<<<<<<< HEAD
 ## Farmhands batch, phase 1 (Dec 21, 2026)
 Andy: "I like the reminders at the beginning of the season, but once they disappear, i can't remember what they are";
 "chick school seems to only teach mothering and guarding"; "having to click every chick at the training school";
@@ -363,3 +364,25 @@ bots process warned spares at home, the trader fills a gap with full stock, the 
 brought it to $372 (10th $234, 90th $509), careful broke 5 of 900, wins showman 25% / guard 32% / grower 44%,
 careless $5 (295 of 300 broke). Worth is a little lower because the market now takes a cut (the dealer's half price,
 processed listings, birds at today's prices); nobody goes broke more often, so it was left there.
+=======
+## Sound (Dec 21, 2026)
+
+The game had no sound; it needs it to go on itch.io. The aim: warm, cosy and farmyard, never annoying, with the night a
+little tense.
+
+| Call | Why |
+|---|---|
+| Every sound is made by Web Audio as it plays, in `sound.js`: no sound files, nothing from the network | Nothing to load or license, it works offline, and each cue can vary a little each time (a cluck is never quite the same twice). |
+| It starts on the first tap, and does nothing at all when the browser has no Web Audio | Browsers block sound until the player touches the page. A missing AudioContext must never break the game. |
+| Menu (☰): Sound on/off and a volume slider, saved as `cm:sound`. Default on, at 50% | Sound helps a first game feel alive, so it starts on, but one tap turns it off and the setting sticks. |
+| The yard is very quiet: a breeze and a bird every few seconds by day; in Winter only the wind and a rare bird; while the night plays, crickets and a low, slightly uneasy hum | The ambience should be felt, not heard. The night is when you lose birds, so its bed is the only one with tension in it. |
+| Cues for what you do and what happens to your farm: a hen clucks when you tap her (a rooster half-crows, ducks quack, a drake rasps, chicks peep); the rooster crows each season; coins when you sell (a step lower when you buy); the market's bustle as you drive in; a hammer when you build | Your own taps answer you, and each bird kind sounds like itself. |
+| A predator calls as it comes onto the lot (fox yip, owl hoot, hawk screech, snake hiss, raccoon chitter, a lower chitter for a possum), then, as it reaches the end of its walk: a thud for a fence or netting, a rattle for a lock, a snap for a trap, or two low falling notes for a bird lost | The call tells you what is coming before you read it; the second sound tells you how it went. Short and stylised, not realistic, so it never gets grim. A rival's predator calls at half volume: it is down the road. |
+| The morning's eggs are one tally (one to five soft plops, however many eggs); a hatch is cracks then peeps; a broody hen churrs; the fair claps, with a fanfare only when you took a ribbon; the end has a short tune, brighter if you won | Big moments get a sound; small repeated ones never stack. |
+| No pile-ups: each cue has a minimum gap (a tally at most every 1.5 s, coins 0.09 s) and at most 4 cues sound at once; extra calls are dropped, never queued. A soft limiter sits on the master | Twenty eggs or a run of rival news must never make a racket. |
+| Rivals' builds, sales and other daytime news make no sound | Watching rivals take their turns should stay calm; only their predators are news worth hearing. |
+| `sound.js` only listens: `ui.js` passes it each new state and each news line it shows, and it hears taps on birds itself. The engine is unchanged | Sound can never change a game, and replays and bot sims are exactly as before. |
+
+Levels, rendered offline at full volume (the default is half): every cue peaks between 0.09 and 0.28 (-21 to -11 dB
+full scale), none clips, and none lasts over 1.7 s. The ambience peaks at 0.01 to 0.02.
+>>>>>>> origin/main
