@@ -323,6 +323,13 @@ var Draw = (function () {
         <rect x="${x + 10}" y="${y + 26}" width="10" height="8" fill="#9bc3db" stroke="#6b4a28"/>`;
       if (T.lock) s += `<rect x="${x + 33}" y="${y + 44}" width="6" height="5" rx="1" fill="#d4af37" stroke="#6b5414"/><path d="M${x + 34} ${y + 44} v-2 a2 2 0 0 1 4 0 v2" stroke="#6b5414" fill="none"/>`;
       s += `<circle cx="${x + 50}" cy="${y + 28}" r="8" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${x + 50}" y="${y + 32}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${T.L}</text>`;
+      // how clean it is: grime on the walls and old straw out the door when dirty, a shine when spotless
+      const cl = CM.cleanOf ? CM.cleanOf(F, k) : null;
+      if (cl && cl.lvl < CM.CLEAN.clean) {
+        const d = cl.dirty ? 0.85 : 0.4;
+        s += `<g class="grimy" opacity="${d}"><path d="M${x + 7} ${y + 57} q6 -7 12 -2 q5 -6 9 1 M${x + 40} ${y + 57} q5 -6 10 -1 q4 -4 7 1" stroke="#6b5226" stroke-width="3" fill="#7d6230"/><ellipse cx="${x + 14}" cy="${y + 46}" rx="4" ry="3" fill="#6b5226" opacity=".7"/><ellipse cx="${x + 50}" cy="${y + 50}" rx="3.5" ry="2.5" fill="#6b5226" opacity=".7"/>`
+          + (cl.dirty ? `<path d="M${x + 24} ${y + 59} l-4 4 M${x + 30} ${y + 59} l1 5 M${x + 36} ${y + 59} l4 4" stroke="#9a8040" stroke-width="2"/>` : '') + '</g>';
+      } else if (cl && cl.lvl >= CM.CLEAN.max) s += `<g class="shine" fill="#fff" opacity=".9"><path d="M${x + 16} ${y + 21} l1.2 3 l3 1.2 l-3 1.2 l-1.2 3 l-1.2 -3 l-3 -1.2 l3 -1.2z"/><path d="M${x + 44} ${y + 42} l1 2.4 l2.4 1 l-2.4 1 l-1 2.4 l-1 -2.4 l-2.4 -1 l2.4 -1z"/></g>`;
       for (let i = 0; i < Math.min(T.rb || 0, 4); i++) s += `<g transform="translate(${x + 8 + i * 7} ${y + 6})"><path d="M0 4 l-2 6 l2 -1 l1 2 l1 -7z" fill="#2a6fd6"/><circle cx="1" cy="3" r="3" fill="#2a6fd6" stroke="#fff" stroke-width=".7"/></g>`;
     } else if (T.k === 'run') {
       const col = homeColor((F.lot[T.own] || {}).L || 'A');
@@ -445,6 +452,12 @@ var Draw = (function () {
     }
     // the night's eggs waiting in a home's nest boxes: a basket to tap (opens the egg game)
     if (!o.mini && !o.night && CM.nestN) for (const H of homes) { const n = CM.nestN(F, H.key); if (!n) continue; const t = tileXY(F, H.key); s += eggBadge(H.key, t.x + 2, t.y - 4, n); }
+    // flies buzz over a dirty coop (2 or below): tap the coop to clean it
+    if (!o.night && !o.mini && CM.cleanOf) for (const k of CM.tilesOf(F, 'coop')) {
+      if (!CM.cleanOf(F, k).dirty) continue;
+      const t = tileXY(F, k), cx = t.x + 32, cy = t.y + 10;
+      s += `<g class="flies" aria-hidden="true"><path d="M${cx - 18} ${cy + 4} q3 -5 0 -10 M${cx + 14} ${cy + 2} q-3 -5 0 -10" stroke="#7a6a2a" stroke-width="1.6" fill="none" opacity=".7"/>${[[0, 0, 0], [10, 5, 0.4], [-8, 7, 0.8], [4, -8, 0.2]].map(([dx, dy, b]) => `<g><ellipse cx="${cx + dx - 2}" cy="${cy + dy - 2.6}" rx="2.6" ry="1.6" fill="#e3f1f8" stroke="#555" stroke-width=".4"/><ellipse cx="${cx + dx + 2}" cy="${cy + dy - 2.6}" rx="2.6" ry="1.6" fill="#e3f1f8" stroke="#555" stroke-width=".4"/><circle cx="${cx + dx}" cy="${cy + dy}" r="2.6" fill="#1d1d1d"/><animateTransform attributeName="transform" type="translate" values="0 0;3 -3;-2 -5;-4 1;0 0" dur="1.3s" begin="${b}s" repeatCount="indefinite"/></g>`).join('')}</g>`;
+    }
     // hired help stand by the road
     if (!o.mini) (F.help || []).forEach((x, i) => { s += helperFig(x, w - 34 - i * 46, h - ROAD + 4); });
     for (const bk of CM.tilesOf(F, 'brooder')) { const t = tileXY(F, bk); CM.birdsIn(F, bk).forEach((b, i) => { s += `<g class="bird" ${o.mini ? '' : `data-a="bird" data-id="${b.id}" role="button" aria-label="${b.nm}"`}>${chickLook(b, t.x + 14 + (i % 5) * 9, t.y + 48 - Math.floor(i / 5) * 9, 0.7)}</g>`; }); }

@@ -20,6 +20,8 @@ const ok = m => console.log('ok: ' + m);
 const clone = o => JSON.parse(JSON.stringify(o));
 
 // play every farm's turn until the night has passed and it is farm 0's turn again: farm 0 just pays its bills, the rivals are bots
+// eggs now wait in the nest boxes until someone collects them (Dec 2026): farm 0 collects every coop by hand, none cracked
+function gather(st) { for (const k of CM.nestKeys(st.farms[0])) if (!st.over && CM.actor(st) === 0) st = CM.apply(st, 0, { t: 'collect', k, how: 'game', lost: [] }); return st; }
 function night(st) {
   const t0 = st.t;
   for (const F of st.farms) { F.next = null; F.dens = []; }
@@ -30,7 +32,7 @@ function night(st) {
     st = CM.apply(st, pid, pid === 0 ? { t: 'end', skip: [] } : Bot.act(st, pid));
   }
   while (!st.over && CM.actor(st) !== 0 && n++ < 4000) { const p = CM.actor(st); st = CM.apply(st, p, Bot.act(st, p)); }
-  return st;
+  return gather(st);
 }
 const byName = (F, nm) => F.birds.find(b => b.nm === nm);
 

@@ -24,6 +24,8 @@ const ok = m => console.log('ok: ' + m);
 const tryIt = (name, f) => { try { f(); } catch (e) { fail(name + ' crashed: ' + (e.message || e)); } };
 
 function toMe(st) { let n = 0; while (!st.over && CM.actor(st) !== 0 && n++ < 4000) { const p = CM.actor(st); st = CM.apply(st, p, Bot.act(st, p)); } return st; }
+// eggs now wait in the nest boxes until someone collects them (Dec 2026): farm 0 collects every coop by hand, none cracked
+function gather(st) { for (const k of CM.nestKeys(st.farms[0])) if (!st.over && CM.actor(st) === 0) st = CM.apply(st, 0, { t: 'collect', k, how: 'game', lost: [] }); return st; }
 function night(st, skip, pred) {
   const t0 = st.t; let n = 0;
   while (st.t === t0 && !st.over && n++ < 2000) {
@@ -31,7 +33,7 @@ function night(st, skip, pred) {
     if (pid === 0) { const F = st.farms[0]; F.dens = []; F.next = pred || null; F.cash = Math.max(F.cash, 200); st = CM.apply(st, 0, { t: 'end', skip: skip ? skip(CM.bills(st, F)) : [] }); }
     else st = CM.apply(st, pid, Bot.act(st, pid));
   }
-  return toMe(st);
+  return gather(toMe(st));
 }
 const A = CM.key(1, 2), POND = CM.key(3, 4), INC = CM.key(0, 1), BR = CM.key(0, 0);
 function bird(st, F, nm, b, s, h, o) { st.nid++; const x = Object.assign({ id: st.nid, nm, b, s, a: 4, h, c: 3, q: ['early'], lk: { col: 0, comb: 0, mark: 0 }, gs: 0, fam: null, log: [[st.t, 'came to the farm']], eg: 0, rb: [], pt: -9 }, o || {}); F.birds.push(x); return x; }

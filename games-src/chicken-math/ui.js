@@ -34,13 +34,13 @@
 
   // ---------- the flow: rival turns, the night on the lot, the player's turn ----------
   const RIVAL_SHOW = { back: 1, build: 1, pred: 1, hunger: 1, fair: 1, season: 1, fairsoon: 1, over: 1, land: 1 };
-  const MY_NIGHT = { nestlost: 1, unsold: 1, culled: 1, helper: 1, dig: 1, old: 1, boss: 1, squabble: 1, pred: 1, hunger: 1, spoil: 1, lay: 1, ill: 1, cold: 1, crowd: 1, sick: 1, escape: 1, hatch: 1, grow: 1, retire: 1, broody: 1 };
+  const MY_NIGHT = { nestlost: 1, dirty: 1, overdue: 1, unsold: 1, culled: 1, helper: 1, dig: 1, old: 1, boss: 1, squabble: 1, pred: 1, hunger: 1, spoil: 1, lay: 1, ill: 1, cold: 1, crowd: 1, sick: 1, escape: 1, hatch: 1, grow: 1, retire: 1, broody: 1 };
   function take(newSt, fromMe) {
     if (window.CMSound) CMSound.take(S.st, newSt, fromMe);
     const old = S.st.evN; if (newSt.t > S.st.t) U.before = S.st; S.st = newSt;
     const fresh = newSt.ev.filter(e => e.n > old);
     for (const e of fresh) {
-      if (fromMe && e.f === ME && e.k === 'collect' && window.Chores && Chores.open()) continue;   // the mini game shows its own score card
+      if (fromMe && e.f === ME && (e.k === 'collect' || e.k === 'clean') && window.Chores && Chores.open()) continue;   // the mini game shows its own score card
       if (fromMe && e.f === ME && !e.big && !MY_NIGHT[e.k]) { if (!e.quiet || e.k === 'pet' || e.k === 'buy' || e.k === 'process' || e.k === 'keep') toast(e); continue; }
       if (e.f === ME && MY_NIGHT[e.k]) { if (e.k === 'lay' && !e.eggs) continue; U.queue.push(e); continue; }
       if (e.f != null && e.f !== ME) {
@@ -243,6 +243,8 @@
     if (pn) h += `<p class="mprices">📈 ${esc(pn.txt)} <button class="linkbtn small" data-a="tab" data-tab="market" type="button">Prices</button></p>`;
     const nl = evs.filter(e => e.k === 'nestlost');
     if (nl.length) h += `<div class="mmood">${nl.map(e => `<p class="warn">🥚 ${esc(e.txt)}</p>`).join('')}</div>`;
+    const dz = evs.filter(e => e.k === 'dirty' || e.k === 'overdue' || (e.k === 'clean' && e.lvl == null));
+    if (dz.length) h += `<div class="mmood">${dz.map(e => `<p class="${e.k === 'clean' ? '' : 'warn'}">🧹 ${esc(e.txt)}</p>`).join('')}</div>`;
     const wait = t === st().t ? CM.nestN(F) : 0;
     h += `<p>🥚 ${eggs} eggs laid${wait ? `: ${wait} wait in the nest boxes. Tap the basket on a coop to collect them, or collect all at once from the to-do list` : ''}. ${F.birds.length} birds on the lot. $${F.cash} in the tin.</p>`;
     const th = CM.threats(st(), F).filter(x => x.when === 'tonight');
@@ -415,6 +417,7 @@
     else if (g.threat != null) threatCard(g.threat);
     else if (g.pets) petsSheet();
     else if (g.collect) { if (myTurn()) Chores.eggs(g.collect); }
+    else if (g.clean) { U.tab = 'lot'; render(); tileSheet(g.clean); }
   }
   function morningSheet() { const t = st().t; openSheet(() => `${closeBtn}<h2>${SICON[t % 4]} This morning: ${esc(CM.seasonName(t))}, year ${CM.yearOf(t)}</h2>${morningReport(t)}`); }
   function recentSheet() {
@@ -703,12 +706,23 @@
     const c = CM.crackPreview(F, n, CM.COLLECT.all), mine = myTurn() && !F.trip;
     return `<div class="nestline"><p>🥚 <b>${n} egg${n > 1 ? 's' : ''} wait in the nest boxes.</b> By hand you can get every one; all at once, about 1 in ${CM.COLLECT.all} cracks (${c}). Left till tonight, they are lost.</p>${mine ? `<div class="row"><button class="btn go" data-a="eggs" data-k="${k}" type="button">🥚 Collect by hand</button><button class="btn" data-a="collectAll" type="button">Collect all (${c ? `${c} crack` : 'none crack'})</button></div>` : ''}</div>`;
   }
+  // how clean a coop is, what that does, and the two ways to clean it out
+  function cleanLine(F, k) {
+    const T = F.lot[k]; if (!T || T.k !== 'coop' || !CM.cleanOf) return '';
+    const c = CM.cleanOf(F, k), C = CM.CLEAN, mine = myTurn() && !F.trip, n = CM.dirtTonight(st(), F, k);
+    const pips = [1, 2, 3, 4, 5].map(i => `<i class="${c.lvl >= i ? 'on' : c.lvl >= i - 0.5 ? 'half' : ''}"></i>`).join('');
+    const eff = c.clean ? `Clean: hens lay ${Math.round((C.lay.clean - 1) * 100)}% more, birds settle a heart higher, less illness.` : c.dirty ? `Dirty: hens lay ${Math.round((1 - C.lay.dirty) * 100)}% less, birds lose a heart a night, more illness.` : `At ${C.clean} or more it helps laying and hearts; at ${C.dirty} or less it hurts them.`;
+    const year = c.overdue ? '<b class="bad">Missed its yearly clean-out: it gets dirty twice as fast until cleaned.</b>' : c.due ? `Yearly clean-out: <b>due by the end of Fall</b>.` : 'Yearly clean-out: done this year ✓.';
+    const crew = { t: 'clean', k, how: 'crew' }, self = { t: 'clean', k, how: 'self', score: 1 };
+    return `<div class="cleanbar ${c.dirty ? 'dirty' : c.clean ? 'clean' : ''}"><p><b>🧹 ${esc(c.word)} (${c.lvl} of 5)</b> <span class="pips" aria-hidden="true">${pips}</span></p><p>${esc(eff)}</p><p>${year} ${c.sparkle ? 'Sparkling: no dirt tonight.' : n ? `Tonight: about −${n}.` : ''}</p>`
+      + (mine ? `<div class="row"><button class="btn go" data-a="cleanGame" data-k="${k}" type="button" ${dis(self)}>🧹 Clean it out (free)</button><button class="btn" data-a="cleanCrew" data-k="${k}" type="button" ${dis(crew)}>Pay the crew $${C.fee}: Clean (4)</button></div>${whyNot(crew)}` : '') + '</div>';
+  }
   function buildingCard(F, k, T, where) {
     const B = CM.BUILD[T.k], up = k2 => `<button class="btn" data-a="up" data-k="${k2}" data-at="${k}" type="button" ${dis({ t: 'up', k: k2, at: k })}>${esc(CM.UP[k2].n)} ($${CM.UP[k2].p})</button><small>${esc(CM.UP[k2].d)}</small>${whyNot({ t: 'up', k: k2, at: k })}`;
     let h = `<h2>${tileIcon(T.k)} ${esc(B.n)}${T.k === 'coop' ? ' ' + T.L : ''}</h2><p class="hint">${esc(where)}. ${esc(B.d)}</p>`;
     if (T.k === 'coop' || T.k === 'run') {
       const ck = T.k === 'coop' ? k : T.own, H = CM.homeOf(F, ck);
-      h += `<p><b>Coop ${H.letter}:</b> ${H.units} of ${H.room} birds (${H.runs.length} run${H.runs.length === 1 ? '' : 's'})${H.crowded ? ' · <b class="bad">crowded: hens lay half and lose hearts</b>' : ''}. ${coopEggs(F, H)}</p>${nestLine(F, ck)}`;
+      h += `<p><b>Coop ${H.letter}:</b> ${H.units} of ${H.room} birds (${H.runs.length} run${H.runs.length === 1 ? '' : 's'})${H.crowded ? ' · <b class="bad">crowded: hens lay half and lose hearts</b>' : ''}. ${coopEggs(F, H)}</p>${nestLine(F, ck)}${cleanLine(F, ck)}`;
       h += `<div class="birdgrid">${H.birds.map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 44)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`;
       if (T.k === 'coop' && T.rb) h += `<p>🎀 ${T.rb} ribbon${T.rb > 1 ? 's' : ''} pinned on the door.</p>`;
       if (T.k === 'coop' && !T.lock) h += `<div class="col">${up('lock')}</div>`;
@@ -1233,12 +1247,6 @@
     });
   }
   // ---------- hired help ----------
-  // driving to market with eggs still in the nest boxes: they can't be sold from there
-  function goAsk() {
-    const F = me(), n = CM.nestN(F), c = CM.crackPreview(F, n, CM.COLLECT.all), k = CM.nestKeys(F)[0];
-    openSheet(() => `${closeBtn}<h2>🥚 ${n} eggs are still in the nest boxes</h2><p>Eggs you haven't collected can't be sold or set to hatch, and tonight the hens peck them and they crack.</p>
-      <div class="col"><button class="btn go" data-a="collectGo" type="button">Collect all and drive (${c ? `${c} crack` : 'none crack'})</button><button class="btn" data-a="eggs" data-k="${k}" type="button">Collect them by hand first (every egg)</button><button class="btn ghost" data-a="goAnyway" type="button">Drive without them</button></div>`);
-  }
   function helpersSheet() {
     openSheet(() => {
       const F = me(), can = myTurn() && !F.trip;
@@ -1449,7 +1457,7 @@
       case 'process': act({ t: 'process', id: num(d.id) }); break;
       case 'move': act({ t: 'move', ids: [num(d.id)], to: d.to }, true); break;
       case 'rename': { const b = birdById(num(d.id)); if (!b) break; const n = prompt(`A new name for ${b.nm}:`, b.nm); if (n && n.trim() && n.trim() !== b.nm) act({ t: 'name', id: b.id, nm: n.trim() }, true); break; }
-      case 'go': if (CM.nestN(me())) { goAsk(); break; } if (act({ t: 'go' })) { U.tab = 'market'; render(); } break;
+      case 'go': if (act({ t: 'go' })) { U.tab = 'market'; render(); } break;
       case 'driveHome': if (act({ t: 'back' })) { U.tab = 'lot'; render(); } break;
       case 'sellEggs': act({ t: 'sellEggs', dz: U.q.dz }); break;
       case 'sellAllEggs': act({ t: 'sellEggs', dz: sellableDz(me()) }); break;
@@ -1488,8 +1496,8 @@
       case 'autoCollect': LS.set('cm.autoCollect', !LS.get('cm.autoCollect', false)); menuSheet(); break;
       case 'eggs': if (S && !U.night && myTurn()) { if (me().trip) toast({ txt: 'You are at the market. Drive home first.', warn: true }); else Chores.eggs(d.k); } break;
       case 'collectAll': act({ t: 'collect', how: 'all' }, true); break;
-      case 'collectGo': if (act({ t: 'collect', how: 'all' }) && act({ t: 'go' })) { U.tab = 'market'; render(); } break;
-      case 'goAnyway': if (act({ t: 'go' })) { U.tab = 'market'; render(); } break;
+      case 'cleanGame': if (S && !U.night && myTurn()) Chores.clean(d.k); break;
+      case 'cleanCrew': if (act({ t: 'clean', k: d.k, how: 'crew' }) && window.CMSound) CMSound.play('splash'); break;
       case 'tour': closeSheet(); startTour(); break;
       case 'tourNext': U.tourAt++; tourStep(); break;
       case 'tourEnd': U.tourAt = TOUR.length; tourStep(); break;

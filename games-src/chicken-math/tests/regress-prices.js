@@ -27,7 +27,11 @@ const KEYS = ['egg', 'colour', 'duckegg', 'feed', 'hen', 'roo', 'chick', 'duck']
 function season(st, fix) {
   const t0 = st.t; let n = 0;
   while (st.t === t0 && !st.over && n++ < 4000) {
-    const pid = CM.actor(st), a = Bot.act(st, pid);
+    const pid = CM.actor(st);
+    // the rooster listings below stay unwarned through the season too, or a bot processes them after one warning and
+    // whether any rooster is left to list rests on which farms happened to hatch cockerels (seed luck)
+    for (const b of st.farms[pid].birds) if (b.fs && b.ask === 99) delete b.lw;
+    const a = Bot.act(st, pid);
     if (a.t === 'end' && st.turn === st.order.length - 1 && fix) fix(st);
     st = CM.apply(st, pid, a);
   }

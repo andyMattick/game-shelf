@@ -13,12 +13,14 @@ const { CM, Bot } = load();
 const fails = [];
 const fail = m => { fails.push(m); console.log('FAIL: ' + m); };
 const ok = m => console.log('ok: ' + m);
+// eggs now wait in the nest boxes until someone collects them (Dec 2026): farm 0 collects every coop by hand, none cracked
+function gather(st) { for (const k of CM.nestKeys(st.farms[0])) if (!st.over && CM.actor(st) === 0) st = CM.apply(st, 0, { t: 'collect', k, how: 'game', lost: [] }); return st; }
 function night(st) {
   const t0 = st.t; let n = 0;
   for (const F of st.farms) { F.next = null; F.dens = []; }
   while (st.t === t0 && !st.over && n++ < 2000) { const pid = CM.actor(st); if (pid === 0) st.farms[0].next = null, st.farms[0].dens = []; st = CM.apply(st, pid, pid === 0 ? { t: 'end', skip: [] } : Bot.act(st, pid)); }
   while (!st.over && CM.actor(st) !== 0 && n++ < 4000) { const p = CM.actor(st); st = CM.apply(st, p, Bot.act(st, p)); }
-  return st;
+  return gather(st);
 }
 function setup(nHens) {
   let st = CM.newGame(4242, { farms: 2, years: 3 });

@@ -2,6 +2,10 @@
  *   Collecting the eggs: the night's eggs wait in a coop's nest boxes. Tap each pile of eggs into the basket (fertile
  *   ones, with a red dot, go to the hatching tray). A hen may sit on a pile: tap her to shoo her. Eggs left too long
  *   wobble, then crack. About 10 to 20 seconds. Skip takes the one-tap option (1 egg in 10 cracks).
+ *   Cleaning out a coop: four quick jobs, about 15 to 25 seconds: sweep out the old bedding (drag across it, or tap
+ *   each clump), scrub the roosts (rub the grime), wash the waterer (tap it), lay fresh straw (tap each bare patch).
+ *   Each job has a few seconds; what you finish sets the score, and the score the coop's new level (a perfect job:
+ *   Spotless, and no dirt tonight). Skip pays the crew for a Clean (4).
  * Each game: big targets (44px and up), works by tap and mouse, a first-time hint, its own sounds, a score card. The
  * game only reads the state; what you did is sent as one action when it ends (CM_UI.act), like any other tap. */
 var Chores = (function () {
@@ -24,6 +28,7 @@ var Chores = (function () {
     if (!el) {
       el = document.createElement('div'); el.id = 'minigame'; el.hidden = true; document.body.appendChild(el);
       el.addEventListener('click', onClick);
+      for (const k of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) el.addEventListener(k, onPointer, { passive: false });
     }
     return el;
   }
@@ -136,17 +141,143 @@ var Chores = (function () {
   }
   function shoo() { if (!G || G.phase !== 'play') return; G.under = null; snd('cluck'); drawEggs(); }
 
+  // ---------- cleaning out a coop ----------
+  // each job: how long it has (ms) and what to do
+  const JOBS = [
+    { key: 'sweep', n: 'Sweep', icon: '🧹', ms: 8000, d: 'Drag across the old bedding to sweep it out (or tap each clump).' },
+    { key: 'scrub', n: 'Scrub', icon: '🧽', ms: 8000, d: 'Rub the grime off the roost: drag back and forth over each brown spot.' },
+    { key: 'wash', n: 'Wash', icon: '💧', ms: 6000, d: 'Tap the waterer to scrub and rinse it.' },
+    { key: 'straw', n: 'Straw', icon: '🌾', ms: 7000, d: 'Tap each bare patch to lay fresh straw.' }];
+  const CLUMPS = 9, SPOTS = 4, RUBS = 8, WASH = 5, PATCHES = 6;   // a rub: the brush passing onto a spot (8 rubs: 4 strokes back and forth)
+  function clean(k) {
+    const F = me(); if (!F.lot[k] || F.lot[k].k !== 'coop') return;
+    if (UI().closeSheet) UI().closeSheet();
+    stop();
+    // the old bedding lies in three rows across the floor
+    const clumps = []; for (let i = 0; i < CLUMPS; i++) clumps.push({ x: 16 + (i % 3) * 32 + Math.round(Math.random() * 8 - 4), y: [24, 50, 76][Math.floor(i / 3)], on: true });
+    G = { kind: 'clean', k, phase: LS.get('cm.hint.clean', false) ? 'play' : 'intro', step: 0, frac: [0, 0, 0, 0], clumps, grime: Array(SPOTS).fill(RUBS), washed: 0, straw: Array(PATCHES).fill(false), was: CM.cleanOf(F, k).lvl, result: null, drag: false, last: null };
+    const el = root(); el.hidden = false; el.className = 'clean';
+    if (G.phase === 'play') startClean(); else drawClean();
+  }
+  function startClean() { G.phase = 'play'; LS.set('cm.hint.clean', true); startJob(0); }
+  function startJob(i) {
+    G.step = i; G.jobT0 = now(); G.drag = false; G.last = null; if (G.timer) clearInterval(G.timer);   // a new job: lift and start again
+    G.timer = setInterval(() => {
+      if (!G || G.kind !== 'clean' || G.phase !== 'play') return;
+      const t = now() - G.jobT0, bar = document.querySelector('#minigame .mgbar i');
+      if (bar) bar.style.width = Math.max(0, 100 - 100 * t / JOBS[G.step].ms) + '%';
+      if (t >= JOBS[G.step].ms) nextJob();
+    }, 100);
+    drawClean();
+  }
+  function jobFrac(i) {
+    if (i === 0) return G.clumps.filter(c => !c.on).length / CLUMPS;
+    if (i === 1) return G.grime.reduce((s, g) => s + (RUBS - g), 0) / (RUBS * SPOTS);
+    if (i === 2) return Math.min(1, G.washed / WASH);
+    return G.straw.filter(Boolean).length / PATCHES;
+  }
+  function nextJob() {
+    G.frac[G.step] = jobFrac(G.step);
+    if (G.step < JOBS.length - 1) startJob(G.step + 1); else finishClean();
+  }
+  // a job finished early moves straight on (after a beat, so you see it done)
+  function progress() {
+    if (jobFrac(G.step) >= 1 && !G.moving) { G.moving = true; const s = G.step; setTimeout(() => { if (G && G.kind === 'clean' && G.phase === 'play' && G.step === s) { G.moving = false; nextJob(); } }, 120); }
+    drawClean();
+  }
+  function finishClean() {
+    stop(); G.phase = 'done';
+    const score = Math.round(G.frac.reduce((s, x) => s + x, 0) / JOBS.length * 100) / 100, L = me().lot[G.k].L;
+    const a = { t: 'clean', k: G.k, how: 'self', score }, why = CM.check(st(), 0, a), ok = !why && UI().act(a, true), c = CM.cleanOf(me(), G.k);
+    if (ok && score >= 1) snd('sparkle'); else if (ok) snd('splash');
+    const ticks = JOBS.map((j, i) => `${j.icon} ${j.n} ${Math.round(G.frac[i] * 100)}%`).join(' · ');
+    G.result = ok ? cleanCard(`Coop ${L}: ${c.word} (${c.lvl} of 5)`, [ticks,
+      score >= 1 ? 'A perfect job: it sparkles, so it gets no dirtier tonight. ✨' : c.lvl > G.was ? `Up from ${G.was}. Finish every job in time for Spotless (5).` : `No cleaner than before (${G.was}). Finish more of each job for a better score.`,
+      c.clean ? 'A clean coop lays a little more, its birds sit a heart higher, and fewer fall ill.' : 'Still not clean (4 or 5): clean it again next season, or pay the crew.',
+      c.due || c.overdue ? `It needs Fine (${CM.CLEAN.keep}) or better to count as this year's clean-out.` : 'This year\'s clean-out is done.'])
+      : cleanCard('Not cleaned', [why || 'It is not your turn.']);
+    drawClean();
+  }
+  function skipClean() {
+    stop();
+    const a = { t: 'clean', k: G.k, how: 'crew' }, why = CM.check(st(), 0, a), ok = !why && UI().act(a, true), c = CM.cleanOf(me(), G.k), L = me().lot[G.k].L;
+    if (ok) snd('splash');
+    G.phase = 'done';
+    G.result = ok ? cleanCard(`The crew cleaned coop ${L}: ${c.word} (${c.lvl} of 5)`, [`$${CM.CLEAN.fee}, paid now. This year's clean-out is done.`, 'By hand it costs nothing, and a perfect job makes it Spotless.'])
+      : cleanCard('The crew didn\'t come', [why]);
+    drawClean();
+  }
+  function cleanCard(head, lines) { return `<div class="scorecard"><h3>${esc(head)}</h3>${lines.filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}</div><div class="row"><button class="btn go" data-a="mgClose" type="button">Done</button></div>`; }
+  function waterer() {
+    const w = G.washed / WASH;
+    return `<svg viewBox="0 0 60 70" width="84" height="98" aria-hidden="true"><circle cx="30" cy="12" r="6" fill="#9fb3bf" stroke="#6b7c88" stroke-width="2"/><path d="M14 18 h32 l4 34 h-40 z" fill="#cfd8dd" stroke="#6b7c88" stroke-width="2"/>`
+      + `<path d="M14 18 h32 l4 34 h-40 z" fill="#8a6a3a" opacity="${(0.65 * (1 - w)).toFixed(2)}"/><rect x="8" y="52" width="44" height="10" rx="4" fill="#9fb3bf" stroke="#6b7c88" stroke-width="2"/><rect x="11" y="54" width="${(38 * w).toFixed(1)}" height="6" rx="2" fill="#5aa6d0"/></svg>`;
+  }
+  function jobHtml() {
+    const j = JOBS[G.step];
+    let z = '';
+    if (j.key === 'sweep') z = `<div class="mgzone floor" data-zone="sweep">${G.clumps.map((c, i) => c.on ? `<span class="clump" data-spot="${i}" style="left:${c.x}%;top:${c.y}%"></span>` : '').join('')}<span class="zlabel">${G.clumps.filter(c => c.on).length} clumps left</span></div>`;
+    else if (j.key === 'scrub') z = `<div class="mgzone wall" data-zone="scrub"><div class="roost">${G.grime.map((g, i) => `<span class="grime" data-spot="${i}" style="opacity:${(0.15 + 0.85 * g / RUBS).toFixed(2)}${g ? '' : ';visibility:hidden'}"></span>`).join('')}</div><span class="zlabel">${G.grime.filter(g => g > 0).length} grimy spots left</span></div>`;
+    else if (j.key === 'wash') z = `<div class="washwrap">${G.washed < WASH ? `<button class="waterer" data-a="wash" type="button" aria-label="Scrub and rinse the waterer">${waterer()}<b>${WASH - G.washed} more</b></button>` : '<p class="jobdone">💧 Clean water.</p>'}</div>`;
+    else z = `<div class="mgzone floor strawzone" data-zone="straw">${G.straw.map((on, i) => on ? `<span class="patch laid" data-spot="${i}"></span>` : `<button class="patch" data-a="straw" data-spot="${i}" type="button" aria-label="Lay straw here"></button>`).join('')}</div>`;
+    return `<div class="jobs">${JOBS.map((x, i) => `<span class="${i === G.step ? 'on' : i < G.step ? 'done' : ''}">${i < G.step ? (G.frac[i] >= 1 ? '✓' : Math.round(G.frac[i] * 100) + '%') : x.icon} ${x.n}</span>`).join('')}</div>`
+      + `<div class="mgbar" aria-hidden="true"><i style="width:${Math.max(0, 100 - 100 * (now() - G.jobT0) / j.ms)}%"></i></div>`
+      + `<div class="job" data-step="${j.key}"><p class="jobd"><b>${j.icon} ${j.n}:</b> ${esc(j.d)}</p>${z}</div>`;
+  }
+  function drawClean() {
+    const el = root(), F = me(), L = (F.lot[G.k] || {}).L, c = CM.cleanOf(F, G.k), why = CM.check(st(), 0, { t: 'clean', k: G.k, how: 'crew' });
+    const skip = `<button class="btn small" data-a="mgSkip" type="button"${why ? ' disabled' : ''}>Pay the crew instead: $${CM.CLEAN.fee} for Clean (4)</button>`;
+    let h = `<div class="mgcard${G.drawn ? '' : ' rise'}" role="dialog" aria-label="Clean out the coop"><div class="mghead"><h2>🧹 Clean out coop ${esc(L)}</h2><button class="iconbtn" data-a="mgClose" type="button" aria-label="Close">✕</button></div>`;
+    if (G.phase === 'intro') {
+      h += `<div class="mghint"><p>Coop ${esc(L)} is <b>${esc(c.word.toLowerCase())} (${c.lvl} of 5)</b>. Four quick jobs, a few seconds each:</p><ul>`
+        + '<li>🧹 <b>Sweep</b> out the old bedding: drag across it.</li><li>🧽 <b>Scrub</b> the roost: rub each brown spot.</li><li>💧 <b>Wash</b> the waterer: tap it.</li><li>🌾 Lay fresh <b>straw</b>: tap each bare patch.</li></ul>'
+        + '<p>Do them all in time and it is <b>Spotless (5)</b>. Clean coops (4 or 5) lay a little more, keep hearts up and fall ill less.</p></div>'
+        + `<div class="row"><button class="btn go" data-a="mgStart" type="button">Start cleaning</button>${skip}</div>`;
+    } else if (G.phase === 'play') h += jobHtml() + `<div class="row">${skip}</div>`;
+    else h += G.result;
+    h += '</div>';
+    const old = el.querySelector('.mgcard'), top = old ? old.scrollTop : 0;
+    el.innerHTML = h; G.drawn = true;
+    const card = el.querySelector('.mgcard'); if (card && top) card.scrollTop = top;
+  }
+  function layStraw(i) { if (!G || G.phase !== 'play' || JOBS[G.step].key !== 'straw' || G.straw[i] !== false) return; G.straw[i] = true; snd('sweep'); progress(); }
+  // a touch, or a drag passing over a spot of the current job
+  function workAt(x, y) {
+    if (!G || G.kind !== 'clean' || G.phase !== 'play') return;
+    const el = document.elementFromPoint(x, y), sp = el && el.closest && el.closest('#minigame [data-spot]'); if (!sp) { G.last = null; return; }
+    const i = +sp.dataset.spot, key = JOBS[G.step].key;
+    if (now() - G.jobT0 < 350) return;   // a beat between jobs, so one stroke doesn't run into the next job
+    if (key === 'sweep' && G.clumps[i] && G.clumps[i].on) { G.clumps[i].on = false; snd('sweep'); progress(); }
+    else if (key === 'scrub' && G.grime[i] > 0) {
+      if (G.last && G.last.i === i) return;   // still on the same spot: a rub counts as the brush comes onto it
+      G.grime[i]--; G.last = { i }; snd('sweep');
+      if (!G.grime[i]) progress(); else { sp.style.opacity = (0.15 + 0.85 * G.grime[i] / RUBS).toFixed(2); const lb = document.querySelector('#minigame .zlabel'); if (lb) lb.textContent = `${G.grime.filter(g => g > 0).length} grimy spots left`; }
+    }
+  }
+  function onPointer(e) {
+    if (!G || G.kind !== 'clean' || G.phase !== 'play') return;
+    if (e.type === 'pointerdown') {
+      if (!e.target.closest('.mgzone')) return;
+      if (e.target.closest('[data-a="straw"]')) return;   // a straw tap is a click
+      G.drag = true; G.last = null; workAt(e.clientX, e.clientY);
+    } else if (e.type === 'pointermove') { if (G.drag) workAt(e.clientX, e.clientY); }
+    else { G.drag = false; G.last = null; }
+  }
+  function wash() { if (!G || G.phase !== 'play' || JOBS[G.step].key !== 'wash' || G.washed >= WASH) return; G.washed++; snd('splash'); progress(); }
+
   function onClick(e) {
     const t = e.target.closest('[data-a]'); if (!t || t.disabled || !G) return;
     e.stopPropagation();
     switch (t.dataset.a) {
       case 'egg': tapEgg(+t.dataset.i); break;
       case 'shoo': shoo(); break;
-      case 'mgStart': if (G.kind === 'eggs') startEggs(); break;
-      case 'mgSkip': if (G.kind === 'eggs') skipEggs(); break;
+      case 'mgStart': if (G.kind === 'eggs') startEggs(); else startClean(); break;
+      case 'mgSkip': if (G.kind === 'eggs') skipEggs(); else skipClean(); break;
+      case 'wash': wash(); break;
+      case 'straw': layStraw(+t.dataset.spot); break;
       case 'mgNext': { const k = t.dataset.k; stop(); G = null; eggs(k); break; }
       case 'mgClose': close(); break;   // mid-game: nothing is collected, the eggs still wait
     }
   }
-  return { eggs, close, open };
+  return { eggs, clean, close, open };
 })();

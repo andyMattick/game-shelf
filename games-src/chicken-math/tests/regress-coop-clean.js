@@ -32,6 +32,8 @@ const tryIt = (name, f) => { try { f(); } catch (e) { fail(name + ' crashed: ' +
 function toMe(st) { let n = 0; while (!st.over && CM.actor(st) !== 0 && n++ < 4000) { const p = CM.actor(st); st = CM.apply(st, p, Bot.act(st, p)); } return st; }
 function night(st, o) { o = o || {}; const t0 = st.t; let n = 0; while (st.t === t0 && !st.over && n++ < 2000) { const pid = CM.actor(st); if (pid === 0) { const F = st.farms[0]; F.next = null; F.dens = []; F.cash = Math.max(F.cash, 200); F.feed = Math.max(F.feed, 14); if (o.before) o.before(st, F); st = CM.apply(st, 0, { t: 'end', skip: o.skip ? o.skip(CM.bills(st, F)) : [] }); } else st = CM.apply(st, pid, Bot.act(st, pid)); } return toMe(st); }
 const A = CM.key(1, 2);
+// the bills without the clean-out crew (paid, the crew would clean the coop before the night)
+const noCrew = { skip: bl => bl.filter(x => /^crew:/.test(x.id)).map(x => x.id) };
 function setup(seed) { const st = toMe(CM.newGame(seed, { farms: 2, years: 3 })), F = st.farms[0]; F.cash = 300; F.lot[CM.key(0, 5)] = { k: 'shed', lock: 0 }; F.feed = 14; for (const b of F.birds) b.q = b.q.filter(q => q !== 'bossy'); return st; }
 const lvl = (st, k) => CM.cleanOf(st.farms[0], k || A).lvl;
 // to a season s (0 Spring .. 3 Winter) of the first year it comes round
@@ -58,7 +60,7 @@ else {
 
   tryIt('clean and dirty coops', () => {
     // one night in Summer: the same flock at 3 hearts in a spotless, a middling and a filthy coop
-    const run = (cl, seed) => { let s = toSeason(setup(seed || 810), 1); const F = s.farms[0]; F.lot[A].cl = cl; F.lot[A].cy = CM.yearOf(s.t); for (const b of F.birds) { b.c = 3; b.sick = 0; b.vx = 0; } const t0 = s.t; s = night(s); const e = s.ev.find(x => x.k === 'lay' && x.f === 0 && x.t === t0); return { eggs: e ? e.eggs : 0, hearts: s.farms[0].birds.filter(b => b.s !== 'c').map(b => b.c) }; };
+    const run = (cl, seed) => { let s = toSeason(setup(seed || 810), 1); const F = s.farms[0]; F.lot[A].cl = cl; F.lot[A].cy = CM.yearOf(s.t); for (const b of F.birds) { b.c = 3; b.sick = 0; b.vx = 0; } const t0 = s.t; s = night(s, noCrew); const e = s.ev.find(x => x.k === 'lay' && x.f === 0 && x.t === t0); return { eggs: e ? e.eggs : 0, hearts: s.farms[0].birds.filter(b => b.s !== 'c').map(b => b.c) }; };
     const c = run(5), m = run(3), d = run(0.5);
     ok(`eggs: spotless ${c.eggs}, fine ${m.eggs}, filthy ${d.eggs}; hearts after: ${c.hearts.join('')} / ${m.hearts.join('')} / ${d.hearts.join('')}`);
     if (!(c.eggs > m.eggs)) fail('a clean coop doesn\'t lay more');
@@ -66,7 +68,7 @@ else {
     if (!(Math.max(...c.hearts) > 3)) fail('hearts don\'t settle higher in a clean coop');
     if (!(Math.max(...d.hearts) < 3)) fail('hearts don\'t fall in a dirty coop');
     // illness over many nights
-    const sick = cl => { let n = 0; for (let g = 0; g < 240; g++) { let s = setup(8200 + g); const F = s.farms[0]; F.lot[A].cl = cl; for (const b of F.birds) { b.sick = 0; b.vx = 0; } const t0 = s.t; s = night(s); n += s.ev.filter(e => e.k === 'sick' && e.f === 0 && e.t === t0).length; } return n; };
+    const sick = cl => { let n = 0; for (let g = 0; g < 240; g++) { let s = setup(8200 + g); const F = s.farms[0]; F.lot[A].cl = cl; for (const b of F.birds) { b.sick = 0; b.vx = 0; } const t0 = s.t; s = night(s, noCrew); n += s.ev.filter(e => e.k === 'sick' && e.f === 0 && e.t === t0).length; } return n; };
     const sc = sick(5), sm = sick(3), sd = sick(0.5);
     ok(`fell ill in 240 nights: spotless ${sc}, fine ${sm}, filthy ${sd}`);
     if (!(sd > sm && sm > sc)) fail('illness isn\'t more likely in a dirty coop and less in a clean one');
@@ -107,7 +109,7 @@ else {
     // overdue: dirtier twice as fast than a twin that isn't
     const a = JSON.parse(JSON.stringify(s2)), b = JSON.parse(JSON.stringify(s2));
     a.farms[0].lot[A].cl = 5; b.farms[0].lot[A].cl = 5; b.farms[0].lot[A].od = 0; b.farms[0].lot[A].cy = CM.yearOf(b.t);
-    const da = 5 - lvl(night(a)), db = 5 - lvl(night(b));
+    const da = 5 - lvl(night(a, noCrew)), db = 5 - lvl(night(b, noCrew));
     if (!(da >= 2 * db && db > 0)) fail(`overdue drop ${da}, not twice ${db}`); else ok(`overdue: ${da} a night, against ${db}`);
     // paying it: done
     const s3 = night(st);
