@@ -386,6 +386,18 @@ var Draw = (function () {
     return out;
   }
   // the whole lot as SVG. o: { season, threats, mini, sel, night, graves }
+  // a little price tag over a bird marked for sale
+  function saleTag(x, y) { return `<g class="forsale" pointer-events="none" transform="translate(${x} ${y})"><path d="M-9 -5 h13 l5 5 l-5 5 h-13 z" fill="#fff3c4" stroke="#b8860b" stroke-width="1.2"/><circle cx="3" cy="0" r="1.4" fill="#b8860b"/><text x="-3.5" y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#7a5a00">$</text></g>`; }
+  // a hired helper: the farm kid, the hand, the night watch
+  const HELPER_LOOK = { kid: ['#e2574c', '#4a6fa5', 0.82], hand: ['#6b8e3a', '#5a4632', 1], watch: ['#2f3e66', '#26324f', 1] };
+  function helperFig(x, X, Y) {
+    const [shirt, legs, sc] = HELPER_LOOK[x.k] || HELPER_LOOK.hand;
+    let f = `<rect x="-6" y="8" width="12" height="14" rx="4" fill="${shirt}"/><rect x="-5" y="21" width="4" height="10" fill="${legs}"/><rect x="1" y="21" width="4" height="10" fill="${legs}"/><circle cx="0" cy="3" r="5.5" fill="#f0c8a0"/>`;
+    if (x.k === 'hand') f += `<path d="M-8 -1 h16 l-3 -4 h-10 z" fill="#d9b45a"/><path d="M9 4 v26" stroke="#8a6a3a" stroke-width="1.6"/><path d="M6 2 l3 2 l3 -2" stroke="#8a6a3a" stroke-width="1.4" fill="none"/>`;
+    else if (x.k === 'watch') f += `<path d="M-6 -1 q6 -7 12 0 z" fill="#26324f"/><path d="M6 12 l4 4" stroke="#333" stroke-width="1.2"/><rect x="8" y="15" width="6" height="8" rx="1.5" fill="#ffd85a" stroke="#8a6a00"/>`;
+    else f += `<path d="M-5.5 1 q5.5 -9 11 0" fill="#7a4a22"/>`;
+    return `<g class="helper" data-a="helper" data-k="${x.k}" role="button" tabindex="0" aria-label="${x.nm}, your hired help" transform="translate(${X} ${Y})"><rect x="-20" y="-6" width="40" height="40" fill="transparent"/><g transform="scale(${sc}) translate(0 ${sc < 1 ? 6 : 0})">${f}</g><text x="0" y="38" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">${x.nm}</text></g>`;
+  }
   function lot(F, o) {
     o = o || {};
     const { w } = lotSize(F), gy = gyH(F), h = FIELD + TS * F.H + ROAD, season = o.season || 0, snow = season === 3;
@@ -415,10 +427,12 @@ var Draw = (function () {
       for (const p of placeBirds(F, grown, tiles)) {
         const t = tileXY(F, p.k);
         const tag = o.mini ? '' : `data-a="bird" data-id="${p.b.id}" role="button" aria-label="${p.b.nm}"`;
-        s += `<g class="bird${o.sel === p.b.id ? ' sel' : ''}" ${tag}>${p.b.br ? nest(t.x + p.dx, t.y + p.dy + 1, 0.5) : ''}${lookBird(p.b, t.x + p.dx, t.y + p.dy, p.b.s === 'r' ? 0.8 : 0.72, { left: hashN(p.b.id + 3) < 0.5, heart: p.b.c >= 4, sick: p.b.sick, rosette: p.b.rb && p.b.rb.length, bow: p.b.pet })}</g>`;
+        s += `<g class="bird${o.sel === p.b.id ? ' sel' : ''}" ${tag}>${p.b.br ? nest(t.x + p.dx, t.y + p.dy + 1, 0.5) : ''}${lookBird(p.b, t.x + p.dx, t.y + p.dy, p.b.s === 'r' ? 0.8 : 0.72, { left: hashN(p.b.id + 3) < 0.5, heart: p.b.c >= 4, sick: p.b.sick, rosette: p.b.rb && p.b.rb.length, bow: p.b.pet })}${p.b.fs && !o.mini ? saleTag(t.x + p.dx, t.y + p.dy - 22) : ''}</g>`;
       }
-      chicks.forEach((b, i) => { const mom = grown.find(m => m.id === b.m); const t = tileXY(F, H.key); const bx = t.x + 10 + (i % 5) * 9, by = t.y + 60 - Math.floor(i / 5) * 6; s += `<g class="bird" ${o.mini ? '' : `data-a="bird" data-id="${b.id}" role="button" aria-label="${b.nm}"`}>${chickLook(b, bx, by, 0.6)}</g>`; void mom; });
+      chicks.forEach((b, i) => { const mom = grown.find(m => m.id === b.m); const t = tileXY(F, H.key); const bx = t.x + 10 + (i % 5) * 9, by = t.y + 60 - Math.floor(i / 5) * 6; s += `<g class="bird" ${o.mini ? '' : `data-a="bird" data-id="${b.id}" role="button" aria-label="${b.nm}"`}>${chickLook(b, bx, by, 0.6)}${b.fs && !o.mini ? saleTag(bx, by - 12) : ''}</g>`; void mom; });
     }
+    // hired help stand by the road
+    if (!o.mini) (F.help || []).forEach((x, i) => { s += helperFig(x, w - 34 - i * 46, h - ROAD + 4); });
     for (const bk of CM.tilesOf(F, 'brooder')) { const t = tileXY(F, bk); CM.birdsIn(F, bk).forEach((b, i) => { s += `<g class="bird" ${o.mini ? '' : `data-a="bird" data-id="${b.id}" role="button" aria-label="${b.nm}"`}>${chickLook(b, t.x + 14 + (i % 5) * 9, t.y + 48 - Math.floor(i / 5) * 9, 0.7)}</g>`; }); }
     // tracks and dens at the edges
     if (o.threats) for (const th of o.threats) {

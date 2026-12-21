@@ -64,6 +64,12 @@ node tests/regress-market-stall.js  # a different stall each season, shared stoc
 node tests/regress-motherly.js      # Motherly hens raise chicks in their coop instead of a brooder; broody unchanged (needs the browser)
 node tests/regress-bots-new-stuff.js 300  # bots hatch ducklings, buy rare-egg boxes and chick-day chicks, use Motherly hens
 node tests/regress-market-birds.js  # the market's birds in tabs, a picture each, rows grouped by breed (needs the browser)
+node tests/regress-reminders.js URL      # the to-do row, This morning and Just now (needs the browser)
+node tests/regress-school-groups.js URL  # chick school for every chick at once; seven lessons (needs the browser)
+node tests/regress-group-chores.js URL   # time with the birds, feed, moving birds: taps counted (needs the browser)
+node tests/regress-farmhands.js URL      # the farm kid, chore hand and night watch; wages; bots hire (needs the browser)
+node tests/regress-for-sale.js URL       # marking birds for sale; one pet a coop; old saves with two pets (needs the browser)
+node tests/regress-names.js              # names differ from game to game, stay the same for a seed, never repeat on a farm
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
 node tests/pacing-test.js       # rival turns shown step by step at about a second a beat; Skip; Fast bots

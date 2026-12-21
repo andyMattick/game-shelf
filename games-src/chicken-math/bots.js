@@ -18,7 +18,7 @@ var CMBot = (function () {
 
     const H = F.H, top = H - 1;
     const homes = C.homes(F);
-    const feedCost = (C.feedNeed(F, st.t) + 1) * C.BAG_P + C.LAND + C.homes(F).length * C.BEDDING;
+    const feedCost = (C.feedNeed(F, st.t) + 1) * C.BAG_P + C.LAND + C.homes(F).length * C.BEDDING + C.wages(F);
     const reserve = careless ? 0 : feedCost + 8;
     const spend = c => F.cash - c >= reserve;
     const empty = (r, c) => r >= 0 && r < H && c >= 0 && c < C.W && !F.lot[C.key(r, c)];
@@ -92,6 +92,16 @@ var CMBot = (function () {
       const guards = F.birds.filter(b => C.has(b, 'guard')).length;
       const cock = ch.find(b => b.sx === 'r' && !b.les && !C.has(b, 'guard'));
       if (cock && guards < homes.length && spend(C.SCHOOL.train.p)) return { t: 'school', what: 'train', ids: [cock.id] };
+      // the other lessons, for the whole group at once: a showman's pullets learn show manners and his cockerels to
+      // strut; a grower's pullets to forage; a guard's flighty or timid pullets to be brave; bossy cockerels gentleness
+      if (F.cash > 50) {
+        const pul = ch.filter(b => b.sx === 'h' && !b.les), cks = ch.filter(b => b.sx === 'r' && !b.les && !C.has(b, 'guard'));
+        const teach = (lesson, list) => { const ids = list.filter(b => !C.has(b, C.LESSONS[lesson].q)).map(b => b.id); return ids.length && spend(ids.length * C.SCHOOL.train.p) ? { t: 'school', what: 'train', lesson, ids } : null; };
+        const a2 = style === 'showman' ? teach('manners', pul.filter(b => C.BREED[b.b].show >= 2)) || teach('strut', cks.filter(b => C.BREED[b.b].show >= 2))
+          : style === 'grower' ? teach('forager', pul) : teach('brave', pul.filter(b => C.BREED[b.b].flighty || C.has(b, 'timid') || C.has(b, 'escape')));
+        if (a2) return a2;
+        const g2 = teach('gentle', cks.filter(b => C.has(b, 'bossy'))); if (g2) return g2;
+      }
     }
 
     // 3. defences: a predator that ate here comes back the same way, so block its column first
@@ -118,7 +128,7 @@ var CMBot = (function () {
     // 4. crowded homes: move birds to a home with room, else add a run
     for (const Hm of homes) if (Hm.crowded) {
       const to = homes.filter(x => x !== Hm && x.free > 0).sort((x, y) => y.free - x.free)[0];
-      if (to) { const ids = Hm.birds.filter(b => b.s !== 'c' && !b.br).slice(0, Math.min(to.free, Hm.over)).map(b => b.id); if (ids.length) return { t: 'move', ids, to: to.key }; }
+      if (to) { const ids = Hm.birds.filter(b => b.s !== 'c' && !b.br && !b.pet).slice(0, Math.min(to.free, Hm.over)).map(b => b.id); if (ids.length) return { t: 'move', ids, to: to.key }; }
       const spot = runSpot(F, Hm.key);
       if (spot && Hm.runs.length < C.MAX_RUNS && F.cash >= C.BUILD.run.p && (careless || spend(C.BUILD.run.p) || F.cash >= C.BUILD.run.p + 6)) return { t: 'build', k: 'run', at: spot, own: Hm.key };
     }
@@ -166,6 +176,19 @@ var CMBot = (function () {
     for (const b of F.birds) if (C.stageOf(b) === 'old' && !b.pet && !careless) {
       if (C.birdsIn(F, b.h).some(x => C.has(x, 'bossy') && x !== b) && !C.birdsIn(F, b.h).some(x => x.pet)) return { t: 'keep', id: b.id };
     }
+    // 10b. hired help, while there is time for it to pay: a night watch for the guard (or a farm a predator keeps
+    //     coming back to), a chore hand for a farm with 3 or more homes, a farm kid for the showman's fair birds.
+    //     When money runs short, the newest helper goes.
+    if (!careless) {
+      const has = k => !!C.helpOf(F, k), w = k => C.HELP[k].wage;
+      if ((F.help || []).length && F.cash < 25 + C.wages(F)) return { t: 'fire', k: F.help[F.help.length - 1].k };
+      if (left > 2) {
+        if (!has('watch') && (style === 'guard' ? F.cash > 80 : F.dens.length > 0 && F.cash > 110) && spend(4 * w('watch'))) return { t: 'hire', k: 'watch' };
+        if (!has('hand') && homes.length + C.ponds(F).length >= 3 && F.cash > 90 && spend(4 * w('hand'))) return { t: 'hire', k: 'hand' };
+        if (!has('kid') && style === 'showman' && F.birds.filter(b => b.s !== 'c').length >= 8 && F.cash > 70 && spend(4 * w('kid'))) return { t: 'hire', k: 'kid' };
+      }
+      if (left <= 1 && (F.help || []).length) return { t: 'fire', k: F.help[0].k };   // the last season: no wages for nothing
+    }
     // 11. to market once a season
     if (!F.tripped) return { t: 'go' };
     return endTurn(st, F, careless);
@@ -192,7 +215,7 @@ var CMBot = (function () {
   function endTurn(st, F, careless) {
     const all = C.bills(st, F), skip = [];
     if (careless) for (const x of all) if (x.id.indexOf('bed:') === 0 || x.id.indexOf('vet:') === 0) skip.push(x.id);
-    const order = all.filter(x => x.id === 'land').concat(all.filter(x => x.id.indexOf('bed:') === 0), all.filter(x => x.id.indexOf('vet:') === 0), all.filter(x => x.id === 'feed'));
+    const order = all.filter(x => x.id.indexOf('wage:') === 0).concat(all.filter(x => x.id === 'land')).concat(all.filter(x => x.id.indexOf('bed:') === 0), all.filter(x => x.id.indexOf('vet:') === 0), all.filter(x => x.id === 'feed'));
     for (const x of order) { if (C.billTotal(st, F, skip) <= F.cash) break; if (skip.indexOf(x.id) < 0) skip.push(x.id); }
     return { t: 'end', skip };
   }

@@ -38,7 +38,7 @@ tryIt('the helpers', () => {
   const wage = CM.bills(st, F).find(x => /^wage/.test(x.id));
   if (!wage || wage.cost !== CM.HELP.kid.wage || !new RegExp(kid.nm).test(wage.n)) fail(`no wage bill with her name and $${CM.HELP.kid.wage}: ${JSON.stringify(wage)}`); else ok(`bill: "${wage.n}" $${wage.cost}`);
   // the kid spends time with the two birds with the fewest hearts
-  for (const b of F.birds) b.c = 3;
+  for (const b of F.birds) { b.c = 3; b.q = b.q.filter(q => q !== 'bossy'); }   // no bossy hen to take a heart back
   const low = F.birds.filter(b => b.s === 'h').slice(0, 2); low.forEach(b => { b.c = 1; });
   const t0 = st.t;
   st = night(st, { pred: null });
@@ -69,7 +69,7 @@ tryIt('the night watch', () => {
   st = night(st, { pred: { type: 'fox', edge: 'field', roll: 3, col: 2, lo: 2, hi: 3 } });
   const lost = evs(st, t0, 'pred').filter(e => e.res === 'ate' && e.kills);
   if (lost.length) fail(`the fox still took ${lost[0].who} with ${nm} on watch`);
-  const line = evs(st, t0).map(e => e.txt).join(' ');
+  const line = evs(st, t0, 'pred').map(e => e.txt).join(' ');
   if (!new RegExp(nm).test(line) || !/fox/i.test(line)) fail(`the news doesn't say ${nm} scared the fox off: "${line.slice(0, 200)}"`); else ok(`news: "${(line.match(new RegExp(`[^.]*${nm}[^.]*\\.`)) || [''])[0]}"`);
   void before; void F;
 });

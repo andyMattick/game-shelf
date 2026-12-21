@@ -57,13 +57,13 @@ small { color: var(--muted); }
 .iconbtn { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #ffffff55; background: #ffffff22; color: #fff; font-size: 18px; }
 #sub { background: #fff3d1; border-bottom: 2px solid var(--line); padding: 4px 8px; }
 .chips { display: flex; gap: 6px; overflow-x: auto; align-items: center; min-height: 36px; scrollbar-width: none; }
-.tchip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 10px 0 2px; border-radius: 999px; border: 1.5px solid #d6b77a; background: #fff; font-size: 13px; white-space: nowrap; flex: none; }
+.tchip { display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 10px 0 2px; border-radius: 999px; border: 1.5px solid #d6b77a; background: #fff; font-size: 13px; white-space: nowrap; flex: none; }
 .tchip.now { border-color: var(--bad); background: #fde6df; animation: throb 1.4s ease-in-out infinite; }
 .tchip svg { flex: none; }
 .ti { font-size: 18px; width: 24px; text-align: center; }
 @keyframes throb { 50% { box-shadow: 0 0 0 3px #f3b4a6; } }
 .calm { font-size: 13px; color: var(--grass2); font-weight: 700; }
-.advice { display: flex; gap: 6px; align-items: flex-start; font-size: 14px; padding: 4px 2px; min-height: 32px; }
+.advice { display: flex; gap: 6px; align-items: center; font-size: 14px; padding: 4px 2px; min-height: 40px; }
 .advice.warn { color: #7a2a12; font-weight: 700; }
 #main { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 8px 8px 16px; }
 #main.islot { padding: 4px 4px 12px; }
@@ -231,7 +231,7 @@ body.notmine #main .btn, body.notmine #main .stepper button { pointer-events: no
 #sheet { position: fixed; inset: 0; z-index: 42; background: #2a1b0e55; display: flex; align-items: flex-end; justify-content: center; }
 .sheetin { background: var(--card); width: min(100%, 640px); max-height: 88vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 14px 14px calc(18px + var(--safeB)); position: relative; animation: rise .2s ease-out; }
 @keyframes rise { from { transform: translateY(40px); opacity: .4; } to { transform: none; opacity: 1; } }
-.sheetin .x { position: sticky; top: 0; float: right; z-index: 2; }
+.sheetin .x { min-width: 44px; min-height: 44px; border: 2px solid var(--line); border-radius: 12px; background: #fff; font-size: 18px; color: var(--ink); position: sticky; top: 0; float: right; z-index: 2; }
 .sheetin h3 { margin-top: 12px; }
 #coach { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(180px + var(--safeB)); z-index: 45; width: min(92vw, 460px); }
 #coach.top { bottom: auto; top: calc(130px + var(--safeT)); }
@@ -342,3 +342,55 @@ button.mrow { width: 100%; text-align: left; font: inherit; color: inherit; back
 .birds .bname small { font-size: 13px; }
 .birds .btns { flex: 0 0 auto; margin: 0; flex-wrap: nowrap; }
 .birds .btn.small { min-width: 48px; padding: 0 8px; }
+
+/* ---------- reminders that stay: the to-do row, This morning, Just now ---------- */
+.todo { margin-top: 4px; }
+.todobar { display: flex; gap: 4px; align-items: stretch; }
+.todohead { flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 6px; border: 2px solid var(--line); border-radius: 10px; background: #fff; padding: 2px 8px; font: inherit; color: var(--ink); text-align: left; }
+.todohead .tt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.todohead .tt b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todohead .tt small { font-size: 12px; }
+.todohead .tc { flex: none; font-size: 12px; color: var(--muted); font-weight: 700; }
+.todo .mini { flex: none; min-width: 48px; min-height: 44px; border: 2px solid var(--line); border-radius: 10px; background: #fff; font: inherit; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 4px; line-height: 1; }
+.todo .mini small { font-size: 10px; color: var(--muted); margin-top: 2px; }
+.todolist { display: flex; flex-direction: column; gap: 3px; margin: 4px 0 2px; max-height: 40vh; overflow-y: auto; }
+.tdi { min-height: 44px; display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; background: #fffaf0; padding: 4px 8px; font: inherit; font-size: 14px; color: var(--ink); text-align: left; }
+.tdi span { flex: none; width: 18px; color: var(--grass2); font-weight: 700; }
+.tdi.done { color: var(--muted); text-decoration: line-through; background: #f4f0e4; }
+.recent p { margin: 4px 0; padding: 6px 8px; border-radius: 8px; background: #fffaf0; border: 1px solid var(--line); }
+.recent p.warn { border-color: #e9b98a; background: #fff1e0; }
+.mhelp { background: #eef5e4; border-radius: 10px; padding: 6px 10px; }
+/* ---------- chick school, all the chicks at once ---------- */
+.schoolscreen .schoollist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 6px 0; }
+.spick { min-height: 44px; display: flex; flex-direction: row; align-items: center; text-align: left; gap: 2px; padding: 4px 2px; border-radius: 12px; border: 2px solid var(--line); background: #fffaf0; font: inherit; color: var(--ink); }
+.spick > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.spick .box { font-size: 20px; color: var(--grass2); flex: none; }
+.spick small { font-size: 12px; text-align: left; line-height: 1.15; overflow-wrap: anywhere; }
+.spick.on { border-color: var(--grass2); background: #e5f2d5; box-shadow: inset 0 0 0 1px var(--grass2); }
+.spick svg { border-radius: 50%; background: #f2e6c4; }
+.schoolscreen .col, .schoolscreen .lessons { display: flex; flex-direction: column; gap: 6px; }
+.schoolscreen .lesson { display: flex; flex-direction: column; gap: 2px; }
+.schoolscreen .btn.wide { justify-content: flex-start; text-align: left; height: auto; padding: 6px 12px; white-space: normal; }
+.lessons { display: flex; flex-wrap: wrap; gap: 6px; }
+/* ---------- time with the birds, hired help ---------- */
+.btn.wide { width: 100%; height: auto; padding: 6px 12px; white-space: normal; text-align: left; justify-content: flex-start; }
+.side .btn.wide { margin-top: 6px; }
+.pets { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.petrow { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.petrow > span { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.petrow svg { flex: none; border-radius: 50%; background: #f2e6c4; }
+.petrow .btn { flex: none; }
+.card.helper h3 small { margin-left: 6px; }
+.lotbox .helper:hover rect:first-child { fill: #ffffff33; }
+.bigicon { font-size: 56px; line-height: 1; }
+.center { text-align: center; }
+/* ---------- birds for sale, picking several in the flock ---------- */
+.saletag { font-style: normal; font-size: 12px; background: #fff3c4; border: 1px solid #d9b45a; border-radius: 999px; padding: 0 6px; color: #7a5a00; margin-left: 4px; }
+.btn.saletog.on { background: #fff3c4; border-color: #d9b45a; }
+.flockhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.selbar { position: sticky; top: 0; z-index: 2; background: #fff8e0; border: 2px solid #d9b45a; border-radius: 12px; padding: 6px 10px; margin: 6px 0; }
+.selbar p { margin: 2px 0; }
+.selbar .row { margin-top: 6px; }
+.brow.picking .tick { font-size: 22px; flex: none; width: 24px; color: var(--grass2); }
+.brow.on { border-color: var(--grass2); background: #e5f2d5; }
+.card.forsale { border-color: #d9b45a; background: #fffbea; }

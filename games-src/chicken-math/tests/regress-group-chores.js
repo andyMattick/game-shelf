@@ -8,6 +8,7 @@
 //      "Move to coop B" moves them all.
 // node tests/regress-group-chores.js [url]
 const pw = require('./pw');
+const { CM } = require('./load')();
 const URL = process.argv[2] || 'http://localhost:8827/games-src/chicken-math/index.html';
 const fails = [];
 const fail = m => { fails.push(m); console.log('FAIL: ' + m); };
