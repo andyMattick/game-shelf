@@ -369,8 +369,12 @@
   // ---------- flows ----------
   // the gang's own beat for one order (ev: the 'order' record from the secret): texts with the numbers
   function orderFlow(ev, v) {
-    const out = [], who = ev.who, nmw = names(v, who);
-    ev.legs.forEach((L, i) => {
+    const out = [], who = ev.who || [], nmw = names(v, who);
+    // (Dec 20) the gang's other records have no legs: a bribe, money handed over, a horse bought or stolen
+    if (ev.kind === 'bribe') { const B = G.BRIBES[ev.bribe]; if (B) out.push(`${B.icon} ${nmw} paid ${$(ev.cost)} at ${STOP[ev.at].name}: ${B.name.toLowerCase()} (${B.what})`); return out; }
+    if (ev.kind === 'give') { out.push(`💰 ${v.gang[ev.from].short} gave ${v.gang[ev.to].short} ${$(ev.n)}`); return out; }
+    if (ev.kind === 'horse') { out.push(`🐎 ${nmw} ${ev.how === 'buy' ? `bought horses (${$(MON.horse)} each, nobody tells)` : 'stole horses: witnesses will report it'}`); return out; }
+    (ev.legs || []).forEach((L, i) => {
       if (i === 0 && ev.horse) out.push(`🐎 ${nmw} ${ev.horse === 'buy' ? `bought horses (${$(MON.horse)} each, nobody tells)` : 'stole horses: witnesses will report it'}`);
       if (L.tk === 's' || L.tk === 't' || L.tk === 'b') out.push(`${nmw} rode ${BY[L.tk]}: ${who.length === 1 ? '1' : who.length} ${L.tk === 'b' ? 'back trail' : WORD[L.tk] + ' ticket'}${who.length === 1 ? '' : 's'} spent${ev.double && i === 0 ? ' (and a double ride each)' : ''}`);
       if (L.left) out.push(`${names(v, L.left)} left ${L.left.length > 1 ? 'their horses' : 'the horse'} behind: on foot until stables`);

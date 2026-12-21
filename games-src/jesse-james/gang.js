@@ -92,7 +92,8 @@
     fare: 150,    // passage out of the country (Mexico, Canada, San Francisco, New York), bought at a safehouse
     pocket: 50,   // what each rider keeps in his pocket when the band stashes its money at a safehouse
     away: 400,    // the score for each rider who gets away (Jesse counts twice)
-    fund: 300     // the getaway fund's target, a rider: a gang's stash must reach it before any fare is sold (Dec 20)
+    fund: 300,    // the getaway fund's target, a rider: a gang's stash must reach it before any fare is sold (Dec 20; rival gangs)
+    fundOne: 100  // the same for the one-gang game (six riders against the posse; scaled to the chase's length: fundPer)
   };
   // the getaway fund (Andy, Dec 20: "the amount at the safehouse determines when they can leave (then the individual
   // contributions)"): a gang's stash must reach its target (MONEY.fund a rider) before the contact sells any fare; after
@@ -100,7 +101,12 @@
   // rider with a bigger stake who has no fare yet, so small givers wait for more.
   const gkOf = (st, r) => (st.opts && st.opts.rivals ? rivalOf(r) : 0);
   const gangRiders = (st, k) => (st.opts && st.opts.rivals ? RIVALS[k].riders.slice() : [0, 1, 2, 3, 4, 5]);
-  const fundTarget = (st, k) => gangRiders(st, k).length * MONEY.fund;
+  // the target a rider, by mode (Dec 21 fix): MONEY.fund was tuned on rival gangs (two gangs of three, law 45-48%); at
+  // $300 a rider the one-gang game (six riders, $1,800, the whole posse after one gang) fell to gang 17%. The one gang
+  // uses MONEY.fundOne a rider in the full chase, scaled to the chase's length (the short chase: 16 of 24 rounds, $70),
+  // rounded to $10. opts.fund (a rider) overrides both modes (the sims tune with it).
+  const fundPer = st => { const o = st.opts || {}; if (o.fund != null) return o.fund; if (o.rivals) return MONEY.fund; return Math.round(MONEY.fundOne * (o.rounds || 24) / 24 / 10) * 10; };
+  const fundTarget = (st, k) => gangRiders(st, k).length * fundPer(st);
   const gLog = (st, sec, k) => (sec.stashLog || []).filter(x => gkOf(st, x.who[0]) === k);
   const fundOf = (st, sec, k) => gLog(st, sec, k).reduce((a, x) => a + x.bags, 0);
   function fundOpen(st, sec, k, extra) { let run = 0; for (const x of gLog(st, sec, k)) { run += x.dep != null ? x.dep : x.bags; if (run >= fundTarget(st, k)) return true; run -= x.fares || 0; } return run + (extra || 0) >= fundTarget(st, k); }
@@ -1065,7 +1071,9 @@
     // carrier at risk); riders who stay give theirs to the ones leaving by an exit with a ticket (it goes out with them)
     // (one hand-over a band a round, so two rules never pass the bags back and forth)
     // (Dec 20) bribes: a recognized band in a town with the posse close pays the witnesses (a false story when it's flush)
-    if (STOP[at].town && band.some(r => recognized(sec, r)) && lawD(at) <= 2 && !(sec.bribes || []).some(x => x.slot >= st.slot - 2 && x.who.some(r => band.includes(r))) && R() < 0.6) {
+    // (Dec 21) the one gang pays only with a lawman a trail away, and less often: it spent about $250 a game hushing
+    // witnesses with the posse 2 trails off, money its getaway fund needed (rival gangs keep the Dec 20 habit it was tuned with)
+    if (STOP[at].town && band.some(r => recognized(sec, r)) && lawD(at) <= (st.opts.rivals ? 2 : 1) && !(sec.bribes || []).some(x => x.slot >= st.slot - 2 && x.who.some(r => band.includes(r))) && R() < (st.opts.rivals ? 0.6 : 0.3)) {
       const kind = purse >= 500 && R() < 0.5 ? 'lie' : 'hush';
       if (purse >= bribeCost(kind, band.length) + 150 && !bribeWhy(st, sec, { t: 'bribe', who: band, kind })) return { t: 'bribe', who: band.slice(), kind };
     }
@@ -1137,7 +1145,7 @@
     else if (best.legs.some(L => L.tk === 'h')) out.horse = horse;
     return out;
   }
-  let GANG_AMBUSH_W = 120, RIVAL_STASH = 8, GANG_STASH = 7; // Dec 19: richer small jobs fill the stash sooner, so a leader waits for more before heading out (tests/gang-sim.js, gang-rivals.js)
+  let GANG_AMBUSH_W = 120, RIVAL_STASH = 8, GANG_STASH = 2; // Dec 19: richer small jobs fill the stash sooner, so a leader waits for more before heading out (tests/gang-sim.js, gang-rivals.js). Dec 21: the one gang's Jesse waits for $200 (was $700): since Dec 20 he only has a fare once the getaway fund is full, so waiting on top of it kept him on the map (gang 38% -> 42%)
   const tuneBots = o => { if (o.gambush != null) GANG_AMBUSH_W = o.gambush; if (o.rivalStash != null) RIVAL_STASH = o.rivalStash; if (o.gangStash != null) GANG_STASH = o.gangStash; };
   // a posse bot: hunts the gang's riders where they could be, and Jesse when a catch has shown where he was
   const persOf = (st, pi) => { const p = st.players.find(q => q.pieces.includes(pi)); return JJ.PERSONAS[p && p.persona] || JJ.PERSONAS.tracker; };
@@ -1189,7 +1197,7 @@
   function noteJobs(st) { JOBKIND = {}; for (const j of st.jobs) JOBKIND[j.stop] = j.kind; }
   // does this saved secret belong to this public state? (its last sealed round matches the room's)
   const fits = (sec, pub) => { if (sec && sec.mine && pub.opts && pub.opts.split) return fitsHalf(sec, pub); const n = pub.commits.length; return !!(sec && sec.path && sec.path.length === n && sealPos(sec.path[n - 1]) === pub.commits[n - 1]); };
-  const JG = { BRIBES, bribeWhy, bribeCost, recognized, fundTarget, fundOf, fundOpen, stakeOf, fareQueue, gangRiders, MONEY, JOBS, money, hideHalf, endHalf, halfPart, publishRound, refereeHalf, mergeHalves, sealPart, sealSplit, fitsHalf, halfPlayer, tuneBots, horseWhy, getHorses, needsHorse, giveWhy, mtOf, RIVALS, rivalOf, rivalMoney, maskFor, closedAt, safeOpen, openSafes, fits, sealPos, GANG, NG, EXITS, DESTS, EXIT_OF, JOBK, GPERS, TUNED, RANKS, TIERS, JESSE_SHOWN, defaults, isGang, newGame, hide, strip, fog: strip, check, apply, referee, verify, settle,
+  const JG = { fundPer, BRIBES, bribeWhy, bribeCost, recognized, fundTarget, fundOf, fundOpen, stakeOf, fareQueue, gangRiders, MONEY, JOBS, money, hideHalf, endHalf, halfPart, publishRound, refereeHalf, mergeHalves, sealPart, sealSplit, fitsHalf, halfPlayer, tuneBots, horseWhy, getHorses, needsHorse, giveWhy, mtOf, RIVALS, rivalOf, rivalMoney, maskFor, closedAt, safeOpen, openSafes, fits, sealPos, GANG, NG, EXITS, DESTS, EXIT_OF, JOBK, GPERS, TUNED, RANKS, TIERS, JESSE_SHOWN, defaults, isGang, newGame, hide, strip, fog: strip, check, apply, referee, verify, settle,
     riderLegs, groupLegs, freeRiders, onMap, jailedAt, canBreak, breakChance, LUCK, LUCK_TEXT, ownerOf, nextRider, gActor, whoseTurn, jobAt, jobOpen, isReveal, reckon, possible, botAction, gangBot, lawBot, startPool, roundsLeft, describeRide, describeRound, noteJobs, enc };
   if (node) module.exports = JG; else root.JJG = JG;
 })(typeof window !== 'undefined' ? window : globalThis);

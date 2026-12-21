@@ -62,8 +62,12 @@ function gangGame(seed) {
   return G.newGame({ players, seed, secretSeed: seed + 3 });
 }
 const crews = {}; for (let seed = 1; seed < 60; seed++) for (const j of gangGame(seed).jobs) crews[j.crew] = (crews[j.crew] || 0) + 1;
-ok(Object.keys(crews).every(c => c === '1' || c === '2'), 'every job needs one or two riders: ' + JSON.stringify(crews));
-ok(crews[1] > crews[2], 'most jobs need one rider');
+// Andy's Dec 20 jobs (they replace the Dec 19 "1-2 riders"): banks and trains need a crew of 3, stagecoaches 2, and the
+// quick-cash jobs (store tills, saloons, ranch payrolls) 1; every job's crew is its kind's (G.JOBS)
+let crewOk = true; for (let seed = 1; seed < 60; seed++) for (const j of gangGame(seed).jobs) if (j.crew !== G.JOBS[j.kind].crew) crewOk = false;
+ok(crewOk && Object.keys(crews).every(c => c === '1' || c === '2' || c === '3'), 'every job needs its kind\'s crew (bank and train 3, stagecoach 2, quick cash 1): ' + JSON.stringify(crews));
+ok(G.JOBS.bank.crew === 3 && G.JOBS.train.crew === 3 && G.JOBS.coach.crew === 2 && ['store', 'saloon', 'ranch'].every(k => G.JOBS[k].crew === 1), 'Dec 20 crews: bank 3, train 3, stagecoach 2, quick cash 1');
+ok(crews[1] > crews[2] && crews[1] > crews[3], 'most jobs need one rider (quick cash)');
 
 let partial = 0, sprung = 0, gaz = 0;
 for (let seed = 1; seed < 400 && (partial < 3 || sprung < 3); seed++) {
