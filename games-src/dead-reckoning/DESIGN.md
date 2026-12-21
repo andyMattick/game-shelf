@@ -95,7 +95,11 @@ what you can **see from here**:
 
 Every leg offers a real choice of 2 or 3, built so none is always best: usually a **safe and slow** place (woods,
 church, farm: shelter, little loot, little danger), a **rich and risky** place (pharmacy, police station, hospital:
-good loot, skulls), and a **shortcut** (highway, bridge, rail yard: 1 day saved, loud or guarded). The places come
+good loot, skulls), and a **shortcut** (highway, bridge, rail yard: 1 day saved, loud or guarded). A shortcut on foot is a **hard
+push**: if you get across, the band eats and drinks a second day's share, everyone ends sore (−8 to −12 health, +3 for
+elders and children) and it counts as two days on your feet toward fatigue. The card says so before you walk; a scene
+called "A Hard Push" shows the cost when you arrive. You gain a day on the Tide and pay for it in the pack and in legs
+(Dec 20, 2026; see DECISIONS.md). The places come
 from the first version's 8 regions and 21 building kinds, so terrain matters: the city is rich and crawling, the
 woods are quiet and empty, farmland feeds you, the coast has water and boats.
 
@@ -232,6 +236,26 @@ Short runs sit near 30 to 48% for every style; Long runs near 10 to 25%. Against
 play land in range (30 to 45%), and arrivals with a companion beat 70%. **Still off:** the Rusher is above its 15 to 35% band
 (under the 50% cap), and runs are shorter than the 20 to 35 days planned. The bots take few side quests, so
 quest numbers say more about the bots than the game.
+
+## Measured balance (Dec 20, 2026, after the hard push)
+
+`node tests/sim.js 300` (1,800 Standard runs): **0 errors, 0 stuck, 85 endings reached** (84 before the change on the
+same seeds). `node tests/sim.js 1000`: 94 endings (94 before).
+
+| Style | Good ending, 300 runs (before → after) | 1,000 runs (before → after) | Average days (after) |
+|---|---|---|---|
+| Careful | 35% → 35% | 37% → 37% | 20.6 |
+| Greedy | 22% → 22% | 25% → 25% | 16.5 |
+| Loyal | 32% → 32% | 31% → 31% | 20.4 |
+| Hard | 17% → 17% | 22% → 22% | 16.3 |
+| Explorer | 20% → 20% | 21% → 21% | 19.1 |
+| **Rusher** | **39% → 30%** | **38% → 31%** | 15.7 |
+
+Only the Rusher (and, now and then, Hard) takes shortcuts, so only they move. In 2,500 Rusher runs, one to three
+shortcuts still pays about as well as careful play (32 to 36%), but four or more falls to under 20%: a gamble, not a
+plan. Short runs: Rusher 45% → 41% (Careful 51%). Long runs: Rusher 29% → 20% (Careful 26%). Explorer and Hard sit
+near 20%: Hard is meant to be harsh, and the Explorer's side quests are where the rare endings and the deaths are
+(see Side quests), so they stay as they are.
 
 ## How it explains itself (the tour)
 

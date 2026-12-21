@@ -1,30 +1,31 @@
 # Chicken Math
 
-One player against 2 or 3 bot farms. Raise chickens season by season (Spring, Summer, Fall, Winter) for 2, 3 or 4
-years: look after the flocks at Home, buy what you need at the Market, Sell eggs, birds and processed chickens to pay
-for feed and repairs, and win ribbons for your animals at the county fair. Money is always tight. The farm worth the
-most at the end wins (cash plus what the birds, eggs and meat would fetch).
+One player against 2 or 3 bot farms, for 2, 3 or 4 years of seasons. Your farm is an acre you can see: a 6 by 6 grid
+of squares seen from above, the road along the bottom, an open field full of foxes along the top. You put coops,
+runs, a brooder, an incubator, a feed shed, a garden, fences and traps on it, and every bird lives where you put her.
+Each bird has a name, a look, one or two quirks, hearts for how much she trusts you, and a life story. Drive to market
+once a season to sell eggs and buy feed and birds; pay the season's bills; then watch the night on your lot: tonight's
+fox walks in down its column and your fence holds, or it doesn't. Every Summer your best birds walk the ring at the
+county fair. The farm worth the most at the end wins.
 
-From the family's board game notes. Every judgement call made turning the notes into a screen game is in
-`DECISIONS.md`, with the open questions at the end.
+Every design call, with its reason, is in `DECISIONS.md`.
 
 - Open `index.html` from any static server. No build step, no libraries, no image files: every picture is SVG drawn in
-  `draw.js`. Works on a phone held upright and on a desktop.
+  `draw.js`. Phone first (390 by 844 upright); on a desktop the lot sits beside a list of every bird.
 - Saves after every move (`save.js` from the arcade kit); `?resume=1` reopens the saved game. Pause, Save and quit,
-  End this game.
-- Posts `arcade:result` when a game ends (GAME-CONTRACT rule 5). Shows a back link when it sits under `/games/`.
-- Not on the shelf yet (no `game-shelf/` changes). Suggested id `chicken-math`, prefix `cm`.
+  End this game. Saves from the old version (before the lot) are refused with a message.
+- Posts `arcade:result` when a game ends. Shows a back link when it sits under `/games/`.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `engine.js` | The rules (`CM`): pure and deterministic, plain JSON state with its own seeded dice (`st.rng`), `apply(st, pid, action)` returns a new state, `check` says why an action is not allowed. All numbers are in the tables at the top. |
-| `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or the fair's secret categories. |
+| `engine.js` | The rules (`CM`): pure and deterministic, plain JSON state with its own seeded dice (`st.rng`), `apply(st, pid, action)` returns a new state, `check` says why an action is not allowed. Every number is in the tables at the top. `threats` lists what is coming and how soon; `wouldMeet` says what tonight's predator would reach in a column; `bills` lists the season's bills and who pays for skipping each. |
+| `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or which of the two forecast columns a predator will really take. |
 | `api.js` | The standard engine API for the pipeline checks and a Unity/C# port. |
-| `draw.js` | SVG art: hens, roosters, chicks, mother and broody hens, coops that show their improvements, the pasture, brooder, incubator, six predators, dice, ribbons. |
-| `ui.js`, `ui.css`, `index.html` | The screen: Home, Market, Sell, Fair and Rivals tabs; rival turns and the season's news played back one step at a time (Skip, Fast bots in the menu); a first-game tour, a 💡 advice line, How to play. |
-| `save.js`, `net.js`, `lobby.js`, `config.js` | The arcade kit, unchanged (there is no online play; `lobby.js` is carried for the kit check and not loaded). |
+| `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, tracks and dens at the edges with tonight's path, memorial markers, dice, ribbons. |
+| `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
+| `save.js`, `net.js`, `lobby.js`, `config.js` | The arcade kit, unchanged (there is no online play). |
 
 ## Tests
 
@@ -32,19 +33,22 @@ Node for the first two; the rest need Playwright and a static server at the repo
 with `NODE_PATH=$(npm root -g)`.
 
 ```bash
-node tests/sim.js 1000 3        # 1,000 all-bot games: rule errors, stalls, money and flock sizes, wins by style
-node tests/nopeek.js 100        # bots choose the same with the fair's secrets, rivals' styles and future dice changed
-node tests/smoke.js 8 /tmp/cm   # plays 2-year games by tapping, phone and desktop, to the end screen; screenshots
+node tests/sim.js 300 3         # all-bot games: rule errors, stalls, money, flock sizes, lot use, losses, wins by style
+node tests/nopeek.js 60         # bots choose the same with the dice to come, rivals' styles and tonight's real column changed
+node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
 node tests/pacing-test.js       # rival turns shown step by step at about a second a beat; Skip; Fast bots
-node tests/explain.js           # tour, advice, How to play, reasons on blocked buttons, predator cards, checklist
+node tests/explain.js           # tour, advice, tonight's predator on the lot, threat cards, reasons on blocked buttons, bills
+node tests/hover.js             # every bird, building, empty square, predator mark and memorial opens its own card
 node ../../pipeline/checks/run-all.mjs .   # the pipeline gates
 ```
 
 ## Balance (Dec 20, 2026, 3-year games, 2 to 4 farms)
 
-1,000 all-bot games: no rule errors or stalls. Every farm starts with $120 and 11 birds. Careful bot farms end worth
-about $370 to $460 on average; a test "careless" farmer (no cleaning, heaters or repairs, buys chicks on hope) ends
-worth about $80, below where it started, and 1 in 6 end broke. Careful farms still start about 1 season in 10 (grower)
-to 1 in 3 (showman) short of next season's feed plus $10, so the pressure to sell is real. Most birds on any farm in
-1,000 games: about 100. See `DECISIONS.md` for the numbers behind it.
+300 all-bot games: no rule errors or stalls. A new farm is worth about $135 ($70, a coop with three runs, six hens
+and a rooster). Careful bot farms end worth about $335 on average (10th percentile $198, 90th $477) with about 16
+birds, using about 56% of the lot at the end (90th percentile 69%). 7 of 900 careful farms ended broke. They lose
+about 1 bird a game to predators: a careful farm that reads the forecast stops nearly everything, and a fox that digs
+under a fence (a 6) is what gets through. A test "careless" farmer (no defences, no bedding or vet, birds before feed)
+ends worth about −$6 and always broke. A naive player who ignores the forecast but keeps feeding loses about 5 birds in
+two years to foxes and raccoons (tools only, not in `tests/`).

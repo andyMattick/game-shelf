@@ -46,7 +46,7 @@ hub = function () {
   const atEnd = S.map.L && S.map.leg >= S.map.L;
   if (!atEnd) for (const p of nextPlaces()) {
     const cd = placeCard(p);
-    ch.push({ t: p.name, sub: tagWord(p) + (p.days >= 2 && !canDrive() ? ' · 2 days' : '') + (canDrive() && p.kind !== 'water' ? ' · drive, fuel −' + VEH[S.veh.kind].fuel : ''), grp: 'map', place: p.id, card: cd, do: () => travelTo(p) });
+    ch.push({ t: p.name, sub: tagWord(p) + (p.jump && !canDrive() ? ' · ' + PUSH_NOTE : '') + (p.days >= 2 && !canDrive() ? ' · 2 days' : '') + (canDrive() && p.kind !== 'water' ? ' · drive, fuel −' + VEH[S.veh.kind].fuel : ''), grp: 'map', place: p.id, card: cd, do: () => travelTo(p) });
   }
   for (const q of S.map.side) ch.push({ t: q.name, sub: `side quest · ${q.days} days · ${q.line}`, grp: 'quest', quest: q.id, cls: 'special', dis: () => caught ? 'The Tide is here' : '', do: () => startQuest(q) });
   const block = () => (caught ? 'The Tide is here. You have to move.' : '');

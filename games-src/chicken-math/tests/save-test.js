@@ -12,14 +12,14 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('cm.fast', 'true'); localStorage.setItem('cm.toured', 'true'); });
   await pg.reload(); await pg.waitForTimeout(200);
   await pg.click('[data-a="setup"]'); await pg.click('[data-a="begin"]');
-  const toMyTurn = async p => { for (let i = 0; i < 200 && !(await p.$('.endbtn')); i++) { await p.evaluate(() => CM_UI.skipAll()); await p.waitForTimeout(50); } };
+  const toMyTurn = async p => { for (let i = 0; i < 200 && !(await p.evaluate(() => CM_UI.S && CM.actor(CM_UI.S.st) === 0 && !CM_UI.U.queue.length && !CM_UI.U.animating)); i++) { await p.evaluate(() => { CM_UI.skipAll(); document.getElementById('big').hidden = true; }); await p.waitForTimeout(50); } await p.evaluate(() => { CM_UI.U.queue.length = 0; }); };
   await toMyTurn(pg);
   // a few moves, then end two seasons
   for (let k = 0; k < 2; k++) {
-    await pg.evaluate(() => { const S = CM_UI.S.st, F = S.farms[0]; CM_UI.act({ t: 'imp', pen: F.pens[0].id, k: 'clean', lv: 1 }); });
-    await pg.evaluate(() => CM_UI.act({ t: 'end' })); await toMyTurn(pg);
+    await pg.evaluate(() => { const F = CM_UI.S.st.farms[0]; CM_UI.act({ t: 'pet', id: F.birds[0].id }); CM_UI.act({ t: 'name', id: F.birds[1].id, nm: 'Saved Sally' }); });
+    await pg.evaluate(() => CM_UI.act({ t: 'end', skip: [] })); await toMyTurn(pg);
   }
-  const snap = p => p.evaluate(() => { const s = CM_UI.S.st; return JSON.stringify({ t: s.t, cash: s.farms.map(F => F.cash), birds: s.farms.map(F => CM.totalBirds(F)), turn: s.turn, rng: s.rng }); });
+  const snap = p => p.evaluate(() => { const s = CM_UI.S.st; return JSON.stringify({ t: s.t, cash: s.farms.map(F => F.cash), birds: s.farms.map(F => CM.totalBirds(F)), names: s.farms[0].birds.map(b => b.nm + b.c), turn: s.turn, rng: s.rng }); });
   const before = await snap(pg);
   // pause, save and quit
   await pg.click('[data-a="pause"]'); await pg.waitForTimeout(200);
@@ -31,14 +31,14 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   const after = await snap(pg);
   if (before !== after) { console.log('MISMATCH after Continue\n', before, '\n', after); fail++; } else console.log('Continue: same state', before);
   // carry on, then kill the page with no unload events and come back with ?resume=1
-  await pg.evaluate(() => CM_UI.act({ t: 'end' })); await toMyTurn(pg);
+  await pg.evaluate(() => CM_UI.act({ t: 'end', skip: [] })); await toMyTurn(pg);
   const mid = await snap(pg);
   const old = pg; pg = await open(URL + '?resume=1');   // reopened while the old page never got to unload
   await old.close({ runBeforeUnload: false }).catch(() => {});
   const back = await snap(pg).catch(() => null);
   if (back !== mid) { console.log('MISMATCH after crash and ?resume=1\n', mid, '\n', back); fail++; } else console.log('Crash and ?resume=1: same state');
   await toMyTurn(pg);
-  await pg.evaluate(() => CM_UI.act({ t: 'end' })); await toMyTurn(pg);
+  await pg.evaluate(() => CM_UI.act({ t: 'end', skip: [] })); await toMyTurn(pg);
   const t = await pg.evaluate(() => CM_UI.S.st.t); console.log('play went on to season', t);
   await b.close();
   console.log('page errors:', errs.length, errs.slice(0, 3));
