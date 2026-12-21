@@ -336,7 +336,7 @@
     if (pl) {
       const fake = { x: pl.x, y: pl.y, w: CG.dims(bid, pl.rot)[0], h: CG.dims(bid, pl.rot)[1], id: bid, owner: s0 };
       const z = CG.bZone(fake), za = st.zA[s0][z], ae = d.aeth || (d.aethEvery ? 1 : 0);
-      h += `<div class="l">Corner: <b>${zoneName(z)}</b>, Aether ${za}${ae ? ` → <b style="color:var(--aeth)">${za + ae}${za + ae >= 6 ? ' (poison!)' : ''}</b> a round` : d.clean ? ` → <b style="color:#9be39b">${Math.max(0, za - d.clean)}</b>` : ''}.</div>`;
+      h += `<div class="l">Corner: <b>${zoneName(z)}</b>, Aether ${za}${ae ? ` → <b style="color:var(--aeth)">${za + ae}${za + ae >= X.choke ? ' (choked: it will make nothing!)' : za + ae >= 6 ? ' (poison!)' : ''}</b> a round` : d.clean ? ` → <b style="color:#9be39b">${Math.max(0, za - d.clean)}</b>` : ''}.</div>`;
       const nb = CG.blds(st, s0).filter(o => CG.adjacent(o, fake));
       const relay = nb.some(o => B[o.id].relay), vault = nb.some(o => B[o.id].shield);
       let up = d.up - (relay ? 1 : 0); if (d.relay) up = 0;
@@ -344,7 +344,7 @@
       if (d.relay && nb.length) h += `<div class="l" style="color:#a6e0a0">Next to ${nb.length} building${nb.length > 1 ? 's' : ''}: each pays 1 less upkeep.</div>`;
       if (d.shield && nb.length) h += `<div class="l" style="color:#a6e0a0">Shields ${nb.map(o => B[o.id].short).join(', ')} from quakes.</div>`;
       const th = CG.threatsFor(st, s0).filter(t => t.s === s0 && t.z === z && !t.blind);
-      for (const t of th) h += `<div class="l" style="color:#ff9a7a">⚠ ${esc(X.threats[t.kind].name)} hits this corner in ${t.eta}.</div>`;
+      for (const t of th) h += `<div class="l" style="color:#ff9a7a">⚠ ${esc(X.threats[t.kind].name)} hits this corner ${t.eta <= 0 ? 'this round' : 'in ' + t.eta}.</div>`;
     }
     const gain = [`+${d.tier} ${X.tracks.forge.name}`];
     if (d.kind === 'heavy') gain.push(`+1 ${X.tracks.zenith.name}, AI meter +1`); if (d.kind === 'clean') gain.push(`+1 ${X.tracks.verdant.name}, AI meter −1`);
@@ -558,7 +558,8 @@
     if (k === 'law') return 'The law binds everyone, you included, until the next election.';
     if (k === 'find') return 'Keeping it quiet pleases the AI; showing the colony gives a truth card and moves it toward Doubt.';
     if (k === 'perk') return 'A blueprint lasts all game. Pick the one that fits your grid.';
-    return 'Make your choice on the right.';
+    if (k === 'grant') return 'As President you give these plots to one leader: yourself, or a rival you want on your side.';
+    return `Make your choice ${matchMedia('(max-width:760px)').matches ? 'below' : 'on the right'}.`;
   }
   function goalText() {
     const st = U.st, s0 = me(), p = P(s0);
@@ -567,7 +568,7 @@
     const parts = [];
     const top = nu.sort((a, b) => b.tier - a.tier || a.cost - b.cost)[0];
     if (top) parts.push(`Next unlock: <b>${esc(B[top.bid].short)}</b> (T${top.tier}, ${top.cost} metal${top.rare ? ' + rare metal or artifact' : ''}; you have ${p.stash.metal})`);
-    if (ts) parts.push(`<span style="color:#ff9a7a">${X.threats[ts.kind].icon} ${esc(X.threats[ts.kind].name)} on ${ts.all ? 'everyone' : 'your ' + zoneName(ts.z) + ' corner'} in ${ts.eta}</span>`);
+    if (ts) parts.push(`<span style="color:#ff9a7a">${X.threats[ts.kind].icon} ${esc(X.threats[ts.kind].name)} on ${ts.all ? 'everyone' : 'your ' + zoneName(ts.z) + ' corner'} ${ts.eta <= 0 ? 'this round' : 'in ' + ts.eta}</span>`);
     return parts.join(' · ');
   }
   function renderPanel() {
