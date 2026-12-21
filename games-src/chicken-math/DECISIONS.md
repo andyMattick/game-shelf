@@ -297,7 +297,6 @@ Tuning:
 
 Without that tuning, average worth was $383 with 6 of 900 farms broke.
 
-<<<<<<< HEAD
 ## Farmhands batch, phase 1 (Dec 21, 2026)
 Andy: "I like the reminders at the beginning of the season, but once they disappear, i can't remember what they are";
 "chick school seems to only teach mothering and guarding"; "having to click every chick at the training school";
@@ -364,7 +363,7 @@ bots process warned spares at home, the trader fills a gap with full stock, the 
 brought it to $372 (10th $234, 90th $509), careful broke 5 of 900, wins showman 25% / guard 32% / grower 44%,
 careless $5 (295 of 300 broke). Worth is a little lower because the market now takes a cut (the dealer's half price,
 processed listings, birds at today's prices); nobody goes broke more often, so it was left there.
-=======
+
 ## Sound (Dec 21, 2026)
 
 The game had no sound; it needs it to go on itch.io. The aim: warm, cosy and farmyard, never annoying, with the night a
@@ -385,4 +384,42 @@ little tense.
 
 Levels, rendered offline at full volume (the default is half): every cue peaks between 0.09 and 0.28 (-21 to -11 dB
 full scale), none clips, and none lasts over 1.7 s. The ambience peaks at 0.01 to 0.02.
->>>>>>> origin/main
+
+## Chores: collecting the eggs and a clean coop (Dec 21, 2026)
+
+Andy: "I want a mini game where I click the coop and have to tap to collect the eggs. Or hire someone to do that." and
+"I also want an annual fee to clean out my coop or a mini game where I sweep, wash, etc and how good I do will affect
+how [clean] it is. Or pay someone." (He wrote "foam"; we read it as "clean".)
+
+### Collecting the eggs
+
+| Decision | Why |
+|---|---|
+| The night's eggs no longer go straight into the egg box: they wait in the coop's (or pond's) nest boxes (`F.nest`), shown as a basket with a count on the lot, a line on the coop card and a to-do line. | Something to collect, where the hens are. |
+| By hand (`chores.js`): a pile per hen in her nest box, tap each into the basket; fertile eggs (red dot) go to the hatching tray; with 3 or more piles a hen sits on one and must be shooed. From 8 s (a little later for a big haul) an egg wobbles every 2.2 s and cracks 1.7 s later unless tapped. Done by hand well, nothing cracks. About 10 to 20 seconds. | Short, tap-only, works on a phone; the wobble gives it a little urgency without punishing a slow first try much. |
+| All at once (one tap, from the to-do list, the coop card or Skip in the game): about 1 egg in 10 cracks, shown before you tap ("2 crack"). Driving to market collects all at once first. A menu setting collects all at once at the start of each turn. | The quick way costs a little; nobody has to play the mini game. |
+| A hired **Egg collector** ($2 a season) collects at dawn, 1 in 20 cracking. | "Or hire someone". |
+| Eggs left until the next night are lost (the morning report says how many). | Collecting has to matter, but it is one tap to avoid. |
+| Bots collect at dawn at their own care (1 in 20 for the grower, 15 the guard, 10 the showman, 5 the careless farmer). | Their egg counts stay about as before. |
+| Old saves: eggs already in the egg box stay collected; a save with no `nest` starts empty. | Old saves must load. |
+
+### A clean coop
+
+| Decision | Why |
+|---|---|
+| Each coop has a cleanliness from 0 to 5 in halves, with a word: Filthy, Dirty, Grubby, Fine, Clean, Spotless. It drops every night it has birds: 0.5, plus 0.5 each in wet Spring and Fall, when crowded, beside a pond with ducks, and 1 when its bedding was skipped. | Dirt comes from what you do (crowding, ducks, skipped bedding), so it is a choice, not a tax. |
+| Clean (4 or more): hens lay 10% more, birds settle a heart higher, illness halves. Dirty (under 2): hens lay 25% less, a heart lost a night, illness triples, flies and grime on the coop. In between, nothing. | Worth keeping up, visible on the lot, and in between is safe. |
+| The **yearly clean-out**: every coop needs one by the end of Fall (from Summer the to-do list says so). Missed, the coop gets dirty twice as fast until cleaned. A clean-out counts only if it leaves the coop Fine (3) or better, so a token sweep doesn't tick it off. | Andy's "annual fee": a yearly job with a fee as one way to do it. |
+| **Clean it out yourself** (coop card, or the to-do line): four jobs of 6 to 8 seconds each: sweep (drag across the old bedding, or tap each clump), scrub (rub the brush back and forth over each spot of grime), wash (tap the waterer 5 times), fresh straw (tap each bare patch). The score is the average of the four; the new level is score × 5 in halves, never lower than before. A perfect job is Spotless and sparkles: no dirt that night. A job done early moves straight on; one stroke can't run into the next job. | "Sweep, wash, etc and how good I do will affect how clean it is". Each job is a different gesture, short enough to repeat. |
+| **Pay the crew** $3 for a Clean (4): on the spot (coop card, or Skip in the game) or on the season's bills (ticked when the coop is dirty, overdue or due in Fall; untick to skip, with what that costs). | "Or pay someone", once. |
+| A hired **Coop cleaner** ($3 a season) keeps every coop at Clean (4) whenever it drops below Fine (3), and does every yearly clean-out. | "Or pay someone", for good. |
+| Once a coop has been cleaned out this season, it can't be again; a clean coop whose yearly clean-out is done can't be. | No farming the mini game. |
+| Bots clean when a coop reaches 2.5, is overdue or is due from Summer: the grower by hand (a good job, 4), the showman by hand (a perfect job), the guard by hand but paying the crew for the yearly clean-out. The careless farmer never cleans. | Every style keeps its coops at about 3 to 4 (`regress-coop-clean`). |
+| Old saves: coops with no cleanliness start Clean (4), this year's clean-out done. A new game's first coop starts Fine (3), its clean-out due. A built coop starts Spotless. | Old saves must load without a sudden chore. |
+| Sounds: an egg plips into the basket, a wobbling egg cracks, a broom or scrub or straw swishes, the waterer splashes, a perfect job sparkles. | Each job sounds like itself. |
+
+Sim, 300 games, before → after: average worth $372 → $366 (10th $234 → $221, 90th $509 → $517), careful farms
+broke 5 → 4 of 900, wins showman 25% → 26%, guard 32% → 27%, grower 44% → 48%, eggs a farm 882 → 939, fell ill 1.1 → 0.8.
+Tuned on the way: the guard first paid the crew for every clean ($340 average, 22% of wins), so it now cleans by hand
+and pays only for the yearly clean-out; the showman first cleaned at 3 instead of 2.5 and won 37%, so all bots clean
+at 2.5.

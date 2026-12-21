@@ -40,7 +40,8 @@ function judge(where, sex, text, mode) {
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---------- 1 and 2: the news and the life stories ----------
-const SPLIT = /(?<=[.;:!?)])\s+|\s*\(\s*|,\s+(?:but|and)\s+|\s+and bought\s+/;   // "sold Agnes and bought 1 rooster" is two clauses
+// "sold Agnes and bought 1 rooster" is two clauses; so is each item of a list ("3 chicks for Hattie to raise, 1 rooster")
+const SPLIT = /(?<=[.;:!?)])\s+|\s*\(\s*|,\s+(?:but|and)\s+|\s+and bought\s+|,\s+(?=\d)/;
 let events = 0, logs = 0;
 for (let g = 0; g < GAMES; g++) {
   let st = CM.newGame(5100 + g, { allBots: true, farms: 2 + (g % 3), years: 3 });

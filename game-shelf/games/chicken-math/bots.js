@@ -29,6 +29,17 @@ var CMBot = (function () {
     // 1. traps that caught something are set again
     if (!careless) for (const k of C.tilesOf(F, 'trap')) if (!F.lot[k].armed && spend(C.UP.reset.p)) return { t: 'up', k: 'reset', at: k };
 
+    // 1a. coops: cleaned out when they get grubby (2.5 or less), are overdue, or the yearly clean-out is due and Summer
+    //     has come. The grower does it by hand (a good job: 4), the showman by hand (a perfect job: happy
+    //     birds show better), the guard by hand too but pays the crew for the yearly clean-out (paying for every clean
+    //     cost it about $40 a game and a third of its wins)
+    if (!careless && C.cleanOf) for (const Hm of homes) if (Hm.birds.length) {
+      const c = C.cleanOf(F, Hm.key), show = style === 'showman';
+      if (!(c.lvl <= 2.5 || c.overdue || (c.due && s >= 1))) continue;
+      const a = style === 'guard' && (c.due || c.overdue) ? { t: 'clean', k: Hm.key, how: 'crew' } : { t: 'clean', k: Hm.key, how: 'self', score: show ? 1 : 0.8 };
+      if (ok(a) && (a.how !== 'crew' || spend(C.CLEAN.fee))) return a;
+    }
+
     // 2. broody hens and the incubator get fertile eggs while there is time to raise the chicks: the lot whose chicks
     //    suit the farm best (layers for the grower, show birds for the showman), topped up from the next lots
     if (left > 2 && C.fertN(F) >= 2) {
@@ -217,8 +228,8 @@ var CMBot = (function () {
   // the season's bills: pay feed, the vet, bedding, then the land, skipping from the bottom when money is short
   function endTurn(st, F, careless) {
     const all = C.bills(st, F), skip = [];
-    if (careless) for (const x of all) if (x.id.indexOf('bed:') === 0 || x.id.indexOf('vet:') === 0) skip.push(x.id);
-    const order = all.filter(x => x.id.indexOf('wage:') === 0).concat(all.filter(x => x.id === 'land')).concat(all.filter(x => x.id.indexOf('bed:') === 0), all.filter(x => x.id.indexOf('vet:') === 0), all.filter(x => x.id === 'feed'));
+    if (careless) for (const x of all) if (x.id.indexOf('bed:') === 0 || x.id.indexOf('vet:') === 0 || x.id.indexOf('crew:') === 0) skip.push(x.id);
+    const order = all.filter(x => x.id.indexOf('crew:') === 0).concat(all.filter(x => x.id.indexOf('wage:') === 0)).concat(all.filter(x => x.id === 'land')).concat(all.filter(x => x.id.indexOf('bed:') === 0), all.filter(x => x.id.indexOf('vet:') === 0), all.filter(x => x.id === 'feed'));
     for (const x of order) { if (C.billTotal(st, F, skip) <= F.cash) break; if (skip.indexOf(x.id) < 0) skip.push(x.id); }
     return { t: 'end', skip };
   }

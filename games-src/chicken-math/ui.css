@@ -433,3 +433,72 @@ button.mrow { width: 100%; text-align: left; font: inherit; color: inherit; back
 details.worth summary { list-style: none; cursor: pointer; min-height: 40px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; border-bottom: 1px dashed var(--line); }
 details.worth summary::-webkit-details-marker { display: none; }
 details.worth summary b::after { content: ' ⓘ'; color: var(--muted); font-weight: 400; }
+
+/* ---------- the chores: mini games over the lot (chores.js) ---------- */
+#minigame { position: fixed; inset: 0; z-index: 46; background: #2a1b0e88; display: flex; align-items: center; justify-content: center; padding: 8px; }
+#minigame .mgcard { background: var(--card); width: min(100%, 620px); max-height: calc(100vh - 16px); overflow-y: auto; border-radius: 18px; padding: 12px 12px 16px; touch-action: manipulation; }
+#minigame .mgcard.rise { animation: rise .2s ease-out; }
+#minigame .mghead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#minigame .mghead h2 { font-size: 20px; margin: 0; }
+#minigame .mghead .iconbtn { min-width: 44px; min-height: 44px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+#minigame .mghint { background: #fff3d1; border: 2px solid #e2c27a; border-radius: 12px; padding: 8px 12px; margin-top: 8px; }
+#minigame .mghint p { margin: 4px 0; } #minigame .mghint ul { margin: 4px 0; padding-left: 20px; } #minigame .mghint li { margin: 3px 0; }
+#minigame .mgbar { height: 8px; border-radius: 4px; background: #eadfc4; margin: 10px 0 6px; overflow: hidden; }
+#minigame .mgbar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #c0612b, #e7b33a, #5b8c32); transition: width .1s linear; }
+#minigame .nests { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+#minigame .nestbox { background: #8a5a35; border-radius: 10px; padding: 4px 6px 6px; box-shadow: inset 0 -4px 0 #6b4428; }
+#minigame .nestbox small { color: #fff3d1; font-weight: 700; display: block; padding: 0 2px 2px; }
+#minigame .straw { background: repeating-linear-gradient(115deg, #e8c96a 0 4px, #d9b04e 4px 7px, #f0d98a 7px 10px); border-radius: 8px; min-height: 64px; padding: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+#minigame .egg, #minigame .hen { position: relative; width: 56px; height: 60px; border: 0; border-radius: 28px 28px 22px 22px; background: transparent; display: flex; align-items: center; justify-content: center; padding: 0; }
+#minigame .egg b { position: absolute; right: 0; bottom: 0; font-size: 12px; background: #fffbe9; border: 1px solid #c9a868; border-radius: 8px; padding: 0 4px; line-height: 16px; }
+#minigame .egg .fm, .fm.inline { position: absolute; left: 10px; top: 8px; width: 9px; height: 9px; border-radius: 50%; background: #d7322b; box-shadow: 0 0 0 2px #fff; }
+.fm.inline { position: static; display: inline-block; vertical-align: middle; }
+#minigame .egg.got { opacity: .25; }
+#minigame .egg.got svg { animation: pick .3s ease-out; }
+#minigame .egg.cracked { opacity: .8; }
+#minigame .egg.wobble svg { animation: wobble .25s ease-in-out infinite alternate; }
+#minigame .egg.wobble { background: #fde0d8aa; }
+#minigame .hen { background: #fff8e7cc; border-radius: 14px; flex-direction: column; }
+#minigame .hen svg { animation: settle 1.2s ease-in-out infinite alternate; }
+#minigame .hen small { font-size: 11px; font-weight: 800; color: var(--barn2); line-height: 1; }
+#minigame .trays { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; font-size: 15px; }
+#minigame .trays span { background: #fffaf0; border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px; }
+#minigame .scorecard { text-align: center; padding: 14px 8px 4px; }
+#minigame .scorecard h3 { font-size: 22px; color: var(--grass2); margin: 0 0 6px; }
+#minigame .scorecard p { margin: 4px 0; }
+@keyframes wobble { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+@keyframes pick { from { transform: translateY(0) scale(1); opacity: 1; } to { transform: translateY(-24px) scale(.6); opacity: .25; } }
+@keyframes settle { from { transform: translateY(0); } to { transform: translateY(2px); } }
+.nestline { background: #fff3d1; border: 1px solid #e2c27a; border-radius: 12px; padding: 6px 10px; margin: 8px 0; }
+.nestline p { margin: 4px 0; }
+.tdi.quick { background: #fff3d1; font-weight: 700; }
+#main svg .eggbadge { cursor: pointer; }
+/* cleaning out a coop */
+#minigame .jobs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+#minigame .jobs span { border: 2px solid var(--line); border-radius: 10px; padding: 2px 10px; background: #fffaf0; font-weight: 700; font-size: 15px; }
+#minigame .jobs span.on { border-color: #c0612b; background: #fff3d1; }
+#minigame .jobs span.done { color: var(--grass2); opacity: .75; }
+#minigame .jobd { margin: 4px 0 8px; }
+#minigame .mgzone { position: relative; height: 210px; border-radius: 12px; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; cursor: crosshair; }
+#minigame .mgzone.floor { background: repeating-linear-gradient(0deg, #a98252 0 22px, #9a7447 22px 24px); box-shadow: inset 0 0 0 3px #7a5a35; }
+#minigame .zlabel { position: absolute; right: 8px; bottom: 6px; background: #fffbe9e6; border-radius: 8px; padding: 0 8px; font-size: 13px; font-weight: 700; pointer-events: none; }
+#minigame .clump { position: absolute; width: 58px; height: 42px; transform: translate(-50%, -50%); border-radius: 50% 45% 55% 40%; background: radial-gradient(circle at 40% 40%, #8c7a3a, #5e4a22 70%); box-shadow: 6px 4px 0 -2px #6b5a28, -5px 6px 0 -3px #7d6a30; }
+#minigame .mgzone.wall { background: linear-gradient(#d9c39a, #c8ad7f); box-shadow: inset 0 0 0 3px #7a5a35; }
+#minigame .roost { position: absolute; left: 4%; right: 4%; top: 18%; height: 64%; display: flex; gap: 6%; align-items: stretch; background: linear-gradient(transparent 40%, #8a5a35 40% 60%, transparent 60%); }
+#minigame .grime { flex: 1; border-radius: 46% 38% 52% 41%; background: radial-gradient(circle at 30% 30%, #4a3214 0 12%, transparent 14%), radial-gradient(circle at 70% 62%, #4a3214 0 10%, transparent 12%), radial-gradient(circle at 42% 78%, #4a3214 0 8%, transparent 10%), radial-gradient(ellipse, #6b4c20 0 48%, #7a5a2a99 66%, transparent 72%); transition: opacity .12s; }
+#minigame .washwrap { display: flex; justify-content: center; align-items: center; min-height: 210px; }
+#minigame .waterer { border: 3px dashed #6fb2d6; border-radius: 18px; background: #eef7fb; padding: 10px 24px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 16px; color: var(--ink); min-width: 140px; }
+#minigame .jobdone { font-size: 20px; font-weight: 700; color: var(--grass2); }
+#minigame .strawzone { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding: 12px; }
+#minigame .patch { border: 3px dashed #e8c96a; border-radius: 14px; background: #7a5a35; min-height: 44px; }
+#minigame .patch.laid { border: 3px solid #d9b04e; background: repeating-linear-gradient(115deg, #e8c96a 0 4px, #d9b04e 4px 7px, #f0d98a 7px 10px); }
+@media (prefers-reduced-motion: reduce) { #minigame .egg.wobble svg, #minigame .hen svg, #minigame .egg.got svg { animation: none; } }
+.cleanbar { background: #eef6ea; border: 1px solid #b9cf9a; border-radius: 12px; padding: 6px 10px; margin: 8px 0; }
+.cleanbar.dirty { background: #f6ecdc; border-color: #c9a46a; }
+.cleanbar p { margin: 4px 0; }
+.cleanbar .pips { display: inline-flex; gap: 3px; vertical-align: middle; margin-left: 6px; }
+.cleanbar .pips i { width: 14px; height: 10px; border-radius: 3px; background: #e4dccb; border: 1px solid #b5a684; }
+.cleanbar .pips i.on { background: #5b8c32; border-color: #3f6a20; }
+.cleanbar .pips i.half { background: linear-gradient(90deg, #5b8c32 50%, #e4dccb 50%); }
+.cleanbar.dirty .pips i.on { background: #a8743e; border-color: #7a5428; }
+.cleanbar.dirty .pips i.half { background: linear-gradient(90deg, #a8743e 50%, #e4dccb 50%); }
