@@ -1003,9 +1003,9 @@
   // the draft: your hand as cards. A card's top is its colour (the job); it says where it sends people and what
   // that mission pays. Play one; the rest of your hand goes to the next leader.
   function draftHtml(step) {
-    const st = U.st, hand = st.draft.hands[me()] || [], cm = chipsNow(), ph = phone();
+    const st = U.st, hand = st.draft.hands[me()] || [], cm = chipsNow(); // every chip, on a phone too
     const cards = hand.map(c => { const J = X.jobs[c.job], L = X.locs[c.loc], ch = cm[c.id] || [];
-      return `<button class="dcard opt" data-a="draft" data-card="${c.id}" data-job="${c.job}" style="--k:${J.color}" title="${esc(J.name)}: ${esc(CG.mdef(CG.locMission(st, c.loc)).name)}"><span class="top"><span class="ji">${J.icon}</span></span><span class="loc">${esc(L.name)}</span>${chipsH(ph ? ch.slice(0, 4) : ch)}</button>`; }).join('');
+      return `<button class="dcard opt" data-a="draft" data-card="${c.id}" data-job="${c.job}" style="--k:${J.color}" title="${esc(J.name)}: ${esc(CG.mdef(CG.locMission(st, c.loc)).name)}"><span class="top"><span class="ji">${J.icon}</span></span><span class="loc">${esc(L.name)}</span>${chipsH(ch)}</button>`; }).join('');
     return `${guideBox('draft') || guideBox('tower')}<div class="sec"><h3>Play ${step.pass}/${step.of}</h3><div class="dhand">${cards}</div><p class="small passto">Rest → ${whoS(step.to)}</p></div>`;
   }
   function buildHtml(step) {
