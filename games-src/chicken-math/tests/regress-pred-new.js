@@ -19,7 +19,8 @@ const load = require('./load');
 const { CM, Bot } = load();
 const pw = require('./pw');
 const URL = process.argv[2] || 'http://localhost:8881/games-src/chicken-math/index.html';
-const SHOTS = process.env.SHOTS || '/tmp/claude-0/s/118322035987/scratchpad/shots/predators';
+const SHOTS = process.env.SHOTS || require('path').join(require('os').tmpdir(), 'cm-shots-predators');
+require('fs').mkdirSync(SHOTS, { recursive: true });
 const fails = [];
 const fail = m => { fails.push(m); console.log('FAIL: ' + m); };
 const ok = m => console.log('ok: ' + m);
@@ -37,6 +38,8 @@ function night(st, o) {
 }
 const A = CM.key(1, 2);
 function chick(st, F, h, nm, m) { st.nid++; const b = { id: st.nid, nm, b: 'red', s: 'c', a: 0, h, c: 2, q: [], lk: { col: 0, comb: 0, mark: 0 }, gs: 0, fam: null, log: [[st.t, 'hatched']], eg: 0, rb: [], pt: -9 }; if (m) b.m = m; F.birds.push(b); return b; }
+// a dirty coop has a clean-out crew bill: skip it, or the crew cleans the coop before the night
+const noCrew = bills => bills.filter(x => /^crew:/.test(x.id)).map(x => x.id);
 const rats = st => (st.farms[0].lot[A].rats || 0);
 const predEv = (st, t0, k) => st.ev.filter(e => e.f === 0 && e.t === t0 && e.k === 'pred' && (!k || e.pred === k));
 
@@ -62,7 +65,7 @@ tryIt('rats', () => {
   if (!CM.PRED.rat) return;
   let st = toMe(CM.newGame(4701, { farms: 2, years: 3 }));
   // a dirty coop draws them, whatever the fences
-  const s1 = night(clone(st), { before: (s, F) => { F.lot[A].cl = 1; F.nest = {}; for (let c = 0; c < CM.W; c++) F.lot[CM.key(F.H - 1, c)] = F.lot[CM.key(F.H - 1, c)] || { k: 'fence' }; } });
+  const s1 = night(clone(st), { skip: noCrew, before: (s, F) => { F.lot[A].cl = 1; F.nest = {}; for (let c = 0; c < CM.W; c++) F.lot[CM.key(F.H - 1, c)] = F.lot[CM.key(F.H - 1, c)] || { k: 'fence' }; } });
   if (!(rats(s1) >= 1)) fail(`a dirty coop drew no rats (rats ${rats(s1)})`); else ok(`a dirty coop drew rats: ${rats(s1)}`);
   // a spotless coop with nothing left out draws none
   const s2 = night(clone(st), { before: (s, F) => { F.lot[A].cl = 5; F.nest = {}; } });
@@ -92,8 +95,8 @@ tryIt('rats', () => {
   const noRatsShed = night(clone(base), { feed: 1, before: (s, F) => { setup(0)(s, F); F.lot[CM.key(0, 5)] = { k: 'shed', lock: 1 }; } });
   if (lockedFeed.farms[0].feed !== noRatsShed.farms[0].feed) fail(`a locked feed shed didn't keep the rats off the feed (${lockedFeed.farms[0].feed} vs ${noRatsShed.farms[0].feed})`); else ok('locked feed: the rats get none');
   // rat traps in the coop
-  const trapped = night(clone(base), { before: (s, F) => { F.lot[A].cl = 1; F.lot[A].rats = 1; F.lot[A].rtrap = 1; F.nest = {}; } });
-  const untrapped = night(clone(base), { before: (s, F) => { F.lot[A].cl = 1; F.lot[A].rats = 1; F.nest = {}; } });
+  const trapped = night(clone(base), { skip: noCrew, before: (s, F) => { F.lot[A].cl = 1; F.lot[A].rats = 1; F.lot[A].rtrap = 1; F.nest = {}; } });
+  const untrapped = night(clone(base), { skip: noCrew, before: (s, F) => { F.lot[A].cl = 1; F.lot[A].rats = 1; F.nest = {}; } });
   if (!(rats(trapped) < rats(untrapped))) fail(`rat traps caught nothing (${rats(trapped)} vs ${rats(untrapped)})`); else ok(`rat traps: ${rats(trapped)} vs ${rats(untrapped)} rats`);
   if (CM.check(base, 0, { t: 'up', k: 'rtrap', at: A })) fail(`rat traps can't be put in a coop: ${CM.check(base, 0, { t: 'up', k: 'rtrap', at: A })}`);
   // a threat and a to-do

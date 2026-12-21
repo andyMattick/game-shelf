@@ -122,7 +122,10 @@ tryIt('bot buys mine', () => {
     const r2 = G.birds.find(y => y.id === roo.id);
     if (r2.nm !== roo.nm) fail(`bought, ${roo.nm} is now called ${r2.nm}`);
     if (!r2.log.some(l => l[1].indexOf(st.farms[0].name) >= 0)) fail(`${roo.nm}'s story doesn't say he came from ${st.farms[0].name}: ${JSON.stringify(r2.log.slice(-3))}`);
-    if (r2.fs) fail('the bought bird is still marked for sale');
+    // (the buyer may list him again on its own next turn, e.g. a chick grew into a second rooster overnight: that
+    // is a new listing, logged after the sale, not the old flag surviving it)
+    const soldAt = r2.log.map(l => l[1]).lastIndexOf(r2.log.map(l => l[1]).find(x => /^bought by/.test(x)));
+    if (r2.fs && !r2.log.slice(soldAt + 1).some(l => /put up for sale/.test(l[1]))) fail('the bought bird is still marked for sale');
     const sold = st.ev.find(e => e.n > n0 && e.f === 0 && e.txt.indexOf(roo.nm) >= 0 && e.txt.indexOf(G.name) >= 0 && e.txt.indexOf('$' + sp.p) >= 0);
     if (!sold) fail(`no news that ${G.name} bought ${roo.nm} for $${sp.p}`);
     else if (bought === 1) ok(`a bot bought my listing: "${sold.txt}"`);

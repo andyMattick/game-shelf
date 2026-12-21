@@ -1,6 +1,6 @@
 /* Chicken Math: the screen. The lot fills it: every coop, run, fence and bird where you put it. Tap a bird to meet
  * her, an empty square to build. Reads the engine's state (CM), sends the player's taps as actions, runs the rival
- * farms (CMBot) a line at a time, and plays the night on the lot: predators walk in down their column, fences and
+ * farms (CMBot) a line at a time, and plays the night on the lot: predators walk in from their side, fences and
  * locks hold or they don't, and the morning tells you who you lost and who hatched. */
 (function () {
   'use strict';
@@ -141,19 +141,23 @@
     if (e.f === ME && e.at) pulseTile(e.at, e.warn ? 'bad' : 'good');
     return null;
   }
-  // a predator walks in down its column (or drops out of the sky) and we see what stops it
+  // a predator walks in from its side (or drops out of the sky) and we see what stops it; rats stay inside a coop
   function animPred(e) {
     const svg = document.querySelector('#main .lotsvg'), fx = svg && svg.querySelector('#fx');
     if (!fx || U.skip) return beat(true);
     const F = me(), TS = Draw.TS, sz = Draw.lotSize(F);
     const ctr = k => { const p = Draw.tileXY(F, k); return { x: p.x + TS / 2, y: p.y + TS / 2 }; };
     let pts = [];
+    const h0 = Draw.FIELD + TS * F.H + Draw.ROAD;
     if (e.sky) { const t = e.at ? ctr(e.at) : { x: sz.w / 2, y: sz.h / 2 }; pts = [{ x: t.x - 80, y: -30 }, t]; }
+    else if (e.inside) { const t = e.at ? ctr(e.at) : { x: sz.w / 2, y: sz.h / 2 }; pts = [{ x: t.x - 20, y: t.y + 18 }, t]; }
     else {
-      const x = Draw.SIDE + e.col * TS + TS / 2;
-      pts = [{ x, y: e.edge === 'road' ? sz.h + 10 : -20 }].concat((e.path || []).map(ctr));
-      if (e.at && e.res === 'ate') pts.push(ctr(e.at));
-      if (e.res === 'nothing') pts.push({ x, y: e.edge === 'road' ? -20 : sz.h + 20 });
+      const edge = e.edge || 'field', lane = e.lane != null ? e.lane : e.col != null ? e.col : 0;
+      const p0 = Draw.laneEntry(F, edge, lane, h0), out = { field: { x: p0.x, y: -20 }, road: { x: p0.x, y: h0 + 10 }, woods: { x: -30, y: p0.y }, hedge: { x: sz.w + 30, y: p0.y } }[edge];
+      const far = { field: { x: p0.x, y: h0 + 20 }, road: { x: p0.x, y: -20 }, woods: { x: sz.w + 30, y: p0.y }, hedge: { x: -30, y: p0.y } }[edge];
+      pts = [out, p0].concat((e.path || []).map(ctr));
+      if (e.at && (e.res === 'ate' || e.res === 'dog' || e.res === 'watch')) pts.push(ctr(e.at));
+      if (e.res === 'nothing') pts.push(far);
     }
     const step = fastBots() ? 140 : 300;
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
@@ -170,13 +174,13 @@
       if (!g.isConnected) return;
       if (i < pts.length) { g.style.transform = `translate(${pts[i].x}px, ${pts[i].y}px)`; i++; setTimeout(next, step); return; }
       const at = e.at ? ctr(e.at) : pts[pts.length - 1];
-      const txt = { watch: `${e.helper || 'The watch'} scared it off!`, fence: 'Fence held!', trap: 'Caught!', lock: 'Lock held!', net: 'Netting held!', ate: e.who && e.who.length ? '− ' + e.who.join(', ') + (e.roo ? ` (${e.roo} fought)` : '') : (e.roo ? `${e.roo} fought it off!` : e.eggs ? `− ${e.eggs} eggs` : e.bags ? '− a bag of feed' : 'Missed!'), nothing: 'Nothing here' }[e.res] || '';
+      const txt = { watch: `${e.helper || 'The watch'} scared it off!`, dog: `${e.helper || 'The dog'} chased it off!`, cat: `${e.helper || 'The cat'} caught ${e.n > 1 ? e.n + ' rats' : 'a rat'}!`, fence: e.broke ? 'Fence held, and broke!' : 'Fence held!', lock: e.broke ? 'Lock held, and broke!' : 'Lock held!', net: e.broke ? 'Netting held, and tore!' : 'Netting held!', trap: 'Caught!', ate: e.who && e.who.length ? '− ' + e.who.join(', ') + (e.roo ? ` (${e.roo} fought)` : '') : (e.roo ? `${e.roo} fought it off!` : e.eggs ? `− ${e.eggs} eggs` : e.bags ? '− a bag of feed' : 'Missed!'), nothing: 'Nothing here' }[e.res] || '';
       const good = e.res !== 'ate' || !(e.who && e.who.length);
       const b = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       const w = Math.max(70, txt.length * 7.2 + 16);
       b.innerHTML = `<rect x="${clampX(at.x - w / 2, sz.w, w)}" y="${Math.max(2, at.y - 46)}" width="${w}" height="24" rx="12" fill="${good ? '#2f7d32' : '#b3261e'}" stroke="#fff" stroke-width="2"/><text x="${clampX(at.x - w / 2, sz.w, w) + w / 2}" y="${Math.max(2, at.y - 46) + 16}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">${esc(txt)}</text>`;
       b.setAttribute('class', 'bubble'); fx.appendChild(b);
-      if (e.res === 'fence' || e.res === 'lock' || e.res === 'net' || e.res === 'trap' || e.res === 'watch') { if (e.res !== 'trap') { g.style.transform = `translate(${pts[Math.max(0, pts.length - 2)].x}px, ${pts[Math.max(0, pts.length - 2)].y - 20}px)`; } g.style.opacity = e.res === 'trap' ? '.6' : '.0'; g.style.transition = `transform 600ms ease-out, opacity 900ms`; }
+      if (e.res === 'fence' || e.res === 'lock' || e.res === 'net' || e.res === 'trap' || e.res === 'watch' || e.res === 'dog') { if (e.res !== 'trap') { g.style.transform = `translate(${pts[Math.max(0, pts.length - 2)].x}px, ${pts[Math.max(0, pts.length - 2)].y - 20}px)`; } g.style.opacity = e.res === 'trap' ? '.6' : '.0'; g.style.transition = `transform 600ms ease-out, opacity 900ms`; }
       if (e.res === 'ate') { svg.classList.add('shake'); setTimeout(() => svg.classList.remove('shake'), 500); }
       U.animating = false;
     };
@@ -216,12 +220,12 @@
   function morningReport(t) {
     if (t === 0) return `<p class="lead">Welcome to your acre. Six red hens and a rooster called ${esc((me().birds.find(b => b.s === 'r') || {}).nm || 'Rusty')} came with the farm.</p><p class="hint">Tap any bird on the lot to meet her. Tap an empty square to build.</p>`;
     const evs = st().ev.filter(e => e.t === t - 1 && e.f === ME);
-    const lost = [], born = [], good = [], mood = [], helped = [], market = [];
+    const lost = [], born = [], good = [], mood = [], helped = [], market = [], night = [];
     let eggs = 0;
     for (const e of evs) {
-      if (e.who && (e.k === 'pred' && e.res === 'ate' || e.k === 'hunger' || e.k === 'ill' || e.k === 'cold' || e.k === 'crowd' || e.k === 'old')) for (const n of e.who) lost.push({ n, how: e.k === 'pred' ? 'taken by ' + (e.pred === 'owl' ? 'an owl' : 'a ' + e.pred) : e.k === 'hunger' ? 'starved' : e.k === 'ill' ? 'died of illness' : e.k === 'cold' ? 'the cold snap' : e.k === 'old' ? 'died of old age' : 'lost in the crush' });
-      if (e.k === 'pred' && e.res !== 'ate' && e.res !== 'nothing') { const an = /^[aeiou]/.test(e.pred) ? 'an' : 'a'; good.push(e.res === 'watch' ? `${e.helper} the night watch scared ${an} ${e.pred} off ${String(e.txt).match(/making for ([^.]*)\./) ? String(e.txt).match(/making for ([^.]*)\./)[1] : 'the coop'}.` : e.res === 'fence' ? `${cap(an)} ${e.pred} was stopped by your fence.` : e.res === 'lock' ? `${cap(an)} ${e.pred} tried a locked door and gave up.` : e.res === 'trap' ? `Your trap caught ${an} ${e.pred}. It won't be back.` : `Netting kept ${an} ${e.pred} off your birds.`); }
-      if (e.k === 'pred' && e.res === 'ate' && !(e.who || []).length) good.push(cap(e.pred) + ': ' + e.txt.replace(/^.*?\. /, ''));
+      if (e.who && (e.k === 'pred' && e.res === 'ate' || e.k === 'hunger' || e.k === 'ill' || e.k === 'cold' || e.k === 'crowd' || e.k === 'old')) for (const n of e.who) lost.push({ n, how: e.k === 'pred' ? 'taken by ' + ((CM.PRED[e.pred] || {}).who || 'a ' + e.pred) : e.k === 'hunger' ? 'starved' : e.k === 'ill' ? 'died of illness' : e.k === 'cold' ? 'the cold snap' : e.k === 'old' ? 'died of old age' : 'lost in the crush' });
+      // last night's visitors, said plainly: where each came from, what stopped it or what it took, what it broke
+      if (e.k === 'pred' || e.k === 'dig' || e.k === 'cat' || e.k === 'dog') night.push(e);
       if (e.k === 'lay') { eggs = e.eggs; if (e.top) good.push(`${e.top} laid the most: ${e.topN} eggs.`); }
       if (e.k === 'hatch' && e.n) born.push(e);
       if (e.k === 'helper') helped.push(e.txt);
@@ -233,6 +237,7 @@
     let h = `<div class="morning">`;
     if (lost.length) h += `<div class="mloss"><h3>We lost</h3>${lost.map(x => { const gr = g.slice().reverse().find(z => z.nm === x.n); return gr ? `<button class="mrow" data-a="bird" data-id="${gr.id}" type="button">${Draw.portrait(ghost(gr), 44)}<div><b>${esc(x.n)}</b><small>${esc(cap(howWords(gr)))}${gr.eg && gr.s === 'h' ? `, ${gr.eg} eggs in her life` : ''}</small><small class="ep">${esc(epitaph(gr))}</small></div></button>` : `<div class="mrow"><div><b>${esc(x.n)}</b><small>${esc(x.how)}</small></div></div>`; }).join('')}<p class="hint">${lost.length > 1 ? 'They rest' : 'A headstone stands'} under the old apple tree at the top of your lot. Tap ${lost.length > 1 ? 'a name' : 'the name'} to read ${lost.length > 1 ? 'their stories' : 'the story'}.</p></div>`;
     if (lost.length) { const pine = {}; for (const b of F.birds) if (b.miss && b.mt === st().t - 1) { const L = CM.homeLetter(F, b.h); (pine[L] = pine[L] || new Set()).add(b.miss); } const lines = Object.keys(pine).map(L => `The hens of coop ${L} are quiet today: they miss ${andList([...pine[L]])} (a heart each).`); if (lines.length) h += `<div class="mmood">${lines.map(x => `<p>🕯️ ${esc(x)}</p>`).join('')}</div>`; }
+    if (night.length) h += `<div class="mnight"><h3>Last night</h3>${night.map(e => { const bad = e.res === 'ate' && ((e.who || []).length || e.eggs || e.bags) || e.k === 'cat' || e.k === 'dog'; return `<p class="${bad ? 'warn' : ''}">${CM.PRED[e.pred] ? `<span class="pic">${Draw.predator(e.pred, 26)}</span>` : e.k === 'cat' || e.k === 'dog' ? `<span class="pic">${Draw.farmAnimal(e.k, 26)}</span>` : ''}${bad ? '' : '✓ '}${esc(e.txt)}</p>`; }).join('')}${night.some(e => e.broke) ? `<p class="hint">🔧 Broken defences don't work until repaired: tap them on the lot ($${CM.REPAIR} each)${CM.helpOf(me(), 'hand') ? ', or your chore hand mends them at dawn' : ', or hire a chore hand to mend them'}.</p>` : ''}</div>`;
     if (good.length) h += `<div class="mgood">${good.map(x => `<p>✓ ${esc(x)}</p>`).join('')}</div>`;
     if (helped.length) h += `<div class="mhelp">${helped.map(x => `<p>🧑‍🌾 ${esc(x)}</p>`).join('')}</div>`;
     if (born.length) h += born.map(x => `<div class="mborn"><div><p>🐣 ${esc(x.txt)}</p>${(x.who || []).length ? `<div class="birdgrid">${x.who.map(n => F.birds.find(b => b.nm === n)).filter(Boolean).map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 40)}<small>${esc(b.nm)}</small></button>`).join('')}</div>` : ''}</div></div>`).join('');
@@ -327,14 +332,14 @@
     if (grads.length && grads.length > CM.freeRoom(F)) return { warn: true, txt: `${grads.length} chicks leave the brooder tonight and move into the coops, but there is room for ${CM.freeRoom(F)}. Build runs or a coop, or sell some birds, or a coop will be crowded.` };
     for (const th of CM.threats(s, F)) if (th.when === 'tonight') {
       const P = CM.PRED[th.k];
-      if (P && P.ground) {
-        const cols = th.col != null ? [th.col] : [th.lo, th.hi];
-        const open = cols.map(c => ({ c, m: CM.wouldMeet(F, th.k, th.edge, c) })).filter(x => x.m && x.m.res === 'open');
+      if (P && P.ground && th.edge) {
+        const ways = CM.wayIn(s, F, th), open = ways.filter(m => m.res === 'open' && !m.guard);
         if (open.length) {
-          const x = open[0], from = th.edge === 'road' ? 'the road' : 'the field', lockable = P.lock && /coop|brooder|shed/.test(x.m.what) && !/run/.test(x.m.what);
-          const gap = `${th.k === 'snake' ? 'a trap' : 'a fence or trap'} in column ${open.map(o => o.c + 1).join(' or ')} on its way in`;
-          const fix = lockable ? `Lock ${x.m.what.replace(/^the /, 'the ')} ($${CM.UP.lock.p}), or put ${gap}` : `Put ${gap}`;
-          return { warn: true, txt: `${P.n} tonight would get into ${x.m.what} (red on the lot). ${fix}.` };
+          const x = open[0], lockable = P.lock && /coop|brooder|shed/.test(x.what) && !/run/.test(x.what);
+          const gap = `${th.k === 'snake' ? 'a trap' : 'a fence or trap'} between ${CM.EDGE_N[th.edge]} and what it would reach`;
+          const fix = lockable ? `Lock ${x.what} ($${CM.UP.lock.p}), or put ${gap}` : `Put ${gap}`;
+          const many = th.den ? 'It knows its way in' : `${open.length} of ${ways.length} ways in from ${CM.EDGE_N[th.edge]} are open (red on the lot)`;
+          return { warn: true, txt: `${P.n} tonight: ${many}, to ${x.what}. ${fix}.${!th.den && !th.clue && F.pets < CM.PETS && ways.length > 2 ? ' Or look for its tracks (a visit) to know which half.' : ''}` };
         }
       }
       if (P && !P.ground && CM.homes(F).some(H => H.runs.some(k => !F.lot[k].net) && H.birds.length)) return { warn: true, txt: `${th.txt}. Tap a run and add netting ($${CM.UP.net.p}).` };
@@ -423,12 +428,12 @@
   function recentSheet() {
     openSheet(() => `${closeBtn}<h2>🕑 Just now</h2><p class="hint">The last ${U.recent.length || ''} messages, newest first. The whole season is in the Farm diary (menu).</p>${U.recent.length ? `<div class="recent">${U.recent.slice().reverse().map(r => `<p class="${r.warn ? 'warn' : ''}"><small>${esc(r.when)}</small> ${esc(r.txt)}</p>`).join('')}</div>` : '<p>Nothing yet this session.</p>'}<div class="row"><button class="btn" data-a="log" type="button">📖 Farm diary</button></div>`);
   }
-  function shortThreat(x) { return x.txt.replace(/^(\w+) tracks at the (\w+) edge, around columns (\d) and (\d)/, '$1, $2 edge, cols $3-$4').replace(/ den at the (\w+) edge: it knows the way in, down column (\d)/, ' den, col $2').replace(' has been hunting here and will be back', ' coming back'); }
+  function shortThreat(x) { return x.txt.replace(/^(.+?) tracks near the (.+?)(, in the half nearer the (.+))?$/, (m, a, b, c, d) => `${a}, ${b}${d ? ` (${d.replace(/^the /, '')} half)` : ''}`).replace(/ den near the (.+?): .*$/, ' den, $1').replace(' has been hunting here and will be back', ' coming back').replace(/ circling overhead$/, ', overhead'); }
   function lotTab() {
     const s = st(), F = me();
-    const lot = Draw.lot(F, { season: s.t % 4, threats: CM.threats(s, F), selTile: U.selTile, sel: U.sel, night: U.night });
+    const lot = Draw.lot(F, { season: s.t % 4, t: s.t, threats: CM.threats(s, F), selTile: U.selTile, sel: U.sel, night: U.night });
     const H = CM.homes(F);
-    const side = `<div class="side"><div class="card homes">${H.slice().sort((a, b) => a.letter < b.letter ? -1 : 1).map(x => `<button class="hrow" data-a="tile" data-k="${x.key}" type="button"><span class="hl" style="background:${Draw.homeColor(x.letter)}">${x.letter}</span><span><b>Coop ${x.letter}</b> <small>${x.units} of ${x.room} birds${x.crowded ? ' · <em class="bad">crowded</em>' : ''}${x.lock ? ' · 🔒' : ''}</small></span></button><div class="who">${x.birds.map(b => `<button class="wb" data-a="bird" data-id="${b.id}" type="button" title="${esc(b.nm)}">${Draw.portrait(b, 30)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`).join('')}${CM.pondHomes(F).map(x => `<button class="hrow" data-a="tile" data-k="${x.key}" type="button"><span class="hl pondl">🦆</span><span><b>${esc(cap(x.name))}</b> <small>${x.units} of ${x.room} ducks${x.mud ? ' · <em class="bad">muddy</em>' : ''}</small></span></button><div class="who">${x.birds.map(b => `<button class="wb" data-a="bird" data-id="${b.id}" type="button" title="${esc(b.nm)}">${Draw.portrait(b, 30)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`).join('')}
+    const side = `<div class="side"><div class="card homes">${H.slice().sort((a, b) => a.letter < b.letter ? -1 : 1).map(x => `<button class="hrow" data-a="tile" data-k="${x.key}" type="button"><span class="hl" style="background:${Draw.homeColor(x.letter)}">${x.letter}</span><span><b>${esc(cap(x.name))}</b> <small>${x.units} of ${x.room} birds${x.crowded ? ' · <em class="bad">crowded</em>' : ''}${x.lock ? ' · 🔒' : ''}${me().lot[x.key].rats ? ` · 🐀 ${me().lot[x.key].rats}` : ''}</small></span></button><div class="who">${x.birds.map(b => `<button class="wb" data-a="bird" data-id="${b.id}" type="button" title="${esc(b.nm)}">${Draw.portrait(b, 30)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`).join('')}${CM.pondHomes(F).map(x => `<button class="hrow" data-a="tile" data-k="${x.key}" type="button"><span class="hl pondl">🦆</span><span><b>${esc(cap(x.name))}</b> <small>${x.units} of ${x.room} ducks${x.mud ? ' · <em class="bad">muddy</em>' : ''}</small></span></button><div class="who">${x.birds.map(b => `<button class="wb" data-a="bird" data-id="${b.id}" type="button" title="${esc(b.nm)}">${Draw.portrait(b, 30)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`).join('')}
       <div class="kv"><span>Feed</span><b>${F.feed} of ${CM.storeCap(F)} bags</b></div>${fertPanel(F)}<button class="btn small wide" data-a="petsSheet" type="button">🤲 Time with the birds: ${CM.PETS - F.pets} of ${CM.PETS} left</button><button class="btn small wide" data-a="helpers" type="button">🧑‍🌾 Hired help${(F.help || []).length ? `: ${esc(F.help.map(x => x.nm).join(', '))}` : ''}</button>${F.owed ? `<div class="kv bad"><span>Owed on the land</span><b>$${F.owed}</b></div>` : ''}
       ${!F.strip ? `<button class="btn small" data-a="land" type="button" ${dis({ t: 'land' })}>Buy the back strip: 2 rows ($${CM.STRIP_P})</button>` : ''}</div></div>`;
     return `<div class="lotwrap"><div class="lotbox">${lot}</div>${side}</div>`;
@@ -463,13 +468,25 @@
     const F = me();
     U.picked = (U.picked || []).filter(id => F.birds.some(b => b.id === id));
     let h = `<div class="pad"><div class="flockhead"><h2>Your flock</h2>${myTurn() ? `<button class="btn small" data-a="flockSel" type="button" aria-pressed="${!!U.flockSel}">${U.flockSel ? 'Done' : '☑ Select'}</button>` : ''}</div>${U.flockSel ? selBar(F) : `<p class="hint">${F.birds.length} birds. Tap one to see her story, or Select to move or mark several at once.</p>`}`;
-    for (const H of CM.homes(F)) h += `<section class="card"><h3><span class="hl" style="background:${Draw.homeColor(H.letter)}">${H.letter}</span> Coop ${H.letter} <small>${H.units} of ${H.room}${H.crowded ? ', crowded' : ''}</small></h3>${H.birds.map(birdRow).join('') || '<p class="hint">Empty.</p>'}</section>`;
+    h += animalsCard(F);
+    for (const H of CM.homes(F)) h += `<section class="card"><h3><span class="hl" style="background:${Draw.homeColor(H.letter)}">${H.letter}</span> ${esc(cap(H.name))} <small>${H.units} of ${H.room}${H.crowded ? ', crowded' : ''}</small></h3>${H.birds.map(birdRow).join('') || '<p class="hint">Empty.</p>'}</section>`;
     for (const H of CM.pondHomes(F)) h += `<section class="card"><h3>🦆 ${esc(cap(H.name))} <small>${H.units} of ${H.room}${H.mud ? ', muddy' : ''}</small></h3>${H.birds.map(birdRow).join('') || '<p class="hint">Empty.</p>'}</section>`;
     for (const bk of CM.tilesOf(F, 'brooder')) { const bs = CM.birdsIn(F, bk); h += `<section class="card"><h3>Brooder <small>${bs.length} of ${CM.BROOD_MAX}</small></h3>${bs.map(birdRow).join('') || '<p class="hint">Empty.</p>'}</section>`; }
     if (F.graves.length) h += `<section class="card memorial"><h3>In memory <small>under the old apple tree, at the top of your lot</small></h3>${F.graves.map((g, i) => [g, i]).reverse().map(([g, i]) => graveRow(g, i)).join('')}</section>`;
     return h + '</div>';
   }
 
+  // the barn cat and the farm dog, by name: what they do, and the pup's lessons
+  function animalsCard(F) {
+    if (!F.cat && !F.dog) return '';
+    let h = `<section class="card animals"><h3>🐾 Farm animals</h3>`;
+    if (F.cat) h += `<div class="brow">${Draw.farmAnimal('cat', 46)}<span class="bi"><b>${esc(F.cat.nm)}</b> <small>Barn cat, since ${esc(CM.when(F.cat.t || 0))}</small><small>Catches ${CM.RATS.cat} rats a night in the coops. Eats a share of the feed: a hungry cat may catch a chick.</small></span></div>`;
+    if (F.dog) {
+      const ok = CM.trained(F), left = CM.ANIMALS.dog.train - (F.dog.tr || 0), a = { t: 'train' };
+      h += `<div class="brow">${Draw.farmAnimal('dog', 46)}<span class="bi"><b>${esc(F.dog.nm)}</b> <small>Farm dog, ${ok ? 'trained' : `a pup: ${left} lesson${left > 1 ? 's' : ''} to go`}</small><small>${ok ? 'Sleeps in the kennel and chases off the first ground predator a night that comes for the 8 squares around it, if he is fed.' : 'Untrained, he chases the hens (a heart lost a night) and guards nothing.'}</small>${!ok && myTurn() && !F.trip ? `<span class="btns"><button class="btn small go" data-a="train" type="button" ${dis(a)}>Train ${esc(F.dog.nm)} (a visit)</button></span>${whyNot(a)}` : ''}</span></div>`;
+    }
+    return h + '</section>';
+  }
   // what to do with the birds picked in the flock list
   function selBar(F) {
     const got = F.birds.filter(b => U.picked.indexOf(b.id) >= 0), n = got.length;
@@ -669,15 +686,19 @@
     U.selTile = k; U.schoolSel = null;
     openSheet(() => {
       const F = me(), T = F.lot[k], [r, c] = CM.rc(k);
-      const where = `Row ${r + 1} from the road, column ${c + 1}${r === F.H - 1 ? ' (the field edge)' : r === 0 ? ' (by the road)' : ''}`;
+      const where = cap(CM.placeName(F, k));
+      void r; void c;
       if (!T) {
+        // moving the chicken tractor: tap where it goes
+        const mv = U.tractorFrom && F.lot[U.tractorFrom] && F.lot[U.tractorFrom].tr ? { t: 'tractor', at: U.tractorFrom, to: k } : null;
+        const mvBtn = mv ? `<button class="opt" data-a="tractorTo" data-at="${mv.at}" data-to="${k}" type="button" ${dis(mv)}><span class="oi">🛞</span><span><b>Move ${esc(CM.homeName(F, mv.at))} here</b> <i>free</i><small>Fresh grass: spotless again, and its birds forage (eat less feed, not in Winter).</small>${whyNot(mv)}</span></button>` : '';
         const owners = CM.runOwners(F, k);
         const opts = CM.BUILD_KEYS.map(key => {
           const B = CM.BUILD[key];
           if (key === 'run' && owners.length > 1) return owners.map(o => buildOpt(key, B, k, o, ` for coop ${CM.homeLetter(F, o)}`)).join('');
           return buildOpt(key, B, k, null, key === 'run' && owners.length ? ` for coop ${CM.homeLetter(F, owners[0])}` : '');
         }).join('');
-        return `${closeBtn}<h2>Empty ground</h2><p class="hint">${esc(where)}. ${hintFor(F, r, c)}</p><div class="opts">${opts}</div>`;
+        return `${closeBtn}<h2>Empty ground</h2><p class="hint">${esc(where)}. ${esc(hintFor(F, k))}</p><div class="opts">${mvBtn}${opts}</div>`;
       }
       return `${closeBtn}${buildingCard(F, k, T, where)}`;
     });
@@ -686,12 +707,14 @@
     const a = { t: 'build', k: key, at: k }; if (own) a.own = own;
     return `<button class="opt" data-a="build" data-k="${key}" data-at="${k}" ${own ? `data-own="${own}"` : ''} type="button" ${dis(a)}><span class="oi">${tileIcon(key)}</span><span><b>${esc(B.n)}${esc(extra)}</b> <i>$${B.p}</i><small>${esc(B.d)}</small>${whyNot(a)}</span></button>`;
   }
-  function tileIcon(k) { return { coop: '🏠', run: '🟩', brooder: '💡', incubator: '🥚', shed: '🌾', garden: '🥬', fence: '🚧', trap: '🪤', school: '🏫', pond: '🦆' }[k] || ''; }
-  function hintFor(F, r, c) {
-    const th = CM.threats(st(), F).find(x => x.when === 'tonight' && x.edge === 'field' && (x.col === c || x.lo === c || x.hi === c));
-    if (th) return `${th.txt.split(':')[0]} would come down this column tonight.`;
-    if (r === F.H - 1) return 'Foxes, raccoons and possums cross this row first: a fence here guards the whole column.';
-    return '';
+  function tileIcon(k) { return { coop: '🏠', run: '🟩', brooder: '💡', incubator: '🥚', shed: '🌾', garden: '🥬', fence: '🚧', trap: '🪤', school: '🏫', pond: '🦆', kennel: '🐕', tractor: '🛞' }[k] || ''; }
+  // what crosses this square: a square at a side is the first a predator from that side steps on, and a fence there
+  // guards that whole line in (a corner square guards two)
+  function hintFor(F, k) {
+    const [r, c] = CM.rc(k), sides = [];
+    if (r === F.H - 1) sides.push('the field'); if (c === 0) sides.push('the west woods'); if (c === CM.W - 1) sides.push('the east hedge'); if (r === 0) sides.push('the road');
+    if (!sides.length) return '';
+    return `A predator in from ${sides.join(' or ')} steps here first: a fence here guards ${sides.length > 1 ? 'both lines' : 'that whole line'} in.`;
   }
   // who fathers a coop's eggs, and what its hens' eggs hatch into
   function coopEggs(F, H) {
@@ -719,23 +742,31 @@
   }
   function buildingCard(F, k, T, where) {
     const B = CM.BUILD[T.k], up = k2 => `<button class="btn" data-a="up" data-k="${k2}" data-at="${k}" type="button" ${dis({ t: 'up', k: k2, at: k })}>${esc(CM.UP[k2].n)} ($${CM.UP[k2].p})</button><small>${esc(CM.UP[k2].d)}</small>${whyNot({ t: 'up', k: k2, at: k })}`;
-    let h = `<h2>${tileIcon(T.k)} ${esc(B.n)}${T.k === 'coop' ? ' ' + T.L : ''}</h2><p class="hint">${esc(where)}. ${esc(B.d)}</p>`;
+    let h = `<h2>${tileIcon(T.tr ? 'tractor' : T.k)} ${esc(T.tr ? 'Chicken tractor' : B.n)}${T.k === 'coop' ? ' ' + T.L : ''}</h2><p class="hint">${esc(where)}. ${esc(T.tr ? CM.BUILD.tractor.d : B.d)}</p>`;
     if (T.k === 'coop' || T.k === 'run') {
       const ck = T.k === 'coop' ? k : T.own, H = CM.homeOf(F, ck);
-      h += `<p><b>Coop ${H.letter}:</b> ${H.units} of ${H.room} birds (${H.runs.length} run${H.runs.length === 1 ? '' : 's'})${H.crowded ? ' · <b class="bad">crowded: hens lay half and lose hearts</b>' : ''}. ${coopEggs(F, H)}</p>${nestLine(F, ck)}${cleanLine(F, ck)}`;
+      h += `<p><b>${esc(cap(H.name))}:</b> ${H.units} of ${H.room} birds (${H.runs.length} run${H.runs.length === 1 ? '' : 's'})${H.crowded ? ' · <b class="bad">crowded: hens lay half and lose hearts</b>' : ''}. ${coopEggs(F, H)}</p>${nestLine(F, ck)}${cleanLine(F, ck)}`;
       h += `<div class="birdgrid">${H.birds.map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 44)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`;
       if (T.k === 'coop' && T.rb) h += `<p>🎀 ${T.rb} ribbon${T.rb > 1 ? 's' : ''} pinned on the door.</p>`;
-      if (T.k === 'coop' && !T.lock) h += `<div class="col">${up('lock')}</div>`;
+      if (T.k === 'coop' && T.tr) h += `<p class="hint">🛞 A chicken tractor: flimsy, with no lock. A fence beside it, or the dog's kennel nearby, keeps predators out.${T.mv === st().t ? ' Moved to fresh grass this season.' : ''}</p>${myTurn() && !F.trip ? `<div class="row"><button class="btn go" data-a="tractorPick" data-k="${k}" type="button" ${T.mv === st().t ? 'disabled' : ''}>🛞 Move it to fresh grass</button></div>` : ''}`;
+      if (T.k === 'coop' && !T.lock && !T.tr) h += `<div class="col">${up('lock')}</div>`;
+      if (T.k === 'coop' && T.rats) h += `<p class="bad">🐀 ${T.rats} rat${T.rats > 1 ? 's' : ''} live${T.rats > 1 ? '' : 's'} here: they take eggs left in the nest boxes${T.rats >= CM.RATS.bag ? ', feed' : ''}${T.rats >= CM.RATS.chick ? ' and chicks' : ''}. A clean coop with the eggs collected starves them out; rat traps or a barn cat catch them.</p>`;
+      if (T.k === 'coop' && !T.rtrap) h += `<div class="col">${up('rtrap')}</div>`;
       if (T.k === 'run' && !T.net) h += `<div class="col">${up('net')}</div>`;
-      if (T.k === 'run' && T.net) h += '<p>Netted: hawks and owls can\'t reach it.</p>';
+      if (T.k === 'run' && T.net && !T.dm) h += '<p>Netted: hawks and owls can\'t reach it.</p>';
     }
     if (T.k === 'pond') {
       const H = CM.homeOf(F, k), sire = CM.sireOf(F, k);
       h += `<p><b>${esc(cap(H.name))}:</b> ${H.units} of ${H.room} ducks. ${T.mud ? '<b class="bad">Muddy: the water bill was skipped. Ducks lose a heart each night until you pay it.</b>' : `Clean water costs $${CM.POND_WATER} a season.`} ${sire ? `🦆 ${esc(sire.nm)} the drake makes its eggs fertile: set them in the incubator, they hatch in ${CM.DUCK_HATCH} nights.` : 'No grown drake: duck eggs are plain, for eating and selling.'}</p>`;
-      h += `<p class="hint">Foxes come for ducks down this column; hawks, owls and snakes leave grown ducks alone.</p>${nestLine(F, k)}`;
+      h += `<p class="hint">Foxes come in for ducks; hawks, owls and snakes leave grown ducks alone.</p>${nestLine(F, k)}`;
       h += `<div class="birdgrid">${H.birds.map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 44)}<small>${esc(b.nm)}</small></button>`).join('') || '<p class="hint">Empty. Buy ducks at the market.</p>'}</div>`;
     }
     if (T.k === 'brooder' || T.k === 'shed') { if (!T.lock) h += `<div class="col">${up('lock')}</div>`; }
+    if (T.k === 'shed' && !T.rtrap) h += `<div class="col">${up('rtrap')}</div>`;
+    if (T.k === 'fence') h += `<p>${T.dm ? '<b class="bad">Broken: it stops nothing until you repair it.</b>' : 'Standing: the first predator it stops breaks it.'}${T.wire ? ' A dig guard runs along its foot: nothing digs under.' : ''}</p>${!T.wire ? `<div class="col">${up('wire')}</div>` : ''}`;
+    if (T.k === 'kennel') h += F.dog ? `<p>🐕 ${esc(F.dog.nm)} sleeps here${CM.trained(F) ? ' and guards the 8 squares around it (the dashed square on the lot)' : ': train him first (a visit a lesson)'}.</p>` : '<p class="hint">Empty. The travelling trader at market sells farm dog pups.</p>';
+    // a broken defence: one tap mends it
+    { const d = CM.defence(F, k); if (d && d.kind !== 'trap' && d.dm) h += `<div class="repair"><p><b class="bad">🔧 ${esc(cap(CM.defWords(F, k)))} is ${d.kind === 'net' ? 'torn' : d.bent ? 'bent: it holds once more, but a weasel slips through' : 'broken: it stops nothing'}.</b></p><div class="col">${up('repair')}</div></div>`; }
     if (T.k === 'brooder') { h += schoolAll(F, CM.birdsIn(F, k)); const ms = mums(F); if (ms.length) h += `<p class="hint">🐥 Or a mother instead: ${ms.map(b => `<button class="linkbtn" data-a="bird" data-id="${b.id}" type="button">${esc(b.nm)}</button> (room for ${wingRoom(F, b)})`).join(', ')} can raise chicks in ${ms.length > 1 ? 'their coops' : 'her coop'}. Tap a chick, or her, to move them.</p>`; }
     if (T.k === 'school') h += schoolScreen(F);
     if (T.k === 'brooder') h += `<div class="birdgrid">${CM.birdsIn(F, k).map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 40)}<small>${esc(b.nm)}</small></button>`).join('') || '<p class="hint">Empty. Buy chicks at market or hatch eggs in an incubator.</p>'}</div>`;
@@ -773,7 +804,7 @@
     const dz = Math.floor(CM.eggTotal(F) / 12), keep = keepFertile(F), sdz = sellableDz(F);
     U.q.dz = Math.min(U.q.dz == null ? sdz : U.q.dz, dz) || sdz || dz;
     const brood = F.birds.filter(b => b.br && !b.sit);
-    h += stallCard(s, F) + hatchSale(s, F) + colourSale(s, F);
+    h += stallCard(s, F) + hatchSale(s, F) + colourSale(s, F) + animalsSale(F);
     h += `<section class="card"><h3>🥚 Sell eggs</h3><p>${CM.eggTotal(F)} eggs (${dz} dozen). The stall takes ${M.demand} more dozen at $${CM.eggPrice(s)} ${arrow("egg")}; after that $${CM.EGG_LOW}.${CM.fertN(F) ? ' Plain eggs go first, then the fertile eggs worth least for hatching.' : ''}</p>
       ${keep ? `<p class="hint">🪺 ${esc(brood.map(b => b.nm).join(' and '))} ${brood.length > 1 ? 'are' : 'is'} broody: "Sell" keeps ${keep} fertile eggs back for ${brood.length > 1 ? 'them' : 'her'} to sit on.</p>` : ''}
       ${dz ? `<div class="row">${stepper('dz', 1, dz)}<button class="btn go" data-a="sellEggs" type="button" ${dis({ t: 'sellEggs', dz: U.q.dz })}>Sell ${U.q.dz} dozen</button>${sdz && sdz !== U.q.dz ? `<button class="btn" data-a="sellAllEggs" type="button">${keep ? 'All but hers' : 'All'}: ${sdz}</button>` : ''}</div>` : '<p class="hint">Not a full dozen.</p>'}</section>`;
@@ -1006,6 +1037,11 @@
     const S = M && M.stall; if (!S || !CM.STALLS[S.k]) return '';
     return `<div class="card stallpre"><h3>${STALL_ICON[S.k]} Today at the stall: ${esc(S.n)}</h3><p>${esc(CM.STALLS[S.k].d)} <small class="hint">One stall a season, a different one each time. The other farms shop it too.</small></p></div>`;
   }
+  // the travelling trader always brings a barn cat and a farm dog pup
+  function animalsSale(F) {
+    const row = k => { const A = CM.ANIMALS[k], a = { t: 'animal', k }, have = F[k]; return `<div class="buyrow">${Draw.farmAnimal(k, 44)}<span class="bname"><b>${esc(A.n)}</b><small>$${A.p} · ${esc(A.d)}</small>${have ? `<small>You have ${esc(have.nm)}.</small>` : ''}</span><span class="btns">${have ? '' : `<button class="btn small go" data-a="animal" data-k="${k}" type="button" ${dis(a)}>Buy</button>`}</span></div>${have ? '' : whyNot(a)}`; };
+    return `<section class="card"><h3>🐾 Farm animals <small>from the travelling trader</small></h3>${row('cat')}${row('dog')}</section>`;
+  }
   function stallCard(s, F) {
     const S = s.market.stall; if (!S || !CM.STALLS[S.k]) return '';
     const L = S.left || {}, P = CM.STALL_P, left = n => `<small>${n ? n + ' left' : 'sold out'}</small>`;
@@ -1114,19 +1150,29 @@
   const closeBtn = '<button class="x" data-a="close" type="button" aria-label="Close">✕</button>';
   function openSheet(fn) { U.sheet = () => { const el = $('sheet'); el.hidden = false; el.innerHTML = `<div class="sheetin" role="dialog">${fn()}</div>`; }; U.sheet(); }
   function closeSheet() { U.sheet = null; U.selTile = null; U.sel = null; $('sheet').hidden = true; $('sheet').innerHTML = ''; }
-  // tonight's predator intents: for each column it might take, what it would reach and what stops it
+  // tonight's predator intents: every way in from its side (or the den's one), grouped by what it would meet there.
+  // No numbers: "3 ways in: the fence by the west woods stops it".
   function intents(F, x) {
-    const P = CM.PRED[x.k]; if (!P || !P.ground || x.when !== 'tonight') return [];
-    return (x.col != null ? [x.col] : [x.lo, x.hi]).map(c => {
-      const m = CM.wouldMeet(F, x.k, x.edge, c);
-      const txt = { fence: x.k === 'fox' ? 'the fence stops it, unless it digs under (a 6)' : 'the fence stops it', trap: 'it walks into the trap and is caught', lock: `it finds ${m.what} locked`, open: `it gets into ${m.what}`, nothing: 'it finds nothing to eat' }[m.res];
-      return { c, bad: m.res === 'open', txt };
-    });
+    const P = CM.PRED[x.k]; if (!P || !P.ground || x.when !== 'tonight' || !x.edge) return [];
+    const by = {};
+    for (const m of CM.wayIn(st(), F, x)) {
+      const dig = m.res === 'fence' && m.dig ? ` (it may dig under: a dig guard stops that)` : '';
+      const say = { fence: () => `${CM.defWords(F, m.at)} stops it${dig}`, trap: () => `it walks into the trap ${CM.placeName(F, m.at)}`, lock: () => `it finds ${m.what || 'the door'} locked`, open: () => `it gets into ${m.what}`, nothing: () => 'it finds nothing to eat', dog: () => `${F.dog.nm} the dog chases it off near the kennel` };
+      const txt = m.res === 'open' && m.guard ? `${F.dog.nm} the dog chases it off ${m.what}` : say[m.res] ? say[m.res]() : m.res;
+      (by[txt] = by[txt] || { n: 0, bad: m.res === 'open' && !m.guard, txt }).n++;
+    }
+    return Object.values(by).sort((a, b) => b.bad - a.bad || b.n - a.n);
   }
   function threatCard(i) {
     const x = CM.threats(st(), me())[i]; if (!x) return;
     const P = CM.PRED[x.k], plan = intents(me(), x);
-    openSheet(() => `${closeBtn}<div class="center">${P ? Draw.predator(x.k, 110) : `<div class="bigicon">${{ cold: '❄️', sick: '🤒', hunger: '🌾' }[x.k] || '!'}</div>`}</div><h2>${esc(x.txt)}</h2><p><b>When:</b> ${esc(x.when)}</p>${plan.length ? `<div class="kvs">${plan.map(p => `<div class="kv ${p.bad ? 'bad' : ''}"><span>If it comes down column ${p.c + 1}</span><b>${esc(p.txt)}</b></div>`).join('')}</div>` : ''}<p><b>What stops it:</b> ${esc(x.stop)}.</p>${P ? `<p class="hint">${esc(P.d)}</p>` : ''}${P && P.ground ? '<p class="hint">Ground predators walk in from their edge down one column. On the way, a fence (or a set trap) stops them; otherwise they go for the first thing they can eat in that column or the one either side.</p>' : ''}`);
+    openSheet(() => `${closeBtn}<div class="center">${P ? Draw.predator(x.k, 110) : `<div class="bigicon">${{ cold: '❄️', sick: '🤒', hunger: '🌾' }[x.k] || '!'}</div>`}</div><h2>${esc(x.txt)}</h2><p><b>When:</b> ${esc(x.when)}</p>${plan.length ? `<div class="kvs">${plan.map(p => `<div class="kv ${p.bad ? 'bad' : ''}"><span>${x.den ? 'Its way in' : `${p.n} way${p.n > 1 ? 's' : ''} in`}</span><b>${esc(cap(p.txt))}</b></div>`).join('')}</div>` : ''}${P && P.ground && x.edge && !x.den && x.when === 'tonight' ? tracksBtn(x) : ''}<p><b>What stops it:</b> ${esc(x.stop)}.</p>${P ? `<p class="hint">${esc(P.d)}</p>` : ''}${P && P.ground && !P.inside ? `<p class="hint">Ground predators come in from one side (the north field, the west woods, the east hedge or the south road) and walk straight across the lot. The first fence (or set trap) on their way stops them, and a fence that stops one is broken until you repair it. Otherwise they go for the first thing they can eat on their way or beside it. The lot marks every way in from tonight's side: red where it would get in.</p>` : ''}`);
+  }
+  // looking for tracks: a visit, and the warning narrows to one half of the side
+  function tracksBtn(x) {
+    if (x.clue) return `<p class="hint">🐾 You found its tracks: it comes in ${esc(x.txt.split(', in ')[1] || 'one half')}.</p>`;
+    const a = { t: 'tracks' };
+    return `<div class="row"><button class="btn" data-a="tracks" type="button" ${dis(a)}>🐾 Look for tracks (a visit)</button></div><small class="hint">Walk ${esc(CM.EDGE_N[x.edge])}: its tracks show which half it will come in by. Uses one of your ${CM.PETS} visits this season.</small>${whyNot(a)}`;
   }
   // ---------- the graveyard: every bird we lost, and her story ----------
   function graveCard(i) { const g = me().graves[i]; if (!g) return; U.sel = null; openSheet(() => storyHtml(g)); }
@@ -1246,6 +1292,11 @@
         <div class="pets">${list.map(b => { const a = { t: 'pet', id: b.id }, w = myTurn() ? CM.check(s, ME, a) : 'Not your turn.'; return `<div class="petrow">${Draw.portrait(b, 40)}<span><b>${esc(b.nm)}</b><small>${hearts(b.c)}${b.pt === s.t ? ' · visited today' : ''}${CM.has(b, 'timid') ? ' · timid: counts double' : ''}</small></span><button class="btn small" data-a="pet" data-id="${b.id}" type="button" ${w ? `disabled title="${esc(w)}"` : ''}>Visit</button></div>`; }).join('')}</div>`;
     });
   }
+  // the barn cat or the farm dog, tapped on the lot
+  function animalCard(k) {
+    const F = me(), x = F[k]; if (!x) return;
+    openSheet(() => `${closeBtn}<div class="center">${Draw.farmAnimal(k, 110)}</div><h2>${esc(x.nm)}, the ${k === 'cat' ? 'barn cat' : 'farm dog'}</h2>${k === 'cat' ? `<p>She keeps the rats down: ${CM.RATS.cat} a night, the worst coop first. She eats a share of the feed; on a hungry night she may catch a chick.</p>` : CM.trained(F) ? `<p>He sleeps in the kennel and chases off the first ground predator a night that comes for the 8 squares around it (the dashed square on the lot). A hungry dog sleeps through it: keep the feed up.</p>` : `<p>A pup: he chases the hens (a heart a night) and guards nothing until trained. ${CM.ANIMALS.dog.train - (x.tr || 0)} lesson${CM.ANIMALS.dog.train - (x.tr || 0) > 1 ? 's' : ''} to go, a visit each.</p>${myTurn() && !F.trip ? `<div class="row"><button class="btn go" data-a="train" type="button" ${dis({ t: 'train' })}>Train ${esc(x.nm)}</button></div>${whyNot({ t: 'train' })}` : ''}`}`);
+  }
   // ---------- hired help ----------
   function helpersSheet() {
     openSheet(() => {
@@ -1311,9 +1362,11 @@
     <h3>Broody hens and Motherly hens</h3><p><b>Broody</b> is a mood for a season: in Spring or Summer a laying hen may go broody (a Motherly hen or an Orpington twice as often). A broody hen sits on up to ${CM.SIT_MAX} fertile eggs you give her from her card, or, if her nest is empty when the incubator hatches, adopts up to ${CM.SIT_MAX} of its chicks. She lays nothing that season, and the chicks she hatches stay in her coop with her.</p><p><b>Motherly</b> is who she is, all year: a grown Motherly hen raises up to ${CM.MOTHER_MAX} chicks in her own coop, instead of a brooder. Choose her when you buy chicks at market, give her chicks from the brooder on her card, or let her take incubator chicks the brooder has no room for. She guards them: snakes and the cold snap never get her chicks, and they start a heart happier. The cost: she lays half while she has chicks, and two chicks take one bird's place in her coop. Grown up, they stay in her coop if there is room. A Motherly hen who goes broody does both. Chick school's lesson makes a pullet Motherly.</p>
     <h3>Chick school</h3><p>Every chick is a pullet or a cockerel, about half and half, and you find out when it grows up unless you build a <b>chick school</b> ($${CM.BUILD.school.p}). There a chick can be vent-sexed ($${CM.SCHOOL.sex.p}: know now), vaccinated ($${CM.SCHOOL.vax.p}: never falls ill) and, once sexed, given one lesson ($${CM.SCHOOL.train.p}). Pullets: ${CM.LESSON_KEYS.filter(k => CM.LESSONS[k].sx === 'h').map(k => `<b>${CM.LESSONS[k].n}</b> (${esc(CM.LESSONS[k].d)})`).join('; ')}. Cockerels: ${CM.LESSON_KEYS.filter(k => CM.LESSONS[k].sx === 'r').map(k => `<b>${CM.LESSONS[k].n}</b> (${esc(CM.LESSONS[k].d)})`).join('; ')}. Tap the school on your lot to see every chick at once: tick them, then sex, vaccinate or teach them all in one tap, with the cost shown first. A guard rooster stands off 2 birds of a fox or raccoon raid (a plain rooster 1) and lives at peace with another rooster. Sex-link chicks show their sex at hatch by colour. Sell cockerel chicks young at market ($${CM.SELL.cockChick}; a known pullet chick $${CM.SELL.pulletChick}), keep one as a guard, or raise them to sell.</p>
     <h3>The special stall</h3><p>Each season one special stall comes to market, never the same one twice running, and every farm shops the same stock: <b>the travelling trader</b> (Marans pullets, sold nowhere else, and boxes of ${CM.STALL_P.box} rare hatching eggs to set that night), <b>chick days</b> (Spring and Summer: chicks sexed at the hatchery, every one a pullet), <b>the swap meet</b> (a spare rooster for a pullet), <b>the feed mill</b> (feed at $${CM.STALL_P.feed} a bag, and heritage grain: that night each hen who lays lays ${CM.GRAIN} more eggs) and <b>the show-grooming kit</b> (before the fair: +1 show score for a bird until the fair is judged). The Market tab shows which stall is there before you drive.</p>
-    <h3>Ducks</h3><p>Build a <b>pond</b> ($${CM.BUILD.pond.p}) and buy Pekin ducks at market: a pond holds ${CM.POND_ROOM}. Duck eggs are big and sell for the eating price + $${CM.COLOUR_P.duck} a dozen (${CM.DUCK_DZ} dozen a season). Ducks are messy: the pond needs clean water ($${CM.POND_WATER} a season); skip it and the pond turns to mud, and the ducks lose hearts and may fall ill. Foxes love ducks and walk down the pond's column; hawks, owls and snakes leave grown ducks alone. A drake makes the pond's eggs fertile, but no hen will sit on duck eggs: set them in the incubator, where they take ${CM.DUCK_HATCH} nights. Ducklings grow up in the brooder and move to the pond. Ducks and chickens never cross.</p>
+    <h3>Ducks</h3><p>Build a <b>pond</b> ($${CM.BUILD.pond.p}) and buy Pekin ducks at market: a pond holds ${CM.POND_ROOM}. Duck eggs are big and sell for the eating price + $${CM.COLOUR_P.duck} a dozen (${CM.DUCK_DZ} dozen a season). Ducks are messy: the pond needs clean water ($${CM.POND_WATER} a season); skip it and the pond turns to mud, and the ducks lose hearts and may fall ill. Foxes love ducks; hawks, owls and snakes leave grown ducks alone. A drake makes the pond's eggs fertile, but no hen will sit on duck eggs: set them in the incubator, where they take ${CM.DUCK_HATCH} nights. Ducklings grow up in the brooder and move to the pond. Ducks and chickens never cross.</p>
     <h3>Building</h3><p><b>Coop:</b> room for 2, plus 2 for each run joined to it (up to 4 runs). Two roosters in one coop squabble. <b>Brooder</b> for chicks (or a Motherly hen instead), <b>incubator</b> for fertile eggs (from a coop with a grown rooster), <b>feed shed</b> (8 bags), <b>garden</b> (feeds 6 birds of the coop beside it), <b>fence</b>, <b>trap</b>. Locks go on coops, brooders and sheds; netting on runs.</p>
-    <h3>Predators</h3><p>Each dawn you see what is coming tonight: tracks at the field (or road) edge show the columns. Foxes, raccoons, possums and snakes walk in down one column; a fence or set trap in that column stops them (snakes slip through fences), otherwise they take the first thing they can eat in that column or the one either side. Locks keep raccoons, possums and foxes out of coops. Hawks and owls drop on runs without netting. A predator that eats comes back next season the same way: its den shows at the edge.</p>
+    <h3>Predators</h3><p>Each dawn you see what is coming tonight, and from which side: the <b>north field</b>, the <b>west woods</b>, the <b>east hedge</b> or the <b>south road</b> (hawks and owls come from overhead). Foxes come from the woods or the field, raccoons from the road or the hedge, possums through the hedge, snakes from the field or the woods, weasels from the woods or the hedge, and stray dogs up from the road. You know the side, never the exact way in: a ground predator walks straight across the lot from its side, and the first fence or set trap on its way stops it (snakes slip through fences); otherwise it goes for the first thing it can eat on its way or beside it. The lot marks every way in from tonight's side, green where something stops it and red where it would get in. <b>Look for tracks</b> (a visit) to learn which half of the side it will use. Locks keep raccoons, possums, foxes, weasels and stray dogs out of coops. Hawks and owls drop on runs without netting. A predator that eats comes back next season the same way: its den shows on the lot.</p>
+    <h3>Repairs</h3><p>A defence that stops a predator takes the knock. A fence that stops one is <b>broken</b>, and netting a hawk dives at is <b>torn</b>: they stop nothing until repaired. A lock is stronger: the first stop <b>bends</b> the latch (it still holds, but a weasel slips through a bent latch) and the second breaks it. A broken defence shows a red 🔧 on the lot and a line on the to-do list: tap it and repair it for $${CM.REPAIR}, one tap. A chore hand mends everything at dawn for free. Foxes and stray dogs can dig under a plain fence: a <b>dig guard</b> ($${CM.UP.wire.p}) stops that.</p>
+    <h3>Rats, the barn cat and the farm dog</h3><p>Rats don't come from a side: they move into a dirty coop, or one where eggs are left in the nest boxes overnight. They eat those eggs, then feed (unless it is in a locked shed), then chicks. A clean coop with the eggs collected starves them out; <b>rat traps</b> ($${CM.UP.rtrap.p}) catch one a night; a <b>barn cat</b> ($${CM.ANIMALS.cat.p} from the travelling trader) catches ${CM.RATS.cat}. Feed her: a hungry cat may catch a chick. A <b>farm dog</b> pup ($${CM.ANIMALS.dog.p}) needs a kennel; once trained (${CM.ANIMALS.dog.train} visits) he chases off the first ground predator a night that comes for the 8 squares around his kennel, with nothing broken. Untrained, he chases the hens. Both eat a share of the feed. A <b>chicken tractor</b> ($${CM.BUILD.tractor.p}) is a pen on wheels for ${CM.TRACTOR_ROOM}: move it each season to fresh grass (tap it, then an empty square) and it is spotless and its birds eat half (not in Winter). It is flimsy: keep it beside a fence or near the dog.</p>
     <h3>Sound</h3><p>The yard has its sounds: birdsong by day, crickets at night, a cluck when you tap a hen and a call when a predator comes in. Turn sound on or off, or change the volume, in the menu (☰).</p>
     <h3>A season</h3><ol><li>Collect the eggs, clean a dirty coop, build, move birds, spend time with them.</li><li>Drive to market once: sell hatching eggs and eating eggs (they keep one night), buy feed and the other farms' birds (in tabs: Hens, Roosters, Chicks, Ducks). The truck holds ${CM.TRUCK} loads.</li><li>End the season: pay the bills (feed from the neighbour if you are short, the vet, bedding, the land). Skip what you can't afford; the birds named pay for it.</li><li>Night: predators, feeding, laying (into the nest boxes, for the morning), the coops get dirtier, hatching, growing up. Every Summer night, the county fair.</li></ol>`;
   function helpSheet() { openSheet(() => `${closeBtn}${HELP()}`); }
@@ -1438,7 +1491,12 @@
       case 'threat': { const i = CM.threats(st(), me()).findIndex(x => x.k === d.k); if (i >= 0) threatCard(i); break; }
       case 'threatI': threatCard(num(d.i)); break;
       case 'build': { const x = { t: 'build', k: d.k, at: d.at }; if (d.own) x.own = d.own; if (act(x)) pulseTile(d.at, 'good'); break; }
-      case 'up': act({ t: 'up', k: d.k, at: d.at }, true); break;
+      case 'up': { const ok = act({ t: 'up', k: d.k, at: d.at }, true); if (ok && d.k === 'repair' && window.CMSound) CMSound.play('mend'); break; }
+      case 'tracks': act({ t: 'tracks' }, true); break;
+      case 'train': act({ t: 'train' }, true); break;
+      case 'animal': if (d.k && !U.night) { if (S && me().trip) act({ t: 'animal', k: d.k }); else animalCard(d.k); } break;
+      case 'tractorPick': U.tractorFrom = d.k; closeSheet(); render(); toast({ txt: 'Tap an empty square to move the tractor to fresh grass.' }); break;
+      case 'tractorTo': { const x = { t: 'tractor', at: d.at, to: d.to }; U.tractorFrom = null; if (act(x)) pulseTile(d.to, 'good'); break; }
       case 'clear': if (confirm('Clear it away? You get nothing back.')) act({ t: 'clear', at: d.at }); break;
       case 'land': if (confirm(`Buy the back strip of the field for $${CM.STRIP_P}? Your lot grows 2 rows toward the field.`)) act({ t: 'land' }); break;
       case 'pet': act({ t: 'pet', id: num(d.id) }, true); break;
@@ -1519,5 +1577,5 @@
 
   showTitle();
   if (window.GameSave && GameSave.wantsResume && GameSave.wantsResume()) { const sv = GameSave.loadLocal(); if (sv && sv.payload && sv.payload.st) resume(sv); }
-  window.CM_UI = { get S() { return S; }, act, render, skipAll, U, billsSheet, closeSheet, myTurn };
+  window.CM_UI = { get S() { return S; }, act, render, skipAll, U, billsSheet, closeSheet, myTurn, tileSheet };
 })();

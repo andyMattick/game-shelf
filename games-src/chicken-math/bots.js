@@ -28,6 +28,13 @@ var CMBot = (function () {
 
     // 1. traps that caught something are set again
     if (!careless) for (const k of C.tilesOf(F, 'trap')) if (!F.lot[k].armed && spend(C.UP.reset.p)) return { t: 'up', k: 'reset', at: k };
+    // 1b. broken defences are repaired (the chore hand mends them for free at dawn): a broken fence, lock or netting
+    //     first; a bent latch too, for the guard or a farm a weasel visits
+    if (!careless && !C.helpOf(F, 'hand')) for (const k of Object.keys(F.lot).sort()) {
+      const d = C.defence(F, k); if (!d || d.kind === 'trap' || !d.dm) continue;
+      if (!d.broken && !(F.next && F.next.type === 'weasel')) continue;
+      if (spend(C.REPAIR)) return { t: 'up', k: 'repair', at: k };
+    }
 
     // 1a. coops: cleaned out when they get grubby (2.5 or less), are overdue, or the yearly clean-out is due and Summer
     //     has come. The grower does it by hand (a good job: 4), the showman by hand (a perfect job: happy
@@ -115,25 +122,44 @@ var CMBot = (function () {
       }
     }
 
-    // 3. defences: a predator that ate here comes back the same way, so block its column first
+    // 3. defences: a predator that ate here comes back the same way, so block its way in first. Tonight's visitor:
+    //    the bot knows its side (and the half, after looking for tracks), never its lane, so it makes every way in
+    //    from that side safe that it can afford, nearest the coops first
     if (!careless) {
       for (const d of F.dens) {
-        if (d.col == null) continue;
-        const P = C.PRED[d.type];
-        if (columnSafe(F, d.col, d.edge, P)) continue;
-        const kind = P.fence ? 'fence' : 'trap';
-        const spot = guardSpot(F, d.col, d.edge);
-        if (spot && spend(C.BUILD[kind].p)) return { t: 'build', k: kind, at: spot };
+        if (d.edge == null || d.lane == null) continue;
+        const a = laneFix(F, d.type, d.edge, d.lane, style, spend); if (a) return a;
       }
-      const n = F.next;
-      if (n && n.col != null) { const P = C.PRED[n.type]; for (const c of [n.lo, n.hi]) if (!columnSafe(F, c, n.edge, P)) { const kind = P.fence ? 'fence' : 'trap', spot = guardSpot(F, c, n.edge); if (spot && spend(C.BUILD[kind].p)) return { t: 'build', k: kind, at: spot }; } }
-      const sky = (n && !C.PRED[n.type].ground) || F.dens.some(d => d.col == null) || (style === 'guard' ? true : s <= 1 && F.cash > 40);
-      if (sky) for (const Hm of homes) if (Hm.birds.length) for (const rk of Hm.runs) if (!F.lot[rk].net && spend(C.UP.net.p)) return { t: 'up', k: 'net', at: rk };
+      const n = F.next, NP = n && C.PRED[n.type];
+      if (NP && NP.ground && n.edge) {
+        const N = C.laneCount(F, n.edge), [lo, hi] = n.clue || [0, N - 1];
+        // the guard looks for tracks when three or more ways in from that side are open (it halves the work)
+        if (style === 'guard' && !n.clue && F.pets < C.PETS) { let open = 0; for (let l = 0; l < N; l++) { const m = C.wouldMeet(F, n.type, n.edge, l); if (m && m.res === 'open' && !m.guard) open++; } if (open >= 3) return { t: 'tracks' }; }
+        for (let l = lo; l <= hi; l++) { const a = laneFix(F, n.type, n.edge, l, style, spend); if (a) return a; }
+      }
+      // everything below is for later nights: it waits until there is a repair fund left over (whatever stops a
+      // predator breaks, and a farm that can't mend it loses the next night)
+      const spendL = c => F.cash - c >= reserve + 4 * C.REPAIR;
+      const sky = (NP && !NP.ground) || F.dens.some(d => !C.PRED[d.type].ground) || (style === 'guard' ? true : s <= 1 && F.cash > 40);
+      if (sky) for (const Hm of homes) if (Hm.birds.length) for (const rk of Hm.runs) if (!F.lot[rk].net && (NP && !NP.ground ? spend : spendL)(C.UP.net.p)) return { t: 'up', k: 'net', at: rk };
       const locks = style === 'guard' || F.dens.some(d => C.PRED[d.type].lock) || F.cash > 50;
-      if (locks) for (const k of C.coops(F).concat(C.tilesOf(F, 'brooder'), C.tilesOf(F, 'shed'))) if (!F.lot[k].lock && (k.length && (F.lot[k].k !== 'coop' || C.birdsIn(F, k).length)) && spend(C.UP.lock.p)) return { t: 'up', k: 'lock', at: k };
+      if (locks) for (const k of C.coops(F).concat(C.tilesOf(F, 'brooder'), C.tilesOf(F, 'shed'))) if (!F.lot[k].lock && !F.lot[k].tr && (F.lot[k].k !== 'coop' || C.birdsIn(F, k).length) && (F.dens.some(d => C.PRED[d.type].lock) ? spend : spendL)(C.UP.lock.p)) return { t: 'up', k: 'lock', at: k };
+      // a fence line along the fox's sides (the field and the woods), the guard's first
       const fenceRow = style === 'guard' || st.t >= 2 || F.cash > 70;
-      if (fenceRow) for (let c = 0; c < C.W; c++) if (!columnSafe(F, c, 'field', C.PRED.fox)) { const spot = guardSpot(F, c, 'field'); if (spot && spend(C.BUILD.fence.p)) return { t: 'build', k: 'fence', at: spot }; }
-      if (style === 'guard' && F.cash > 60 && !C.tilesOf(F, 'trap').length) { const sp = empties([top - 1]).find(k => !touchesHome(F, k)); if (sp && spend(C.BUILD.trap.p)) return { t: 'build', k: 'trap', at: sp }; }
+      if (fenceRow) for (const e of style === 'guard' && F.cash > 100 ? ['field', 'woods'] : ['field']) for (let l = 0; l < C.laneCount(F, e); l++) { const m = C.wouldMeet(F, 'fox', e, l); if (m && m.res === 'open' && !m.guard) { const spot = guardSpot(F, e, l); if (spot && spendL(C.BUILD.fence.p)) return { t: 'build', k: 'fence', at: spot }; } }
+      if (style === 'guard' && F.cash > 60 && !C.tilesOf(F, 'trap').length) { const sp = empties([top - 1]).find(k => !touchesHome(F, k)); if (sp && spendL(C.BUILD.trap.p)) return { t: 'build', k: 'trap', at: sp }; }
+      // rats: rat traps in a coop they live in; a dig guard on the road fences for the guard (stray dogs dig)
+      for (const k of C.coops(F)) if (F.lot[k].rats && !F.lot[k].rtrap && spend(C.UP.rtrap.p)) return { t: 'up', k: 'rtrap', at: k };
+      if (style === 'guard' && F.cash > 70) for (let l = 0; l < C.W; l++) { const m = C.wouldMeet(F, 'stray', 'road', l); if (m && m.res === 'fence' && m.dig && spendL(C.UP.wire.p)) return { t: 'up', k: 'wire', at: m.at }; }
+      // the farm dog: a kennel in the middle of the coops for the guard (or a farm a predator keeps coming back to);
+      // the pup is trained with visits before anything else
+      if (F.dog && !C.trained(F) && F.pets < C.PETS) return { t: 'train' };
+      if (!C.tilesOf(F, 'kennel').length && wantDog(F, style, left) && spendL(C.BUILD.kennel.p + C.ANIMALS.dog.p + 10)) { const sp = kennelSpot(F); if (sp) return { t: 'build', k: 'kennel', at: sp }; }
+    }
+    // 3a. the chicken tractor (the grower's): built once there are birds to fill it, moved to fresh grass each season
+    if (!careless) {
+      for (const k of Object.keys(F.lot).sort()) if (F.lot[k].tr && F.lot[k].mv !== st.t && F.lot[k].gt !== st.t && s !== 3) { const to = tractorSpot(F, k); if (to) { const a = { t: 'tractor', at: k, to }; if (ok(a)) return a; } }
+      if (style === 'grower' && left > 3 && !Object.keys(F.lot).some(k => F.lot[k].tr) && F.birds.filter(b => b.s !== 'c' && !C.isDuck(b)).length >= 6 && spend(C.BUILD.tractor.p + 20)) { const sp = tractorSpot(F, null); if (sp) return { t: 'build', k: 'tractor', at: sp }; }
     }
 
     // 4. crowded homes: move birds to a home with room, else add a run
@@ -388,6 +414,13 @@ var CMBot = (function () {
         if (Hm) for (const b of breeds) { const a = { t: 'buy', item: 'rooster', breed: b, n: 1 }; if (after(1) >= C.buyPrice(st, 'rooster', b) && ok(a)) return a; }
       }
     }
+    // the trader's animals: a barn cat for a farm with rats (or the guard's), a farm dog once the kennel is built
+    if (!careless) {
+      const reserveM = (C.feedNeed(F, st.t) + 2) * C.bagPrice(st) + C.LAND + F.owed + 10;
+      const rats = C.coops(F).some(k => F.lot[k].rats);
+      if (!F.cat && (rats || C.coops(F).length >= 3) && F.cash - C.ANIMALS.cat.p >= reserveM && ok({ t: 'animal', k: 'cat' })) return { t: 'animal', k: 'cat' };
+      if (!F.dog && C.tilesOf(F, 'kennel').length && F.cash - C.ANIMALS.dog.p >= reserveM && ok({ t: 'animal', k: 'dog' })) return { t: 'animal', k: 'dog' };
+    }
     // the mill: cheaper feed, and heritage grain when enough hens lay to pay for it
     if (S && !careless && S.k === 'mill') {
       const layers = F.birds.filter(b => b.s === 'h' && !C.isDuck(b) && b.a >= 2 && b.a < C.OLD && !b.br).length;
@@ -407,24 +440,54 @@ var CMBot = (function () {
   const key = (r, c) => C.key(r, c);
   const free = (F, r, c) => r >= 0 && r < F.H && c >= 0 && c < C.W && !F.lot[key(r, c)];
   function touchesHome(F, k) { return C.near(k).some(n => F.lot[n] && (F.lot[n].k === 'coop' || F.lot[n].k === 'run')); }
-  // is a column safe from this predator coming in from that edge? (a fence or set trap before any bird tile)
-  function columnSafe(F, col, edge, P) {
-    for (let i = 0; i < F.H; i++) {
-      const r = edge === 'road' ? i : F.H - 1 - i, k = key(r, col), T = F.lot[k];
-      if (T && T.k === 'fence' && P.fence) return true;
-      if (T && T.k === 'trap' && T.armed) return true;
-      for (const c of [col - 1, col, col + 1]) { const x = F.lot[key(r, c)]; if (x && (x.k === 'coop' || x.k === 'run' || x.k === 'pond' || x.k === 'brooder' || x.k === 'incubator' || (x.k === 'shed' && !x.lock))) return false; }
-    }
-    return true;
+  // what to do so a predator from this side, along this lane, can't get at the birds: a dig guard on a fence it would
+  // dig under, a lock on the door it would open, else a fence (or a trap, for one fences don't stop) on its way in
+  function laneFix(F, type, edge, lane, style, spend) {
+    const P = C.PRED[type], m = C.wouldMeet(F, type, edge, lane);
+    if (!m) return null;
+    if (m.res === 'fence' && m.dig && P.dig <= 5 && spend(C.UP.wire.p)) return { t: 'up', k: 'wire', at: m.at };
+    if (m.res !== 'open' || m.guard) return null;
+    const T = F.lot[m.at];
+    if (T && (T.k === 'coop' || T.k === 'brooder' || T.k === 'shed') && !T.tr && !T.lock && P.lock && spend(C.UP.lock.p)) return { t: 'up', k: 'lock', at: m.at };
+    if (T && T.lock && T.dm && spend(C.REPAIR)) return { t: 'up', k: 'repair', at: m.at };
+    const kind = P.fence ? 'fence' : 'trap', spot = guardSpot(F, edge, lane);
+    if (spot && spend(C.BUILD[kind].p)) return { t: 'build', k: kind, at: spot };
+    return null;
   }
-  // the first empty tile in that column, from the edge, before any bird tile
-  function guardSpot(F, col, edge) {
-    for (let i = 0; i < F.H; i++) {
-      const r = edge === 'road' ? i : F.H - 1 - i;
-      if (free(F, r, col)) return key(r, col);
-      const x = F.lot[key(r, col)]; if (x && x.k !== 'fence' && x.k !== 'trap' && x.k !== 'garden') return null;
+  // the first empty tile on a predator's way in from a side, before it reaches food
+  function guardSpot(F, edge, lane) {
+    for (const step of C.laneSteps(F, edge, lane)) {
+      const x = F.lot[step.k];
+      if (!x) return step.k;
+      if (x.k !== 'fence' && x.k !== 'trap' && x.k !== 'garden' && x.k !== 'kennel') return null;
+      if (step.look.slice(1).some(k => food(F, k))) return null;
     }
     return null;
+  }
+  const food = (F, k) => { const x = F.lot[k]; return !!(x && (x.k === 'coop' || x.k === 'run' || x.k === 'pond' || x.k === 'brooder' || x.k === 'incubator' || x.k === 'shed')); };
+  // does this farm want a farm dog: the guard does, and anyone a predator keeps coming back to, with money to spare
+  function wantDog(F, style, left) { return left > 3 && F.cash > 40 && (style === 'guard' || (F.dens.length > 1 && F.cash > 120)) && F.birds.length >= 6; }
+  // the kennel: the empty tile whose 8 neighbours hold the most homes and runs
+  function kennelSpot(F) {
+    let best = null, bn = 0;
+    for (let r = 0; r < F.H; r++) for (let c = 0; c < C.W; c++) {
+      if (!free(F, r, c)) continue;
+      let n = C.runOwners(F, key(r, c)).some(o => C.runsOf(F, o).length < C.MAX_RUNS) ? -2 : 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const x = F.lot[key(r + i, c + j)]; if (x && (x.k === 'coop' || x.k === 'run' || x.k === 'brooder')) n += x.k === 'run' ? 1 : 2; }
+      if (n > bn) { bn = n; best = key(r, c); }
+    }
+    return bn >= 3 ? best : null;
+  }
+  // the chicken tractor's spot: fresh grass away from the edges, beside a fence or in the dog's reach if there is one
+  function tractorSpot(F, from) {
+    const reach = C.dogReach(F), out = [];
+    for (let r = 1; r < F.H - 1; r++) for (let c = 1; c < C.W - 1; c++) {
+      const k = key(r, c); if (!free(F, r, c) || k === from) continue;
+      let sc = 0; if (reach.indexOf(k) >= 0) sc += 3;
+      for (const n of C.near(k)) { const x = F.lot[n]; if (x && x.k === 'fence') sc += 2; if (x && (x.k === 'run' || x.k === 'coop')) sc -= 1; }
+      out.push([sc, k]);
+    }
+    out.sort((a, b) => b[0] - a[0] || (a[1] < b[1] ? -1 : 1));
+    return out.length ? out[0][1] : null;
   }
   // a run tile next to the coop's group, away from the field-edge row and from other homes
   function runSpot(F, ck) {
@@ -458,6 +521,6 @@ var CMBot = (function () {
     for (const g of [ck].concat(C.runsOf(F, ck))) for (const n of C.near(g)) { const [r, c] = C.rc(n); if (free(F, r, c) && r < F.H - 1 && C.runOwners(F, n).length === 1) return n; }
     return null;
   }
-  return { act, columnSafe };
+  return { act, laneFix };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CMBot;
