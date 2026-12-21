@@ -83,4 +83,5 @@
 .gnote { display: flex; align-items: center; gap: 8px; margin: 6px 8px 0; padding: 6px 8px 6px 10px; background: #eef5ff; border: 2px solid #8fb4e0; border-radius: 12px; font-size: 15px; animation: rise .25s ease-out; }
 .gnote .gi { font-size: 20px; }
 .gnote .gt { flex: 1; }
+.gnote .gt[role="button"] { min-height: 40px; display: flex; align-items: center; cursor: pointer; }   /* a note that goes somewhere is a 40px tap */
 .gnote .btn { min-height: 40px; white-space: nowrap; }
