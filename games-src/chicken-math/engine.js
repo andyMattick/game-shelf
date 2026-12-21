@@ -208,7 +208,7 @@ var CM = (function () {
     if (F.graves.length > 12) F.graves.shift();
     if (b.s !== 'c') {
       const mates = F.birds.filter(x => x.h === b.h && x.s !== 'c');
-      if (!mates.some(x => x.pet)) for (const x of mates) { x.c = Math.max(0, x.c - 1); x.miss = b.nm; }
+      if (!mates.some(x => x.pet)) for (const x of mates) { x.c = Math.max(0, x.c - 1); x.miss = x.mt === st.t && x.miss ? x.miss + ' and ' + b.nm : b.nm; x.mt = st.t; }
     }
   }
   function markAll(list) { return list.map(b => b.nm); }
@@ -355,7 +355,7 @@ var CM = (function () {
         const hk = homeAt(F, tk); if (hk) scareHome(st, F, hk);
         if (hit.res === 'lock') { F.stats.stopped++; for (const b of birdsIn(F, tk)) blog(b, st.t, `heard ${an(P.n).toLowerCase()} ${P.n.toLowerCase()} rattle the lock`); ev(st, 'pred', F.id, `${who}. It tried the ${hit.what} door, but the lock held.`, Object.assign(base, { path, at: tk, res: 'lock' })); return false; }
         if (hit.saved) for (const b of hit.saved) blog(b, st.t, `survived ${an(P.n).toLowerCase()} ${P.n.toLowerCase()}`);
-        ev(st, 'pred', F.id, `${who}. ${hit.txt}`, Object.assign(base, { path, at: tk, res: 'ate', kills: hit.kills || 0, eggs: hit.eggs || 0, bags: hit.bags || 0, who: hit.who || [], dice: base.dice.concat(hit.dice || []), warn: F.id === 0 && hit.kills > 0 }));
+        ev(st, 'pred', F.id, `${who}. ${hit.txt}`, Object.assign(base, { path, at: tk, res: 'ate', kills: hit.kills || 0, eggs: hit.eggs || 0, bags: hit.bags || 0, who: hit.who || [], roo: hit.roo || null, dice: base.dice.concat(hit.dice || []), warn: F.id === 0 && hit.kills > 0 }));
         return true;
       }
     }
@@ -433,7 +433,7 @@ var CM = (function () {
     const saved = grown.filter(b => v.indexOf(b) < 0);
     if (roo) blog(roo, st.t, `fought off ${an(P.n).toLowerCase()} ${P.n.toLowerCase()}`);
     const txt = roo ? `${roo.nm} the rooster fought it off${v.length ? `, but it took ${andList(markAll(v))} from ${where}.` : ` at ${where}. Nobody lost.`}` : `It raided ${where} and took ${andList(markAll(v))}.`;
-    return { txt, kills: v.length, who: markAll(v), dice, saved };
+    return { txt, kills: v.length, who: markAll(v), dice, saved, roo: roo ? roo.nm : null };
   }
   function sky(st, F, x) {
     const P = PRED[x.type];
@@ -542,7 +542,7 @@ var CM = (function () {
       ev(st, 'old', F.id, `${b.nm} died of old age in coop ${homeLetter(F, b.h)}, after ${b.eg} eggs and ${b.a} seasons. The flock is quiet today.`, { who: [b.nm], at: b.h, quiet: F.id !== 0 });
     }
     // growing up
-    for (const b of F.birds) { if (b.nb) { delete b.nb; continue; } b.a++; if (b.miss) delete b.miss; }  // hatched tonight: a chick all next season
+    for (const b of F.birds) { if (b.nb) { delete b.nb; continue; } b.a++; if (b.miss && st.t - b.mt > 1) { delete b.miss; delete b.mt; } }  // hatched tonight: a chick all next season
     const grads = [];
     for (const b of F.birds.slice()) if (b.s === 'c' && b.a >= 1) {
       b.s = rnd(st) < 0.5 ? 'r' : 'h'; delete b.m;

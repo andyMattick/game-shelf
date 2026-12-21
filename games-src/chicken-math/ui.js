@@ -165,8 +165,8 @@
       if (!g.isConnected) return;
       if (i < pts.length) { g.style.transform = `translate(${pts[i].x}px, ${pts[i].y}px)`; i++; setTimeout(next, step); return; }
       const at = e.at ? ctr(e.at) : pts[pts.length - 1];
-      const txt = { fence: 'Fence held!', trap: 'Caught!', lock: 'Lock held!', net: 'Netting held!', ate: e.who && e.who.length ? '− ' + e.who.join(', ') : (e.eggs ? `− ${e.eggs} eggs` : e.bags ? '− a bag of feed' : 'Missed!'), nothing: 'Nothing here' }[e.res] || '';
-      const good = e.res !== 'ate';
+      const txt = { fence: 'Fence held!', trap: 'Caught!', lock: 'Lock held!', net: 'Netting held!', ate: e.who && e.who.length ? '− ' + e.who.join(', ') + (e.roo ? ` (${e.roo} fought)` : '') : (e.roo ? `${e.roo} fought it off!` : e.eggs ? `− ${e.eggs} eggs` : e.bags ? '− a bag of feed' : 'Missed!'), nothing: 'Nothing here' }[e.res] || '';
+      const good = e.res !== 'ate' || !(e.who && e.who.length);
       const b = document.createElementNS('http://www.w3.org/2000/svg', 'g');
       const w = Math.max(70, txt.length * 7.2 + 16);
       b.innerHTML = `<rect x="${clampX(at.x - w / 2, sz.w, w)}" y="${Math.max(2, at.y - 46)}" width="${w}" height="24" rx="12" fill="${good ? '#2f7d32' : '#b3261e'}" stroke="#fff" stroke-width="2"/><text x="${clampX(at.x - w / 2, sz.w, w) + w / 2}" y="${Math.max(2, at.y - 46) + 16}" text-anchor="middle" font-size="12.5" font-weight="800" fill="#fff">${esc(txt)}</text>`;
@@ -216,13 +216,16 @@
     for (const e of evs) {
       if (e.who && (e.k === 'pred' && e.res === 'ate' || e.k === 'hunger' || e.k === 'ill' || e.k === 'cold' || e.k === 'crowd' || e.k === 'old')) for (const n of e.who) lost.push({ n, how: e.k === 'pred' ? 'taken by ' + (e.pred === 'owl' ? 'an owl' : 'a ' + e.pred) : e.k === 'hunger' ? 'starved' : e.k === 'ill' ? 'died of illness' : e.k === 'cold' ? 'the cold snap' : e.k === 'old' ? 'died of old age' : 'lost in the crush' });
       if (e.k === 'pred' && e.res !== 'ate' && e.res !== 'nothing') { const an = /^[aeiou]/.test(e.pred) ? 'an' : 'a'; good.push(e.res === 'fence' ? `${cap(an)} ${e.pred} was stopped by your fence.` : e.res === 'lock' ? `${cap(an)} ${e.pred} tried a locked door and gave up.` : e.res === 'trap' ? `Your trap caught ${an} ${e.pred}. It won't be back.` : `Netting kept ${an} ${e.pred} off your birds.`); }
+      if (e.k === 'pred' && e.res === 'ate' && !(e.who || []).length) good.push(cap(e.pred) + ': ' + e.txt.replace(/^.*?\. /, ''));
       if (e.k === 'lay') { eggs = e.eggs; if (e.top) good.push(`${e.top} laid the most: ${e.topN} eggs.`); }
       if (e.k === 'hatch' && e.n) born.push(e);
+      if ((e.k === 'boss' || e.k === 'squabble') && st().ev.some(x => x.k === e.k && x.f === ME && x.t === e.t - 1 && x.txt === e.txt)) continue;  // said last season already
       if (e.k === 'boss' || e.k === 'squabble' || e.k === 'escape' || e.k === 'sick' || e.k === 'retire' || e.k === 'broody' || e.k === 'grow') mood.push(e);
     }
     const F = me(), g = F.graves || [];
     let h = `<div class="morning">`;
     if (lost.length) h += `<div class="mloss"><h3>We lost</h3>${lost.map(x => { const gr = g.slice().reverse().find(z => z.nm === x.n); return `<div class="mrow">${gr ? Draw.portrait(Object.assign({ c: 0, q: [], rb: [] }, gr), 44) : ''}<div><b>${esc(x.n)}</b><small>${esc(x.how)}${gr && gr.eg ? `, ${gr.eg} eggs in her life` : ''}</small></div></div>`; }).join('')}</div>`;
+    if (lost.length) { const pine = {}; for (const b of F.birds) if (b.miss && b.mt === st().t - 1) { const L = CM.homeLetter(F, b.h); (pine[L] = pine[L] || new Set()).add(b.miss); } const lines = Object.keys(pine).map(L => `The hens of coop ${L} are quiet today: they miss ${andList([...pine[L]])} (a heart each).`); if (lines.length) h += `<div class="mmood">${lines.map(x => `<p>🕯️ ${esc(x)}</p>`).join('')}</div>`; }
     if (good.length) h += `<div class="mgood">${good.map(x => `<p>✓ ${esc(x)}</p>`).join('')}</div>`;
     if (born.length) h += born.map(x => `<div class="mborn"><div><p>🐣 ${esc(x.txt)}</p>${(x.who || []).length ? `<div class="birdgrid">${x.who.map(n => F.birds.find(b => b.nm === n)).filter(Boolean).map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 40)}<small>${esc(b.nm)}</small></button>`).join('')}</div>` : ''}</div></div>`).join('');
     const MI = { boss: '😠', squabble: '🐓', escape: '🏃', sick: '🤒', retire: '🧓', broody: '🪺', grow: '🌱' };
@@ -686,8 +689,8 @@
       <div class="card"><h3>Final worth</h3>${rows.map((r, i) => `<div class="fin ${r.f === ME ? 'me' : ''}"><span>${i + 1}. ${esc(s.farms[r.f].name)}</span><span>${r.ribbons} ribbons</span><b>$${r.score}</b></div>`).join('')}
         <p class="hint">Yours: $${wp.cash} cash + $${wp.birds} of birds + $${wp.land} of buildings${wp.owed ? ` − $${wp.owed} owed` : ''}.</p></div>
       <div class="card endlot">${Draw.lot(F, { mini: true, season: (s.end - 1) % 4 })}</div>
-      ${star ? `<div class="card"><h3>The star of the farm</h3><div class="brow">${Draw.portrait(star, 60)}<span class="bi"><b>${esc(star.nm)}</b><small>${star.eg} eggs${star.rb.length ? `, ${star.rb.length} ribbons` : ''}. ${esc(star.log[0] ? star.log[0][1] : '')}.</small></span></div></div>` : ''}
-      <div class="card"><h3>Your flock at the end</h3><p>${esc(F.birds.filter(b => b.s !== 'c').map(b => b.nm).join(', ')) || 'Nobody is left.'}</p></div>
+      ${star ? `<div class="card"><h3>The star of the farm</h3><div class="brow">${Draw.portrait(star, 60)}<span class="bi"><b>${esc(star.nm)}</b><small>${star.eg ? `${star.eg} eggs` : ''}${star.eg && star.rb.length ? ', ' : ''}${star.rb.length ? `${star.rb.length} ribbon${star.rb.length > 1 ? 's' : ''}` : ''}. ${esc(cap(star.log[0] ? star.log[0][1] : ''))}.</small></span></div></div>` : ''}
+      <div class="card"><h3>Your flock at the end</h3>${F.birds.length ? `<div class="birdgrid">${F.birds.map(b => `<div class="bchip">${Draw.portrait(b, 44)}<small>${esc(b.nm)}${b.rb.length ? ' 🎀' : ''}</small></div>`).join('')}</div>` : '<p>Nobody is left.</p>'}</div>
       ${F.graves.length ? `<div class="card memorial"><h3>In memory</h3>${F.graves.map(g => `<p><b>${esc(g.nm)}</b> <small>${esc(g.how)}, ${esc(CM.when(g.t))}</small></p>`).join('')}</div>` : ''}
       <div class="card"><h3>Your books</h3>${books.map(([k, v]) => `<div class="fin"><span>${esc(BOOK[k] || k)}</span><b class="${v < 0 ? 'neg' : ''}">${v < 0 ? '−' : '+'}$${Math.abs(v)}</b></div>`).join('')}
         <p class="hint">${F.stats.eggs} eggs laid, ${F.stats.hatched} chicks hatched, ${F.stats.lost} birds lost, ${F.stats.stopped} predators stopped and ${F.stats.caught} caught.</p></div>

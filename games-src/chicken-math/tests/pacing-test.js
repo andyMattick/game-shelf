@@ -31,8 +31,11 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   for (const x of beats.slice(0, 8)) console.log('   ', x.txt);
   if (beats.length < 5 || tooFast > beats.length / 4) { console.log('FAIL: rival turns are not shown step by step'); fail++; }
   // 3. Skip: from the end of a season to the player's turn, fast
+  // (the fair and morning cards wait for a tap, so tap past one if it is up, as a player would)
   await pg.evaluate(() => CM_UI.act({ t: 'end', skip: [] })); await pg.waitForTimeout(300);
-  const t0 = Date.now(); await pg.click('#news [data-a="skip"], #big [data-a="skip"]').catch(() => {});
+  const t0 = Date.now();
+  for (let i = 0; i < 4; i++) { const nx = await pg.$('#big:not([hidden]) [data-a="next"]'); if (!nx) break; await nx.click().catch(() => {}); await pg.waitForTimeout(100); }
+  await pg.click('#news [data-a="skip"], #big [data-a="skip"]', { timeout: 3000 }).catch(() => {});
   const back = await waitTurn(8000);
   console.log(`Skip: back to the player in ${Date.now() - t0} ms`); if (!back) { console.log('FAIL: Skip did not reach the player'); fail++; }
   // 4. Fast bots: shorter beats
