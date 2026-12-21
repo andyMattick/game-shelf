@@ -223,19 +223,20 @@ var Draw = (function () {
     const W = 300, H = 92, n = list.length;
     const sky = `<rect width="${W}" height="${H}" rx="12" fill="#dff0f8"/>`;
     let bg = '', fg = '';
-    const look = (x, i) => ({ b: x.b, s: x.s, lk: { col: i % 2, comb: x.s === 'r' ? 0 : 1, mark: 0 } });
+    const look = (x, i) => x.lk ? x : ({ b: x.b, s: x.s, lk: { col: i % 2, comb: x.s === 'r' ? 0 : 1, mark: 0 } });
+    const hv = (x, g) => x.hv ? `<g class="hvb" data-hv="${escA(x.hv)}">${g}</g>` : g;
     if (kind === 'chicks') {
       // a heat lamp over a bed of straw
       bg = `<rect y="52" width="${W}" height="40" fill="#f3e2b3"/><path d="M0 56 q20 -5 40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0 t40 0" stroke="#d8b45c" stroke-width="2" fill="none"/>
         <path d="M150 0 v14" stroke="#6b5b4a" stroke-width="2"/><path d="M136 26 q14 -16 28 0 z" fill="#c0612b"/><ellipse cx="150" cy="27" rx="9" ry="3" fill="#ffd36b"/><ellipse cx="150" cy="62" rx="70" ry="9" fill="#fff1b8" opacity=".7"/>`;
-      list.forEach((x, i) => { const cx = W / 2 + (i - (n - 1) / 2) * 42; fg += chickLook(look(x, i), cx, 78 - (i % 2) * 6, 2.1); });
+      list.forEach((x, i) => { const cx = W / 2 + (i - (n - 1) / 2) * 42; fg += hv(x, chickLook(look(x, i), cx, 78 - (i % 2) * 6, 2.1)); });
     } else if (kind === 'ducks') {
       // a pond, the grown ducks on the water and the ducklings on the bank
       bg = `<rect y="58" width="${W}" height="34" fill="#9ccc6a"/><ellipse cx="160" cy="70" rx="120" ry="18" fill="#6fb4d9"/><ellipse cx="160" cy="66" rx="100" ry="8" fill="#9fd3ec" opacity=".6"/>
         <path d="M30 64 q4 -18 8 0 M40 64 q3 -14 6 0 M270 66 q4 -16 8 0" stroke="#4f8a2f" stroke-width="3" fill="none"/>`;
       const big = list.filter(x => x.s !== 'c'), small = list.filter(x => x.s === 'c');
-      big.forEach((x, i) => { fg += duckLook(look(x, i), 110 + i * 52, 72, 1.25, { left: i % 2 === 1 }); });
-      small.forEach((x, i) => { fg += chickLook(look(x, i), 36 + i * 22, 86, 1.5); });
+      big.forEach((x, i) => { fg += hv(x, duckLook(look(x, i), 110 + i * 52, 72, 1.25, { left: i % 2 === 1 })); });
+      small.forEach((x, i) => { fg += hv(x, chickLook(look(x, i), 36 + i * 22, 86, 1.5)); });
     } else {
       // grass, a fence, and the coop behind: hens scratching, or roosters with one up on the post
       bg = `<rect y="56" width="${W}" height="36" fill="#a9cf78"/><g stroke="#a7815a" stroke-width="3"><path d="M0 50 h${W} M0 40 h${W}"/></g>
@@ -244,7 +245,7 @@ var Draw = (function () {
       // a rooster crows from a stump
       if (kind === 'roosters' && n) fg += `<rect x="122" y="54" width="24" height="26" rx="3" fill="#8a6a3a"/><ellipse cx="134" cy="54" rx="12" ry="3.5" fill="#b58c5a"/>`;
       const at = kind === 'roosters' ? [[134, 54], [50, 86], [205, 86], [262, 88]] : [[40, 84], [92, 86], [144, 84], [196, 86]];
-      list.forEach((x, i) => { fg += lookBird(look(x, i), at[i][0], at[i][1], kind === 'roosters' && !i ? 1.1 : 1.35, { left: i % 2 === 1 }); });
+      list.forEach((x, i) => { fg += hv(x, lookBird(look(x, i), at[i][0], at[i][1], kind === 'roosters' && !i ? 1.1 : 1.35, { left: i % 2 === 1 })); });
     }
     const breeds = [...new Set(list.map(x => x.b))].join(' ');
     return `<svg viewBox="0 0 ${W} ${H}" width="${w || W}" height="${Math.round((w || W) * H / W)}" class="bscene" style="overflow:hidden" role="img" aria-label="${escA(kind)}" data-breeds="${escA(breeds)}">${sky}${bg}${fg}</svg>`;
@@ -389,13 +390,15 @@ var Draw = (function () {
   // a little price tag over a bird marked for sale
   function saleTag(x, y) { return `<g class="forsale" pointer-events="none" transform="translate(${x} ${y})"><path d="M-9 -5 h13 l5 5 l-5 5 h-13 z" fill="#fff3c4" stroke="#b8860b" stroke-width="1.2"/><circle cx="3" cy="0" r="1.4" fill="#b8860b"/><text x="-3.5" y="3" text-anchor="middle" font-size="8" font-weight="800" fill="#7a5a00">$</text></g>`; }
   // a hired helper: the farm kid, the hand, the night watch
-  const HELPER_LOOK = { kid: ['#e2574c', '#4a6fa5', 0.82], hand: ['#6b8e3a', '#5a4632', 1], watch: ['#2f3e66', '#26324f', 1] };
+  // props a hired helper can carry; each job's look (engine HELP[k].look) names one
+  const HELPER_PROP = {
+    strawhat: `<path d="M-8 -1 h16 l-3 -4 h-10 z" fill="#d9b45a"/><path d="M9 4 v26" stroke="#8a6a3a" stroke-width="1.6"/><path d="M6 2 l3 2 l3 -2" stroke="#8a6a3a" stroke-width="1.4" fill="none"/>`,
+    lantern: `<path d="M-6 -1 q6 -7 12 0 z" fill="#26324f"/><path d="M6 12 l4 4" stroke="#333" stroke-width="1.2"/><rect x="8" y="15" width="6" height="8" rx="1.5" fill="#ffd85a" stroke="#8a6a00"/>`,
+    hair: `<path d="M-5.5 1 q5.5 -9 11 0" fill="#7a4a22"/>` };
   function helperFig(x, X, Y) {
-    const [shirt, legs, sc] = HELPER_LOOK[x.k] || HELPER_LOOK.hand;
+    const H = CM.HELP[x.k] || CM.HELP.hand, [shirt, legs, sc, prop] = H.look;
     let f = `<rect x="-6" y="8" width="12" height="14" rx="4" fill="${shirt}"/><rect x="-5" y="21" width="4" height="10" fill="${legs}"/><rect x="1" y="21" width="4" height="10" fill="${legs}"/><circle cx="0" cy="3" r="5.5" fill="#f0c8a0"/>`;
-    if (x.k === 'hand') f += `<path d="M-8 -1 h16 l-3 -4 h-10 z" fill="#d9b45a"/><path d="M9 4 v26" stroke="#8a6a3a" stroke-width="1.6"/><path d="M6 2 l3 2 l3 -2" stroke="#8a6a3a" stroke-width="1.4" fill="none"/>`;
-    else if (x.k === 'watch') f += `<path d="M-6 -1 q6 -7 12 0 z" fill="#26324f"/><path d="M6 12 l4 4" stroke="#333" stroke-width="1.2"/><rect x="8" y="15" width="6" height="8" rx="1.5" fill="#ffd85a" stroke="#8a6a00"/>`;
-    else f += `<path d="M-5.5 1 q5.5 -9 11 0" fill="#7a4a22"/>`;
+    f += HELPER_PROP[prop] || HELPER_PROP.hair;
     return `<g class="helper" data-a="helper" data-k="${x.k}" role="button" tabindex="0" aria-label="${x.nm}, your hired help" transform="translate(${X} ${Y})"><rect x="-20" y="-6" width="40" height="40" fill="transparent"/><g transform="scale(${sc}) translate(0 ${sc < 1 ? 6 : 0})">${f}</g><text x="0" y="38" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">${x.nm}</text></g>`;
   }
   function lot(F, o) {

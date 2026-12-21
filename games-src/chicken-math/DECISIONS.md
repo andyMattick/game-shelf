@@ -328,3 +328,38 @@ A bug the old tests caught: the night watch's variable shadowed the lot width (`
 Balance (300 all-bot games, 3 years): before $394 (10th $242, 90th $541), careful broke 5 of 900, wins
 showman 20% / guard 34% / grower 48%; careless $3, broke 296 of 300. After phase 1: $393 ($245, $538), 5 of 900,
 20 / 33 / 49; careless $3, 296 of 300. No tuning needed.
+
+## Farmhands batch, phase 2: a market between the farms (Dec 21, 2026)
+Andy: "the only things I can buy at the market are things other farms are selling...and if I offer to sell, if they
+aren't sold, they are warned, then processed...we can still have the travelling guy come around with rare things";
+"marketplace logic so the prices aren't always the same...supply and demand...with graphs"; "I'm not sure where all
+the $ values come from"; "mousing over chickens at the market should give info as well".
+
+| Decision | Why |
+|---|---|
+| Birds at market are the other farms' listings (`CM.forSale`): each keeps its name, age, hearts, quirks and life story, and its card says where it was bred. Buying one moves the bird itself; the seller is paid and told. | A bird from a neighbour is somebody, not stock. |
+| The travelling trader is the only outside seller: ducks and drakes always, the special stall as before, and a breed's birds only while the farms list too few of that kind (`market.gap`: fewer hens than farms, fewer roosters than farms less one, no chicks in Spring). A note says why he has them. | Farms can always get birds (the sim's broke rate held at 5 of 900), but most birds now come from farms. |
+| Listing: mark a bird for sale and pick an asking price from a suggested one that shows its working ("Red rooster: usual $5 × 90% (roosters are down) + $1 for ribbons = $6"). Unsold after one night: warned, in the morning report and on the listing, with Lower the price and Take off sale. Unsold after a second night: processed at the lower of the process and base value. Bots live by the same rule: they cut a warned price to 3/4, or process the bird at home. | Andy's rule; the warning is the chance to act. |
+| "Sell all to the dealer now" stays: half today's value, at once. | A way out the same day when cash is short. |
+| Prices move each night with what the farms did: eggs against the 3 dozen a farm the town usually buys (cheaper over 2×, dearer under 0.6×, ±$2 at most, drifting back otherwise); feed against 15 grown birds a farm (+$2 / −$1 at most); hens, roosters, chicks and ducks by listed against bought (±8% a season, 70%–140%). A warned listing a farm takes home and processes counts as listed and unsold. | Supply and demand you can read; bounds keep a run of bad luck from ruining a farm. |
+| A Prices board on the market page: each price with a sparkline, an arrow against last season and, on tap, a bigger chart with the one-line reason (the egg reason splits the season's usual price from supply and demand). Sell rows carry arrows; the news names the farm whose eggs flooded the stall. | "With graphs", and "where the $ values come from". |
+| Worth is shown as its parts on Rivals (tap ⓘ by "Farm worth now") and on the end screen for every farm ("$412 = $150 cash + $140 birds + $122 buildings − $0 owed"). Birds count at today's prices. | Same. |
+| Hover (or tap ⓘ, or focus) a bird at market, in the scene or a row: a card with eggs a season, egg colour, show score, feed, what its chicks will be, the seller and the price. | Andy's request; tap works on a phone. |
+| Hired help is a table of jobs (`CM.HELP`): id, wage, icon, card line, names, a look for the lot (shirt, legs, size, a prop drawn in draw.js), when it works (dawn, chores or night) and `work(st, F, x)`, which does the job and returns the season report's line. | Two more jobs (an egg collector, a coop cleaner) are planned: each is a new entry plus its effect. |
+
+Bots: list spares (extra roosters, old hens, cockerel chicks, young Barnyard mixes, chicks beyond grow room, the youngest
+of a crowded coop, and near-retired hens when hens are dear); buy from farms first (a rooster for a coop with none,
+hens, chicks when chick days has none, ducks) within a cap that drops when eggs are cheap; never buy grown birds on a
+day they bought a box of the trader's eggs (the chicks need the room).
+
+Test corrections after the red commits (none loosened):
+- `regress-prices.js`: the bird check valued farm 0's rooster from the flock at the end; bots now process a warned
+  listing, so he could be gone. It now values the same rooster, as he was, before and after.
+
+Balance (300 all-bot games, 3 years): after phase 1 $393 (10th $245, 90th $538), careful broke 5 of 900, wins
+showman 20% / guard 33% / grower 49%, careless $3 (296 of 300 broke). Phase 2 first build (150 games): $364; tuning:
+bots process warned spares at home, the trader fills a gap with full stock, the egg and feed baselines were re-centred
+(3 dozen and 15 birds a farm; the egg glut line moved from 1.5× to 2×): $383. Counting processed listings as unsold
+brought it to $372 (10th $234, 90th $509), careful broke 5 of 900, wins showman 25% / guard 32% / grower 44%,
+careless $5 (295 of 300 broke). Worth is a little lower because the market now takes a cut (the dealer's half price,
+processed listings, birds at today's prices); nobody goes broke more often, so it was left there.

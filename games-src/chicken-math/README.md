@@ -70,6 +70,9 @@ node tests/regress-group-chores.js URL   # time with the birds, feed, moving bir
 node tests/regress-farmhands.js URL      # the farm kid, chore hand and night watch; wages; bots hire (needs the browser)
 node tests/regress-for-sale.js URL       # marking birds for sale; one pet a coop; old saves with two pets (needs the browser)
 node tests/regress-names.js              # names differ from game to game, stay the same for a seed, never repeat on a farm
+node tests/regress-farm-market.js URL    # birds come from other farms' listings; warned, then processed; the trader fills gaps (needs the browser)
+node tests/regress-prices.js URL         # prices move with supply and demand; history, reasons and charts (needs the browser)
+node tests/regress-market-hover.js URL   # hover or tap a bird at market for its card (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
 node tests/pacing-test.js       # rival turns shown step by step at about a second a beat; Skip; Fast bots

@@ -67,12 +67,11 @@ tryIt('eggs', () => {
 tryIt('birds', () => {
   let st = CM.newGame(63, { farms: 4, years: 3, allBots: true });
   const roo = () => st.farms[0].birds.find(b => b.s === 'r');
-  const v0 = CM.birdValue(roo(), st);
+  // the same rooster, as he was, valued before and after (bots now process a warned listing, so he may not be there)
+  const r0 = JSON.parse(JSON.stringify(roo())), v0 = CM.birdValue(r0, st);
   // every farm lists every grown rooster, at a price nobody pays
   for (let i = 0; i < 4; i++) st = season(st, s => { for (const F of s.farms) for (const b of F.birds) if (b.s === 'r' && b.a >= 2) { b.fs = 1; b.ask = 99; b.lt = b.lt == null ? s.t : b.lt; delete b.lw; } });
-  const r = roo();
-  if (!r) { fail('setup: the rooster went'); return; }
-  const v1 = CM.birdValue(r, st), m = st.px && st.px.m;
+  const v1 = CM.birdValue(r0, st), m = st.px && st.px.m;
   if (!(v1 < v0)) fail(`roosters listed everywhere and never bought: his value went $${v0} → $${v1}`); else ok(`roosters listed and unsold: $${v0} → $${v1}`);
   if (m && (m.roo < 70 || m.roo > 140)) fail(`rooster prices at ${m.roo}% of the usual`);
   const why = st.px && st.px.why && st.px.why.roo;

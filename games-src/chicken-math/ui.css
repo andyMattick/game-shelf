@@ -394,3 +394,42 @@ button.mrow { width: 100%; text-align: left; font: inherit; color: inherit; back
 .brow.picking .tick { font-size: 22px; flex: none; width: 24px; color: var(--grass2); }
 .brow.on { border-color: var(--grass2); background: #e5f2d5; }
 .card.forsale { border-color: #d9b45a; background: #fffbea; }
+/* ---------- the market between the farms ---------- */
+.gapnote { font-size: 14px; color: var(--muted); margin: 4px 0; }
+.birds h4 { margin: 10px 0 2px; }
+.buyrow .hv, .lrow .hv { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; cursor: help; }
+.buyrow .hv .bname, .lrow .hv .bname { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.buyrow .hv .bname small, .lrow .bname small { font-size: 13px; }
+.btn.info, button.info { min-width: 40px; min-height: 44px; border: 2px solid var(--line); border-radius: 12px; background: #fff; font-size: 18px; color: var(--muted); padding: 0; }
+.birds .buyrow { flex-wrap: nowrap; }
+.lrow { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.lrow .btns { display: flex; gap: 6px; flex: 0 0 auto; }
+.lrow.warned { background: #fff1e0; border-radius: 10px; padding: 6px; }
+.row.prices .btn.on { box-shadow: inset 0 0 0 2px var(--grass2); }
+.arr { font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.arr.up { color: var(--grass2); }
+.arr.down { color: var(--bad); }
+.hovercard { position: fixed; z-index: 60; margin: 0; pointer-events: none; box-shadow: 0 6px 18px #0003; font-size: 14px; max-height: calc(100vh - 16px); overflow: hidden; }
+.hovercard[hidden] { display: none; }
+.hovercard .hchead { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.hovercard .hchead > div { display: flex; flex-direction: column; }
+.hovercard .hchead svg { border-radius: 50%; background: #f2e6c4; flex: none; }
+.hovercard .kv { font-size: 13px; }
+.hovercard p { margin: 4px 0 0; }
+.bpic .hvb { cursor: help; }
+/* the price board */
+.priceboard .prow { border-top: 1px dashed var(--line); }
+.priceboard .prow summary { list-style: none; cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; }
+.priceboard .prow summary::-webkit-details-marker { display: none; }
+.priceboard .pn { flex: 1 1 auto; min-width: 0; font-weight: 700; font-size: 14px; }
+.priceboard .pp { flex: 0 0 auto; min-width: 74px; text-align: right; }
+.priceboard svg.spark { flex: 0 0 auto; }
+.priceboard svg.big { display: block; max-width: 420px; height: auto; background: #fffaf0; border-radius: 8px; }
+.priceboard .pw { margin: 2px 0 4px; font-size: 14px; }
+.mmarket p.warn { color: #7a2a12; font-weight: 700; }
+.mprices { font-size: 14px; }
+.linkbtn.small { font-size: 14px; min-height: 40px; text-decoration: underline; }
+.finparts { font-size: 13px; color: var(--muted); padding: 0 0 6px 18px; }
+details.worth summary { list-style: none; cursor: pointer; min-height: 40px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; border-bottom: 1px dashed var(--line); }
+details.worth summary::-webkit-details-marker { display: none; }
+details.worth summary b::after { content: ' ⓘ'; color: var(--muted); font-weight: 400; }
