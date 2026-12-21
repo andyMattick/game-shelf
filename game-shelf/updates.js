@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "chicken-math": [
   {
    "date": "2026-12-21",
+   "text": "A little graveyard under the old apple tree, at the top of your lot. Every bird you lose gets a headstone. Tap one to read her story: how she lived, her family, the eggs and ribbons, who missed her, and a line for her headstone. Tap the tree to see everyone who rests there"
+  },
+  {
+   "date": "2026-12-21",
    "text": "Broody hens adopt incubator chicks: if her nest is empty when the incubator hatches, she takes up to 6 chicks into her coop. A hen's card now says Broody now, and whether she is sitting on eggs or waiting for chicks. The born-mother quirk is called Motherly, so it no longer looks like she is broody today. On the market trip her card tells you to drive home to give her eggs"
   },
   {
@@ -476,4 +480,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":4,"unconventional-thief":1,"dead-reckoning":2,"cryonation":7,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":5,"unconventional-thief":1,"dead-reckoning":2,"cryonation":7,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
