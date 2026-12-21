@@ -214,6 +214,10 @@ window.ARCADE_UPDATES = {
  ],
  "iron-fronts": [
   {
+   "date": "2026-12-21",
+   "text": "Eastern Front: the Anvil commander stops piling on once an attack is about 86% sure, so the Axis now wins about half its wars instead of six in ten"
+  },
+  {
    "date": "2026-12-12",
    "text": "No order cap, coward's roll to pull back, ships reinforce, artillery bombard, Codebreaker school lesson"
   },
@@ -460,4 +464,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":2,"unconventional-thief":1,"dead-reckoning":2,"cryonation":6,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":2,"unconventional-thief":1,"dead-reckoning":2,"cryonation":6,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
