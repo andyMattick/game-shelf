@@ -5,7 +5,7 @@
  *   school when there are chicks, fertile eggs, a dirty coop, more land.
  * One short note at a time, under the to-do row, when it matters; "Got it" and the next one comes when it is due.
  * Until a thing is pointed out, its button or panel waits (held): hired help, the back strip, "Just now", the
- * fertile-egg lots and, before the first drive, the special stall's preview and the price board. Nothing is hidden for
+ * fertile-egg lots, the contract board and, before the first drive, the special stall's preview and the price board. Nothing is hidden for
  * good: everything is in How to play, and all of it shows from Summer (the back strip from Fall).
  * Only in a first game (the tour not yet seen when it began), and the menu turns it off (cm.guide). A guided game
  * keeps its place in the save (first, gseen). */
@@ -18,7 +18,7 @@ var CMGuide = (function () {
   const on = () => LS.get('cm.guide', true) !== false;
   const active = () => { const s = S(); return !!(s && s.first && on() && !s.st.over); };
   // what waits until it is pointed out, and from which season (st.t) it shows anyway
-  const HOLD = { helpers: 1, recent: 1, fert: 1, stall: 1, prices: 1, land: 2 };
+  const HOLD = { helpers: 1, recent: 1, fert: 1, stall: 1, prices: 1, land: 2, contracts: 1 };
   function held(k) { if (!active()) return false; const t = S().st.t; return HOLD[k] != null && t < HOLD[k]; }
   // the notes, in order of importance. when(st, F, tab): due now; go: where a tap on it takes you
   const NOTES = [
@@ -27,6 +27,7 @@ var CMGuide = (function () {
     { id: 'drive', i: '🚚', when: (s, F, tab) => s.t === 0 && !F.tripped && tab === 'market', txt: 'Drive in, sell the eggs (they keep one night), buy feed for tonight, then drive home.' },
     { id: 'end', i: '🌙', when: (s, F) => s.t === 0 && F.tripped, txt: 'All done? End the season: pay the bills, then watch the night on your lot.' },
     { id: 'fair', i: '🎀', when: s => CM.isFair(s.t), txt: 'The county fair is tonight! The Fair tab shows what your birds score, how to raise it, and three fair-day games.', go: 'fair' },
+    { id: 'contracts', i: '📋', when: s => s.t >= 1 && !!s.ctr, txt: 'Contracts pay cash to the farm that meets them best. Sign up for 2, free.', go: 'rivals' },
     { id: 'stall', i: '⭐', when: (s, F, tab) => s.t >= 1 && tab === 'market' && s.market && s.market.stall, txt: 'A special stall comes to market each season, a different one each time: this time, the stall at the top.' },
     { id: 'prices', i: '📈', when: (s, F, tab) => s.t >= 1 && tab === 'market', txt: 'Prices move with what the farms sell and buy. The price board shows each price\'s chart and why it moved.' },
     { id: 'help', i: '🧑‍🌾', when: s => s.t >= 1, txt: 'Hired help: a farm kid, a chore hand, an egg collector and more, for a wage. The Hired help button is beside the lot.' },

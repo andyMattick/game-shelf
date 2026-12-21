@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "chicken-math": [
   {
    "date": "2026-12-21",
+   "text": "Contracts: each Spring a board on the Rivals tab offers 3 or 4 jobs, such as a school trip, a petting zoo, wedding photos, a corn maze, movie filming, a restaurant, a market stand or a wildlife survey. Sign up for up to 2 a year, free. Each shows what it needs, its deadline and its prize, with every farm's points in plain numbers. The farm that does it best wins the prize; others that meet it get a smaller fee. The other farms go after them too, and you can see which ones"
+  },
+  {
+   "date": "2026-12-21",
    "text": "Predators now come from four sides: the north field, the south road, the west woods and the east hedge. You're told the animal and its side, not the exact way in, so cover the side or spend a visit looking for tracks. Whatever stops a predator gets damaged and needs a $2 repair. New trouble: rats in dirty coops, weasels and a stray dog. New help: a barn cat, a farm dog you train, and a chicken tractor you move to fresh grass. The Fair tab now shows what makes up each entry's score, how to raise it, and the rivals' likely entries. Fair day has three quick games (guess the rooster's weight, an egg hunt, hide and seek) that add a little to your entries. A first game brings things in one at a time"
   },
   {
@@ -512,4 +516,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":11,"unconventional-thief":1,"dead-reckoning":2,"cryonation":9,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":12,"unconventional-thief":1,"dead-reckoning":2,"cryonation":9,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

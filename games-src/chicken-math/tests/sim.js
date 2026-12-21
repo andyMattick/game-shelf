@@ -8,7 +8,7 @@ const avg = a => a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) 
 const pct = (a, p) => { const b = a.slice().sort((x, y) => x - y); return b[Math.floor(b.length * p)] || 0; };
 function run(careless) {
   const S = { err: 0, stuck: 0, acts: 0, styleWin: {}, styleN: {}, styleScore: {}, score: [], cash: [], birds: [], minCash: 1e9, broke: 0, lowCash: 0, seasons: 0, skipped: 0,
-    eggs: 0, prizes: 0, ribbons: 0, lost: 0, stopped: 0, caught: 0, fill: [], fillMid: [], strip: 0, crowdEv: 0, hungerEv: 0, predEv: 0, predAte: 0, sick: 0, ill: 0, cScore: [], cBroke: 0, cLost: 0, owed: 0 };
+    eggs: 0, prizes: 0, ctr: 0, ribbons: 0, lost: 0, stopped: 0, caught: 0, fill: [], fillMid: [], strip: 0, crowdEv: 0, hungerEv: 0, predEv: 0, predAte: 0, sick: 0, ill: 0, cScore: [], cBroke: 0, cLost: 0, owed: 0 };
   for (let g = 0; g < N; g++) {
     const farms = 2 + (g % 3);
     let st;
@@ -39,7 +39,7 @@ function run(careless) {
         S.score.push(sc); S.cash.push(F.cash); S.birds.push(F.birds.length); S.owed += F.owed;
         if (sc < 60 || (F.cash < 12 && F.birds.length < 4)) S.broke++;
         S.eggs += F.stats.eggs; S.ribbons += F.ribbons.length; S.lost += F.stats.lost; S.stopped += F.stats.stopped; S.caught += F.stats.caught;
-        S.prizes += F.books.prizes || 0;
+        S.prizes += F.books.prizes || 0; S.ctr += F.books.contracts || 0;
         S.fill.push(Object.keys(F.lot).length / (CM.W * F.H)); if (F.strip) S.strip++;
       }
       for (const e of st.ev) { if (careless && e.f === 0) continue; if (e.k === 'crowd') S.crowdEv++; if (e.k === 'hunger') S.hungerEv++; if (e.k === 'sick') S.sick++; if (e.k === 'ill') S.ill++; if (e.k === 'pred') { S.predEv++; if (e.res === 'ate') S.predAte++; } }
@@ -54,7 +54,7 @@ console.log(`final worth: avg $${avg(S.score)}, 10th pct $${pct(S.score, 0.1)}, 
 console.log(`end cash avg $${avg(S.cash)}; lowest cash ever $${S.minCash}; seasons begun with under $12: ${(100 * S.lowCash / Math.max(1, S.seasons)).toFixed(0)}%; seasons a bill was skipped: ${(100 * S.skipped / Math.max(1, S.seasons)).toFixed(0)}%; owed at the end avg $${(S.owed / F).toFixed(1)}`);
 console.log(`birds at the end avg ${avg(S.birds)} (10th ${pct(S.birds, 0.1)}, 90th ${pct(S.birds, 0.9)}); careful farms broke (worth under $60): ${S.broke} of ${F}`);
 console.log(`lot used: mid-game ${avg(S.fillMid.map(x => x * 100))}%, at the end ${avg(S.fill.map(x => x * 100))}% (10th ${Math.round(pct(S.fill, 0.1) * 100)}%, 90th ${Math.round(pct(S.fill, 0.9) * 100)}%); bought the back strip: ${(100 * S.strip / F).toFixed(0)}%`);
-console.log(`per farm per game: eggs ${Math.round(S.eggs / F)}, prize money $${Math.round(S.prizes / F)}, ribbons ${(S.ribbons / F).toFixed(1)}, birds lost ${(S.lost / F).toFixed(1)}, predators stopped ${(S.stopped / F).toFixed(1)}, caught ${(S.caught / F).toFixed(1)}`);
+console.log(`per farm per game: eggs ${Math.round(S.eggs / F)}, prize money $${Math.round(S.prizes / F)}, contract money $${Math.round(S.ctr / F)}, ribbons ${(S.ribbons / F).toFixed(1)}, birds lost ${(S.lost / F).toFixed(1)}, predators stopped ${(S.stopped / F).toFixed(1)}, caught ${(S.caught / F).toFixed(1)}`);
 console.log(`predator visits ${(S.predEv / F).toFixed(1)} a farm, ${(100 * S.predAte / Math.max(1, S.predEv)).toFixed(0)}% ate something; crowded-coop nights ${(S.crowdEv / F).toFixed(1)}, out-of-feed nights ${(S.hungerEv / F).toFixed(2)}, fell ill ${(S.sick / F).toFixed(1)}, died ill ${(S.ill / F).toFixed(2)}`);
 for (const k in S.styleN) console.log(`  ${k.padEnd(8)} wins ${(100 * (S.styleWin[k] || 0) / S.styleN[k]).toFixed(0)}% of the games it plays, avg worth $${Math.round(S.styleScore[k] / S.styleN[k])}`);
 const C = run(true);
