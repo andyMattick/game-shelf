@@ -5,11 +5,12 @@
  *   loyal (Merit Vane, the AI loyalist)        obeys, builds heavy, buries finds, does the AI's missions
  *   smug  (Jax Oduya, the smuggler)            keeps and sells finds, trades, sabotages the leader
  * A bot never reads what its seat could not know: rivals' plans, hidden loyalties (it uses the guess) or the order
- * text of another seat. Coins are a hash of the seed, round and step, so bots never touch the game's dice. */
+ * text of another seat. Coins are a hash of the bots' own seed (st.botSeed, fixed at the start), the seat, round and step, so bots never
+ * touch the game's dice: changing st.seed or st.rng never changes a bot's choice. */
 (function (G) {
   'use strict';
   const CG = G.CG, X = G.CG_DATA, B = X.buildings, TR = X.TR, SEATS = CG.SEATS;
-  function coin(st, s, salt) { let h = 2166136261 ^ st.seed; const k = s + '|' + st.round + '|' + (st.step ? st.step.k : '') + '|' + salt + '|' + st.log.length; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
+  function coin(st, s, salt) { let h = 2166136261 ^ (st.botSeed | 0); const k = s + '|' + st.round + '|' + (st.step ? st.step.k : '') + '|' + salt + '|' + st.log.length; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
   const lean = (st, s) => st.P[s].lead || 'baron';
   const LEAN_TR = { baron: 'forge', green: 'verdant', loyal: 'zenith', smug: 'dusk' };
   const leader = (st, not) => CG.standings(st).map(x => x.s).find(x => x !== not);
@@ -55,16 +56,18 @@
     if (mk && pot[mk] < 6) v += 1.5;
     if (d.mine && !CG.blds(st, s).some(b => B[b.id].mine)) v += 3;
     if (mk === 'metal') v += 1;
-    const ae = CG.gridAeth(st, s);
-    if (d.clean || d.shield || d.bio) v += ae / 5;
+    const ae = CG.gridAeth(st, s), mz = Math.max(...st.zA[s]);
+    if (d.clean || d.shield || d.bio) v += ae / 5 + (mz >= 5 ? mz / 2 : 0);
+    if ((d.aeth || 0) >= 2 && mz >= 8) v -= 2;
     if (bid === 'vault' && !CG.has(st, s, 'vault') && st.threats.some(t => !t.gone && t.s === s)) v += 2;
     if (L === 'baron') { if (d.mine || bid === 'fusion' || bid === 'fcore') v += 3; if (d.kind === 'heavy') v += 1; }
-    if (L === 'green') { if (d.kind === 'clean') v += 3.2; if (d.kind === 'heavy') v -= 1.5; }
+    if (L === 'green') { if (d.kind === 'clean') v += 3.2; if (d.kind === 'heavy' && !d.mine) v -= 1.5; if (bid === 'recycling') v += 1.5; }
     if (L === 'loyal') { if (d.kind === 'heavy') v += 2.8; if (d.kind === 'clean') v -= 1; }
     if (L === 'smug') { if (['vault', 'recycling', 'incinerator', 'aquaponics', 'hydro', 'relay'].indexOf(bid) >= 0) v += 1.5; if (d.tier === 3) v += 1.5; }
     // workers: a building nobody can staff is worth less
     const staff = CG.awake(st, s).length, slots = CG.blds(st, s).reduce((a, b) => a + B[b.id].slots.length, 0);
-    if (slots + d.slots.length > staff + 2) v -= 2.5;
+    const over = slots + d.slots.length - staff - 1;
+    if (over > 0) v -= 1.5 * over;
     return v;
   }
   function buildTurn(st, s) {
@@ -159,7 +162,7 @@
       const o = st.order, r = coin(st, s, 'ord'), quiet = st.fear && st.fear.id === 'quiet';
       let c;
       if (L === 'loyal') c = r < 0.9 ? 'obey' : 'change';
-      else if (L === 'green') c = r < 0.45 ? 'expose' : r < 0.8 ? 'defy' : 'change';
+      else if (L === 'green') c = st.P[s].meter <= -3 ? (r < 0.35 ? 'expose' : 'change') : r < 0.45 ? 'expose' : r < 0.8 ? 'defy' : 'change';
       else if (L === 'smug') c = (o.id === 'ration' || o.id === 'switch') && o.target !== s ? 'obey' : r < 0.4 ? 'change' : r < 0.6 ? 'obey' : r < 0.8 ? 'defy' : 'expose';
       else c = o.id === 'core' ? (r < 0.5 ? 'change' : r < 0.8 ? 'defy' : 'expose') : r < 0.35 ? 'obey' : r < 0.7 ? 'change' : 'expose';
       if (c === 'expose' && quiet) c = 'defy';

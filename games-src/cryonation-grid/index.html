@@ -111,8 +111,8 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 .bt.fresh{animation:drop .5s cubic-bezier(.3,1.8,.5,1)}
 @keyframes drop{0%{transform:translateY(-40px) scale(1.15);opacity:0}100%{transform:none;opacity:1}}
 .bt.shield::before{content:"⛉";position:absolute;left:3px;bottom:1px;font-size:11px;opacity:.7}
-.ghost{position:absolute;border-radius:10px;border:3px dashed #fff;background:rgba(255,255,255,.18);pointer-events:none;z-index:8}
-.ghost.bad{border-color:#ff7a5a;background:rgba(255,90,60,.15)}
+.pghost{position:absolute;border-radius:10px;border:3px dashed #fff;background:rgba(255,255,255,.18);pointer-events:none;z-index:8}
+.pghost.bad{border-color:#ff7a5a;background:rgba(255,90,60,.15)}
 .float{position:absolute;z-index:20;pointer-events:none;font-weight:900;font-size:17px;text-shadow:0 2px 0 #000,0 0 8px #000;animation:floatUp 1.6s ease-out forwards;white-space:nowrap}
 @keyframes floatUp{0%{transform:translateY(8px) scale(.6);opacity:0}15%{transform:translateY(0) scale(1.25);opacity:1}30%{transform:scale(1)}100%{transform:translateY(-46px);opacity:0}}
 .tag{position:absolute;z-index:19;pointer-events:none;font-size:11px;font-weight:700;padding:1px 6px;border-radius:6px;background:#0c1216;border:1px solid var(--c);color:#fff;animation:floatUp 2.2s ease-out forwards;white-space:nowrap}
@@ -199,6 +199,13 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 .fearcard b{display:block;font-family:var(--serif);font-size:20px;margin:6px 0}
 @keyframes flip{0%{transform:rotateY(90deg) scale(.8)}100%{transform:none}}
 .bars .b{display:grid;grid-template-columns:120px 1fr 48px;align-items:center;gap:8px;margin:5px 0;font-size:14px}.bars i{display:block;height:12px;border-radius:6px}
+/* the tour */
+#coach{position:fixed;inset:0;z-index:80;pointer-events:none}
+#coach .coachbox{position:absolute;pointer-events:auto;width:min(340px,92vw);background:#f1e3bd;color:#1b160c;border-radius:12px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.6);font-size:14px}
+#coach .coachbox .row .btn{background:#2a2418;color:#f1e3bd;border-color:#2a2418;min-height:38px}
+.coachon{outline:3px solid #f1e3bd !important;outline-offset:2px;border-radius:10px;position:relative;z-index:79}
+#nowGoal .adv{color:#f6dc96}
+.chk{font-size:12.5px;margin:2px 0}.chk.no{color:#ff9a7a}.chk.yes{color:#a6e0a0}
 /* the Reckoning */
 #crackFx{position:fixed;inset:0;pointer-events:none;z-index:70;display:none}
 #crackFx.on{display:block}
@@ -251,7 +258,7 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
     <div id="pot"></div>
     <div id="seesaw" title="The colony's mood"></div>
     <div id="lawBox"></div>
-    <div id="topR"><button class="btn sm" id="spd" aria-label="Speed">1×</button><button class="btn sm" id="menuBtn" aria-label="Menu">☰</button></div>
+    <div id="topR"><button class="btn sm" id="pauseBtn" data-a="pause" aria-label="Pause">⏸</button><button class="btn sm" id="spd" aria-label="Speed">1×</button><button class="btn sm" id="menuBtn" aria-label="Menu">☰</button></div>
   </header>
   <aside id="left">
     <div class="box" id="ai"><div id="aiFace"><div class="crack"></div></div><div id="aiTxt"><b>HALCYON</b><div id="aiLine"></div></div></div>
@@ -285,6 +292,7 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
     <div class="row"><button class="btn ghost" id="tHow">How to play</button><button class="btn ghost" id="tSound">Sound: on</button></div>
   </div>
 </div>
+<div id="coach" hidden></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
 <script src="config.js"></script>
 <script src="net.js"></script>

@@ -40,4 +40,9 @@ Score: the sum of your four tracks (Zenith, Dusk, Verdant, Forge), changed by ho
 - `ui.js` the screen; `map.js` the planet map; `sound.js` synthesised sound; `save.js`, `net.js`, `config.js` the
   shelf's shared pieces; `api.js` the shelf hook.
 - `PROPOSAL.md` and `CHARTS.md` the design; `DECISIONS.md` the calls made on the gaps.
-- `tests/rules.js` engine checks; `tests/sim.js` bot-only games (`node tests/sim.js --strict`).
+- `lobby.js` the shelf's online lobby, carried for the kit check and not loaded (this game is single-player).
+- `tests/rules.js` engine checks; `tests/sim.js` bot-only games (`node tests/sim.js --strict`); `tests/nopeek.js` bots
+  never read what they cannot see. Browser tests (need Playwright and the server above on port 8731, or `CG_URL`):
+  `tests/smoke.js` whole games by clicking at 1280×800 and 390×844; `tests/save-test.js` pause, save and quit,
+  Continue and `?resume=1`; `tests/explain.js` the tour, advice line, cards and checklists; `tests/pacing-test.js`
+  rivals shown one beat at a time, Skip ahead, Fast bots.

@@ -47,13 +47,13 @@
   const B = X.buildings = {
     extractor: { name: 'Atmospheric Extractor', short: 'Extractor', line: 'o2', tier: 1, size: [1, 1], cost: 2, slots: ['farmer', 'engineer'], make: { o2: 3 }, aeth: 1, up: 0, kind: 'neutral', needs: [], glyph: '◌',
       lines: { zenith: ['+1 oxygen-based missions offered', { mroll: { tag: 'o2', n: 1 } }], dusk: ['Settler Aether impact +1', { settA: 1 }], verdant: ['Mission oxygen costs −1', { mc: { res: 'o2', n: -1 } }], forge: ['Makes 1 less oxygen', { out: -1 }] } },
-    solar: { name: 'Solar Array', short: 'Solar', line: 'energy', tier: 1, size: [1, 2], cost: 2, slots: ['engineer', 'engineer'], make: { energy: 3 }, aeth: 2, up: 0, kind: 'heavy', needs: [], glyph: 'ϟ',
+    solar: { name: 'Solar Array', short: 'Solar', line: 'energy', tier: 1, size: [1, 2], cost: 2, slots: ['engineer', 'engineer'], make: { energy: 4 }, aeth: 1, up: 0, kind: 'heavy', needs: [], glyph: 'ϟ',
       lines: { zenith: ['Energy missions cost −1 energy', { mc: { tag: 'energy', res: 'energy', n: -1 } }], dusk: ['+1 food per mission needing energy', { mfood: 1 }], verdant: ['Makes +1 Aether', { aeth: 1 }], forge: ['Turns 1 energy into 1 metal every 4 rounds', { conv: { from: 'energy', to: 'metal', every: 4 } }] } },
     hydro: { name: 'Hydroponic Farm', short: 'Hydroponics', line: 'food', tier: 1, size: [1, 1], cost: 2, slots: ['farmer', 'farmer'], make: { food: 3 }, aeth: 1, up: 0, kind: 'neutral', needs: [], glyph: '✿',
       lines: { zenith: ['Makes 1 less food', { out: -1 }], dusk: ['Turns 1 food into a tradeable resource every 3 rounds', { conv: { from: 'food', to: 'goods', every: 3 } }], verdant: ['Food missions cost −1 food', { mc: { tag: 'food', res: 'food', n: -1 } }], forge: ['Food missions cost +1 food', { mc: { tag: 'food', res: 'food', n: 1 } }] } },
-    mine: { name: 'Basic Mine', short: 'Mine', line: 'metal', tier: 1, size: [2, 1], cost: 3, slots: ['miner', 'miner'], make: { metal: 2 }, aeth: 2, up: 1, kind: 'heavy', needs: [], glyph: '⛏', mine: true,
+    mine: { name: 'Basic Mine', short: 'Mine', line: 'metal', tier: 1, size: [2, 1], cost: 3, slots: ['miner', 'miner'], make: { metal: 2 }, aeth: 1, up: 0, kind: 'heavy', needs: [], glyph: '⛏', mine: true,
       lines: { zenith: ['Costs +1 oxygen to run', { upk: { o2: 1 } }], dusk: ['Missions bring back +1 metal', { mrew: { res: 'metal', n: 1 } }], verdant: ['Mission metal costs +1', { mc: { res: 'metal', n: 1 } }], forge: ['+1 metal a round', { out: 1 }] } },
-    vault: { name: 'Waste Storage Vault', short: 'Vault', line: 'waste', tier: 1, size: [1, 1], cost: 2, slots: ['engineer', 'soldier'], make: {}, clean: 2, aeth: 0, up: 1, kind: 'neutral', needs: [], glyph: '⛉', shield: true,
+    vault: { name: 'Waste Storage Vault', short: 'Vault', line: 'waste', tier: 1, size: [1, 1], cost: 2, slots: ['engineer', 'soldier'], make: {}, clean: 2, aeth: 0, up: 0, kind: 'neutral', needs: [], glyph: '⛉', shield: true,
       note: 'Stores 2 Aether from its zone a round. Shields the buildings beside it from planet strikes.',
       lines: { zenith: ['Costs +1 energy to run', { upk: { energy: 1 } }], dusk: ['Mission Aether penalties −1', { maeth: -1 }], verdant: ['Missions clear +1 waste', { mclear: 1 }], forge: ['Aether storage −1', { out: -1 }] } },
 
@@ -65,7 +65,7 @@
       lines: { zenith: ['Building energy costs −1', { bupk: -1 }], dusk: ['Mission food costs +1', { mc: { res: 'food', n: 1 } }], verdant: ['Mission Aether costs +1', { maeth: 1 }], forge: ['Turns 1 energy into metal every 3 rounds', { conv: { from: 'energy', to: 'metal', every: 3 } }] } },
     refinery: { name: 'Ore Refinery', short: 'Refinery', line: 'metal', tier: 2, size: [2, 1], cost: 4, slots: ['miner', 'miner'], make: { metal: 3 }, aeth: 2, up: 1, kind: 'heavy', needs: ['mine'], glyph: '♨', mine: true,
       lines: { zenith: ['Costs +1 oxygen to run', { upk: { o2: 1 } }], dusk: ['Metal missions cost −1 metal', { mc: { tag: 'metal', res: 'metal', n: -1 } }], verdant: ['Crew mood −1', { mood: -1 }], forge: ['+1 metal a round', { out: 1 }] } },
-    relay: { name: 'Power Relay Node', short: 'Relay', line: 'energy', tier: 2, size: [1, 1], cost: 3, slots: ['engineer', 'soldier'], make: { energy: 1 }, aeth: 0, up: 0, kind: 'neutral', needs: ['solar'], glyph: '⌁', relay: true,
+    relay: { name: 'Power Relay Node', short: 'Relay', line: 'energy', tier: 2, size: [1, 1], cost: 3, slots: ['engineer', 'soldier'], make: { energy: 2 }, aeth: 0, up: 0, kind: 'neutral', needs: ['solar'], glyph: '⌁', relay: true,
       note: 'Buildings beside it pay 1 less energy upkeep.',
       lines: { zenith: ['Adjacent buildings\' energy upkeep −1', { adjUp: -1 }], dusk: ['+1 food per adjacent building', { adjFood: 1 }], verdant: ['Makes +1 Aether', { aeth: 1 }], forge: ['Turns 1 energy into metal every 4 rounds', { conv: { from: 'energy', to: 'metal', every: 4 } }] } },
     recycling: { name: 'Recycling Plant', short: 'Recycling', line: 'waste', tier: 2, size: [2, 1], cost: 4, slots: ['engineer', 'farmer'], make: {}, clean: 2, recyc: true, aeth: 0, up: 1, kind: 'clean', needs: ['vault'], glyph: '♻',
@@ -135,6 +135,7 @@
     { id: 'scaves', fac: 'surface', name: 'Out to the ice caves', site: 'caves', tags: ['o2'], cost: { o2: 1 }, tg: 11, gr: 16, dg: 2, max: 3, specs: ['miner', 'soldier'], rew: { o2: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 },
     { id: 'sbeacon', fac: 'surface', name: 'Out to the dead beacon', site: 'spire', tags: ['o2'], cost: { o2: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['engineer'], rew: { energy: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 }
   ];
+  X.aiHarder = 3; // the AI's recommended mission needs this much more on the dice: it spends people
   X.runMax = 4; // the Pit Boss picks up to 4 of the 6 to run
 
   // ---------- the Czars ----------
@@ -184,7 +185,7 @@
     { id: 'doubted', name: 'Doubted', min: -3, max: -2, color: '#9ac48a', icon: '?', gets: 'The planet skips you on small strikes. Your finds give +1 rare metal.', costs: 'The AI stops helping: no warnings of threats aimed at you, no supplies, a wake-up only every third round.' },
     { id: 'neutral', name: 'Neutral', min: -1, max: 1, color: '#c9c3b4', icon: '·', gets: 'A wake-up every other round.', costs: 'Nothing either way.' },
     { id: 'favoured', name: 'Favoured', min: 2, max: 3, color: '#8fc0f0', icon: '◐', gets: 'A wake-up every round. The AI covers one shortage a game.', costs: 'Your Aether counts double when the planet picks a target.' },
-    { id: 'devoted', name: 'Devoted', min: 4, max: 5, color: '#5aa0ff', icon: '◉', gets: '2 wake-ups a round. A free blueprint (skip one prerequisite). Supplies in every shortage.', costs: 'The AI takes your two best people for its mission, and each may be hurt. Threats aim at you first. Named a collaborator at the Reckoning: lose your Zenith and 10 more.' }
+    { id: 'devoted', name: 'Devoted', min: 4, max: 5, color: '#5aa0ff', icon: '◉', gets: 'A wake-up every round, and a second one every third round. A free blueprint (skip one prerequisite). Supplies in every shortage.', costs: 'The AI takes your two best people for its mission, and each may be hurt. Threats aim at you first. Named a collaborator at the Reckoning: lose your Zenith and 10 more.' }
   ];
 
   // ---------- the colony's mood: one shared track from Trust to Doubt, and the fear deck ----------

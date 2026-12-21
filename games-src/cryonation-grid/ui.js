@@ -19,13 +19,15 @@
   const RES4 = ['o2', 'food', 'energy', 'metal'];
   const U = G.__cg = { st: null, ended: false, mq: [], modal: null, beats: [], beatUntil: 0, speed: 1, plan: {}, planKey: null, selC: null, bsel: null, rot: 0, hover: null, tap: null,
     guide: null, tab: 'do', map: false, botAt: 0, aiN: 0, disp: {}, pbSel: null, out: {}, dice: [], trk: {}, needRender: false };
-  try { const sp = +localStorage.getItem('cg:speed'); U.speed = [1, 2, 4].indexOf(sp) >= 0 ? sp : 1; } catch (e) { /* storage blocked */ }
+  try { const sp = +localStorage.getItem('cg:speed'); U.speed = [1, 2, 4].indexOf(sp) >= 0 ? sp : 1; U.fastBots = localStorage.getItem('cg:fast') === 'on'; } catch (e) { /* storage blocked */ }
+  const pace = () => U.speed * (U.fastBots ? 2.5 : 1); // Fast bots shortens every beat of the rivals' turns
   if (TEST) U.speed = 4;
   const me = () => U.st.player;
   const P = s => U.st.P[s];
   const lead = s => P(s).lead ? X.leaders[P(s).lead] : null;
   const seatCol = s => s === me() ? '#e0bd6a' : X.tracks[lead(s).lean].color;
   const nm = s => s === me() ? 'You' : P(s).name;
+  const poss = s => s === me() ? 'your' : P(s).name + '\'s';
   const nmL = s => s === me() ? 'you' : P(s).name;
   const phone = () => G.innerWidth <= 760;
   const trI = k => `<b style="color:${X.tracks[k].color}">${X.tracks[k].icon} ${X.tracks[k].name}</b>`;
@@ -63,13 +65,14 @@
   function beat(d, fn) { U.beats.push({ d, fn }); }
   const busy = () => !!(U.modal || U.beats.length || now() < U.beatUntil);
   U.busy = busy;
+  const touring = () => U.tourAt != null && U.tourAt >= 0 && U.tourAt < 99;
   function tickBeats() {
-    if (U.modal) return;
+    if (U.modal || U.paused || touring()) return;
     let guard = 0;
     while (!U.modal && U.beats.length && now() >= U.beatUntil && guard++ < 50) {
       const b = U.beats.shift();
       try { if (b.fn) b.fn(); } catch (e) { console.error(e); }
-      U.beatUntil = now() + (b.d || 0) / U.speed;
+      U.beatUntil = now() + (b.d || 0) / pace();
       if (b.d) break;
     }
     if (!busy() && U.needRender) { U.needRender = false; render(); }
@@ -118,7 +121,8 @@
     if (st.over) { if (!busy()) endGame(); return; }
     if (busy() || !st.step || st.step.who === me()) return;
     const t = now();
-    if (!U.botAt) { U.botAt = t + 0.45 / U.speed; return; }
+    if (U.paused || touring()) return;
+    if (!U.botAt) { U.botAt = t + 0.45 / pace(); return; }
     if (t < U.botAt) return;
     U.botAt = 0; botStep();
   }
@@ -131,11 +135,17 @@
   // ---------- render ----------
   function render() {
     const st = U.st; if (!st) return;
+    // when it becomes your turn to build or place, come back from the planet map to your grid
+    const sk = st.step && st.step.who === me() && !busy() ? st.round + ':' + st.step.k : null;
+    if (sk && sk !== U.lastSk) { U.lastSk = sk; if (U.map && (st.step.k === 'build' || st.step.k === 'place')) setMap(false); }
     renderTop(); renderLeft(); renderGrid(); renderCrew(); renderRivals(); renderPanel();
     document.body.classList.toggle('reck', !!st.reckoned);
     $('ai').classList.toggle('cracked', !!st.reckoned);
   }
   U.render = render;
+  U.act = a => act(a);
+  U.skipAll = () => skipBeats();
+  U.showInfo = b => showInfoOnly(b); U.whyNot = b => whyNot(b);
 
   function renderTop() {
     const st = U.st, ph = phaseKey(st), sn = STEPOF[ph];
@@ -189,7 +199,7 @@
     return h;
   }
   function threatsHtml() {
-    const st = U.st, ts = CG.threatsFor(st, me());
+    const st = U.st, ts = CG.threatsFor(st, me()), intents = threatIntents(st);
     let h = `<h3>Planet threats <small>${st.reckoned && st.ending === 'peace' ? 'the planet is quiet' : `next at ${st.angerLine} colony Aether (now ${SEATS.reduce((a, s) => a + CG.gridAeth(st, s), 0)})`}</small></h3>`;
     if (!ts.length) h += `<div class="small muted">Nothing coming yet. The planet strikes when the colony's Aether piles up: the dirtiest grids are hit first.</div>`;
     for (const t of ts) {
@@ -197,10 +207,22 @@
       if (t.blind) { h += `<div class="th mine"><div class="ic">?</div><div><div class="nm">Something is coming</div><div class="tg">The AI has stopped warning you.</div></div><div class="eta">?</div></div>`; continue; }
       const tgt = t.all ? 'everyone' : !t.s ? 'whoever holds the most Aether' : `${t.s === me() ? 'your' : esc(P(t.s).name) + '\'s'} ${zoneName(t.z)} corner`;
       const stops = T.stop.slice(); if (st.cz.rep && !st.reckoned) stops.push(`The Planet Rep (${esc(nm(st.cz.rep))}) can hold it back a round`);
-      h += `<div class="th${mine ? ' mine' : ''}${t.eta <= 1 ? ' soon' : ''}${U.thOpen === t.id ? ' open' : ''}" data-a="th" data-id="${t.id}"><div class="ic">${T.icon}</div><div><div class="nm">${esc(T.name)}</div><div class="tg">→ ${tgt}</div><div class="st">${esc(T.text)}<br>${stops.map(x => '✓ ' + esc(x)).join('<br>')}</div></div><div class="eta">${t.eta <= 0 ? 'now' : t.eta}<small>${t.eta <= 0 ? 'this round' : t.eta === 1 ? 'round' : 'rounds'}</small></div></div>`;
+      h += `<div class="th${mine ? ' mine' : ''}${t.eta <= 1 ? ' soon' : ''}${U.thOpen === t.id ? ' open' : ''}" data-a="th" data-id="${t.id}" title="${esc(intents[t.id] || '')}"><div class="ic">${T.icon}</div><div><div class="nm">${esc(T.name)}</div><div class="tg">→ ${tgt}</div><div class="st">${esc(T.text)}<br>${stops.map(x => '✓ ' + esc(x)).join('<br>')}</div></div><div class="eta">${t.eta <= 0 ? 'now' : t.eta}<small>${t.eta <= 0 ? 'this round' : t.eta === 1 ? 'round' : 'rounds'}</small></div></div>`;
     }
     return h;
   }
+  // threat intents: what each threat on the board will do when it lands, for the board, the grid and its card
+  function threatIntents(st) {
+    const out = {};
+    for (const t of CG.threatsFor(st, me())) {
+      const T = X.threats[t.kind];
+      if (t.blind) { out[t.id] = 'Unknown: the AI no longer warns you.'; continue; }
+      const where = t.all ? 'every grid' : !t.s ? 'whoever holds the most Aether when it lands' : `${t.s === me() ? 'your' : P(t.s).name + '\'s'} ${zoneName(t.z)} corner (Aether ${st.zA[t.s][t.z]} now)`;
+      out[t.id] = `${t.eta <= 0 ? 'This round' : 'In ' + t.eta + ' round' + (t.eta > 1 ? 's' : '')} it hits ${where}: ${T.text}`;
+    }
+    return out;
+  }
+  U.threatIntents = threatIntents;
   function czarsHtml() {
     const st = U.st;
     let h = '<h3>Czars <small>who holds each seat</small></h3>';
@@ -248,10 +270,14 @@
       h += `<div class="haze" style="left:${zx}px;top:${zy}px;width:${3 * c}px;height:${3 * c}px;background:radial-gradient(ellipse at 50% 50%,rgba(243,140,70,${Math.min(0.55, a * 0.07)}),rgba(170,90,200,${Math.min(0.4, a * 0.045)}) 60%,transparent 85%)"></div>`;
       h += `<div class="zlab${a >= 6 ? ' poison' : ''}" style="left:${zx + 4}px;top:${zy + 4}px" title="Aether in your ${zoneName(z)} corner. At 6 it turns poison: buildings there make 1 less. At ${X.choke} it chokes: they make nothing.">${zoneName(z).toUpperCase().replace('NORTH', 'N').replace('SOUTH', 'S').replace('-WEST', 'W').replace('-EAST', 'E')} Æ${a}${a >= X.choke ? ' CHOKED' : a >= 6 ? ' poison' : ''}</div>`;
     }
-    for (const t of CG.threatsFor(st, s0)) {
-      if (t.blind) continue;
-      const T = X.threats[t.kind];
-      if (t.s === s0 && t.z != null) { const zx = (t.z % 2) * 3 * c, zy = Math.floor(t.z / 2) * 3 * c; h += `<div class="zwarn" style="left:${zx + 2}px;top:${zy + 2}px;width:${3 * c - 4}px;height:${3 * c - 4}px"><em>${T.icon} ${esc(T.name)} ${t.eta <= 0 ? 'lands this round' : 'in ' + t.eta}</em></div>`; }
+    { // one warning frame per corner, listing every threat aimed at it, soonest first
+      const byZ = {}, ints = threatIntents(st);
+      for (const t of CG.threatsFor(st, s0)) if (!t.blind && t.s === s0 && t.z != null) (byZ[t.z] = byZ[t.z] || []).push(t);
+      for (const z of Object.keys(byZ)) {
+        const ts = byZ[z].sort((a, b) => a.eta - b.eta), zx = (z % 2) * 3 * c, zy = Math.floor(z / 2) * 3 * c;
+        const lab = ts.map(t => `${X.threats[t.kind].icon} ${esc(X.threats[t.kind].name)} ${t.eta <= 0 ? 'lands this round' : 'in ' + t.eta}`).join('<br>');
+        h += `<div class="zwarn" title="${esc(ts.map(t => ints[t.id] || '').join(' / '))}" style="left:${zx + 2}px;top:${zy + 2}px;width:${3 * c - 4}px;height:${3 * c - 4}px"><em>${lab}</em></div>`;
+      }
     }
     // buildings
     for (const b of CG.blds(st, s0)) {
@@ -285,7 +311,7 @@
     if (!st || !U.bsel || !U.hover || !step || step.who !== me() || (step.k !== 'build' && step.k !== 'place')) { renderPreview(); return; }
     const pl = placeAt(U.hover);
     const c = cellPx(), [w, h] = CG.dims(U.bsel, pl ? pl.rot : U.rot), x = pl ? pl.x : U.hover % N, y = pl ? pl.y : Math.floor(U.hover / N);
-    const g = document.createElement('div'); g.id = 'ghost'; g.className = 'ghost' + (pl ? '' : ' bad');
+    const g = document.createElement('div'); g.id = 'ghost'; g.className = 'pghost' + (pl ? '' : ' bad');
     g.style.cssText = `left:${x * c}px;top:${y * c}px;width:${w * c}px;height:${h * c}px`;
     $('grid').appendChild(g);
     renderPreview(pl);
@@ -361,7 +387,7 @@
         return;
       }
     }
-    if (tile) buildingInfo(tile.dataset.iid);
+    if (tile) showCard('b', tile.dataset.iid);
   });
   gridEl.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') U.touch = true; });
 
@@ -426,6 +452,13 @@
       <p class="small">Buildings: ${bl || 'none'}.</p><p class="small">Aether by corner: ${st.zA[s].map((a, z) => `${zoneName(z)} ${a}`).join(', ')}. Awake: ${CG.awake(st, s).length}. Seats: ${CG.czarsOf(st, s).map(c => X.czars[c].name).join(', ') || 'none'}.</p>`,
       mount: () => drawMini($('bigMini'), s, 300) });
   }
+  // info cards: tap a building, a threat or a rival to see everything about it
+  function showCard(kind, id) {
+    if (kind === 'b') return buildingInfo(id);
+    if (kind === 'r') return rivalSheet(id);
+    if (kind === 't') { const st = U.st, t = st.threats.find(x => x.id === id); if (!t) return; const T = X.threats[t.kind]; modal({ dismiss: 1, html: `<h2>${T.icon} ${esc(T.name)}</h2><p>${esc(threatIntents(st)[id] || T.text)}</p><p class="small"><b>What stops it:</b><br>${T.stop.map(x => '✓ ' + esc(x)).join('<br>')}</p>`, ok: 'Close' }); }
+  }
+  U.showCard = showCard;
   function buildingInfo(iid) {
     const st = U.st, b = st.B[iid]; if (!b) return;
     const d = B[b.id], crew = b.crew || [], mine = b.owner === me(), step = st.step;
@@ -498,6 +531,35 @@
     if (!U.guide || U.guide.seen[k] || !X.guide[k]) return '';
     return `<div class="guide">${esc(X.guide[k])}<br><button class="btn" data-a="gotit" data-k="${k}">Got it</button></div>`;
   }
+  // the 💡 advice line: one plain sentence on what to do now
+  function advice() {
+    const st = U.st, step = st.step, s0 = me(), p = P(s0);
+    if (st.over) return 'The game is over: see how it ended.';
+    if (!step || step.who !== s0) return step ? `Wait: ${P(step.who).name} ${waitWhat(step)}` : 'Watch the round play out.';
+    const k = step.k;
+    if (k === 'place') return `Tap a lit plot to place your ${B[step.need[0]].short}. Keep a corner free for dirty buildings later.`;
+    if (k === 'assign') {
+      ensurePlan();
+      const idle = CG.blds(st, s0).filter(b => !CG.isDark(st, b) && !Object.values(U.plan).some(x => x === 'b:' + b.iid));
+      const free = CG.awake(st, s0).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest'));
+      if (idle.length && free.length) return `Staff your ${B[idle[0].id].short}: an idle building makes nothing and costs Forge.`;
+      if (free.length >= 2) return `${free.length} people are free: send them on a mission (the President's pick pays track points).`;
+      return 'Everyone has a job. Send them.';
+    }
+    if (k === 'build') {
+      if (p.plots > 0 && CG.openable(st, s0).length) return 'Open your new plot first: tap a striped green square beside your land.';
+      const mz = Math.max(...st.zA[s0]), z = st.zA[s0].indexOf(mz);
+      if (mz >= 6) return `Your ${zoneName(z)} corner is poisoned (${mz} Aether): a Vault, Filtration or Recycling there would clean it.`;
+      const can = X.BIDS.filter(b => !CG.canBuild(st, s0, b, true)).sort((a, b) => B[b].tier - B[a].tier);
+      if (can.length) return `You can afford a ${B[can[0]].short} now. Pick it in the tree, then point at a plot to preview it.`;
+      return p.stash.metal < 2 && !st.flags['req' + s0] ? 'Short of metal: ask the pot, or build nothing and save up.' : 'Nothing you can afford: end your build and save metal.';
+    }
+    if (k === 'order') return 'Obeying pleases the AI (more wake-ups). Exposing it moves the colony toward Doubt and the Reckoning.';
+    if (k === 'law') return 'The law binds everyone, you included, until the next election.';
+    if (k === 'find') return 'Keeping it quiet pleases the AI; showing the colony gives a truth card and moves it toward Doubt.';
+    if (k === 'perk') return 'A blueprint lasts all game. Pick the one that fits your grid.';
+    return 'Make your choice on the right.';
+  }
   function goalText() {
     const st = U.st, s0 = me(), p = P(s0);
     const nu = CG.nextUnlocks(st, s0).filter(u => !u.miss.length || (u.miss.length === 1 && p.bps > 0));
@@ -512,7 +574,7 @@
     const st = U.st, step = st.step, mine = step && step.who === me();
     const ph = phaseKey(st);
     $('nowPh').innerHTML = `<b>${esc(PHNAME[step ? step.k : ph] || '')}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)} is deciding…</span>` : mine ? ' <span style="color:var(--gilt)">your move</span>' : ''}`;
-    $('nowGoal').innerHTML = st.round ? goalText() : 'Place your two starting buildings.';
+    $('nowGoal').innerHTML = `<span class="adv">💡 ${esc(advice())}</span>${st.round ? '<br>' + goalText() : ''}`;
     if (phone()) for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === U.tab);
     let h = '';
     if (phone() && U.tab !== 'do') {
@@ -690,12 +752,16 @@
     Snd.unlock();
     switch (a) {
       case 'gotit': U.guide.seen[el.dataset.k] = 1; Snd.play('tap'); render(); return;
-      case 'th': U.thOpen = U.thOpen === el.dataset.id ? null : el.dataset.id; render(); return;
-      case 'rival': rivalSheet(el.dataset.s); return;
+      case 'th': if (U.thOpen === el.dataset.id) { U.thOpen = null; showCard('t', el.dataset.id); } else U.thOpen = el.dataset.id; render(); return;
+      case 'rival': showCard('r', el.dataset.s); return;
       case 'truth': truthSheet(el.dataset.id); return;
       case 'log': logSheet(); return;
       case 'skip': U.speed = 4; skipBeats(); caption('Skipping ahead at 4×. Tap the speed button to slow down.'); try { localStorage.setItem('cg:speed', '4'); } catch (er) { /* blocked */ } render(); return;
       case 'endsheet': U.ended = false; endGame(); return;
+      case 'pause': pause(); return;
+      case 'tourNext': tourStep(1); return;
+      case 'tourEnd': endTour(); return;
+      case 'card': showCard(el.dataset.k, el.dataset.id); return;
     }
     if (!st || !st.step || st.step.who !== me()) return;
     switch (a) {
@@ -728,7 +794,19 @@
       case 'rep': act({ type: 'rep', id: el.dataset.id || null }); return;
     }
   });
-  function showInfoOnly(bid) { modal({ dismiss: 1, html: `<div>${previewHtml(bid, null)}</div><p class="small" style="color:#ff9a7a">You can't build it yet: ${esc(CG.canBuild(U.st, me(), bid, true))}.</p>${B[bid].needs.length ? `<p class="small muted">Needs on your grid: ${B[bid].needs.map(n => esc(B[n].name) + (CG.has(U.st, me(), n) ? ' ✓' : '')).join(', ')}.</p>` : ''}`, ok: 'Close' }); }
+  // the build checklist: every condition for a building, met or not
+  function whyNot(bid) {
+    const st = U.st, s0 = me(), p = P(s0), d = B[bid], miss = d.needs.filter(n => !CG.has(st, s0, n));
+    const have = CG.blds(st, s0).filter(b => b.id === bid).length;
+    return [
+      [have < X.maxCopies[d.tier], `Fewer than ${X.maxCopies[d.tier]} on your grid (you have ${have})`],
+      [!miss.length || !!p.bpFor[bid] || (miss.length === 1 && p.bps > 0), d.needs.length ? `Prerequisites standing: ${d.needs.map(n => B[n].short + (CG.has(st, s0, n) ? ' ✓' : ' ✗')).join(', ')}${miss.length === 1 && p.bps ? ' (a blueprint covers one)' : ''}` : 'No prerequisites'],
+      [p.stash.metal >= CG.costOf(st, s0, bid), `${CG.costOf(st, s0, bid)} metal (you have ${p.stash.metal})`],
+      [d.tier < 3 || p.stash.rare + p.stash.art > 0, d.tier === 3 ? `A rare metal or an artifact (you have ${p.stash.rare + p.stash.art})` : 'No rare metal needed'],
+      [CG.placements(st, s0, bid).length > 0, `Room for ${d.size.join('×')} on your open land`]
+    ];
+  }
+  function showInfoOnly(bid) { modal({ dismiss: 1, html: `<div>${previewHtml(bid, null)}</div><p class="small"><b>Checklist</b></p>${whyNot(bid).map(([ok, t]) => `<div class="chk ${ok ? 'yes' : 'no'}">${ok ? '✓' : '✗'} ${esc(t)}</div>`).join('')}${B[bid].needs.length ? `<p class="small muted">Needs on your grid: ${B[bid].needs.map(n => esc(B[n].name) + (CG.has(U.st, me(), n) ? ' ✓' : '')).join(', ')}.</p>` : ''}`, ok: 'Close' }); }
   for (const b of $('tabs').children) b.onclick = () => { U.tab = b.dataset.t; Snd.play('tap'); render(); };
 
   // ---------- playing back what happened ----------
@@ -808,7 +886,7 @@
         case 'punish': beat(1.3, () => { caption(e.covered ? `${esc(nm(e.s))} ${e.s === s0 ? 'are' : 'is'} blamed, but the AI covers for ${e.s === s0 ? 'you' : 'them'}.` : `${esc(nm(e.s))} ${e.s === s0 ? 'are' : 'is'} blamed for the ${X.res[e.k].name.toLowerCase()} shortage: ${esc(e.what || 'nothing more')}.`, 'bad'); if (e.s === s0 && !e.covered) { Snd.play('bad'); shake(); } }); break;
         case 'threat': beat(1.2, () => { const t = e.th, T = X.threats[t.kind]; Snd.play('threat'); caption(`${T.icon} <b>${esc(T.name)}</b> coming${t.all ? ' for everyone' : t.s ? ` at ${t.s === s0 ? 'your' : esc(P(t.s).name) + '\'s'} ${zoneName(t.z)} corner` : ''} in ${T.eta} round${T.eta > 1 ? 's' : ''}.`, t.s === s0 ? 'bad' : ''); render(); if (U.guide && !U.guide.seen.threats) guideModal('threats'); }); break;
         case 'strike': beat(e.fizzle ? 1.0 : 1.6, () => strikeFx(e)); break;
-        case 'wreck': beat(0.8, () => caption(`The quake wrecks ${esc(nm(e.s))}'s ${esc(B[e.bid].name)}.`, 'bad')); break;
+        case 'wreck': beat(0.8, () => caption(`The quake wrecks ${esc(poss(e.s))} ${esc(B[e.bid].name)}.`, 'bad')); break;
         case 'dark': if (e.s === s0 && e.why !== 'blackout') beat(0.6, () => caption(`Your ${esc(B[(U.st.B[e.iid] || { id: 'vault' }).id].short)} goes dark${e.why === 'ai' ? ': the AI switched it off' : e.why === 'sabotage' ? ': sabotage' : e.why === 'fear' ? ': cut cables' : ''}.`, 'bad')); break;
         case 'shared': beat(1.0, () => { caption(`${esc(nm(e.s))} show${e.s === s0 ? '' : 's'} the colony a find.`); aiSay('share'); }); break;
         case 'buried': if (e.s === s0) beat(0.4, () => aiSay('bury')); break;
@@ -894,19 +972,20 @@
   function mapTags() {
     const st = U.st; if (!st || !U.map) return;
     const ms = (st.run && st.run.length ? st.run : st.board) || [];
-    $('mapMarks').innerHTML = ms.map(mid => { const m = CG.mdef(mid), p = toScreen(CM.SITES[m.site]); const n = Object.values(st.crews || {}).length ? ((st.crews || {})[mid] || []).length : 0; return `<div class="mtag" style="left:${p.x}px;top:${p.y - 6}px;--c:${X.tracks[m.fac] ? X.tracks[m.fac].color : '#c9a24f'}">${st.recAI === mid && !st.reckoned ? '◉ ' : ''}${st.recPres === mid ? '★ ' : ''}${esc(m.name.replace('The Hole: ', 'Hole: '))}${n ? ' · ' + n : ''}</div>`; }).join('') + U.dice.map(d => d.html).join('');
+    const W = $('mapView').clientWidth || 600, clampX = (p, m) => ({ x: Math.max(m, Math.min(W - m, p.x)), y: p.y });
+    $('mapMarks').innerHTML = ms.map(mid => { const m = CG.mdef(mid), p = clampX(toScreen(CM.SITES[m.site]), 64); const n = Object.values(st.crews || {}).length ? ((st.crews || {})[mid] || []).length : 0; return `<div class="mtag" style="left:${p.x}px;top:${p.y - 6}px;--c:${X.tracks[m.fac] ? X.tracks[m.fac].color : '#c9a24f'}">${st.recAI === mid && !st.reckoned ? '◉ ' : ''}${st.recPres === mid ? '★ ' : ''}${esc(m.name.replace('The Hole: ', 'Hole: '))}${n ? ' · ' + n : ''}</div>`; }).join('') + U.dice.map(d => d.html).join('');
   }
   function missionBeat(e) {
     const m = CG.mdef(e.mid);
     beat(0.9, () => { if (!U.map) setMap(true); U.out[e.mid] = 1; syncCrowd(); U.dice = []; mapTags(); });
     beat(1.3, () => {
-      const p = toScreen(CM.SITES[m.site]);
+      const W = $('mapView').clientWidth || 600, p0 = toScreen(CM.SITES[m.site]), p = { x: Math.max(80, Math.min(W - 80, p0.x)), y: p0.y };
       const st = U.st, rows = e.rolls.map(r => `<span class="die roll" style="border:2px solid ${seatCol(r.s)}">?</span>`).join('');
       U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div><div class="tiny muted">need ${e.tg}</div></div>` }];
       mapTags(); Snd.play('dice');
     });
     beat(1.6, () => {
-      const p = toScreen(CM.SITES[m.site]), st = U.st;
+      const W = $('mapView').clientWidth || 600, p0 = toScreen(CM.SITES[m.site]), p = { x: Math.max(80, Math.min(W - 80, p0.x)), y: p0.y }, st = U.st;
       const rows = e.rolls.map(r => `<span class="die land" style="border:2px solid ${seatCol(r.s)}" title="${esc(st.col[r.cid].name)}">${r.d}</span><span class="tiny">+${r.b}</span>`).join(' ') + e.extra.map(x => `<span class="die land">${x.d}</span>`).join('');
       const res = e.great ? '<span class="ok">Full success!</span>' : e.ok ? '<span class="ok">Success</span>' : '<span class="badc">Failed</span>';
       U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div><div class="res">${e.sum} vs ${e.tg}: ${res}</div><div class="tiny ${e.accident ? 'badc' : 'muted'}">hazard die ${e.hz} (danger ${e.dg})${e.accident ? ': an accident!' : ''}</div></div>` }];
@@ -936,6 +1015,30 @@
     }
   }
 
+  // ---------- the guided tour (first game; again from the menu) ----------
+  const TOUR = [
+    ['#grid', 'This is your colony: a 6×6 grid. The middle is open; the striped edge opens later. Each 3×3 corner collects Aether (waste). At 6 it turns poison, at 12 it chokes.'],
+    ['#pot', 'The shared pot. Everyone\'s buildings pay oxygen, food and energy in, and everyone breathes and eats from it. Metal for building is your own.'],
+    ['#seesaw', 'The colony\'s mood toward HALCYON, from Trust to Doubt. A fear card is drawn from where it stands each round. Full Doubt brings the Reckoning.'],
+    ['#meBox', 'Your score: four faction tracks added up. Below, the AI meter: how much HALCYON likes you, and what that gets and costs you.'],
+    ['#threatBox', 'The planet\'s threats: what is coming, where, how many rounds away, and what stops it. Tap one for its card.'],
+    ['#rivals', 'Your three rivals, each with a strong lean. Tap a grid to see it full size.'],
+    ['#now', 'The 💡 line always says what to do next. Your choices appear in the panel below it.']
+  ];
+  function startTour() { U.tourAt = 0; tourStep(0); }
+  function endTour() { U.tourAt = 99; $('coach').hidden = true; document.querySelectorAll('.coachon').forEach(x => x.classList.remove('coachon')); try { localStorage.setItem('cg:toured', '1'); } catch (e) { /* blocked */ } }
+  function tourStep(d) {
+    U.tourAt += d || 0;
+    document.querySelectorAll('.coachon').forEach(x => x.classList.remove('coachon'));
+    while (U.tourAt < TOUR.length) { const el = document.querySelector(TOUR[U.tourAt][0]); if (el && el.offsetParent) break; U.tourAt++; }
+    if (U.tourAt >= TOUR.length) return endTour();
+    const [sel, txt] = TOUR[U.tourAt], el = document.querySelector(sel), r = el.getBoundingClientRect(), c = $('coach');
+    el.classList.add('coachon'); c.hidden = false;
+    const below = r.bottom + 170 < innerHeight, x = clamp(r.left, 8, innerWidth - 350), y = below ? r.bottom + 8 : Math.max(8, r.top - 170);
+    c.innerHTML = `<div class="coachbox" style="left:${x}px;top:${y}px"><p style="margin:0 0 8px">${esc(txt)}</p><div class="row" style="margin:0"><button class="btn sm" data-a="tourEnd">Skip tour</button><button class="btn sm" data-a="tourNext">${U.tourAt >= TOUR.length - 1 ? 'Got it' : 'Next'}</button></div></div>`;
+  }
+  U.startTour = startTour;
+
   // ---------- menu, help, log ----------
   function logSheet() {
     const st = U.st;
@@ -951,10 +1054,16 @@
       <p><b>The planet</b> strikes the dirtiest corners. The threats board shows what is coming, where, when, and what stops it.</p>` , ok: 'Close' });
   }
   function menu() {
-    modal({ dismiss: 1, html: `<h2>Menu</h2><p class="small muted">Seed ${U.st.seed} · round ${U.st.round}</p>`, btns: [{ id: 'how', t: 'How to play' }, { id: 'log', t: 'What happened' }, { id: 'snd', t: 'Sound: ' + (Snd.on ? 'on' : 'off') }, { id: 'quit', t: 'Save and quit' }, { id: 'ok', t: 'Back to the game', go: 1 }],
-      on: { how: howTo, log: logSheet, snd: () => { Snd.set(!Snd.on); }, quit: () => { saveNow(); toTitle(); } } });
+    modal({ dismiss: 1, html: `<h2>Menu</h2><p class="small muted">Seed ${U.st.seed} · round ${U.st.round}</p>`, btns: [{ id: 'how', t: 'How to play' }, { id: 'tour', t: 'Show me around' }, { id: 'log', t: 'What happened' }, { id: 'fast', t: 'Fast bots: ' + (U.fastBots ? 'on' : 'off') }, { id: 'snd', t: 'Sound: ' + (Snd.on ? 'on' : 'off') }, { id: 'quit', t: 'Save and quit' }, { id: 'ok', t: 'Back to the game', go: 1 }],
+      on: { how: howTo, tour: () => startTour(), log: logSheet, fast: () => { U.fastBots = !U.fastBots; try { localStorage.setItem('cg:fast', U.fastBots ? 'on' : 'off'); } catch (e) { /* blocked */ } caption('Fast bots: ' + (U.fastBots ? 'on' : 'off')); }, snd: () => { Snd.set(!Snd.on); }, quit: () => { saveNow(); toTitle(); } } });
   }
   $('menuBtn').onclick = () => { if (U.st) menu(); };
+  function pause() {
+    if (!U.st || !GS || !GS.pauseSheet) return;
+    U.paused = true; saveNow();
+    GS.pauseSheet({ title: 'Paused', text: 'Your colony is saved after every move. HALCYON will wait.', resume: () => { U.paused = false; }, quit: () => { U.paused = false; saveNow(); toTitle(); }, quitLabel: 'Save and quit' });
+  }
+  U.pause = pause;
   $('lawBox').onclick = () => { const st = U.st; if (!st || !st.law) return; const l = lawDef(st.law.id); modal({ dismiss: 1, html: `<h2>⚖ ${esc(l.name)}</h2><p>${esc(l.text)}</p><p class="small muted">Passed by ${esc(nm(st.law.by))} in round ${st.law.round}, for ${esc(X.tracks[l.fac].name)}. Next election: round ${X.game.elections.find(r => r > st.round) || 'none'}.</p>`, ok: 'Close' }); };
   $('seesaw').onclick = () => {
     const st = U.st; if (!st || st.reckoned) return;
@@ -989,7 +1098,7 @@
       const rv = SEATS.filter(s => s !== me()).map(s => `<li><b style="color:${seatCol(s)}">${esc(P(s).name)}</b>, ${esc(lead(s).title)}: ${esc(lead(s).blurb)}</li>`).join('');
       modal({ cls: 'ai', html: `<h2>Good morning.</h2><p style="font-family:var(--serif);font-style:italic;font-size:16px">“I am HALCYON, the ship's mind. The voyage is over. You are home. I have woken you and four others to start your colony. Build, work, and listen to me, and everyone will be safe.”</p>
         <p>You lead one of four colonies on the ice. Your rivals:</p><ul class="small">${rv}</ul>
-        <p class="small">Twelve rounds. Climb all four tracks, keep your grid clean enough that the planet leaves you be, and decide how far you trust the AI.${U.guide ? ' This first time, a note explains each step as it comes.' : ''}</p>`, ok: 'Wake up' });
+        <p class="small">Twelve rounds. Climb all four tracks, keep your grid clean enough that the planet leaves you be, and decide how far you trust the AI.${U.guide ? ' This first time, a note explains each step as it comes.' : ''}</p>`, ok: 'Wake up', on: { ok: () => { let toured = false; try { toured = !!localStorage.getItem('cg:toured'); } catch (e) { /* blocked */ } if (!toured && !TEST) setTimeout(startTour, 300); } } });
     }
     saveNow();
   }

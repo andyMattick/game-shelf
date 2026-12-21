@@ -54,22 +54,35 @@ Each chart line is kept word for word as the text the player sees, and given one
   colonist costs 1 food.
 - **Settlers make Aether:** 1 a round for every 6 awake (started at 1 per 4), into the zone where most of your people
   work.
-- **The AI drinks Aether:** every zone holding 2 or more loses 1 a round, and the AI keeps a tally (the Aether
+- **The AI drinks Aether:** every zone holding 1 or more loses 1 a round (started at 2 or more), and the AI keeps a tally (the Aether
   ledger truth card shows it).
 - **Missions cost each joining player** their cost from the pot (oxygen, food, energy) and metal from the pot, then
   from the joiner's stash. Mission rewards fill the joiners' stashes first, one of each to each, then the pot.
 - **Mission targets** were raised by 3 after the sims showed 27 of 30 missions a game succeeding; now about one in
-  three fails. The AI's recommended mission is 2 harder still: its missions are where it spends people.
+  three fails. The AI's recommended mission is 3 harder still (started at 2): its missions are where it spends people.
 - **Shortages:** the Czar for that resource blames the lowest producer or the highest consumer (bots pick the leader).
   The blamed player pays from their stash; what is left hurts their people (oxygen, food) or shuts their pods and
   darkens buildings (energy). A Devoted player is always covered; a Favoured one once a game.
+- **A round with no shortage moves the colony 1 toward Trust only in even rounds** ("the AI takes the credit").
+  Every round made the colony end in the Next Ruin in a quarter of games, and the Zenith-leaning leader won 42%; every
+  other round gives Next Ruin about 12%, every ending reachable, and each leader 19–34% of wins.
 - **A round with a shortage moves the colony 1 toward Doubt** (added: the approved list has "a round with no shortage"
   toward Trust, and without the mirror the colony drifted to full Trust every game).
+
+- **Strikes cost the AI trust:** a threat that lands for real (quake, geyser, storm, cold snap, surge) moves the
+  colony 1 toward Doubt: "the planet struck, and the AI did nothing".
+- **Building upkeep:** the proposal gives no energy upkeep per building, so: Tier 1 free (mines and vaults too),
+  most Tier 2 cost 1 and Tier 3 cost 2 energy a round when staffed; Fusion, the Fusion Core, the Relay and the
+  Incinerator cost none. Solar makes 4
+  and a Relay 2 (Solar at 3 left energy short in 8 of 12 rounds).
+- **Track points for workers:** each building pays +1 on a faction's track once per faction it is staffed by, not once
+  per worker (per worker let one full building pay 3 points a round and swamped every other way to score).
 
 ## Wake-ups and the AI meter
 
 - **Wake-ups by AI zone** (changed in play): Rebel none; Doubted one every third round; Neutral one every other round;
-  Favoured one a round; Devoted two. The first numbers (0/½/1/2/3) emptied the 26 pods by round 5 in every game, after
+  Favoured one a round; Devoted one a round and a second every third round (two a round emptied the pods and made
+  Devoted the best seat). A Rebel player's buildings are switched off by the AI only every other round. The first numbers (0/½/1/2/3) emptied the 26 pods by round 5 in every game, after
   which the AI had nothing left to give its favourites. Now the pods last to about round 9, so the AI's favour matters
   all game.
 - **Pods: 26** (started at 30, then 22). With 20 colonists at the start this gives a colony of about 45.
@@ -160,3 +173,19 @@ Each chart line is kept word for word as the text the player sees, and given one
   last round's building crews carry over, so a settled colony is not re-sent every round.
 - **Guided first round:** a short note at each new kind of step, shown once.
 - The proposal's menu settings, difficulty levels, controller and packaging work were dropped for this prototype.
+
+## Bots and the checks
+
+- Bots flip their coins from their own number (`st.botSeed`, made from the seed once at the start), never from the
+  game's dice, so a bot's choice does not change when only the dice to come change.
+- The rival leaders lean hard, as approved: the Baron mines and builds heavy; the Green leader builds clean, shares
+  finds and defies or exposes the AI's orders (exposing less once the AI has turned on her); the Loyalist obeys,
+  builds heavy, buries finds and goes on the AI's missions; the Smuggler keeps and sells finds, trades and sabotages
+  the leader.
+- A bot weighs staffing: a building it cannot staff counts against it (1.5 a missing worker), which stopped bot grids
+  filling with idle buildings.
+- **Pause:** the ⏸ button opens the shelf's standard pause sheet (the game stops while it is open). **Fast bots**
+  (menu) shortens every beat to 40%. **Skip ahead** runs the rivals' moves at 4×.
+- **First-game tour:** seven steps over the grid, the pot, the seesaw, your standing, the threats board, the rivals and
+  the action panel; offered again from the menu. A 💡 line under the step says what to do next. Tapping a threat twice
+  opens its card; a building you can't build yet shows a checklist of what is missing.
