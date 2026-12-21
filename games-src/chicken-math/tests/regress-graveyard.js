@@ -167,6 +167,13 @@ async function screen() {
       }
     }
     await close();
+    // a living hen who raised chicks (her counts are numbers, a grave's are names): her card still opens, with links
+    await pg.evaluate(() => { const c = CM_UI.S.st.farms[0].birds.find(x => x.nm === 'Clover'); if (c) { c.kids = 1; c.raised = 2; } });
+    await pg.evaluate(() => { const c = CM_UI.S.st.farms[0].birds.find(x => x.nm === 'Clover'); const el = document.createElement('button'); el.dataset.a = 'bird'; el.dataset.id = c ? c.id : 0; document.body.appendChild(el); el.click(); el.remove(); });
+    await pg.waitForTimeout(120);
+    t = await sheetText();
+    if (!/Clover/.test(t) || !(await pg.$('#sheet [data-a="bird"]:has-text("Mabel")'))) fail(`${tag}: Clover's card doesn't open, or her mother Mabel (lost) is not a link: "${t.slice(0, 120)}"`); else ok(`${tag}: a living bird's card links to her lost mother`);
+    await close();
     // opening a dead bird by id, as the news and family links do
     const dead = info.graves.filter(x => x.nm !== 'Old Bess').slice(-1)[0];
     await pg.evaluate(id => { const el = document.createElement('button'); el.dataset.a = 'bird'; el.dataset.id = id; document.body.appendChild(el); el.click(); el.remove(); }, dead.id);
