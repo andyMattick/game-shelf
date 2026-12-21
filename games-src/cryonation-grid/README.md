@@ -21,19 +21,23 @@ cd games-src && python3 -m http.server 8822
 
 Plays at 1280×800 and on a phone (390×844). The first game explains each step once. Saves after every move.
 
-Each leader wakes with five colonists drawn for that game (always a farmer, an engineer and a miner, then two more).
-Their loyalties are known, and each track's standing starts at 2, +1 for each of them loyal to it, so every colony
-starts with a lean and the round-1 vote differs from game to game. The opening sheet says who woke and why your
-standing is what it is. Names are shuffled from a pool of 150 each game.
+Each leader wakes with five colonists: a farmer, one HALCYON adds for its first mission, and three the leader picks
+from a line-up of six (job, skill and loyalty on each card). Each track's standing starts at 2, +1 for each of them
+loyal to it, so the picks decide the round-1 vote; the opening sheet shows your standing and seats move as you pick.
+Names are shuffled from a pool of 150 each game.
 
 ## A round
 
-1. **Wake.** The AI wakes colonists: more for leaders it likes. A fear card is drawn from the band the colony's
+1. **Wake.** The pods open: each leader picks who wakes from a line-up two longer than the count (the AI wakes more
+   for leaders it likes, and adds its own pick when its mission went out short-handed; those passed over go back to
+   sleep and may turn up later). A fear card is drawn from the band the colony's
    Trust–Doubt marker sits in. In rounds 1, 5 and 9 there is an election. The AI sends the Systems Admin a private
    order: obey, change it, defy it, or expose it. A tied vote goes to a runoff on how many leaders lean each way,
    then the AI's vote for Zenith, then lots; the election sheet says which decided.
 2. **Work.** Send each colonist to a building on your grid (it runs only when staffed) or to a mission on the planet.
-   Each worker fires their faction's line on the building's chart and earns you +1 on that faction's track.
+   Each worker fires their faction's line on the building's chart and earns you +1 on that faction's track. A mission's
+   haul is split by one leader: the Czar for its area, else the President (fair, favour one, keep it, or stiff one);
+   grudges and favours tip tied seats and votes.
 3. **Results.** Missions roll on the planet map; staffed buildings pay out on their tiles into the shared pot.
 4. **Build.** Spend metal on the next building in your tech lines, open new land, ask the pot for metal, or scrap
    or replace an old building (half its cost back; a replacement goes over the old one's spot). Then the
@@ -44,7 +48,12 @@ lists each part of your score.
 
 Everything that happens to you is told on screen as it happens, with its reason: standing gained or lost, metal and
 goods in or out of your stash (shown in the top bar beside the shared pot), Czar seats won or lost, colonists woken
-(or why none woke). The latest lines stay in the "Latest, with why" list (the You tab on a phone).
+(or why none woke). The latest lines stay in the short "Latest" list (the You tab on a phone); tap one for the detail.
+
+Every choice carries chips worked out from the rules (standing, metal, the AI, Trust/Doubt, grudges, odds, seats).
+The Seats box (a tab on a phone) shows next round's Czar seats and the next vote, and moves as you plan. The mood
+card shows how the colony feels about HALCYON, the card in play and the last few pushes. Building tiles show output
+and upkeep; tap one for its chart.
 
 ## Files
 
@@ -60,4 +69,6 @@ goods in or out of your stash (shown in the top bar beside the shared pot), Czar
   rivals shown one beat at a time, Skip ahead, Fast bots; `tests/regress-varied-start.js` the drawn starting crew, standing, names and the round-1 vote over 200 games, and
   the opening's explanation in the browser (`--engine` for the engine part only); `tests/regress-tell-why.js` a whole game checking that every
   change to your standing, stash and Czar seats, and every wake-up, is shown with its reason, plus Scrap, Replace and
-  the placement preview.
+  the placement preview; `tests/regress-clarity.js` awards, regard, the seat forecast, wake line-ups, chips (each
+  checked against what applying the choice does) and mood cards; `tests/regress-clarity-ui.js` the same on screen at
+  both sizes, and the words on screen per step against `tests/words-baseline.json` (at most 60%).
