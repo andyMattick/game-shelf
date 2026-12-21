@@ -21,6 +21,7 @@ async function move(pg, mobile) {
     if (cell) { const bx = await cell.boundingBox(); if (mobile) { await pg.touchscreen.tap(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.waitForTimeout(80); await pg.touchscreen.tap(bx.x + bx.width / 2, bx.y + bx.height / 2); } else await pg.mouse.click(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.waitForTimeout(100); return I; }
     if (I.k === 'build') { await click('[data-a="unpick"]'); await click('[data-a="donebuild"]'); return I; }
   }
+  if (I.k === 'wake') { if (await click('[data-a="wakego"]')) return I; }
   if (I.k === 'assign') { await click('[data-a="autoplan"]'); await click('[data-a="sendplan"]'); await click('[data-a="sendplan"]'); return I; }
   if (I.k === 'pitboss') { await click('[data-a="pbgo"]'); return I; }
   if (await click('#pbody [data-a="perk"]')) return I;
