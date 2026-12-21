@@ -4,6 +4,9 @@
 //   1. at home on your turn, a broody hen's card offers her fertile eggs;
 //   2. on the market trip her card says she is broody and that you give her eggs once you drive home;
 //   3. every broody hen's card says, in words, what you can do for her and when.
+//   4. Andy, same night, with a screenshot of Dottie: her card showed a purple "Broody" tag, but that was her
+//      quirk (goes broody twice as often), not her state; she was laying. A hen who is not broody must not show
+//      "Broody" anywhere on her card, and a hen who is broody right now shows a "Broody now" status.
 // node tests/regress-broody-picker.js [url]   (Playwright; serve the repo root on :8812)
 const { chromium } = require('playwright');
 const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/index.html';
@@ -27,6 +30,12 @@ const fails = []; const fail = m => { fails.push(m); console.log('FAIL: ' + m); 
   if (!t) fail(`tapping ${hid.nm} opened no card`);
   else if (await pg.$('#sheet [data-a="sit"]')) ok(`at home: ${hid.nm}'s card offers fertile eggs`);
   else fail(`at home on my turn, ${hid.nm}'s card has no way to give her eggs: "${t.replace(/\s+/g, ' ').slice(0, 200)}"`);
+  // 4. the quirk is not the state
+  const q = await pg.evaluate(() => { const F = CM_UI.S.st.farms[0]; const h = F.birds.find(x => x.s === 'h' && x.a >= 2 && !x.br); h.q = ['broody']; CM_UI.render(); return { id: h.id, nm: h.nm }; });
+  const keep = hid.id; hid.id = q.id; let qt = (await card()).replace(/\s+/g, ' '); hid.id = keep;
+  if (/broody/i.test(qt)) fail(`${q.nm} is not broody but her card says "Broody" (her quirk): "${qt.slice(0, 200)}"`); else ok(`${q.nm} (not broody, motherly quirk): no "Broody" on her card`);
+  let bt = (await card()).replace(/\s+/g, ' ');
+  if (!/broody now/i.test(bt)) fail(`${hid.nm} is broody but her card has no "Broody now" status: "${bt.slice(0, 200)}"`); else ok(`${hid.nm}'s card shows "Broody now"`);
   // the market trip
   await pg.evaluate(() => CM_UI.act({ t: 'go' })); await pg.waitForTimeout(400);
   const away = await pg.evaluate(() => !!CM_UI.S.st.farms[0].trip);
