@@ -288,6 +288,8 @@
     if (sk && sk !== U.lastSk) { U.lastSk = sk; if (U.map && (st.step.k === 'build' || st.step.k === 'place')) setMap(false); }
     renderTop(); renderLeft(); renderGrid(); renderCrew(); renderRivals(); renderPanel();
     document.body.classList.toggle('reck', !!st.reckoned);
+    // a phone drafting its hand: the colony grid steps aside so every card is on screen at once
+    document.body.classList.toggle('handup', phone() && !!st.step && st.step.k === 'draft' && st.step.who === me() && !busy());
     $('ai').classList.toggle('cracked', !!st.reckoned);
   }
   U.render = render;
