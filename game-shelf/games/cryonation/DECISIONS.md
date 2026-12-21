@@ -189,3 +189,27 @@ Each chart line is kept word for word as the text the player sees, and given one
 - **First-game tour:** seven steps over the grid, the pot, the seesaw, your standing, the threats board, the rivals and
   the action panel; offered again from the menu. A 💡 line under the step says what to do next. Tapping a threat twice
   opens its card; a building you can't build yet shows a checklist of what is missing.
+
+## Fix: the harvest and pot metal (2026-12-21)
+
+Play report: full Trust (the harvest) never happened in 300 games, and pot metal sat at 0 from round 2.
+
+**The harvest.** The seesaw only ever drifted toward Doubt: shortages, failed AI missions and doubters' questions
+outweighed everything that pulls toward Trust, and the player had almost no Trust lever.
+- The seesaw is shorter: Trust +6 .. Doubt −6 (stored 0..12, start 6). Bands rescaled.
+- **Building heavy pleases the AI:** every heavy building (Tier 2 and 3 always; Tier 1 from round 4) moves the
+  colony 1 toward Trust. Heavy industry is now the Trust lever, and clean building the counterweight.
+- The AI's own mission swings 2 either way (paid off: Trust 2; failed: Doubt 2).
+- A doubter showing their trait no longer moves the seesaw (they still hurt the AI's missions). Old memories still do.
+- After the harvest the colony is shaken to Doubt −1 (was Trust +5), so a harvest can still lead to a Reckoning.
+- Sims (300): harvest in about 15% of games; endings uprising 109, ruin 92, peace 49, too late 50 (was 162/37/47/54).
+  Leans: baron 27, green 16, loyal 39, smuggler 18. Loyal is a little high: it wins most Next Ruin endings.
+
+**Pot metal.** Every bot withdrew or traded for metal the moment it reached the pot, and nothing gave the pot a job.
+- **Bracing:** when a planet strike would land and the pot holds 3 or more metal, the colony spends 3 and the strike
+  comes to nothing. Shown on the threats board as a way to stop every threat, and on the pot tile.
+- **Mine tithe:** a building that makes 2 or more metal puts 1 of it in the pot.
+- Missions take metal from the joiner's stash first, then the pot (was the pot first).
+- Bots keep 4 metal in the pot (6 when a strike is due within 2 rounds) before withdrawing, trading for it or
+  approving a withdrawal; the smuggler keeps none.
+- Sims: about 2 braces a game; the pot rises and falls between 0 and 16 instead of sitting at 0.
