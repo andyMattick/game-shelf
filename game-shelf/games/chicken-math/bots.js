@@ -18,7 +18,7 @@ var CMBot = (function () {
 
     const H = F.H, top = H - 1;
     const homes = C.homes(F);
-    const feedCost = (C.feedNeed(F, st.t) + 1) * C.BAG_P + C.LAND + C.homes(F).length * C.BEDDING;
+    const feedCost = (C.feedNeed(F, st.t) + 1) * C.bagPrice(st) + C.LAND + C.homes(F).length * C.BEDDING + C.wages(F);
     const reserve = careless ? 0 : feedCost + 8;
     const spend = c => F.cash - c >= reserve;
     const empty = (r, c) => r >= 0 && r < H && c >= 0 && c < C.W && !F.lot[C.key(r, c)];
@@ -44,7 +44,7 @@ var CMBot = (function () {
       const keepNest = saveBox && !C.tilesOf(F, 'incubator').some(k => C.INC_MAX - (F.lot[k].inc || 0) >= saveBox) ? F.birds.find(b => b.br && !b.sit) : null;
       for (const b of F.birds) if (b.br && (b.sit || 0) < C.SIT_MAX && b !== keepNest) {
         const Hm = homes.find(x => x.key === b.h);
-        const grow = lots[0] && lots[0].ck === 'trader' && ((Hm && Hm.runs.length < C.MAX_RUNS && runSpot(F, Hm.key)) || (left > 3 && coopSpot(F) && F.cash >= C.BUILD.coop.p + 25)) ? 4 : 0;   // the trader's eggs: a run (or a new coop) can follow
+        const grow = lots[0] && lots[0].ck === 'trader' && ((Hm && Hm.runs.length < C.MAX_RUNS && runSpot(F, Hm.key)) || (left > 3 && coopSpot(F) && F.cash >= C.BUILD.coop.p + 5)) ? 4 : 0;   // the trader's eggs (bought, so set them): a run (or a new coop) can follow
         const max = Math.min(C.SIT_MAX - (b.sit || 0), Math.max(0, (Hm ? Hm.free : 0) * 2 + grow - (b.sit || 0)));
         const p = pick(max, b.sit ? 1 : 2, true);
         if (p) return { t: 'sit', id: b.id, n: p.n, lot: p.lot };
@@ -92,6 +92,16 @@ var CMBot = (function () {
       const guards = F.birds.filter(b => C.has(b, 'guard')).length;
       const cock = ch.find(b => b.sx === 'r' && !b.les && !C.has(b, 'guard'));
       if (cock && guards < homes.length && spend(C.SCHOOL.train.p)) return { t: 'school', what: 'train', ids: [cock.id] };
+      // the other lessons, for the whole group at once: a showman's pullets learn show manners and his cockerels to
+      // strut; a grower's pullets to forage; a guard's flighty or timid pullets to be brave; bossy cockerels gentleness
+      if (F.cash > 50) {
+        const pul = ch.filter(b => b.sx === 'h' && !b.les), cks = ch.filter(b => b.sx === 'r' && !b.les && !C.has(b, 'guard'));
+        const teach = (lesson, list) => { const ids = list.filter(b => !C.has(b, C.LESSONS[lesson].q)).map(b => b.id); return ids.length && spend(ids.length * C.SCHOOL.train.p) ? { t: 'school', what: 'train', lesson, ids } : null; };
+        const a2 = style === 'showman' ? teach('manners', pul.filter(b => C.BREED[b.b].show >= 2)) || teach('strut', cks.filter(b => C.BREED[b.b].show >= 2))
+          : style === 'grower' ? teach('forager', pul) : teach('brave', pul.filter(b => C.BREED[b.b].flighty || C.has(b, 'timid') || C.has(b, 'escape')));
+        if (a2) return a2;
+        const g2 = teach('gentle', cks.filter(b => C.has(b, 'bossy'))); if (g2) return g2;
+      }
     }
 
     // 3. defences: a predator that ate here comes back the same way, so block its column first
@@ -118,7 +128,7 @@ var CMBot = (function () {
     // 4. crowded homes: move birds to a home with room, else add a run
     for (const Hm of homes) if (Hm.crowded) {
       const to = homes.filter(x => x !== Hm && x.free > 0).sort((x, y) => y.free - x.free)[0];
-      if (to) { const ids = Hm.birds.filter(b => b.s !== 'c' && !b.br).slice(0, Math.min(to.free, Hm.over)).map(b => b.id); if (ids.length) return { t: 'move', ids, to: to.key }; }
+      if (to) { const ids = Hm.birds.filter(b => b.s !== 'c' && !b.br && !b.pet).slice(0, Math.min(to.free, Hm.over)).map(b => b.id); if (ids.length) return { t: 'move', ids, to: to.key }; }
       const spot = runSpot(F, Hm.key);
       if (spot && Hm.runs.length < C.MAX_RUNS && F.cash >= C.BUILD.run.p && (careless || spend(C.BUILD.run.p) || F.cash >= C.BUILD.run.p + 6)) return { t: 'build', k: 'run', at: spot, own: Hm.key };
     }
@@ -128,7 +138,7 @@ var CMBot = (function () {
       if (C.feedNeed(F, st.t) + 2 > C.storeCap(F) && !C.tilesOf(F, 'shed').length) { const sp = utilSpot(F); if (sp && F.cash >= C.BUILD.shed.p && (careless || spend(C.BUILD.shed.p))) return { t: 'build', k: 'shed', at: sp }; }
       // a pond for a few ducks (their eggs sell high), once the farm is on its feet: growers and guards early, with a
       // drake to breed ducklings; a showman only with money to spare
-      if (!careless && !C.ponds(F).length && left > 5 && (style !== 'showman' || F.cash > 90) && st.t >= 1) { const sp = utilSpot(F); if (sp && spend(C.BUILD.pond.p + (style === 'showman' ? 3 * C.BUY.hen.duck : C.BUY.rooster.duck + C.BUY.hen.duck) + 6)) return { t: 'build', k: 'pond', at: sp }; }
+      if (!careless && !C.ponds(F).length && left > 5 && (style !== 'showman' || F.cash > 90) && st.t >= 1) { const sp = utilSpot(F); if (sp && spend(C.BUILD.pond.p + (style === 'showman' ? 3 * C.buyPrice(st, 'hen', 'duck') : C.buyPrice(st, 'rooster', 'duck') + C.buyPrice(st, 'hen', 'duck')) + 6)) return { t: 'build', k: 'pond', at: sp }; }
       // 6. a brooder for chicks, an incubator for the showman
       const drake = F.birds.some(b => C.isDuck(b) && b.s === 'r' && b.a >= 1);
       if (!C.tilesOf(F, 'brooder').length && (style === 'grower' || F.cash > 70 || careless || (drake && left > 3)) && (s <= 1 || drake)) { const sp = utilSpot(F); if (sp && F.cash >= C.BUILD.brooder.p && (careless || spend(C.BUILD.brooder.p + 10))) return { t: 'build', k: 'brooder', at: sp }; }
@@ -166,6 +176,22 @@ var CMBot = (function () {
     for (const b of F.birds) if (C.stageOf(b) === 'old' && !b.pet && !careless) {
       if (C.birdsIn(F, b.h).some(x => C.has(x, 'bossy') && x !== b) && !C.birdsIn(F, b.h).some(x => x.pet)) return { t: 'keep', id: b.id };
     }
+    // 10a. a spare nobody bought last season (warned): process it at home rather than feed it another season
+    //      for less; a warned chick waits for the dealer at market
+    if (!careless) for (const b of F.birds) if (b.fs && b.lw != null && b.s !== 'c' && b.a >= 1 && !b.sit) { const a = { t: 'process', id: b.id }; if (!C.check(st, F.id, a)) return a; }
+    // 10b. hired help, while there is time for it to pay: a night watch for the guard (or a farm a predator keeps
+    //     coming back to), a chore hand for a farm with 3 or more homes, a farm kid for the showman's fair birds.
+    //     When money runs short, the newest helper goes.
+    if (!careless) {
+      const has = k => !!C.helpOf(F, k), w = k => C.HELP[k].wage;
+      if ((F.help || []).length && F.cash < 25 + C.wages(F)) return { t: 'fire', k: F.help[F.help.length - 1].k };
+      if (left > 2) {
+        if (!has('watch') && (style === 'guard' ? F.cash > 80 : F.dens.length > 0 && F.cash > 110) && spend(4 * w('watch'))) return { t: 'hire', k: 'watch' };
+        if (!has('hand') && homes.length + C.ponds(F).length >= 3 && F.cash > 90 && spend(4 * w('hand'))) return { t: 'hire', k: 'hand' };
+        if (!has('kid') && style === 'showman' && F.birds.filter(b => b.s !== 'c').length >= 8 && F.cash > 70 && spend(4 * w('kid'))) return { t: 'hire', k: 'kid' };
+      }
+      if (left <= 1 && (F.help || []).length) return { t: 'fire', k: F.help[0].k };   // the last season: no wages for nothing
+    }
     // 11. to market once a season
     if (!F.tripped) return { t: 'go' };
     return endTurn(st, F, careless);
@@ -192,7 +218,7 @@ var CMBot = (function () {
   function endTurn(st, F, careless) {
     const all = C.bills(st, F), skip = [];
     if (careless) for (const x of all) if (x.id.indexOf('bed:') === 0 || x.id.indexOf('vet:') === 0) skip.push(x.id);
-    const order = all.filter(x => x.id === 'land').concat(all.filter(x => x.id.indexOf('bed:') === 0), all.filter(x => x.id.indexOf('vet:') === 0), all.filter(x => x.id === 'feed'));
+    const order = all.filter(x => x.id.indexOf('wage:') === 0).concat(all.filter(x => x.id === 'land')).concat(all.filter(x => x.id.indexOf('bed:') === 0), all.filter(x => x.id.indexOf('vet:') === 0), all.filter(x => x.id === 'feed'));
     for (const x of order) { if (C.billTotal(st, F, skip) <= F.cash) break; if (skip.indexOf(x.id) < 0) skip.push(x.id); }
     return { t: 'end', skip };
   }
@@ -243,9 +269,24 @@ var CMBot = (function () {
       }
       // cockerel chicks known from chick school go young, except the ones learning to guard
       for (const b of F.birds) if (b.s === 'c' && b.sx === 'r' && !b.m && !C.has(b, 'guard')) sell.push(b.id);
-      if (sell.length && ok({ t: 'sellBirds', ids: sell })) return { t: 'sellBirds', ids: sell };
+      // crosses nobody wanted (Barnyard mix) go as young birds; chicks past the room they'll grow into go too
+      for (const b of F.birds) if (b.b === 'mix' && b.s !== 'c' && b.a < 2 && !b.pet) sell.push(b.id);
+      const over = Math.ceil(-spare(F));
+      // a crowded coop: its youngest hens go up for sale, so the others keep their room
+      for (const Hm of homes) if (Hm.crowded) Hm.birds.filter(b => b.s === 'h' && b.a < C.OLD - 2 && !b.br && !b.pet).sort((x, y) => x.a - y.a || y.id - x.id).slice(0, Math.max(1, Math.ceil(Hm.units - Hm.room))).forEach(b => sell.push(b.id));
+      if (over > 0) F.birds.filter(b => b.s === 'c' && !C.isDuck(b) && !b.m && b.sx !== 'r').sort((x, y) => x.a - y.a || y.id - x.id).slice(0, over).forEach(b => sell.push(b.id));
+      // when hens fetch a good price, a hen past her best goes too (the two oldest laying hens over 6 seasons)
+      if (st.px && st.px.m.hen >= 120) F.birds.filter(b => b.s === 'h' && !C.isDuck(b) && b.a >= C.OLD - 2 && b.a < C.OLD && !b.br && !b.fs).sort((x, y) => y.a - x.a || x.id - y.id).slice(0, 2).forEach(b => sell.push(b.id));
+      // spares go up for sale to the other farms at the suggested price (the dealer pays only half)
+      const list = sell.filter(id => { const b = F.birds.find(x => x.id === id); return b && !b.fs; });
+      if (list.length) { const a = { t: 'mark', ids: list, on: true }; if (ok(a)) return a; }
+      // a listing nobody bought last season: cut the price by a quarter (it is processed after a second unsold night)
+      for (const b of F.birds) if (b.fs && b.lw != null) {
+        const p = Math.max(1, Math.floor(C.suggestPrice(st, b).p * 0.75));
+        if (p < b.ask) { const a = { t: 'mark', ids: [b.id], on: true, p }; if (ok(a)) return a; }
+      }
       // short of money for feed: sell a hen or two
-      const need = Math.max(0, C.feedNeed(F, st.t) - F.feed) * C.BAG_P + C.LAND + F.owed + C.homes(F).length * C.BEDDING + F.birds.filter(b => b.sick).length * C.VET;
+      const need = Math.max(0, C.feedNeed(F, st.t) - F.feed) * C.bagPrice(st) + C.LAND + F.owed + C.homes(F).length * C.BEDDING + F.birds.filter(b => b.sick).length * C.VET;
       if (F.cash < need) {
         const hens = F.birds.filter(b => b.s === 'h' && b.a >= 2 && !b.br).sort((x, y) => C.showScore(x) - C.showScore(y) || x.id - y.id);
         const ids = []; let got = 0;
@@ -262,7 +303,26 @@ var CMBot = (function () {
       // each style's breeds, the first choice turning over with the seasons so a flock gets a mix
       const pref = style === 'showman' ? ['silkie', 'orpington', 'barred', 'eeg'] : style === 'guard' ? ['barred', 'eeg', 'orpington', 'red'] : careless ? ['red', 'barred'] : ['red', 'leghorn', 'eeg', 'barred'];
       const breeds = pref.slice(st.t % pref.length).concat(pref.slice(0, st.t % pref.length));
-      const after = n => F.cash - (needBags() + Math.ceil(n / C.BAG_UNITS) + (careless ? 0 : 1)) * C.BAG_P - (careless ? C.LAND : 6 + C.LAND + F.owed + C.homes(F).length * C.BEDDING);
+      const after = n => F.cash - (needBags() + Math.ceil(n / C.BAG_UNITS) + (careless ? 0 : 1)) * C.bagPrice(st) - (careless ? C.LAND : 6 + C.LAND + F.owed + C.homes(F).length * C.BEDDING);
+      // the other farms' birds first: a fair price (at most a third over today's value), the style's breeds first
+      const fromFarms = (cat, fit) => C.forSale(st, F.id).filter(r => r.src !== 'trader' && r.cat === cat && fit(r.b) && r.p <= Math.ceil(C.birdValue(r.b, st) * 4 / 3) && after(1) >= r.p)
+        .sort((x, y) => (breeds.indexOf(x.b.b) < 0) - (breeds.indexOf(y.b.b) < 0) || x.p - y.p || x.b.a - y.b.a || x.id - y.id);
+      const buyFrom = r => { const a = { t: 'buyBird', from: r.src, id: r.id }; return ok(a) ? a : null; };
+      // eggs cheap: fewer new layers; a farm keeps a couple of places spare
+      const layerCap = (careless ? 9 : style === 'grower' ? 8 : 6) - (st.px && st.px.eggD < 0 ? 2 : 0);
+      const boughtN = T.bought.filter(x => / from /.test(x)).length;
+      // with a box of the trader's eggs bought today, no more birds: they would take the room his chicks need
+      if (!careless && boughtN < layerCap && !held) {
+        // a rooster for a coop of hens with none
+        const noRoo = C.homes(F).find(x => !x.rooster && x.birds.filter(b => b.s === 'h').length >= 3 && !x.birds.some(b => b.s === 'r'));
+        if (noRoo && room >= 1 && (style !== 'guard' || C.tilesOf(F, 'brooder').length)) for (const r of fromFarms('roosters', b => b.a >= 1 && !C.isDuck(b))) { const a = buyFrom(r); if (a) return a; }
+        // laying hens and pullets
+        if (room >= 2 || (room >= 1 && C.freeRoom(F) <= 2)) for (const r of fromFarms('hens', b => !C.isDuck(b) && b.a < C.OLD - 2)) { const a = buyFrom(r); if (a) return a; }
+        // chicks for the brooder, in Spring and Summer
+        if (s <= 1 && !(S && S.k === 'chickday' && SL.chick > 0) && C.brooderRoom(F) - held >= 1 && spare(F) >= 1) for (const r of fromFarms('chicks', b => !C.isDuck(b) && b.sx !== 'r')) { const a = buyFrom(r); if (a) return a; }
+        // ducks for a pond with room
+        if (C.pondRoom(F) > 0) for (const r of fromFarms('ducks', b => b.s !== 'c' && b.a < C.OLD - 2 && (b.s === 'h' || !F.birds.some(x => x.b === 'duck' && x.s === 'r')))) { const a = buyFrom(r); if (a) return a; }
+      }
       // chicks for the brooder in Spring and Summer: sexed pullet chicks on chick days, a Marans pullet or a box of
       // rare hatching eggs from the travelling trader
       const br = C.brooderRoom(F) - held;   // keep brooder room for the chicks of the trader's eggs
@@ -270,7 +330,7 @@ var CMBot = (function () {
       // the brooder, or under a Motherly hen's wing when the brooder is short of room or there is none
       const cdWant = style === 'grower' || (style === 'guard' && F.cash > 35) || (style === 'showman' && (C.BREED[S && S.br || 'red'].show >= 2 || F.cash > 50));
       if (S && !careless && S.k === 'chickday' && SL.chick > 0 && s <= 1 && left > 2 && cdWant && spare(F) >= 2) {
-        const p = C.BUY.chick[S.br] + C.STALL_P.chickUp, cap = n => n * p <= after(n) && n <= spare(F);
+        const p = C.buyPrice(st, 'chick', S.br) + C.STALL_P.chickUp, cap = n => n * p <= after(n) && n <= spare(F);
         let n = Math.min(br, SL.chick, 6); while (n > 0 && !cap(n)) n--;
         if (n >= 2) { const a = { t: 'stall', what: 'chick', n }; if (ok(a)) return a; }
         let m = Math.min(SL.chick, 4); while (m > 0 && (!cap(m) || !mumFor(F, m))) m--;
@@ -289,19 +349,19 @@ var CMBot = (function () {
       // no brooder room for chicks, but a Motherly hen: chicks for her to raise (Spring and Summer)
       if (!careless && br < 3 && s <= 1 && left > 3 && style !== 'showman' && spare(F) >= 4) {
         const mum = mumFor(F, 3);
-        if (mum) for (const b of breeds) { const n = Math.min(3, M.stock.chick[b]); if (n >= 2 && after(n) >= n * C.BUY.chick[b] + 6) { const a = { t: 'buy', item: 'chick', breed: b, n, to: mum.id }; if (ok(a)) return a; } }
+        if (mum) for (const b of breeds) { const n = Math.min(3, M.stock.chick[b]); if (n >= 2 && after(n) >= n * C.buyPrice(st, 'chick', b) + 6) { const a = { t: 'buy', item: 'chick', breed: b, n, to: mum.id }; if (ok(a)) return a; } }
       }
       if (br >= 4 && s <= 1 && left > 3 && C.tilesOf(F, 'brooder').length) {
         for (const b of breeds) {
           const n = Math.min(br, M.stock.chick[b], 10, Math.floor(spare(F)));   // chicks need coop room once grown
-          if (n >= 4 && after(n) >= n * C.BUY.chick[b]) { const a = { t: 'buy', item: 'chick', breed: b, n }; if (ok(a)) return a; }
+          if (n >= 4 && after(n) >= n * C.buyPrice(st, 'chick', b)) { const a = { t: 'buy', item: 'chick', breed: b, n }; if (ok(a)) return a; }
         }
       }
-      if (room >= 2) {
+      if (room >= 2 && !held) {   // not with the trader's eggs to set: grown birds would take his chicks' room
         const items = s <= 1 ? ['pullet', 'hen'] : ['hen', 'pullet'];
         for (const it of items) for (const b of breeds) {
           let n = Math.min(room, M.stock[it][b], careless ? 9 : style === 'grower' ? 8 : 6, (slotsLeft - 1) * 3);
-          while (n > 0 && after(n) < n * C.BUY[it][b]) n--;
+          while (n > 0 && after(n) < n * C.buyPrice(st, it, b)) n--;
           if (n >= 1 && (n >= 2 || room <= 2)) { const a = { t: 'buy', item: it, breed: b, n }; if (ok(a)) return a; }
         }
       }
@@ -309,25 +369,25 @@ var CMBot = (function () {
       const pr = C.pondRoom(F);
       // growers and guards start a pond with a drake, to hatch ducklings in the incubator
       const hasDrake = F.birds.some(b => b.b === 'duck' && b.s === 'r'), breeder = style !== 'showman' && !careless;
-      if (pr > 0 && breeder && after(1) >= C.BUY.rooster.duck + 10 && !hasDrake && M.stock.rooster.duck) { const a = { t: 'buy', item: 'rooster', breed: 'duck', n: 1 }; if (ok(a)) return a; }
-      if (pr > 0 && !careless) { let n = Math.min(pr, M.stock.hen.duck, (slotsLeft - 1) * 3); while (n > 0 && after(n) < n * C.BUY.hen.duck) n--; if (n >= 1) { const a = { t: 'buy', item: 'hen', breed: 'duck', n }; if (ok(a)) return a; } }
+      if (pr > 0 && breeder && after(1) >= C.buyPrice(st, 'rooster', 'duck') + 10 && !hasDrake && M.stock.rooster.duck) { const a = { t: 'buy', item: 'rooster', breed: 'duck', n: 1 }; if (ok(a)) return a; }
+      if (pr > 0 && !careless) { let n = Math.min(pr, M.stock.hen.duck, (slotsLeft - 1) * 3); while (n > 0 && after(n) < n * C.buyPrice(st, 'hen', 'duck')) n--; if (n >= 1) { const a = { t: 'buy', item: 'hen', breed: 'duck', n }; if (ok(a)) return a; } }
       // a rooster for a coop of hens with none (fertile eggs to hatch)
-      if ((style !== 'guard' || C.tilesOf(F, 'brooder').length) && room >= 1) {
+      if ((style !== 'guard' || C.tilesOf(F, 'brooder').length) && room >= 1 && !held) {
         const Hm = C.homes(F).find(x => !x.rooster && x.birds.filter(b => b.s === 'h').length >= 3 && !x.birds.some(b => b.s === 'r'));
-        if (Hm) for (const b of breeds) { const a = { t: 'buy', item: 'rooster', breed: b, n: 1 }; if (after(1) >= C.BUY.rooster[b] && ok(a)) return a; }
+        if (Hm) for (const b of breeds) { const a = { t: 'buy', item: 'rooster', breed: b, n: 1 }; if (after(1) >= C.buyPrice(st, 'rooster', b) && ok(a)) return a; }
       }
     }
     // the mill: cheaper feed, and heritage grain when enough hens lay to pay for it
     if (S && !careless && S.k === 'mill') {
       const layers = F.birds.filter(b => b.s === 'h' && !C.isDuck(b) && b.a >= 2 && b.a < C.OLD && !b.br).length;
-      if (SL.grain > 0 && !F.grain && layers >= 6 && F.cash - C.STALL_P.grain >= Math.max(0, C.feedNeed(F, st.t) - F.feed) * C.BAG_P + C.LAND + F.owed + 10 && ok({ t: 'stall', what: 'grain' })) return { t: 'stall', what: 'grain' };
+      if (SL.grain > 0 && !F.grain && layers >= 6 && F.cash - C.STALL_P.grain >= Math.max(0, C.feedNeed(F, st.t) - F.feed) * C.bagPrice(st) + C.LAND + F.owed + 10 && ok({ t: 'stall', what: 'grain' })) return { t: 'stall', what: 'grain' };
       let mb = Math.max(0, C.feedNeed(F, st.t) + 2 - F.feed);
       mb = Math.min(mb, SL.feed || 0, C.storeCap(F) - F.feed, C.TRUCK - C.slotsUsed(F), Math.floor(F.cash / C.STALL_P.feed));
       if (mb > 0 && ok({ t: 'stall', what: 'feed', n: mb })) return { t: 'stall', what: 'feed', n: mb };
     }
     // feed for tonight, plus one bag spare
     let bags = Math.max(0, C.feedNeed(F, st.t) + (careless ? -1 : 1) - F.feed);
-    bags = Math.min(bags, C.storeCap(F) - F.feed, C.TRUCK - C.slotsUsed(F), Math.floor(F.cash / C.BAG_P));
+    bags = Math.min(bags, C.storeCap(F) - F.feed, C.TRUCK - C.slotsUsed(F), Math.floor(F.cash / C.bagPrice(st)));
     if (bags > 0) return { t: 'buy', item: 'feed', n: bags };
     return { t: 'back' };
   }

@@ -14,11 +14,11 @@ var CM = (function () {
   'use strict';
   const SEASONS = ['Spring', 'Summer', 'Fall', 'Winter'];
   const NAMES = ['Your farm', 'Maple Hollow', 'Clucksworth Acres', 'Featherstone Farm'];
-  const HEN_NAMES = ['Buttercup', 'Clover', 'Daisy', 'Hazel', 'Juniper', 'Marigold', 'Nutmeg', 'Pepper', 'Poppy', 'Saffron', 'Sorrel', 'Tansy', 'Willow', 'Biscuit', 'Bramble', 'Cinnamon', 'Fern', 'Ginger', 'Honey', 'Ivy', 'Maple', 'Olive', 'Pumpkin', 'Rosemary', 'Sage', 'Thyme', 'Waffles', 'Pickles', 'Dottie', 'Mabel', 'Peaches', 'Lulu', 'Nugget', 'Penny', 'Rosie', 'Goldie', 'Henrietta', 'Opal', 'Pearl', 'Sunny', 'Toffee', 'Wren', 'Agnes', 'Bea', 'Cora', 'Dolly', 'Edna', 'Flossie', 'Gertie', 'Hattie', 'Iris', 'June', 'Kit', 'Lottie', 'Minnie', 'Nell', 'Oona', 'Pip', 'Queenie', 'Ruby', 'Sadie', 'Tilly', 'Violet', 'Winnie'];
-  const ROO_NAMES = ['Rusty', 'Captain', 'Duke', 'Elvis', 'Gus', 'Hank', 'Jasper', 'Major', 'Ollie', 'Rocky', 'Sarge', 'Tex', 'Bruno', 'Chester', 'Dexter', 'Fritz', 'Admiral', 'Banjo', 'Colonel', 'Dash'];
-  const DUCK_NAMES = ['Puddles', 'Dabble', 'Waddles', 'Jemima', 'Paddle', 'Ripple', 'Drizzle', 'Splash', 'Mallory', 'Lily', 'Bubbles', 'Marsha', 'Daphne', 'Dottie Duck', 'Wellie', 'Brook', 'Misty', 'Nettle', 'Reed', 'Willa'];
-  const DRAKE_NAMES = ['Admiral Quack', 'Ferdinand', 'Captain Puddle', 'Mallard', 'Webster', 'Sir Waddles', 'Bosun', 'Commodore', 'Mudge', 'Barnaby'];
-  const CHICK_NAMES = ['Peep', 'Sprout', 'Bean', 'Fluff', 'Button', 'Pebble', 'Tater', 'Noodle', 'Puff', 'Scout', 'Biscuit', 'Crumb', 'Dumpling', 'Fig', 'Jelly', 'Mochi', 'Pudding', 'Squash', 'Tofu', 'Yolk', 'Zinnia', 'Acorn', 'Bubbles', 'Cricket', 'Dandelion', 'Ember', 'Gumdrop', 'Hopper', 'Kiwi', 'Lentil', 'Marble', 'Nacho', 'Oat', 'Pesto', 'Quill', 'Radish', 'Sesame', 'Truffle', 'Waffle', 'Ziggy'];
+  const HEN_NAMES = ['Buttercup', 'Clover', 'Daisy', 'Hazel', 'Juniper', 'Marigold', 'Nutmeg', 'Pepper', 'Poppy', 'Saffron', 'Sorrel', 'Tansy', 'Willow', 'Biscuit', 'Bramble', 'Cinnamon', 'Fern', 'Ginger', 'Honey', 'Ivy', 'Maple', 'Olive', 'Pumpkin', 'Rosemary', 'Sage', 'Thyme', 'Waffles', 'Pickles', 'Dottie', 'Mabel', 'Peaches', 'Lulu', 'Nugget', 'Penny', 'Rosie', 'Goldie', 'Henrietta', 'Opal', 'Pearl', 'Sunny', 'Toffee', 'Wren', 'Agnes', 'Bea', 'Cora', 'Dolly', 'Edna', 'Flossie', 'Gertie', 'Hattie', 'Iris', 'June', 'Kit', 'Lottie', 'Minnie', 'Nell', 'Oona', 'Pip', 'Queenie', 'Ruby', 'Sadie', 'Tilly', 'Violet', 'Winnie', 'Adelaide', 'Beatrix', 'Clementine', 'Delphine', 'Eloise', 'Florence', 'Georgina', 'Harriet', 'Imogen', 'Josephine', 'Lavinia', 'Matilda', 'Octavia', 'Prudence', 'Rosalind', 'Theodora', 'Ursula', 'Vera', 'Wilhelmina', 'Ada', 'Blanche', 'Doris', 'Ethel', 'Fanny', 'Gladys', 'Ida', 'Mildred', 'Myrtle', 'Pansy', 'Ramona', 'Thelma', 'Bessie', 'Maude', 'Lorna', 'Apricot', 'Brioche', 'Cupcake', 'Custard', 'Dumpling', 'Eclair', 'Fudge', 'Gingersnap', 'Hazelnut', 'Jellybean', 'Lemon', 'Marmalade', 'Meringue', 'Muffin', 'Nectarine', 'Oatcake', 'Pancake', 'Plum', 'Praline', 'Pudding', 'Quince', 'Scone', 'Shortcake', 'Sprinkles', 'Strudel', 'Truffle', 'Butterscotch', 'Caramel', 'Cherry', 'Mango', 'Azalea', 'Begonia', 'Bluebell', 'Camellia', 'Dahlia', 'Foxglove', 'Heather', 'Hollyhock', 'Lavender', 'Lilac', 'Magnolia', 'Primrose', 'Snapdragon', 'Sweetpea', 'Tulip', 'Yarrow', 'Zinnia', 'Petunia', 'Larkspur', 'Calendula', 'Boots', 'Doodle', 'Feathers', 'Fluffy', 'Giggles', 'Jitterbug', 'Noodle', 'Polka', 'Ruffles', 'Scramble', 'Sparkle', 'Twirl', 'Twinkle', 'Wiggles', 'Zippy', 'Cluckers', 'Omelette', 'Sunnyside', 'Pebbles', 'Freckles'];
+  const ROO_NAMES = ['Rusty', 'Captain', 'Duke', 'Elvis', 'Gus', 'Hank', 'Jasper', 'Major', 'Ollie', 'Rocky', 'Sarge', 'Tex', 'Bruno', 'Chester', 'Dexter', 'Fritz', 'Admiral', 'Banjo', 'Colonel', 'Dash', 'Alfred', 'Archie', 'Bartholomew', 'Bert', 'Cedric', 'Clyde', 'Cornelius', 'Digby', 'Earl', 'Ernest', 'Fergus', 'Gilbert', 'Harold', 'Horace', 'Ignatius', 'Jethro', 'Leopold', 'Montgomery', 'Mortimer', 'Ned', 'Otis', 'Percival', 'Reginald', 'Rufus', 'Silas', 'Thaddeus', 'Wilbur', 'Winston', 'Biscuit Boy', 'Cornbread', 'Chili', 'Pretzel', 'Meatball', 'Paprika', 'Brisket', 'Hot Sauce', 'Blaze', 'Boomer', 'Cosmo', 'Doodle Doo', 'Flash', 'Goliath', 'Hercules', 'Maverick', 'Napoleon', 'Augustus', 'Sergeant', 'Sheriff', 'Thunder', 'Stardust', 'Big Red', 'Sir Crowsalot', 'King Cluck', 'Kernel', 'Lord Feathers'];
+  const DUCK_NAMES = ['Puddles', 'Dabble', 'Waddles', 'Jemima', 'Paddle', 'Ripple', 'Drizzle', 'Splash', 'Mallory', 'Lily', 'Bubbles', 'Marsha', 'Daphne', 'Dottie Duck', 'Wellie', 'Brook', 'Misty', 'Nettle', 'Reed', 'Willa', 'Raindrop', 'Lagoon', 'Marina', 'Pondella', 'Lotus', 'Minnow', 'Sprinkle', 'Galoshes', 'Bobbin', 'Duckie', 'Muddle', 'Plume', 'Tidepool', 'Rivulet', 'Dew', 'Cattail', 'Duckweed', 'Lilypad', 'Pippa', 'Wigeon'];
+  const DRAKE_NAMES = ['Admiral Quack', 'Ferdinand', 'Captain Puddle', 'Mallard', 'Webster', 'Sir Waddles', 'Bosun', 'Commodore', 'Mudge', 'Barnaby', 'Splashdown', 'Puddlejumper', 'Skipper', 'Harbourmaster', 'Mister Quackers', 'Drake Junior', 'Rowboat', 'Anchor', 'Captain Flap', 'Dunk', 'Fisher', 'Gondola', 'Huckleberry', 'Jib', 'Kayak', 'Lord Paddle', 'Mariner', 'Neptune', 'Oarsman', 'Pontoon', 'Quackers', 'Rudder', 'Sailor', 'Tugboat', 'Wader', 'Bilge', 'Dinghy', 'Marsh', 'Sir Splash', 'Commander Webb'];
+  const CHICK_NAMES = ['Peep', 'Sprout', 'Bean', 'Fluff', 'Button', 'Pebble', 'Tater', 'Noodle', 'Puff', 'Scout', 'Biscuit', 'Crumb', 'Dumpling', 'Fig', 'Jelly', 'Mochi', 'Pudding', 'Squash', 'Tofu', 'Yolk', 'Zinnia', 'Acorn', 'Bubbles', 'Cricket', 'Dandelion', 'Ember', 'Gumdrop', 'Hopper', 'Kiwi', 'Lentil', 'Marble', 'Nacho', 'Oat', 'Pesto', 'Quill', 'Radish', 'Sesame', 'Truffle', 'Waffle', 'Ziggy', 'Pipsqueak', 'Chickpea', 'Sunflower', 'Tiny', 'Teacup', 'Jellybean', 'Tumble', 'Cheep', 'Snickerdoodle', 'Popcorn'];
 
   // ---------- the numbers ----------
   const W = 6, H0 = 6, STRIP_ROWS = 2, STRIP_P = 50;
@@ -75,8 +75,29 @@ var CM = (function () {
       r: { n: 'Timid', d: 'Jumps at shadows. Petting him counts double.' } },
     // taught at chick school, never born with: a cockerel's lesson
     guard: { n: 'Guard', d: 'Trained to keep watch.',
-      r: { n: 'Guard', d: 'Trained at chick school: foxes and raccoons take 2 birds fewer from his coop (a plain rooster: 1 fewer), and he keeps the peace with another rooster.' } }
+      r: { n: 'Guard', d: 'Trained at chick school: foxes and raccoons take 2 birds fewer from his coop (a plain rooster: 1 fewer), and he keeps the peace with another rooster.' } },
+    manners: { n: 'Show manners', d: 'Taught at chick school: steady in the ring, so a judge\'s die of 1 or 2 counts as 3 for her.',
+      r: { n: 'Show manners', d: 'Taught at chick school: steady in the ring, so a judge\'s die of 1 or 2 counts as 3 for him.' } },
+    forager: { n: 'Good forager', d: 'Taught at chick school: finds her own greens, so she eats half a share of feed in Spring, Summer and Fall (a full share in Winter).',
+      r: { n: 'Good forager', d: 'Taught at chick school: finds his own greens, so he eats half a share of feed in Spring, Summer and Fall.' } },
+    brave: { n: 'Brave', d: 'Taught at chick school: never Timid, and never bolts from a run, not even a flighty Leghorn.',
+      r: { n: 'Brave', d: 'Taught at chick school: never Timid, and never bolts from a run.' } },
+    gentle: { n: 'Gentle', d: 'Taught at chick school: never Bossy.',
+      r: { n: 'Gentle', d: 'Taught at chick school: never Bossy, and he keeps a bossy hen in his coop in line, so nobody there loses a heart to her.' } },
+    strut: { n: 'Show strut', d: 'Taught at chick school: +1 show score.',
+      r: { n: 'Show strut', d: 'Taught at chick school: he struts the ring, +1 show score.' } }
   };
+  // chick school's lessons, one a bird: four for a pullet, three for a cockerel. q: the quirk it gives; drop: quirks it takes away
+  const LESSONS = {
+    mother: { n: 'Motherly', sx: 'h', q: 'broody', d: 'Raises up to 6 chicks in her coop, no brooder needed, and keeps them safe from snakes and the cold.' },
+    manners: { n: 'Show manners', sx: 'h', q: 'manners', d: 'Steady in the ring: a judge\'s die of 1 or 2 counts as 3.' },
+    forager: { n: 'Good forager', sx: 'h', q: 'forager', d: 'Eats half a share of feed in Spring, Summer and Fall.' },
+    brave: { n: 'Brave', sx: 'h', q: 'brave', drop: ['timid', 'escape'], d: 'Never Timid, and never bolts from a run (not even a Leghorn).' },
+    guard: { n: 'Guard', sx: 'r', q: 'guard', d: 'Foxes and raccoons take 2 fewer from his coop, and he keeps the peace with another rooster.' },
+    gentle: { n: 'Gentle', sx: 'r', q: 'gentle', drop: ['bossy'], d: 'Never Bossy, and keeps a bossy hen in his coop in line.' },
+    strut: { n: 'Show strut', sx: 'r', q: 'strut', d: '+1 show score at the fair.' } };
+  const LESSON_KEYS = Object.keys(LESSONS);
+  const TAUGHT = ['guard', 'manners', 'forager', 'brave', 'gentle', 'strut'];   // quirks a bird is taught, never born with
   // a duck's quirks in pond words (same rules; ducks never go broody or get out of runs: they have none)
   const DUCK_Q = {
     bossy: { n: 'Bossy', d: 'Rules the pond: the other ducks there lose a heart each season, unless she is content (4+ hearts).',
@@ -91,7 +112,7 @@ var CM = (function () {
       r: { n: 'Timid', d: 'Jumps at shadows. Petting him counts double.' } }
   };
   const quirkOf = (q, b) => { const Q = (b && b.b === 'duck' && DUCK_Q[q]) || QUIRKS[q]; return (b && b.s === 'r' && Q.r) || Q; };
-  const QUIRK_KEYS = Object.keys(QUIRKS).filter(k => k !== 'guard');   // the quirks a bird can be born with
+  const QUIRK_KEYS = Object.keys(QUIRKS).filter(k => TAUGHT.indexOf(k) < 0);   // the quirks a bird can be born with
   const BUILD = {
     coop: { n: 'Coop', p: 30, d: 'A home for a flock. Room for 2 birds, plus 2 for each run joined to it (up to 4 runs). Holds 2 bags of feed.' },
     run: { n: 'Run', p: 6, d: 'A fenced yard for one coop: room for 2 more birds. It must touch that coop or one of its runs.' },
@@ -140,6 +161,35 @@ var CM = (function () {
   const STALL_P = { pullet: 14, eggs: 8, box: 6, chickUp: 2, feed: 5, grain: 8, groom: 4 }, GRAIN = 2;
   const STALL_BREEDS = ['red', 'barred', 'silkie', 'leghorn', 'eeg', 'orpington'];
   const SCHOOL = { sex: { n: 'Vent-sex', p: 1 }, vax: { n: 'Vaccinate', p: 1 }, train: { n: 'Lesson', p: 2 } };
+  // hired help: a table of jobs. Each has a wage (paid with the bills; skip it and they leave), a card line (d),
+  // names to hire from, a look for the lot (shirt, legs, size, prop: draw.js draws the prop), when it works
+  // ('dawn', 'chores' after the bills, or 'night' while predators come) and work(st, F, x): it does the job and
+  // returns the season report's line (or null). A new job is a new entry here; 'night' jobs guard (see stopPred).
+  const HELP = {
+    kid: { n: 'Farm kid', wage: 3, icon: '🧒', look: ['#e2574c', '#4a6fa5', 0.82, 'hair'], when: 'dawn',
+      d: 'Spends every evening with the 2 birds who have the fewest hearts: a heart each.', names: ['Maya', 'Theo', 'Rosa', 'Eli', 'Nora', 'Finn', 'Lucy', 'Omar'],
+      work(st, F, x) {   // the two birds with the fewest hearts (not ones you saw today)
+        const pick = F.birds.filter(b => b.s !== 'c' && b.c < HEARTS && b.pt !== st.t).sort((p, q) => p.c - q.c || p.id - q.id).slice(0, 2);
+        for (const b of pick) { b.c = Math.min(HEARTS, b.c + 1); b.pt = st.t; blog(b, st.t, `spent the evening with ${x.nm}, the farm kid`); }
+        return pick.length ? { txt: `${x.nm} spent time with ${andList(markAll(pick))}: a heart each.`, who: markAll(pick) } : null; } },
+    hand: { n: 'Chore hand', wage: 4, icon: '🧑‍🌾', look: ['#6b8e3a', '#5a4632', 1, 'strawhat'], when: 'chores',
+      d: 'Changes the bedding in every coop, keeps the pond water clean and resets sprung traps: those bills and chores are done for you.', names: ['Sam', 'Wendell', 'Joanne', 'Rufus', 'Della', 'Amos'],
+      work(st, F, x) {   // bedding and pond water are skipped on the bills (see bills); traps are reset here
+        const sprung = tilesOf(F, 'trap').filter(k => !F.lot[k].armed);
+        for (const k of sprung) F.lot[k].armed = 1;
+        const nb = homes(F).filter(H => H.birds.length).length, np = pondHomes(F).filter(H => H.birds.length).length;
+        return { txt: `${x.nm} changed the bedding${nb ? ` in ${nb} coop${nb > 1 ? 's' : ''}` : ''}${np ? ' and cleaned the pond water' : ''}${sprung.length ? `, and reset ${sprung.length > 1 ? sprung.length + ' traps' : 'the trap'} in column ${andList(sprung.map(k => rc(k)[1] + 1))}` : ''}.` }; } },
+    watch: { n: 'Night watch', wage: 5, icon: '🏮', look: ['#2f3e66', '#26324f', 1, 'lantern'], when: 'night',
+      d: 'Walks the lot with a lantern: scares off the first fox, raccoon, possum or snake that would get in each night.', names: ['Old Tom', 'Ida', 'Walt', 'Hollis', 'Merle', 'Vera'],
+      work: (st, F, x, who, what) => ({ txt: `${who}, making for ${what}. ${x.nm} the night watch swung a lantern and shouted, and it ran off into the dark.` }) } };
+  // run every hired job that works at this time of the season; each report goes in the season news
+  function helpersWork(st, F, when) {
+    for (const x of F.help || []) { const H = HELP[x.k]; if (!H || H.when !== when) continue;
+      const r = H.work(st, F, x); if (r) ev(st, 'helper', F.id, r.txt, Object.assign({ quiet: F.id !== 0, help: x.k, nm: x.nm }, r.who ? { who: r.who } : {})); }
+  }
+  const HELP_KEYS = Object.keys(HELP);
+  const helpOf = (F, k) => (F.help || []).find(x => x.k === k) || null;
+  const wages = F => (F.help || []).reduce((s, x) => s + HELP[x.k].wage, 0);
   const SELL = { hen: { red: 6, barred: 7, silkie: 10, sexlink: 7, redsilkie: 7, barredsilkie: 8, mix: 5, leghorn: 6, eeg: 9, marans: 10, orpington: 9, olive: 8, duck: 8 },
     rooster: { red: 5, barred: 6, silkie: 8, sexlink: 4, redsilkie: 6, barredsilkie: 6, mix: 4, leghorn: 4, eeg: 6, marans: 7, orpington: 7, olive: 5, duck: 5 },
     young: { red: 4, barred: 4, silkie: 7, sexlink: 4, redsilkie: 5, barredsilkie: 5, mix: 3, leghorn: 4, eeg: 6, marans: 7, orpington: 6, olive: 5, duck: 5 }, chick: 1, old: 3,
@@ -196,7 +246,8 @@ var CM = (function () {
   const birdsIn = (F, k) => F.birds.filter(b => b.h === k);
   const units = list => list.reduce((s, b) => s + (b.s === 'c' ? 0.5 : 1), 0);
   // what a home eats: a chick half a bird's share, a big bird (an Orpington) one and a half
-  const feedUnits = list => list.reduce((s, b) => s + (b.s === 'c' ? 0.5 : BREED[b.b] && BREED[b.b].big ? 1.5 : 1), 0);
+  // a Good forager eats half her share in any season but Winter (t: the season, when known)
+  const feedUnits = (list, t) => list.reduce((s, b) => s + (b.s === 'c' ? 0.5 : BREED[b.b] && BREED[b.b].big ? 1.5 : 1) * (t != null && t % 4 !== 3 && b.q && b.q.indexOf('forager') >= 0 ? 0.5 : 1), 0);
   const isPond = (F, k) => !!(F.lot[k] && F.lot[k].k === 'pond');
   const isDuck = b => !!(b && BREED[b.b] && BREED[b.b].duck);
   const roomOf = (F, ck) => isPond(F, ck) ? POND_ROOM : COOP_ROOM + RUN_ROOM * Math.min(MAX_RUNS, runsOf(F, ck).length);
@@ -225,8 +276,8 @@ var CM = (function () {
   function feedNeed(F, t) {
     const g = gardenUnits(F, t);
     let u = 0;
-    for (const ck of coops(F).concat(ponds(F))) u += Math.max(0, feedUnits(birdsIn(F, ck)) - (g[ck] || 0));
-    for (const bk of tilesOf(F, 'brooder')) u += feedUnits(birdsIn(F, bk));
+    for (const ck of coops(F).concat(ponds(F))) u += Math.max(0, feedUnits(birdsIn(F, ck), t) - (g[ck] || 0));
+    for (const bk of tilesOf(F, 'brooder')) u += feedUnits(birdsIn(F, bk), t);
     return Math.ceil(u / BAG_UNITS - 1e-9);
   }
   // fertile eggs are batches: { dam, damNm, damB, sire, sireNm, sireB, n, ck, g: [her mother, her father, his mother, his father] }
@@ -321,13 +372,58 @@ var CM = (function () {
   }
   // a chick goes under a hen's wing: in her coop, with her; a Motherly hen's chicks start a heart happier
   function underWing(c, hen) { c.h = hen.h; c.m = hen.id; if (motherly(hen)) c.c = Math.min(HEARTS, c.c + 1); }
-  const showScore = b => BREED[b.b].show + b.c + (b.gs || 0) + (has(b, 'showoff') ? 2 : 0) + (b.gk ? 1 : 0);
-  function birdValue(b) {
+  const showScore = b => BREED[b.b].show + b.c + (b.gs || 0) + (has(b, 'showoff') ? 2 : 0) + (b.gk ? 1 : 0) + (has(b, 'strut') ? 1 : 0);
+  // a bird's score in the ring with the judge's die: Show manners makes a 1 or 2 count as 3
+  const ringRoll = (b, roll) => has(b, 'manners') ? Math.max(3, roll) : roll;
+  const ringScore = (b, roll) => showScore(b) + ringRoll(b, roll);
+  // does this bird bolt from a run without netting now and then? (an Escape artist or a flighty breed, unless Brave)
+  const bolts = b => !has(b, 'brave') && (has(b, 'escape') || !!(BREED[b.b] && BREED[b.b].flighty));
+  // ---------- prices that move: what the farms sold and listed last season sets this season's prices ----------
+  // st.px: m = bird prices by kind (% of the usual), eggD / feedD = $ off the usual egg and feed price, hist = one
+  // entry a season (today's prices), why = the reason for each price's last move, tally = this season's trade
+  const PX_KEYS = ['egg', 'colour', 'duckegg', 'feed', 'hen', 'roo', 'chick', 'duck'];
+  const PX_N = { egg: 'Eggs', colour: 'Blue eggs', duckegg: 'Duck eggs', feed: 'Feed', hen: 'Hens', roo: 'Roosters', chick: 'Chicks', duck: 'Ducks' };
+  const PX_MIN = 70, PX_MAX = 140, PX_STEP = 8, EGG_D = 2, FEED_LO = -1, FEED_HI = 2, PX_KEEP = 12;
+  // what a price chart's bird is: the usual Barred hen and rooster, a sexed pullet chick, a laying Pekin duck
+  const PX_SAMPLE = { hen: { b: 'barred', s: 'h', a: 3, q: [] }, roo: { b: 'barred', s: 'r', a: 3, q: [] }, chick: { b: 'red', s: 'c', sx: 'h', a: 0, q: [] }, duck: { b: 'duck', s: 'h', a: 3, q: [] } };
+  const kindOf = b => isDuck(b) ? 'duck' : b.s === 'c' ? 'chick' : b.s === 'r' ? 'roo' : 'hen';
+  const catOf = b => ({ duck: 'ducks', chick: 'chicks', roo: 'roosters', hen: 'hens' })[kindOf(b)];
+  const pxM = (st, k) => st && st.px && st.px.m && st.px.m[k] ? st.px.m[k] : 100;
+  const freshTally = () => ({ listed: { hen: 0, roo: 0, chick: 0, duck: 0 }, bought: { hen: 0, roo: 0, chick: 0, duck: 0 }, paid: { hen: 0, roo: 0, chick: 0, duck: 0 }, eggs: {} });
+  function newPx() { return { m: { hen: 100, roo: 100, chick: 100, duck: 100 }, eggD: 0, feedD: 0, hist: [], why: {}, tally: freshTally() }; }
+  // a bird at the usual price, before the market moves it
+  function baseValue(b) {
     const s = stageOf(b);
     if (s === 'chick') return b.sx === 'h' ? SELL.pulletChick : b.sx === 'r' ? SELL.cockChick : SELL.chick;
     if (s === 'old') return SELL.old;
     if (s === 'young') return SELL.young[b.b];
     return SELL[b.s === 'r' ? 'rooster' : 'hen'][b.b];
+  }
+  // a bird at today's price (with st), or the usual price (without)
+  function birdValue(b, st) { const v = baseValue(b); return st && st.px ? Math.max(1, Math.round(v * pxM(st, kindOf(b)) / 100)) : v; }
+  // the trader's price for his stock: the usual buying price, moved like the farms' prices
+  function buyPrice(st, it, br) { const k = br === 'duck' ? 'duck' : it === 'chick' ? 'chick' : it === 'rooster' ? 'roo' : 'hen'; return Math.max(1, Math.round(BUY[it][br] * pxM(st, k) / 100)); }
+  const bagPrice = st => BAG_P + (st && st.px ? st.px.feedD || 0 : 0);
+  // the dealer at market buys any bird on the spot, for half today's price (a listing to the farms fetches more)
+  const dealerPrice = (st, b) => Math.max(1, Math.floor(birdValue(b, st) / 2));
+  // the birds for sale to a farm at market: the other farms' listings, then the travelling trader's stock
+  function forSale(st, pid) {
+    const out = [], M = st.market || {};
+    for (const G of st.farms) if (G.id !== pid) for (const b of G.birds) if (b.fs) out.push({ src: G.id, seller: G.name, id: b.id, b, cat: catOf(b), p: b.ask, warned: b.lw != null });
+    for (const it in M.stock || {}) for (const br in M.stock[it]) {
+      const left = M.stock[it][br]; if (!left) continue;
+      out.push({ src: 'trader', seller: 'the travelling trader', id: it + ':' + br, it, br, cat: br === 'duck' ? 'ducks' : it === 'chick' ? 'chicks' : it === 'rooster' ? 'roosters' : 'hens', p: buyPrice(st, it, br), left });
+    }
+    return out;
+  }
+  // a fair asking price for a bird, and how it was worked out
+  function suggestPrice(st, b) {
+    const base = baseValue(b), k = kindOf(b), m = pxM(st, k), v = birdValue(b, st), rib = Math.min(3, (b.rb || []).length);
+    const p = v + rib;
+    const what = `${BREED[b.b].n} ${b.s === 'c' ? (isDuck(b) ? 'duckling' : 'chick') : stageOf(b) === 'old' ? 'retired hen' : stageOf(b) === 'young' ? (b.s === 'r' ? 'cockerel' : 'pullet') : b.s === 'r' ? (isDuck(b) ? 'drake' : 'rooster') : (isDuck(b) ? 'duck' : 'hen')}`;
+    const mw = m === 100 ? '' : ` × ${m}% (${PX_N[k].toLowerCase()} are ${m > 100 ? 'up' : 'down'})`;
+    const why = `${what}: usual $${base}${mw}${rib ? ` + $${rib} for ${rib} ribbon${rib > 1 ? 's' : ''}` : ''} = $${p}`;
+    return { p, why };
   }
   const processValue = b => stageOf(b) === 'old' ? PROCESS_OLD : PROCESS;
   function eggsOf(b, s, crowded, hungry, t, mum) {
@@ -345,7 +441,13 @@ var CM = (function () {
   // the grown roosters of a home who will squabble: two or more, unless a trained guard is among them (he keeps the peace)
   function squabblers(list) { const r = list.filter(b => b.s === 'r' && b.a >= 2); return r.length > 1 && !r.some(b => has(b, 'guard')) ? r : []; }
   function slotsUsed(F) { const T = F.trip; if (!T) return 0; return T.bags + Math.ceil(T.chicks / 10) + Math.ceil(T.grown / 3); }
-  function eggPrice(st) { return EGG_P[st.t % 4]; }
+  function eggPrice(st) { return Math.max(3, EGG_P[st.t % 4] + (st.px ? st.px.eggD || 0 : 0)); }
+  // today's prices, as the charts show them
+  function pxSnap(st) {
+    const e = eggPrice(st), o = { t: st.t, egg: e, colour: e + COLOUR_P.blue, duckegg: e + COLOUR_P.duck, feed: bagPrice(st) };
+    for (const k of ['hen', 'roo', 'chick', 'duck']) o[k] = birdValue(PX_SAMPLE[k], st);
+    return o;
+  }
 
   function ev(st, k, f, txt, x) {
     st.evN++;
@@ -363,7 +465,11 @@ var CM = (function () {
     if (!F.used) F.used = [];
     const used = {}; for (const n of F.used) used[n] = 1; for (const G of st.farms) for (const b of G.birds) used[b.nm] = 1;
     const take = n => { F.used.push(n); return n; };
-    for (const P of [pool, pool === ROO_NAMES ? HEN_NAMES.slice(40) : pool === DRAKE_NAMES ? ROO_NAMES : HEN_NAMES]) for (let i = 0; i < P.length; i++) { const n = P[(st.nid * 7 + F.id * 13 + salt + i * 5) % P.length]; if (!used[n]) return take(n); }
+    // where in the pool to start: from the game's seed, the farm and the bird's id (a hash, so the game's dice are
+    // untouched), so each game names its birds differently, and one seed always the same way
+    let h = (st.seed | 0) ^ Math.imul(st.nid + 1, 0x9e3779b1) ^ Math.imul(F.id + 7, 0x85ebca6b) ^ Math.imul(salt + 3, 0xc2b2ae35);
+    h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); h = (h ^ (h >>> 16)) >>> 0;
+    for (const P of pool === ROO_NAMES || pool === HEN_NAMES ? [pool] : [pool, pool === DRAKE_NAMES ? ROO_NAMES : HEN_NAMES]) for (let i = 0; i < P.length; i++) { const n = P[(h + i) % P.length]; if (!used[n]) return take(n); }
     for (const n of pool) if (!used[n + ' the Second']) return take(n + ' the Second');
     return take(pool[st.nid % pool.length] + ' ' + st.nid);
   }
@@ -440,6 +546,7 @@ var CM = (function () {
     for (let i = 1; i < nFarms; i++) st.farms[i].style = styles[(i - 1) % 3];
     if (opt.allBots) st.farms[0].style = opt.style0 || styles[Math.floor(rnd(st) * 3)];
     st.market = { stock: {}, demand: 0, sold: 0 };
+    st.px = newPx();
     st.order = st.farms.map(F => F.id);
     dawn(st);
     return st;
@@ -473,9 +580,21 @@ var CM = (function () {
     const t = st.t, s = t % 4;
     ev(st, 'season', null, `${SEASONS[s]}, year ${yearOf(t)}`, { big: true });
     const M = st.market;
+    if (!st.px) st.px = newPx();   // an old save: prices start at the usual
+    // the travelling trader: ducks always; common chickens only where the farms list fewer than one a farm
+    const nF = st.farms.length, listed = { hens: 0, roosters: 0, chicks: 0, ducks: 0 };
+    for (const F of st.farms) for (const b of F.birds) if (b.fs && stageOf(b) !== 'old') listed[catOf(b)]++;
+    M.gap = { hens: listed.hens < nF, roosters: listed.roosters < Math.max(1, nF - 1), chicks: s <= 1 && listed.chicks < nF };
     M.stock = {};
-    for (const it in STOCK) { M.stock[it] = {}; for (const b of BREEDS) M.stock[it][b] = STOCK[it][b][s]; }
-    M.demand = DEMAND * st.farms.length; M.sold = 0;
+    for (const it in STOCK) {
+      M.stock[it] = {};
+      const cat = it === 'chick' ? 'chicks' : it === 'rooster' ? 'roosters' : 'hens';
+      for (const b of BREEDS) M.stock[it][b] = b === 'duck' ? STOCK[it][b][s] : M.gap[cat] ? STOCK[it][b][s] : 0;
+    }
+    M.demand = DEMAND * nF; M.sold = 0; M.byFarm = {};
+    st.px.tally = freshTally();
+    st.px.hist.push(pxSnap(st)); if (st.px.hist.length > PX_KEEP) st.px.hist.splice(0, st.px.hist.length - PX_KEEP);
+    priceNews(st);
     M.stall = makeStall(st, pickStall(st, s, M.stall && M.stall.k));
     for (const F of st.farms) {
       F.trip = null; F.tripped = false; F.pets = 0; F.bill = null; F.hdz = 0; F.cdz = 0; F.ddz = 0; F.grain = 0;
@@ -518,6 +637,44 @@ var CM = (function () {
     return out;
   }
 
+  // the season's to-dos for a farm, most pressing first. Each: { id (stable through the season), txt, go: where it
+  // is done: { bird } | { tile } | { tab } | { threat: index into threats() } | { pets: 1 } }. A to-do drops off this
+  // list once it is done; the screen keeps it, ticked, for the rest of the season.
+  function reminders(st, F) {
+    const out = [], add = (id, txt, go) => out.push({ id, txt, go });
+    if (st.over) return out;
+    const colOf = k => rc(k)[1] + 1;
+    for (const b of F.birds) if (stageOf(b) === 'old' && !b.pet) add('old:' + b.id, `${b.nm} has stopped laying: keep her as a pet, sell her or process her`, { bird: b.id });
+    const need = feedNeed(F, st.t);
+    if (F.feed < need) add('feed', `Feed: ${F.feed} of ${need} bags for tonight`, { tab: 'market' });
+    const th = threats(st, F);
+    th.forEach((x, i) => {
+      if (x.when !== 'tonight') return;
+      const P = PRED[x.k]; if (!P) return;
+      if (P.ground) {
+        const cols = x.col != null ? [x.col] : [x.lo, x.hi], open = cols.map(c => wouldMeet(F, x.k, x.edge, c)).filter(m => m && m.res === 'open');
+        if (open.length) add(`pred:${x.k}:${x.den ? 'den' : x.edge}`, `${P.n} tonight, ${cols.length > 1 ? `cols ${cols[0] + 1}–${cols[1] + 1}` : `col ${cols[0] + 1}`}: ${open[0].what} is open`, { threat: i });
+      } else {
+        const runs = []; for (const H of homes(F)) if (H.birds.some(b => b.s !== 'c')) for (const k of H.runs) if (!F.lot[k].net) runs.push(k);
+        if (runs.length) add('sky:' + x.k, `${P.n} overhead tonight: net ${runs.length} run${runs.length > 1 ? 's' : ''}`, { tile: runs[0] });
+      }
+    });
+    for (const b of F.birds) if (b.br && !b.sit) add('broody:' + b.id, fertN(F) ? `${b.nm} is broody: give her eggs` : `${b.nm} is broody, with no fertile eggs for her`, { bird: b.id });
+    for (const H of homes(F)) if (H.crowded) add('crowd:' + H.key, `Coop ${H.letter} is crowded: ${H.units} birds, room for ${H.room}`, { tile: H.key });
+    for (const H of pondHomes(F)) if (H.mud && H.birds.length) add('mud:' + H.key, `${cap(H.name)} is muddy: keep "Clean water" ticked in the bills`, { tile: H.key });
+    for (const k of tilesOf(F, 'trap')) if (!F.lot[k].armed) add('trap:' + k, `The trap in col ${colOf(k)} is sprung: reset it ($${UP.reset.p})`, { tile: k });
+    for (const b of F.birds) if (b.sick) add('sick:' + b.id, `${b.nm} is poorly: pay the vet with the bills`, { bird: b.id });
+    const sch = tilesOf(F, 'school')[0];
+    if (sch) { const n = F.birds.filter(b => b.s === 'c' && !isDuck(b) && !b.sx && !b.vx && !b.les).length; if (n) add('school', `${n} chick${n > 1 ? 's' : ''} can go to chick school`, { tile: sch }); }
+    if (isFair(st.t) && !F.entries.length) add('fair', 'Pack the crate for the county fair', { tab: 'fair' });
+    if (!F.tripped) {
+      const n = eggTotal(F); if (n >= 12) add('eggs', `${n} eggs go bad tonight: sell them at market`, { tab: 'market' });
+      const fs = F.birds.filter(b => b.fs).length; if (fs) add('sale', `${fs} bird${fs > 1 ? 's' : ''} marked for sale: drive to market`, { tab: 'market' });
+    }
+    if (F.pets < PETS && F.birds.some(b => b.s !== 'c' && b.c < HEARTS)) add('pets', `Time with the birds: ${PETS - F.pets} of ${PETS} visits left`, { pets: 1 });
+    return out;
+  }
+
   // ---------- the season's bills (paid when the farmer ends the season) ----------
   function hungerVictims(F, short) {
     const n = Math.min(short, F.birds.filter(b => b.s !== 'c').length);
@@ -529,17 +686,88 @@ var CM = (function () {
     if (short) out.push({ id: 'feed', n: `Feed from the neighbour: ${short} bag${short > 1 ? 's' : ''}`, cost: short * NEIGHBOUR_BAG, skip: `${andList(markAll(hungerVictims(F, short)))} will starve, and the rest lay half` });
     for (const b of F.birds) if (b.sick) out.push({ id: 'vet:' + b.id, n: `Vet for ${b.nm}`, cost: VET, skip: `${b.nm} may die (1 in 2)`, bird: b.id });
     // ducks are messy: a pond with ducks on it needs clean water, or it turns to mud
-    for (const H of pondHomes(F)) if (H.birds.length) out.push({ id: 'bed:' + H.key, n: `Clean water, ${H.name}`, cost: POND_WATER, skip: `the ducks splash ${H.name} to mud: ${H.birds.length} duck${H.birds.length > 1 ? 's' : ''} lose a heart and may fall ill`, home: H.key });
-    for (const H of homes(F)) if (H.birds.length) out.push({ id: 'bed:' + H.key, n: `Fresh bedding, coop ${H.letter}`, cost: BEDDING, skip: `${H.birds.length} bird${H.birds.length > 1 ? 's' : ''} in coop ${H.letter} lose a heart and may fall ill${st.t % 4 === 3 ? '; the cold snap may take old or young ones' : ''}`, home: H.key });
+    // the chore hand changes the bedding and the pond water: no bills for them
+    const hand = helpOf(F, 'hand');
+    for (const x of F.help || []) out.push({ id: 'wage:' + x.k, n: `Wages: ${x.nm}, ${HELP[x.k].n.toLowerCase()}`, cost: HELP[x.k].wage, skip: `${x.nm} leaves the farm` });
+    if (!hand) for (const H of pondHomes(F)) if (H.birds.length) out.push({ id: 'bed:' + H.key, n: `Clean water, ${H.name}`, cost: POND_WATER, skip: `the ducks splash ${H.name} to mud: ${H.birds.length} duck${H.birds.length > 1 ? 's' : ''} lose a heart and may fall ill`, home: H.key });
+    if (!hand) for (const H of homes(F)) if (H.birds.length) out.push({ id: 'bed:' + H.key, n: `Fresh bedding, coop ${H.letter}`, cost: BEDDING, skip: `${H.birds.length} bird${H.birds.length > 1 ? 's' : ''} in coop ${H.letter} lose a heart and may fall ill${st.t % 4 === 3 ? '; the cold snap may take old or young ones' : ''}`, home: H.key });
     out.push({ id: 'land', n: F.owed ? `Land payment (plus $${F.owed} owed)` : 'Land payment', cost: LAND + F.owed, skip: `$${LAND + LATE} more owed (a $${LATE} late fee); what you owe comes off your farm's worth` });
     return out;
   }
   function billTotal(st, F, skip) { return bills(st, F).filter(x => (skip || []).indexOf(x.id) < 0).reduce((s, x) => s + x.cost, 0); }
 
+  // ---------- the listings at night: unsold once, a warning; unsold twice, processed ----------
+  const heOf = b => (b.s === 'c' ? b.sx : b.s) === 'r' ? 'he' : (b.s === 'c' ? b.sx : b.s) === 'h' ? 'she' : 'it';
+  function nightListings(st) {
+    const T = st.px.tally;
+    for (const F of st.farms) for (const b of F.birds.slice()) {
+      if (!b.fs) continue;
+      T.listed[kindOf(b)]++;
+      const he = heOf(b);
+      if (b.lw != null && b.lw <= st.t) {
+        const v = Math.min(processValue(b), baseValue(b));
+        for (const c of F.birds) if (c.m === b.id) delete c.m;
+        F.birds.splice(F.birds.indexOf(b), 1); F.stats.processed++; money(F, v, 'birds');
+        ev(st, 'culled', F.id, `Nobody bought ${b.nm} in two seasons at market, so ${he} was processed ($${v}).`, { quiet: F.id !== 0, warn: F.id === 0, who: [b.nm] });
+      } else if (b.lw == null) {
+        b.lw = st.t + 1;   // warned: unsold again by next season's night, processed
+        blog(b, st.t, `went unsold at market at $${b.ask}`);
+        ev(st, 'unsold', F.id, `Nobody bought ${b.nm} at $${b.ask}. If ${he} doesn't sell next season, ${he}'ll be processed. Lower the price, or take ${he === 'he' ? 'him' : he === 'she' ? 'her' : 'it'} off sale.`, { quiet: F.id !== 0, warn: F.id === 0, who: [b.nm], bird: b.id });
+      }
+    }
+  }
+  // ---------- prices: what the farms sold, listed and bought this season moves next season's prices ----------
+  // the town usually buys about EGG_USUAL dozen a farm a season; well under it eggs get dearer, well over it cheaper
+  const EGG_USUAL = 3, EGG_LO = 0.6, EGG_HI = 2, FEED_USUAL = 15;
+  function nightPrices(st) {
+    const P = st.px, T = P.tally, M = st.market, nF = st.farms.length, drv = { kinds: {} };
+    // eggs: the town wants DEMAND dozen a farm at full price
+    const wanted = EGG_USUAL * nF, sold = M.sold || 0, r = sold / wanted;
+    if (r > EGG_HI) P.eggD = Math.max(-EGG_D, P.eggD - 1); else if (r < EGG_LO) P.eggD = Math.min(EGG_D, P.eggD + 1); else P.eggD -= Math.sign(P.eggD);
+    const top = Object.keys(M.byFarm || {}).map(Number).sort((x, y) => M.byFarm[y] - M.byFarm[x] || x - y)[0];
+    drv.egg = { sold, wanted, top: top != null && sold && M.byFarm[top] / sold >= 0.3 ? { f: top, n: M.byFarm[top] } : null };
+    // feed: how many birds the farms feed
+    const birds = st.farms.reduce((n, F) => n + F.birds.filter(b => b.s !== 'c').length, 0), usual = FEED_USUAL * nF, fr = birds / usual;
+    if (fr > 1.3) P.feedD = Math.min(FEED_HI, P.feedD + 1); else if (fr < 0.7) P.feedD = Math.max(FEED_LO, P.feedD - 1); else P.feedD -= Math.sign(P.feedD);
+    drv.feed = { birds, usual };
+    // birds of each kind: listed and bought between the farms (and from the trader)
+    for (const k of ['hen', 'roo', 'chick', 'duck']) {
+      const L = T.listed[k] + (T.sold ? T.sold[k] || 0 : 0), B = T.bought[k];
+      let m = P.m[k];
+      if (L >= 2 && B * 2 < L) m -= PX_STEP; else if (B >= 2 && B * 3 >= L * 2) m += PX_STEP; else m += m < 100 ? Math.min(PX_STEP / 2, 100 - m) : m > 100 ? -Math.min(PX_STEP / 2, m - 100) : 0;
+      P.m[k] = clamp(m, PX_MIN, PX_MAX);
+      drv.kinds[k] = { listed: L, bought: B };
+    }
+    P.drv = drv;
+  }
+  // after dawn: a reason for each price's move, and a line of market news when the farms moved one
+  function priceNews(st) {
+    const P = st.px, h = P.hist, d = P.drv; if (!d || h.length < 2) return;
+    const a = h[h.length - 2], b = h[h.length - 1], why = {}, news = [];
+    const mv = (k, unit) => { const x = b[k] - a[k]; return x > 0 ? `rose $${x}` : x < 0 ? `fell $${-x}` : `held at $${b[k]}${unit || ''}`; };
+    const sOld = a.t % 4, sNew = b.t % 4, seas = EGG_P[sNew] - EGG_P[sOld];
+    const topW = d.egg.top ? ` (${st.farms[d.egg.top.f].name} sold ${d.egg.top.n} of them)` : '';
+    // the two parts of the egg price, each with its own number: the season's usual price, and supply against demand
+    const dz = P.eggD < 0 ? `$${-P.eggD} under the usual` : P.eggD > 0 ? `$${P.eggD} over the usual` : 'the usual price';
+    why.egg = `Eggs ${mv('egg')}: ${seas ? `${SEASONS[sNew]} eggs are usually $${Math.abs(seas)} ${seas > 0 ? 'dearer' : 'cheaper'}; ` : ''}farms sold ${d.egg.sold} dozen and the town usually buys about ${d.egg.wanted}${topW}, so eggs sell at ${dz}.`;
+    why.colour = `Blue eggs ${mv('colour')}: the egg price plus $${COLOUR_P.blue}.`;
+    why.duckegg = `Duck eggs ${mv('duckegg')}: the egg price plus $${COLOUR_P.duck}.`;
+    why.feed = `Feed ${mv('feed', ' a bag')}: the farms feed ${d.feed.birds} grown birds (usually about ${d.feed.usual}).`;
+    for (const k of ['hen', 'roo', 'chick', 'duck']) why[k] = `${PX_N[k]} ${mv(k)}: farms listed ${d.kinds[k].listed}, bought ${d.kinds[k].bought}.`;
+    P.why = why;
+    if (b.egg - a.egg !== seas) news.push(`eggs ${b.egg > a.egg ? 'up' : 'down'} to $${b.egg} a dozen (farms sold ${d.egg.sold} dozen, the town usually buys about ${d.egg.wanted}${topW})`);
+    for (const k of ['hen', 'roo', 'chick', 'duck']) if (b[k] !== a[k]) news.push(`${PX_N[k].toLowerCase()} ${b[k] > a[k] ? 'up' : 'down'} (farms listed ${d.kinds[k].listed}, bought ${d.kinds[k].bought})`);
+    if (b.feed !== a.feed) news.push(`feed ${b.feed > a.feed ? 'up' : 'down'} to $${b.feed} a bag (${d.feed.birds} birds to feed)`);
+    if (news.length) ev(st, 'prices', null, `Market prices: ${news.join('; ')}.`, { prices: 1 });
+  }
+
   // ---------- the night: predators, feed, eggs, illness, hatching, growing up, the fair ----------
   function night(st) {
     const s = st.t % 4;
     if (isFair(st.t)) judgeFair(st);          // the fair is in the day, before the night comes down
+    if (!st.px) st.px = newPx();
+    nightListings(st);
+    nightPrices(st);
     for (const F of st.farms) predators(st, F);
     for (const F of st.farms) nightFarm(st, F, s);
     st.t++;
@@ -563,6 +791,17 @@ var CM = (function () {
     const P = PRED[x.type], who = (x.back ? 'The ' + P.n.toLowerCase() + ' came back' : an(P.n) + ' ' + P.n.toLowerCase() + ' came') + (x.edge === 'road' ? ' up from the road' : ' in from the field') + ` down column ${x.col + 1}`;
     const rows = []; for (let i = 0; i < F.H; i++) rows.push(x.edge === 'road' ? i : F.H - 1 - i);
     const path = [], base = { pred: x.type, back: !!x.back, edge: x.edge, col: x.col, dice: x.back ? [] : [x.roll] };
+    // a night job (the night watch) scares off the first one each night that would get in
+    const NW = (F.help || []).find(h => HELP[h.k] && HELP[h.k].when === 'night');
+    if (NW && F.watchT !== st.t) {
+      const m = wouldMeet(F, x.type, x.edge, x.col);
+      if (m && m.res === 'open') {
+        F.watchT = st.t; F.stats.stopped++;
+        const mr = rc(m.at)[0], wp = rows.filter(r => x.edge === 'road' ? r <= mr : r >= mr).map(r => key(r, x.col));
+        ev(st, 'pred', F.id, HELP[NW.k].work(st, F, NW, who, m.what).txt, Object.assign(base, { path: wp, at: m.at, res: 'watch', helper: NW.nm }));
+        return false;
+      }
+    }
     for (const r of rows) {
       const k = key(r, x.col), T = F.lot[k];
       path.push(k);
@@ -707,6 +946,8 @@ var CM = (function () {
       v.forEach(b => killBird(st, F, b, 'starved', b.h));
       ev(st, 'hunger', F.id, `${F.name} ran out of feed, ${short} bag${short > 1 ? 's' : ''} short. ${v.length ? andList(markAll(v)) + ' starved' : 'Nobody starved'}, and the rest laid half.`, { warn: F.id === 0, short, kills: v.length, who: markAll(v) });
     }
+    // dawn jobs (the farm kid spends the evening with the two birds who have the fewest hearts)
+    helpersWork(st, F, 'dawn');
     // last season's eggs spoil; then the hens lay
     const old = eggTotal(F);
     if (old) ev(st, 'spoil', F.id, `${old} unsold eggs went bad.`, { warn: F.id === 0 && old >= 12, quiet: F.id !== 0 || old < 12, n: old });
@@ -738,7 +979,8 @@ var CM = (function () {
       const bare = B.bedSkip.indexOf(H.key) >= 0, flock = H.pond ? 'ducks' : 'hens';
       if (H.pond) { if (bare && H.birds.length) F.lot[H.key].mud = 1; else delete F.lot[H.key].mud; }   // skipped clean water: mud
       const roos = squabblers(H.birds);   // two grown roosters squabble, unless one of them is a trained guard
-      const boss = H.birds.find(b => has(b, 'bossy') && b.c < 4 && b.s !== 'c');
+      const gentle = H.birds.find(b => has(b, 'gentle') && b.s === 'r' && b.a >= 1);   // a Gentle rooster keeps a bossy hen in line
+      const boss = !gentle && H.birds.find(b => has(b, 'bossy') && b.c < 4 && b.s !== 'c');
       for (const b of H.birds) {
         if (H.crowded || hungry || bare) b.c = Math.max(0, b.c - 1);
         else if (b.c < COMFORT && !(b.s === 'r' && roos.length > 1)) b.c++;
@@ -758,7 +1000,7 @@ var CM = (function () {
       const live = H.birds.filter(b => F.birds.indexOf(b) >= 0 && !b.sick && b.s !== 'c' && !b.vx);   // vaccinated birds never fall ill
       if (live.length) { const r = d6(st), r2 = d6(st); if ((H.crowded || bare) ? r <= 2 : (r === 1 && r2 <= 2)) { const b = pickR(st, live); b.sick = 1; blog(b, st.t, 'fell ill'); ev(st, 'sick', F.id, `${b.nm} ${H.pond ? 'at' : 'in'} ${H.name} is off ${b.s === 'r' ? 'his feed. He needs' : 'her feed. She needs'} the vet (a bill at the end of next season).`, { warn: F.id === 0, at: H.key, who: [b.nm], quiet: F.id !== 0 }); } }
       // escape artists in runs without netting
-      if (!H.netted && H.runs.length) for (const b of H.birds) if (b.s !== 'c' && (has(b, 'escape') || BREED[b.b].flighty) && F.birds.indexOf(b) >= 0 && d6(st) === 1) {   // chicks stay close
+      if (!H.netted && H.runs.length) for (const b of H.birds) if (b.s !== 'c' && bolts(b) && F.birds.indexOf(b) >= 0 && d6(st) === 1) {   // chicks stay close
         const spots = Object.keys(F.lot).filter(k => F.lot[k].k === 'garden' || F.lot[k].k === 'shed');
         const where = spots.length ? (F.lot[spots[0]].k === 'garden' ? 'in the garden' : 'behind the feed shed') : 'by the road';
         b.c = Math.max(0, b.c - 1); blog(b, st.t, `escaped and was found ${where}`);
@@ -805,6 +1047,8 @@ var CM = (function () {
       }
       b.br = 0; b.sit = 0; delete b.clutch;
     }
+    // chore jobs (the chore hand resets any trap that was sprung, ready for tomorrow night)
+    helpersWork(st, F, 'chores');
     // old pets: a long life ends quietly
     for (const b of F.birds.slice()) if (b.pet && b.a >= OLD + 4 && d6(st) === 1) {
       killBird(st, F, b, 'died of old age', b.h);
@@ -870,7 +1114,7 @@ var CM = (function () {
     const breed = crossOf(egg.damB, egg.sireB);
     const lk = { col: rnd(st) < 0.5 ? (mo || fa || { lk: { col: 0 } }).lk.col : (fa || mo || { lk: { col: 0 } }).lk.col, comb: fa ? fa.lk.comb : Math.floor(rnd(st) * 3), mark: mo ? mo.lk.mark : Math.floor(rnd(st) * 3) };
     if (rnd(st) < 0.15) lk.col = Math.floor(rnd(st) * 4);
-    const pool = [].concat(mo ? mo.q : [], fa ? fa.q : []).filter(x => x !== 'guard');   // a guard is trained, not born
+    const pool = [].concat(mo ? mo.q : [], fa ? fa.q : []).filter(x => TAUGHT.indexOf(x) < 0);   // lessons are taught, not born
     const q = [pool.length ? pickR(st, pool) : pickR(st, QUIRK_KEYS)];
     if (rnd(st) < 0.25) { const q2 = pickR(st, QUIRK_KEYS); if (q2 !== q[0]) q.push(q2); }
     const blue = p => p && p.rb.some(r => r[0] === 0);
@@ -900,7 +1144,7 @@ var CM = (function () {
     const ent = st.farms.map(F => entriesOf(F));
     for (const c in CLASSES) {
       const rows = [];
-      st.farms.forEach((F, i) => { const b = ent[i][c]; if (b) { const r = d6(st); rows.push({ f: F.id, id: b.id, nm: b.nm, b: b.b, s: b.s, a: b.a, c: b.c, gs: b.gs, q: b.q.slice(), lk: b.lk, show: showScore(b), roll: r, score: showScore(b) + r }); } });
+      st.farms.forEach((F, i) => { const b = ent[i][c]; if (b) { const r = d6(st); rows.push({ f: F.id, id: b.id, nm: b.nm, b: b.b, s: b.s, a: b.a, c: b.c, gs: b.gs, q: b.q.slice(), lk: b.lk, show: showScore(b), roll: r, eff: ringRoll(b, r), score: ringScore(b, r) }); } });
       rows.sort((a, b) => b.score - a.score || b.show - a.show || a.f - b.f);
       rows.forEach((r, i) => {
         const F = st.farms[r.f], b = F.birds.find(x => x.id === r.id);
@@ -927,19 +1171,20 @@ var CM = (function () {
   }
 
   // ---------- the end: cash, birds at market price, half what the buildings cost, less what is owed ----------
-  function worthParts(F) {
-    const birds = F.birds.reduce((s, b) => s + birdValue(b), 0);
+  function worthParts(F, st) {
+    const birds = F.birds.reduce((s, b) => s + birdValue(b, st), 0);
     let bld = 0; for (const k in F.lot) bld += BUILD[F.lot[k].k].p + (F.lot[k].lock ? UP.lock.p : 0) + (F.lot[k].net ? UP.net.p : 0);
     bld = Math.floor(bld / 2) + (F.strip ? Math.floor(STRIP_P / 2) : 0);
     return { cash: F.cash, birds, land: bld, owed: F.owed, total: F.cash + birds + bld - F.owed };
   }
-  const worth = (st, F) => worthParts(F).total;
+  const worth = (st, F) => worthParts(F, st).total;
+  const worthWords = w => `$${w.total} = $${w.cash} cash + $${w.birds} birds + $${w.land} buildings − $${w.owed} owed`;
   function finish(st) {
     st.over = true;
     const rows = st.farms.map(F => ({ f: F.id, score: worth(st, F), ribbons: F.ribbons.length, blue: F.ribbons.filter(r => r.place === 0).length }));
     rows.sort((a, b) => b.score - a.score || b.blue - a.blue || a.f - b.f);
     st.final = rows;
-    ev(st, 'over', null, `Final: ${rows.map(r => `${st.farms[r.f].name} $${r.score}`).join(', ')}.`, { big: true });
+    ev(st, 'over', null, `Final: ${rows.map(r => `${st.farms[r.f].name} ${worthWords(worthParts(st.farms[r.f], st))}`).join('; ')}.`, { big: true });
   }
 
   // ---------- the farmer's actions ----------
@@ -955,7 +1200,9 @@ var CM = (function () {
     const cash = c => F.cash >= c ? null : `You need $${c} (you have $${F.cash}).`;
     const posInt = (x, max) => Number.isInteger(x) && x > 0 && x <= max;
     const bird = id => F.birds.find(x => x.id === id);
-    const atMarket = ['buy', 'stall', 'sellEggs', 'sellHatch', 'sellColour', 'sellBirds', 'back'], anywhere = ['name'];
+    const atMarket = ['buy', 'buyBird', 'stall', 'sellEggs', 'sellHatch', 'sellColour', 'sellBirds', 'back'], anywhere = ['name', 'mark'];
+    // a pet in this home already (one pet a coop): the first one who isn't one of these birds
+    const petIn = (k, not) => F.birds.find(x => x.pet && x.h === k && (not || []).indexOf(x.id) < 0) || null;
     // fertile eggs to hatch: from one lot (a.lot, see eggLots), or from all of them
     const fertIn = lot => lot == null ? fertN(F) : F.eggs.f.filter(x => lotKey(x) === lot).reduce((n, x) => n + x.n, 0);
     const noFert = lot => { const n = fertIn(lot); return lot != null && fertN(F) ? (n ? `That lot has ${n} eggs.` : 'Those eggs are gone.') : n ? `You have ${n} fertile eggs.` : 'No fertile eggs: they come from a coop with a grown rooster.'; };
@@ -1008,8 +1255,38 @@ var CM = (function () {
           if (b.br) return `${b.nm} is broody and won't leave her nest.`;
           if (b.h === a.to) return `${b.nm} already lives there.`;
         }
+        { const pets = a.ids.map(bird).filter(b => b.pet), there = petIn(a.to, a.ids);
+          if (pets.length && (there || pets.length > 1)) return `${cap(homeName(F, a.to))} ${there ? `already has a pet, ${there.nm}` : 'can have only one of them'}: one pet a coop keeps it calm.`; }
         return null;
       }
+      case 'mark': {
+        if (!Array.isArray(a.ids) || !a.ids.length) return 'Pick birds.';
+        if (a.p != null && !posInt(a.p, 200)) return 'Pick a price from $1 to $200.';
+        for (const id of a.ids) {
+          const b = bird(id); if (!b) return 'That bird is gone.';
+          if (a.on === false) continue;
+          if (b.s === 'c' && b.m && F.birds.some(x => x.id === b.m)) return `${b.nm} is under ${F.birds.find(x => x.id === b.m).nm}'s wing: chicks stay with their mother.`;
+          if (chicksOf(F, b).length) return `${b.nm} is raising chicks: list her once they are grown.`;
+        }
+        return null;
+      }
+      case 'buyBird': {
+        const G = st.farms[a.from]; if (!G || G === F) return 'Pick a bird another farm is selling.';
+        const b = G.birds.find(x => x.id === a.id && x.fs); if (!b) return 'Someone else bought that bird.';
+        if (b.sit) return `${b.nm} is sitting on eggs: she can't travel until they hatch.`;
+        const chick = b.s === 'c', duck = isDuck(b);
+        if (T.bags + Math.ceil((T.chicks + (chick ? 1 : 0)) / 10) + Math.ceil((T.grown + (chick ? 0 : 1)) / 3) > TRUCK) return `The truck is full (${TRUCK} spaces).`;
+        if (chick) { if (a.to != null) { if (duck) return 'Ducklings grow up in the brooder, not under a hen.'; const w = motherWhy(F, bird(a.to), 1); if (w) return w; } else if (!tilesOf(F, 'brooder').length) return `${duck ? 'Ducklings' : 'Chicks'} need a brooder at home${duck ? '' : ', or a Motherly hen to raise them'}.`; else if (brooderRoom(F) < 1) return 'Your brooder is full.'; }
+        else if (duck) { if (!ponds(F).length) return 'Ducks need a pond at home. Build one first.'; if (pondRoom(F) < 1) return `Your pond is full (${POND_ROOM} ducks).`; }
+        else if (freeRoom(F) < 1) return 'Your coops are full. Build a run or a coop first.';
+        return cash(b.ask);
+      }
+      case 'hire': {
+        const Hp = HELP[a.k]; if (!Hp) return 'Nobody like that to hire.';
+        const x = helpOf(F, a.k); if (x) return `${x.nm} already works here as your ${Hp.n.toLowerCase()}.`;
+        return F.cash >= Hp.wage ? null : `A ${Hp.n.toLowerCase()} wants $${Hp.wage} a season (you have $${F.cash}).`;
+      }
+      case 'fire': return helpOf(F, a.k) ? null : 'Nobody does that job here.';
       case 'pet': {
         const b = bird(a.id); if (!b) return 'That bird is gone.';
         if (F.pets >= PETS) return `You have spent all your time with the birds this season (${PETS} visits).`;
@@ -1022,7 +1299,11 @@ var CM = (function () {
         if (typeof a.nm !== 'string' || !NAME_RE.test(a.nm.trim())) return 'A name of up to 14 letters.';
         return null;
       }
-      case 'keep': { const b = bird(a.id); if (!b || stageOf(b) !== 'old') return 'Only hens that have stopped laying retire.'; if (b.pet) return `${b.nm} is already a pet.`; return null; }
+      case 'keep': {
+        const b = bird(a.id); if (!b || stageOf(b) !== 'old') return 'Only hens that have stopped laying retire.'; if (b.pet) return `${b.nm} is already a pet.`;
+        const p = petIn(b.h); if (p) return `${cap(homeName(F, b.h))} already has a pet, ${p.nm}: one pet keeps a coop calm. Move ${b.nm} to a coop with no pet first, or sell her.`;
+        return null;
+      }
       case 'process': {
         const b = bird(a.id); if (!b) return 'That bird is gone.';
         if (b.s === 'c' || b.a < 1) return 'Too young.';
@@ -1069,9 +1350,12 @@ var CM = (function () {
           if (a.what === 'sex' && b.sx) return `${b.nm} is already known to be a ${b.sx === 'r' ? 'cockerel' : 'pullet'}.`;
           if (a.what === 'vax' && b.vx) return `${b.nm} is already vaccinated.`;
           if (a.what === 'train') {
-            if (!b.sx) return `Sex ${b.nm} first: a pullet learns to mother, a cockerel to guard.`;
-            if (b.les) return `${b.nm} has had a lesson.`;
-            if (has(b, b.sx === 'h' ? 'broody' : 'guard')) return `${b.nm} is already ${b.sx === 'h' ? 'Motherly' : 'a guard'}.`;
+            if (!b.sx) return `Sex ${b.nm} first: pullets and cockerels learn different things.`;
+            if (b.les) return `${b.nm} has had a lesson (one a bird).`;
+            const Ls = LESSONS[a.lesson || (b.sx === 'h' ? 'mother' : 'guard')];
+            if (!Ls) return 'Which lesson?';
+            if (Ls.sx !== b.sx) return `${Ls.n} is a ${Ls.sx === 'h' ? 'pullet' : 'cockerel'}'s lesson, and ${b.nm} is a ${b.sx === 'h' ? 'pullet' : 'cockerel'}.`;
+            if (has(b, Ls.q)) return `${b.nm} is already ${Ls.n}.`;
           }
         }
         return cash(a.ids.length * L.p);
@@ -1090,7 +1374,7 @@ var CM = (function () {
           if (!posInt(a.n, 40)) return 'Pick how many.';
           if (T.bags + a.n + Math.ceil(T.chicks / 10) + Math.ceil(T.grown / 3) > TRUCK) return `The truck is full (${TRUCK} spaces).`;
           if (F.feed + a.n > storeCap(F)) return `No room to store it: you can keep ${storeCap(F)} bags (2 a coop, 8 a feed shed).`;
-          return cash(a.n * BAG_P);
+          return cash(a.n * bagPrice(st));
         }
         if (!STOCK[a.item] || BREEDS.indexOf(a.breed) < 0) return 'Nothing like that for sale.';
         if (!posInt(a.n, 20)) return 'Pick how many.';
@@ -1103,7 +1387,7 @@ var CM = (function () {
         else if (chicks) { if (!tilesOf(F, 'brooder').length) return 'Chicks need a brooder at home, or a Motherly hen to raise them.'; if (brooderRoom(F) < a.n) return `Your brooder has room for ${brooderRoom(F)} more chicks.`; }
         else if (BREED[a.breed].duck) { if (!ponds(F).length) return 'Ducks need a pond at home. Build one first.'; const fr = pondRoom(F); if (fr < a.n) return fr ? `Your pond has room for ${fr} more ducks.` : `Your pond is full (${POND_ROOM} ducks).`; }
         else { const fr = freeRoom(F); if (fr < a.n) return fr ? `Your coops have room for ${fr} more bird${fr === 1 ? '' : 's'}.` : 'Your coops are full. Build a run or a coop first.'; }
-        return cash(a.n * BUY[a.item][a.breed]);
+        return cash(a.n * buyPrice(st, a.item, a.breed));
       }
       case 'stall': {
         const S = M.stall; if (!S || !S.k) return 'There is no special stall at the market today.';
@@ -1175,7 +1459,7 @@ var CM = (function () {
   // dozens of eggs to eat sold to the stall: full price while it wants them, then the low price
   function eatingSale(st, F, dz) {
     const M = st.market, full = Math.min(dz, M.demand), low = dz - full;
-    M.demand -= full; M.sold += dz;
+    M.demand -= full; M.sold += dz; M.byFarm = M.byFarm || {}; M.byFarm[F.id] = (M.byFarm[F.id] || 0) + dz;
     return full * eggPrice(st) + low * EGG_LOW;
   }
   // fertile eggs out of storage for a nest or the incubator: from one lot, or the biggest lots first
@@ -1208,6 +1492,7 @@ var CM = (function () {
     const why = check(st0, pid, a);
     if (why) throw new Error('Not allowed: ' + why + ' ' + JSON.stringify(a));
     const st = clone(st0), F = st.farms[pid], M = st.market, me = F.name;
+    if (!st.px) st.px = newPx();   // an old save, mid-season: prices start at the usual
     const bird = id => F.birds.find(x => x.id === id);
     st.acts++;
     switch (a.t) {
@@ -1221,8 +1506,12 @@ var CM = (function () {
           if (x.id.indexOf('vet:') === 0 && ok) B.vetPaid.push(x.bird);
           if (x.id.indexOf('bed:') === 0 && !ok) B.bedSkip.push(x.home);
           if (x.id === 'land') B.landPaid = ok;
+          if (x.id.indexOf('wage:') === 0 && !ok) {
+            const h = helpOf(F, x.id.slice(5)); F.help = F.help.filter(y => y !== h);
+            ev(st, 'helper', pid, `${h.nm} left ${me}: there was no money for ${HELP[h.k].n.toLowerCase()}'s wages.`, { quiet: pid !== 0, warn: pid === 0, help: h.k });
+          }
         }
-        for (const x of paid) money(F, -x.cost, x.id === 'feed' ? 'feed' : x.id === 'land' ? 'land' : 'upkeep');
+        for (const x of paid) money(F, -x.cost, x.id === 'feed' ? 'feed' : x.id === 'land' ? 'land' : x.id.indexOf('wage:') === 0 ? 'help' : 'upkeep');
         if (B.landPaid) F.owed = 0; else F.owed += LAND + LATE;
         F.bill = B;
         ev(st, 'end', pid, `${me} paid the season's bills${B.skipped.length ? ' and skipped ' + B.skipped.length : ''}.`, { quiet: true, paid: B.paid, skipped: B.skipped });
@@ -1273,6 +1562,8 @@ var CM = (function () {
       case 'keep': { const b = bird(a.id); b.pet = 1; blog(b, st.t, 'retired as a pet'); ev(st, 'keep', pid, `${b.nm} stays on as a pet. She keeps ${homeName(F, b.h)} calm.`, { quiet: pid !== 0, who: [b.nm] }); break; }
       case 'process': {
         const b = bird(a.id), v = processValue(b);
+        // a warned listing taken home and processed was on offer this season too, and nobody bought it
+        if (b.fs && b.lw != null && st.px) st.px.tally.listed[kindOf(b)]++;
         for (const c of F.birds) if (c.m === b.id) delete c.m;
         F.birds.splice(F.birds.indexOf(b), 1); F.stats.processed++;
         money(F, v, 'birds');
@@ -1299,6 +1590,57 @@ var CM = (function () {
         ev(st, 'mother', pid, `${hen.nm} took ${andList(markAll(got))} under her wing in coop ${homeLetter(F, hen.h)}: ${chicksOf(F, hen).length} chick${chicksOf(F, hen).length > 1 ? 's' : ''} to raise, no brooder needed.`, { quiet: pid !== 0, who: markAll(got), at: hen.h });
         break;
       }
+      case 'mark': {
+        // a listing: the other farms see it at market, at the asking price; take it off sale any time
+        const got = a.ids.map(bird);
+        for (const b of got) {
+          if (a.on === false) { delete b.fs; delete b.ask; delete b.lt; delete b.lw; continue; }
+          const was = b.fs ? b.ask : null;
+          b.fs = 1; b.ask = a.p || b.ask || suggestPrice(st, b).p; if (b.lt == null) b.lt = st.t;
+          if (was == null) blog(b, st.t, `put up for sale at market, asking $${b.ask}`); else if (was !== b.ask) blog(b, st.t, `price changed from $${was} to $${b.ask}`);
+        }
+        ev(st, 'mark', pid, a.on === false ? `${andList(markAll(got))} ${got.length > 1 ? 'are' : 'is'} no longer for sale.` : `${got.map(b => `${b.nm} ($${b.ask})`).join(', ')} ${got.length > 1 ? 'are' : 'is'} for sale at market: other farms can buy ${got.length > 1 ? 'them' : heOf(got[0]) === 'he' ? 'him' : heOf(got[0]) === 'she' ? 'her' : 'it'} on their trip.`, { quiet: pid !== 0, who: markAll(got) });
+        break;
+      }
+      case 'buyBird': {
+        // a bird from another farm: it keeps its name, looks, quirks and story
+        const G = st.farms[a.from], b = G.birds.find(x => x.id === a.id), p = b.ask, T = F.trip, k = kindOf(b);
+        for (const c of G.birds) if (c.m === b.id) delete c.m;
+        G.birds.splice(G.birds.indexOf(b), 1); G.stats.sold++; money(G, p, 'birds');
+        money(F, -p, 'stock'); F.stats.bought++; T.cashOut += p;
+        delete b.fs; delete b.ask; delete b.lt; delete b.lw; delete b.pet; delete b.miss; delete b.br; delete b.pt;
+        if (!F.used) F.used = [];
+        if (F.used.indexOf(b.nm) >= 0 || F.birds.some(x => x.nm === b.nm)) { let n = 2; while (F.used.indexOf(`${b.nm} ${n}`) >= 0) n++; b.nm = `${b.nm} ${n}`; }
+        F.used.push(b.nm);
+        if (!b.bred) b.bred = G.name;
+        b.c = Math.min(b.c, 2);
+        if (b.s === 'c') {
+          T.chicks++;
+          const hen = a.to != null ? bird(a.to) : null;
+          b.h = hen ? hen.h : tilesOf(F, 'brooder').find(kk => birdsIn(F, kk).length < BROOD_MAX); delete b.m;
+          F.birds.push(b); if (hen) underWing(b, hen);
+        } else { T.grown++; b.h = null; F.birds.push(b); placeBird(F, b); }
+        blog(b, st.t, `bought by ${F.name} from ${G.name} for $${p}${b.bred !== G.name ? ` (bred at ${b.bred})` : ''}`);
+        st.px.tally.bought[k]++; st.px.tally.paid[k] += p; st.px.tally.sold = st.px.tally.sold || {}; st.px.tally.sold[k] = (st.px.tally.sold[k] || 0) + 1;
+        T.bought.push(`${b.nm} (from ${G.name})`);
+        const what = `${b.nm}, ${aOr(BREED[b.b].n)} ${b.s === 'c' ? (isDuck(b) ? 'duckling' : 'chick') : b.s === 'r' ? (isDuck(b) ? 'drake' : 'rooster') : isDuck(b) ? 'duck' : 'hen'}`;
+        ev(st, 'buyBird', pid, `${F.name} bought ${what}, from ${G.name} for $${p}.`, { quiet: pid !== 0, who: [b.nm] });
+        ev(st, 'sold', G.id, `${F.name} bought ${b.nm} from you for $${p}.`, { quiet: G.id !== 0, who: [b.nm] });
+        break;
+      }
+      case 'hire': {
+        const Hp = HELP[a.k], taken = {};
+        for (const G of st.farms) for (const x of G.help || []) taken[x.nm] = 1;
+        const nm = Hp.names.find(n => !taken[n]) || Hp.names[(F.id + st.t) % Hp.names.length];
+        (F.help = F.help || []).push({ k: a.k, nm, t: st.t });
+        ev(st, 'hire', pid, `${me} hired ${nm} as ${aOr(Hp.n.toLowerCase())}, for $${Hp.wage} a season (paid with the bills).`, { quiet: pid !== 0, help: a.k, nm });
+        break;
+      }
+      case 'fire': {
+        const x = helpOf(F, a.k); F.help = F.help.filter(y => y !== x);
+        ev(st, 'hire', pid, `${me} let ${x.nm} go, with thanks.`, { quiet: pid !== 0, help: a.k, nm: x.nm });
+        break;
+      }
       case 'land': {
         money(F, -STRIP_P, 'build'); F.strip = true; F.H += STRIP_ROWS;
         ev(st, 'land', pid, `${me} bought the back strip of the field: 2 more rows of land ($${STRIP_P}).`, { big: pid === 0 });
@@ -1311,10 +1653,16 @@ var CM = (function () {
           const b = bird(id); names.push(b.nm);
           if (a.what === 'sex') { b.sx = rnd(st) < 0.5 ? 'r' : 'h'; got[b.sx].push(b.nm); blog(b, st.t, `was vent-sexed at chick school: a ${b.sx === 'r' ? 'cockerel' : 'pullet'}`); }
           else if (a.what === 'vax') { b.vx = 1; blog(b, st.t, 'was vaccinated at chick school'); }
-          else { b.les = 1; if (b.sx === 'h') { b.q.push('broody'); blog(b, st.t, 'learned to mother at chick school'); } else { b.q.push('guard'); blog(b, st.t, 'learned to guard at chick school'); } }
+          else {
+            const k = a.lesson || (b.sx === 'h' ? 'mother' : 'guard'), Ls = LESSONS[k];
+            b.les = k; b.q = b.q.filter(q => (Ls.drop || []).indexOf(q) < 0); b.q.push(Ls.q);
+            blog(b, st.t, { mother: 'learned to mother at chick school', guard: 'learned to guard at chick school' }[k] || `learned ${Ls.n.toLowerCase()} at chick school`);
+          }
         }
+        const lk = a.what === 'train' ? a.lesson || (bird(a.ids[0]).sx === 'h' ? 'mother' : 'guard') : '';
+        const lesN = lk ? ({ mother: 'to mother', guard: 'to guard' }[lk] || LESSONS[lk].n) : '';
         const txt = a.what === 'sex' ? `Chick school sexed ${a.ids.length} chick${a.ids.length > 1 ? 's' : ''} ($${a.ids.length * L.p}): ${got.h.length ? andList(got.h) + (got.h.length > 1 ? ' are pullets' : ' is a pullet') : 'no pullets'}${got.r.length ? `, ${andList(got.r)} ${got.r.length > 1 ? 'are cockerels' : 'is a cockerel'}` : ''}.`
-          : a.what === 'vax' ? `Chick school vaccinated ${andList(names)} ($${a.ids.length * L.p}): never ill.` : `${andList(names)} had a lesson at chick school ($${a.ids.length * L.p}).`;
+          : a.what === 'vax' ? `Chick school vaccinated ${andList(names)} ($${a.ids.length * L.p}): never ill.` : `${andList(names)} learned ${lesN.toLowerCase()} at chick school (${a.ids.length} × $${L.p} = $${a.ids.length * L.p}).`;
         ev(st, 'school', pid, txt, { quiet: pid !== 0, who: names });
         break;
       }
@@ -1327,8 +1675,9 @@ var CM = (function () {
       }
       case 'buy': {
         const T = F.trip;
-        if (a.item === 'feed') { money(F, -a.n * BAG_P, 'feed'); F.feed += a.n; T.bags += a.n; T.cashOut += a.n * BAG_P; T.bought.push(`${a.n} bag${a.n > 1 ? 's' : ''} of feed`); break; }
-        const p = a.n * BUY[a.item][a.breed];
+        if (a.item === 'feed') { const bp = bagPrice(st); money(F, -a.n * bp, 'feed'); F.feed += a.n; T.bags += a.n; T.cashOut += a.n * bp; T.bought.push(`${a.n} bag${a.n > 1 ? 's' : ''} of feed`); break; }
+        const p = a.n * buyPrice(st, a.item, a.breed), tk = a.breed === 'duck' ? 'duck' : a.item === 'chick' ? 'chick' : a.item === 'rooster' ? 'roo' : 'hen';
+        if (st.px) { st.px.tally.bought[tk] += a.n; st.px.tally.paid[tk] += p; }
         money(F, -p, 'stock'); M.stock[a.item][a.breed] -= a.n; F.stats.bought += a.n; T.cashOut += p;
         const got = [];
         if (a.item === 'chick') {
@@ -1412,7 +1761,7 @@ var CM = (function () {
         const T = F.trip; let pay = 0; const names = [];
         for (const id of a.ids) {
           const b = bird(id); if (!b) continue;
-          pay += birdValue(b); names.push(b.nm);
+          pay += dealerPrice(st, b); names.push(b.nm);
           for (const c of F.birds) if (c.m === b.id) delete c.m;
           F.birds.splice(F.birds.indexOf(b), 1); F.stats.sold++;
         }
@@ -1437,6 +1786,8 @@ var CM = (function () {
     BAG_UNITS, BAG_P, NEIGHBOUR_BAG, BROOD_MAX, INC_MAX, SIT_MAX, TRUCK, EGG_P, EGG_LOW, DEMAND, STOCK, BUY, SELL, PRED, FOX_TAKES, CLASSES, PRIZE, BIS, OLD, GARDEN_UNITS,
     HEARTS, PETS, COMFORT, HEART_LAY, BEDDING, VET, LAND, LATE, PROCESS, PROCESS_OLD,
     MOTHER_MAX, motherly, canMother, chicksOf, guardOf, motherWhy, mothering,
+    PX_KEYS, PX_N, PX_MIN, PX_MAX, baseValue, buyPrice, bagPrice, dealerPrice, suggestPrice, forSale, pxSnap, kindOf, catOf, worthWords,
+    NAME_POOLS: { hen: HEN_NAMES, roo: ROO_NAMES, chick: CHICK_NAMES, duck: DUCK_NAMES, drake: DRAKE_NAMES }, LESSONS, LESSON_KEYS, TAUGHT, ringScore, ringRoll, bolts, HELP, HELP_KEYS, helpOf, wages, reminders,
     SCHOOL, STALLS, STALL_KEYS, STALL_P, GRAIN, makeStall, squabblers, newGame, apply, check, actor, result, worth, worthParts, threats, wouldMeet, bills, billTotal, hungerVictims,
     key, rc, tile, near, tilesOf, runsOf, coops, homes, homeOf, homeAt, homeLetter, birdsIn, roomOf, storeCap, brooderRoom, feedNeed, gardenUnits, runOwners,
     eggTotal, totalBirds, birdName, stageOf, showScore, birdValue, processValue, eggsOf, fairClass, isFair, slotsUsed, eggPrice, freeRoom, entriesOf, bestFor, adult, has,
