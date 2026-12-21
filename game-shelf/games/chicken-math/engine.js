@@ -44,7 +44,7 @@ var CM = (function () {
   const QUIRKS = {
     bossy: { n: 'Bossy', d: 'Rules the coop: the other hens there lose a heart each season, unless she is content (4+ hearts) or an old pet hen keeps the peace.',
       r: { n: 'Bossy', d: 'Rules the coop: the hens there lose a heart each season, unless he is content (4+ hearts) or an old pet keeps the peace.' } },
-    broody: { n: 'Broody', d: 'Goes broody twice as often: a born mother.',
+    broody: { n: 'Motherly', d: 'A born mother: wants to sit on eggs twice as often as other hens.',
       r: { n: 'Family man', d: 'From a line of born mothers: his daughters may take after his side and sit on eggs twice as often.' } },
     escape: { n: 'Escape artist', d: 'Gets out of runs without netting now and then, and gives herself a fright.',
       r: { n: 'Escape artist', d: 'Gets out of runs without netting now and then, and gives himself a fright.' } },
@@ -60,7 +60,7 @@ var CM = (function () {
     coop: { n: 'Coop', p: 30, d: 'A home for a flock. Room for 2 birds, plus 2 for each run joined to it (up to 4 runs). Holds 2 bags of feed.' },
     run: { n: 'Run', p: 6, d: 'A fenced yard for one coop: room for 2 more birds. It must touch that coop or one of its runs.' },
     brooder: { n: 'Brooder', p: 15, d: 'A heat lamp for up to 10 chicks in their first season. Bought chicks need one.' },
-    incubator: { n: 'Incubator', p: 20, d: 'Hatches up to 10 fertile eggs by next season (each hatches on 3+). Chicks go to the brooder.' },
+    incubator: { n: 'Incubator', p: 20, d: 'Hatches up to 10 fertile eggs by next season (each hatches on 3+). A broody hen with an empty nest adopts up to 6 of the chicks; the rest go to the brooder.' },
     shed: { n: 'Feed shed', p: 12, d: 'Holds 8 bags of feed.' },
     garden: { n: 'Garden', p: 8, d: 'Greens and scraps for the coop next to it: feeds 6 of its birds (not in Winter).' },
     fence: { n: 'Fence', p: 4, d: 'Foxes, raccoons and possums can\'t get past it. Snakes slip through.' },
@@ -602,10 +602,17 @@ var CM = (function () {
       const T = F.lot[ik]; if (!T.inc) continue;
       const good = hatchRolls(st, T.clutch || [], T.inc), ok = good.length, tried = T.inc;
       T.inc = 0; T.clutch = [];
-      const born = [];
-      for (const egg of good) { const bk = tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX); if (!bk) break; const c = chickOf(st, F, egg, bk, null); c.nb = 1; born.push(c); }
+      const born = [], took = {};
+      // a broody hen with an empty nest adopts incubator chicks first (up to SIT_MAX each, as her coop has room)
+      const fosters = F.birds.filter(b => b.br && !b.sit && b.s === 'h' && !b.sick);
+      for (const egg of good) {
+        const hen = fosters.find(h => (took[h.id] || []).length < SIT_MAX && (homeOf(F, h.h) || { free: 0 }).free >= 0.5);
+        if (hen) { const c = chickOf(st, F, egg, hen.h, hen); c.m = hen.id; c.nb = 1; (took[hen.id] = took[hen.id] || []).push(c); born.push(c); continue; }
+        const bk = tilesOf(F, 'brooder').find(k => birdsIn(F, k).length < BROOD_MAX); if (!bk) break; const c = chickOf(st, F, egg, bk, null); c.nb = 1; born.push(c);
+      }
       F.stats.hatched += born.length;
-      ev(st, 'hatch', F.id, `${ok} of ${tried} eggs in the incubator hatched${born.length ? ': ' + whoHatched(born) : ''}.${born.length < ok ? ` No brooder room for ${ok - born.length}: they went to a neighbour.` : ''}`, { at: ik, n: born.length, quiet: F.id !== 0, warn: F.id === 0 && born.length < ok, who: born.map(c => c.nm) });
+      const adopt = fosters.filter(h => took[h.id]).map(h => { blog(h, st.t, `adopted ${andList(markAll(took[h.id]))} from the incubator`); return `${h.nm} adopted ${andList(markAll(took[h.id]))} into coop ${homeLetter(F, h.h)}`; });
+      ev(st, 'hatch', F.id, `${ok} of ${tried} eggs in the incubator hatched${born.length ? ': ' + whoHatched(born) : ''}.${adopt.length ? ' ' + adopt.join('; ') + '.' : ''}${born.length < ok ? ` No room for ${ok - born.length}: they went to a neighbour.` : ''}`, { at: ik, n: born.length, quiet: F.id !== 0, warn: F.id === 0 && born.length < ok, who: born.map(c => c.nm) });
     }
     for (const b of F.birds.slice()) if (b.br) {
       if (b.sit > 0) {
@@ -653,7 +660,7 @@ var CM = (function () {
       const b = born.length ? born[0] : pickR(st, hens);
       b.br = 1; b.sit = 0;
       blog(b, st.t, 'went broody');
-      ev(st, 'broody', F.id, `${b.nm} in coop ${H.letter} has gone broody. Give her fertile eggs to hatch (up to ${SIT_MAX}), or she sits on nothing and lays none this season.`, { at: H.key, quiet: F.id !== 0, bird: b.id, who: [b.nm] });
+      ev(st, 'broody', F.id, `${b.nm} in coop ${H.letter} has gone broody. Give her fertile eggs to hatch (up to ${SIT_MAX}). If her nest is empty when the incubator hatches tonight, she adopts up to ${SIT_MAX} of its chicks instead. Otherwise she sits on nothing and lays none this season.`, { at: H.key, quiet: F.id !== 0, bird: b.id, who: [b.nm] });
     }
   }
   // one die for each egg (3 or more hatches); returns the eggs that hatched, each with its own mother and father
