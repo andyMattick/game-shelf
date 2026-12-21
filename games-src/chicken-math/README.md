@@ -152,3 +152,5 @@ grower 47% (before: $366, broke 4, showman 26%, guard 27%, grower 48%).
 After predators from four sides with hidden ways in, repairs, rats, weasels, stray dogs, the cat, the dog and the
 chicken tractor (Dec 21, 2026): $319 (10th $172, 90th $462; was $366 on the same test just before), careful farms broke
 18 of 900 (was 4), birds lost to predators 1.6 a farm (was 0.9), wins showman 27%, guard 27%, grower 47%.
+With the fair and the predators together: $316 (10th $177, 90th $453), careful farms broke 21 of 900, birds lost
+1.7 a farm, wins showman 26%, guard 30%, grower 45%.

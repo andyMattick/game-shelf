@@ -80,8 +80,17 @@ var Draw = (function () {
     snake: `<path d="M6 40 C6 30 22 30 22 38 C22 46 38 46 38 36 C38 26 52 24 54 16" stroke="#4f8a2f" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M6 40 C6 30 22 30 22 38 C22 46 38 46 38 36 C38 26 52 24 54 16" stroke="#8cc05a" stroke-width="2" fill="none" stroke-dasharray="3 5"/><ellipse cx="55" cy="14" rx="6" ry="4.5" fill="#4f8a2f"/><circle cx="57" cy="12.5" r="1.2" fill="#000"/><path d="M60 15 l5 1 m-5 -1 l5 -2" stroke="#c0392b" stroke-width="1"/>`,
     raccoon: `<ellipse cx="30" cy="34" rx="18" ry="12" fill="#7d7d7d"/><circle cx="30" cy="20" r="12" fill="#9a9a9a"/><path d="M19 10 l3 -7 l5 6 z M41 10 l-3 -7 l-5 6 z" fill="#6c6c6c"/><path d="M18 19 q12 -6 24 0 q-2 6 -12 5 q-10 1 -12 -5z" fill="#2a2a2a"/><circle cx="25" cy="19" r="2" fill="#fff"/><circle cx="35" cy="19" r="2" fill="#fff"/><ellipse cx="30" cy="27" rx="4" ry="3" fill="#e6e6e6"/><circle cx="30" cy="26" r="1.5" fill="#111"/><path d="M48 36 q10 -2 10 6" stroke="#555" stroke-width="5" fill="none" stroke-dasharray="3 3"/>`,
     possum: `<ellipse cx="28" cy="34" rx="17" ry="11" fill="#c9c3b8"/><path d="M38 20 q14 2 18 10 q-10 4 -20 -2 z" fill="#efe9df"/><circle cx="36" cy="22" r="8" fill="#e8e2d6"/><circle cx="34" cy="15" r="4" fill="#3b3b3b"/><circle cx="41" cy="22" r="1.5" fill="#111"/><circle cx="56" cy="30" r="1.8" fill="#e58f9b"/><path d="M11 38 q-10 0 -8 -10" stroke="#e5a5ad" stroke-width="2.5" fill="none"/>`,
+    weasel: `<path d="M6 36 q10 -10 26 -6 q12 2 18 -8" stroke="#8a5a2b" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M14 38 q10 -6 22 -4" stroke="#f1e2c4" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="52" cy="19" rx="8" ry="6" fill="#8a5a2b"/><circle cx="48" cy="13" r="2.6" fill="#6b4220"/><circle cx="54" cy="17" r="1.4" fill="#111"/><circle cx="59.5" cy="20" r="1.4" fill="#2a1a10"/><path d="M50 23 q4 2 8 0" stroke="#f1e2c4" stroke-width="2" fill="none"/><path d="M6 36 q-6 2 -6 -6" stroke="#4a2e14" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    stray: `<path d="M8 22 q-8 -8 -2 -14" stroke="#7d6248" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="8" y="20" width="34" height="16" rx="8" fill="#9c7b58"/><path d="M12 34 v12 M20 34 v12 M32 34 v12 M39 34 v12" stroke="#7d6248" stroke-width="4" stroke-linecap="round"/><ellipse cx="46" cy="18" rx="10" ry="9" fill="#9c7b58"/><path d="M40 11 l-3 -9 l8 6 z" fill="#5e4632"/><ellipse cx="55" cy="22" rx="6" ry="4.5" fill="#b8987a"/><circle cx="60" cy="21" r="2" fill="#1b1b1b"/><circle cx="47" cy="15" r="1.6" fill="#111"/><path d="M53 27 q3 2 6 0" stroke="#7a1f1f" stroke-width="1.5" fill="none"/><path d="M22 22 l2 6 l3 -4 l2 6" stroke="#5e4632" stroke-width="1.2" fill="none"/>`,
+    rat: `<path d="M12 36 q-12 4 -10 -6" stroke="#d99aa2" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="28" cy="34" rx="16" ry="10" fill="#6f6a66"/><ellipse cx="44" cy="30" rx="9" ry="7" fill="#7b7672"/><circle cx="41" cy="23" r="4.5" fill="#8a8480"/><circle cx="41" cy="23" r="2.4" fill="#d99aa2"/><circle cx="48" cy="28" r="1.5" fill="#111"/><circle cx="53" cy="31" r="1.6" fill="#d99aa2"/><path d="M52 32 l7 -2 M52 33 l7 1" stroke="#555" stroke-width=".7"/><path d="M22 43 v4 M34 43 v4" stroke="#d99aa2" stroke-width="2"/>`,
     fox: `<path d="M8 40 q-6 -14 10 -16 l20 -2 q14 4 14 16 z" fill="#d4692a"/><path d="M4 44 q-4 -10 6 -14 q-2 8 4 14 z" fill="#f3efe6"/><path d="M36 10 l4 -9 l4 10 l8 -6 l-2 12 q2 10 -10 14 q-12 -4 -10 -12 z" fill="#e07b33"/><path d="M38 24 q4 4 8 0 l-4 6 z" fill="#f6efe2"/><circle cx="42" cy="29" r="1.6" fill="#111"/><circle cx="39" cy="17" r="1.4" fill="#111"/><circle cx="46" cy="17" r="1.4" fill="#111"/>`
   };
+  // the farm's own animals: the barn cat and the farm dog (about 40 x 32)
+  const PET = {
+    cat: `<path d="M8 30 q-8 -2 -6 -12" stroke="#d98a3a" stroke-width="3.5" fill="none" stroke-linecap="round"/><ellipse cx="18" cy="26" rx="11" ry="7" fill="#e39b4a"/><circle cx="29" cy="17" r="7" fill="#e39b4a"/><path d="M23 12 l1 -7 l5 5 z M35 12 l-1 -7 l-5 5 z" fill="#c97a2a"/><circle cx="27" cy="16" r="1.2" fill="#2a5a1a"/><circle cx="31.5" cy="16" r="1.2" fill="#2a5a1a"/><path d="M28.5 19 l1 1 l1 -1" stroke="#7a3b12" stroke-width=".8" fill="none"/><path d="M14 24 l3 4 M19 22 l2 5" stroke="#c97a2a" stroke-width="1.4"/>`,
+    dog: `<path d="M6 16 q-5 -6 0 -11" stroke="#3b2c22" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="6" y="14" width="22" height="11" rx="5.5" fill="#3b2c22"/><path d="M9 24 v7 M14 24 v7 M22 24 v7 M26 24 v7" stroke="#3b2c22" stroke-width="3" stroke-linecap="round"/><ellipse cx="31" cy="12" rx="7" ry="6.5" fill="#3b2c22"/><path d="M27 7 q-4 4 -2 9 l3 -4 z" fill="#1f1611"/><ellipse cx="37" cy="15" rx="4.5" ry="3.4" fill="#f1e6d6"/><circle cx="40.5" cy="14" r="1.4" fill="#111"/><circle cx="31.5" cy="10" r="1.2" fill="#fff"/><path d="M10 18 h14" stroke="#f1e6d6" stroke-width="2" opacity=".6"/><rect x="25" y="16" width="6" height="2" rx="1" fill="#c0392b"/>`
+  };
+  function farmAnimal(k, size) { return `<svg viewBox="0 0 44 34" width="${size || 44}" height="${Math.round((size || 44) * 34 / 44)}" class="pet" aria-label="${k}">${PET[k] || ''}</svg>`; }
   function predator(type, size) {
     return `<svg viewBox="0 0 64 50" width="${size || 64}" height="${Math.round((size || 64) * 50 / 64)}" class="pred" aria-label="${type}">${PRED[type] || ''}</svg>`;
   }
@@ -252,7 +261,7 @@ var Draw = (function () {
   }
 
   // ---------- the lot ----------
-  const TS = 64, FIELD = 58, ROAD = 42, SIDE = 8;
+  const TS = 64, FIELD = 58, ROAD = 42, SIDE = 26;   // SIDE: the west woods and the east hedge strips
   const SEASON_GROUND = ['#a9cf78', '#8fc35a', '#b8b464', '#eef2f4'];
   const HOME_COL = ['#c0612b', '#2f7fb8', '#8b5bb5', '#2f9a6a', '#c79a1d', '#c23e6a', '#5b6f8a', '#8a6a3a'];
   const homeColor = L => HOME_COL[('ABCDEFGHIJKLMNOP'.indexOf(L) + 16) % HOME_COL.length];
@@ -315,7 +324,17 @@ var Draw = (function () {
   function building(F, k, T, season, x, y) {
     const snow = season === 3;
     let s = '';
-    if (T.k === 'coop') {
+    if (T.k === 'coop' && T.tr) {
+      // the chicken tractor: a light A-frame pen on wheels, on fresh grass
+      const col = homeColor(T.L), fresh = CM.freshGrass && CM.freshGrass(F, k, curT);
+      s += `<g data-tractor="${k}"><rect x="${x + 3}" y="${y + 3}" width="58" height="58" fill="${snow ? '#eef2f4' : '#9ccf63'}" opacity="${fresh ? 0.9 : 0.35}"/>
+        <path d="M${x + 6} ${y + 54} L${x + 22} ${y + 14} L${x + 42} ${y + 14} L${x + 58} ${y + 54} Z" fill="#f3e2b8" fill-opacity=".35" stroke="#8a6a3a" stroke-width="2.4"/>
+        <path d="M${x + 22} ${y + 14} L${x + 42} ${y + 14} L${x + 44} ${y + 30} L${x + 20} ${y + 30} Z" fill="${snow ? '#f4f7f9' : '#c0763a'}" stroke="#6b4a28" stroke-width="1.5"/>
+        <g stroke="#a89a80" stroke-width=".8" opacity=".9"><path d="M${x + 12} ${y + 40} h40 M${x + 9} ${y + 47} h46 M${x + 26} ${y + 30} v24 M${x + 38} ${y + 30} v24"/></g>
+        <circle cx="${x + 8}" cy="${y + 56}" r="4.5" fill="#5a4632" stroke="#2f241a" stroke-width="1.2"/><circle cx="${x + 56}" cy="${y + 56}" r="4.5" fill="#5a4632" stroke="#2f241a" stroke-width="1.2"/>
+        <path d="M${x + 58} ${y + 50} l5 -6" stroke="#8a6a3a" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="${x + 50}" cy="${y + 10}" r="8" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${x + 50}" y="${y + 14}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${T.L}</text></g>`;
+    } else if (T.k === 'coop') {
       const col = homeColor(T.L);
       s += `<rect x="${x + 6}" y="${y + 18}" width="52" height="40" rx="3" fill="#d9a35b" stroke="#6b4a28" stroke-width="2"/>
         <path d="M${x + 2} ${y + 20} L${x + 32} ${y + 3} L${x + 62} ${y + 20} Z" fill="${snow ? '#f4f7f9' : '#8d3b2a'}" stroke="#4a2f1a" stroke-width="2"/>
@@ -356,8 +375,16 @@ var Draw = (function () {
       s += `<rect x="${x + 4}" y="${y + 4}" width="56" height="56" rx="4" fill="${snow ? '#dfe6ea' : '#7a5636'}"/>`;
       if (!snow) for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) s += `<circle cx="${x + 14 + i * 18}" cy="${y + 14 + j * 18}" r="${season === 2 ? 4 : 6}" fill="${season === 2 ? '#d9782b' : '#4f9a3a'}"/>`;
     } else if (T.k === 'fence') {
-      s += `<g stroke="#8a6a3a" stroke-width="3"><path d="M${x} ${y + 26} h${TS} M${x} ${y + 40} h${TS}"/></g>`;
-      for (let i = 0; i < 5; i++) s += `<path d="M${x + 6 + i * 13} ${y + 46} v-28 l3 -4 l3 4 v28 z" fill="${snow ? '#f4f1ea' : '#e9dcbf'}" stroke="#8a6a3a"/>`;
+      // a broken fence: the rails hang down and two pickets lie in the grass
+      if (T.dm) {
+        s += `<g stroke="#8a6a3a" stroke-width="3"><path d="M${x} ${y + 26} h${TS * 0.38} l6 10 M${x + TS} ${y + 26} h${-TS * 0.32} M${x} ${y + 40} h${TS * 0.3} M${x + TS} ${y + 40} h${-TS * 0.3}"/></g>`;
+        for (const i of [0, 1, 4]) s += `<path d="M${x + 6 + i * 13} ${y + 46} v-28 l3 -4 l3 4 v28 z" fill="${snow ? '#f4f1ea' : '#e9dcbf'}" stroke="#8a6a3a"/>`;
+        s += `<path d="M${x + 28} ${y + 54} l-4 -26 l3 -3 l3 4 l4 25 z" transform="rotate(-62 ${x + 30} ${y + 50})" fill="#d9c9a4" stroke="#8a6a3a"/><path d="M${x + 38} ${y + 58} l14 -6" stroke="#8a6a3a" stroke-width="5" stroke-linecap="round" opacity=".8"/>`;
+      } else {
+        s += `<g stroke="#8a6a3a" stroke-width="3"><path d="M${x} ${y + 26} h${TS} M${x} ${y + 40} h${TS}"/></g>`;
+        for (let i = 0; i < 5; i++) s += `<path d="M${x + 6 + i * 13} ${y + 46} v-28 l3 -4 l3 4 v28 z" fill="${snow ? '#f4f1ea' : '#e9dcbf'}" stroke="#8a6a3a"/>`;
+      }
+      if (T.wire) s += `<path d="M${x} ${y + 50} h${TS}" stroke="#7d868f" stroke-width="2" stroke-dasharray="3 2"/><path d="M${x} ${y + 53} h${TS}" stroke="#7d868f" stroke-width="2" stroke-dasharray="3 2"/>`;
     } else if (T.k === 'pond') {
       // a pond: clear water with reeds and a lily pad, or brown mud when the water bill was skipped; ice in Winter
       const water = T.mud ? '#8a6a42' : snow ? '#d6e6ee' : '#6fb2d6', rim = T.mud ? '#6b4f2e' : '#4f8fb3';
@@ -373,6 +400,8 @@ var Draw = (function () {
         <rect x="${x + 27}" y="${y + 40}" width="10" height="16" fill="#f3eee2" stroke="#6b2a1a"/>
         <rect x="${x + 13}" y="${y + 28}" width="12" height="9" fill="#2f3a32" stroke="#f3eee2" stroke-width="1"/><text x="${x + 19}" y="${y + 35}" text-anchor="middle" font-size="5.5" fill="#fff">2+2</text>
         <rect x="${x + 41}" y="${y + 28}" width="9" height="8" fill="#9bc3db" stroke="#6b2a1a"/>`;
+    } else if (T.k === 'kennel') {
+      s += `<path d="M${x + 12} ${y + 30} L${x + 32} ${y + 12} L${x + 52} ${y + 30} Z" fill="${snow ? '#f4f7f9' : '#a0452c'}" stroke="#5a2a1a" stroke-width="2"/><rect x="${x + 15}" y="${y + 29}" width="34" height="24" fill="#c98f52" stroke="#6b4a28" stroke-width="2"/><path d="M${x + 25} ${y + 53} v-10 a7 7 0 0 1 14 0 v10 z" fill="#3a2a1c"/><ellipse cx="${x + 50}" cy="${y + 56}" rx="6" ry="2.5" fill="#b3b8bd" stroke="#6b7c88"/>`;
     } else if (T.k === 'trap') {
       s += `<g transform="translate(${x + 14} ${y + 22})"><rect width="36" height="22" fill="none" stroke="#57606a" stroke-width="2"/><path d="M0 0 l36 22 M12 0 v22 M24 0 v22" stroke="#57606a" stroke-width="1"/>${T.armed ? '' : '<path d="M-4 -6 l44 0" stroke="#c0392b" stroke-width="3"/>'}</g>
         ${T.armed ? '' : `<text x="${x + 32}" y="${y + 58}" text-anchor="middle" font-size="9" font-weight="700" fill="#b3261e">SPRUNG</text>`}`;
@@ -417,8 +446,35 @@ var Draw = (function () {
       <ellipse cx="12" cy="14" rx="3.6" ry="4.4" fill="#fbf4e4" stroke="#b89462" stroke-width=".7"/><ellipse cx="19" cy="13.5" rx="3.6" ry="4.4" fill="#d29a62" stroke="#a8743e" stroke-width=".7"/>
       <text x="36" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#7a3b12">${n}</text><animateTransform attributeName="transform" type="translate" values="${x} ${y};${x} ${y - 2};${x} ${y}" dur="1.6s" repeatCount="indefinite"/></g>`;
   }
+  // the four sides predators come from: the field (north, top), the road (south, bottom), the west woods (left) and
+  // the east hedge (right). Each strip carries data-edge, for the screen and the tests.
+  function edges(F, w, h, season, o) {
+    const snow = season === 3, top = FIELD - 3, bot = h - ROAD, len = bot - top;
+    let s = `<g class="edge" data-edge="field"><rect x="0" y="0" width="${w}" height="${FIELD - 3}" fill="none"/></g><g class="edge" data-edge="road"><rect x="0" y="${bot}" width="${w}" height="${ROAD}" fill="none"/></g>`;
+    // the west woods: dark trunks and round crowns
+    s += `<g class="edge woods" data-edge="woods"><rect x="0" y="${top}" width="${SIDE - 3}" height="${len}" fill="${snow ? '#dfe6e8' : '#3f6a34'}"/>`;
+    for (let yy = top + 10, i = 0; yy < bot - 6; yy += 22, i++) { const xx = 4 + (i % 2) * 9; s += `<path d="M${xx + 5} ${yy + 10} v8" stroke="#5a3d22" stroke-width="2.5"/><circle cx="${xx + 5}" cy="${yy + 6}" r="${7 + (i % 3)}" fill="${snow ? '#f3f6f7' : i % 2 ? '#2f5a28' : '#37652e'}" stroke="${snow ? '#c9d3d8' : '#24461f'}" stroke-width="1"/>`; }
+    if (!o.mini) s += `<text transform="translate(${(SIDE - 3) / 2 + 3} ${top + len / 2}) rotate(-90)" text-anchor="middle" font-size="9" font-weight="800" fill="${snow ? '#5b6b70' : '#e8f0d8'}" opacity=".9" letter-spacing="2">WEST WOODS</text>`;
+    s += `</g>`;
+    // the east hedge: a clipped green wall with berries
+    const hx = w - SIDE + 3;
+    s += `<g class="edge hedge" data-edge="hedge"><rect x="${hx}" y="${top}" width="${SIDE - 3}" height="${len}" fill="${snow ? '#e6ecee' : '#5f8f3e'}"/>`;
+    for (let yy = top + 6, i = 0; yy < bot - 4; yy += 14, i++) s += `<ellipse cx="${hx + (SIDE - 3) / 2 + (i % 2 ? 3 : -3)}" cy="${yy + 4}" rx="${(SIDE - 3) / 2}" ry="7" fill="${snow ? '#f6f8f9' : i % 2 ? '#548536' : '#6a9a45'}"/>` + (snow ? '' : `<circle cx="${hx + 6 + (i * 5) % 12}" cy="${yy + 2}" r="1.4" fill="#b8323a"/>`);
+    if (!o.mini) s += `<text transform="translate(${hx + (SIDE - 3) / 2 - 3} ${top + len / 2}) rotate(90)" text-anchor="middle" font-size="9" font-weight="800" fill="${snow ? '#5b6b70' : '#f2f6e6'}" opacity=".9" letter-spacing="2">EAST HEDGE</text>`;
+    s += `</g>`;
+    return s;
+  }
+  // where a lane meets its side, in lot pixels: the point just outside the lot it walks in from
+  function laneEntry(F, edge, lane, h) {
+    const bot = h - ROAD;
+    if (edge === 'woods') return { x: (SIDE - 3) / 2, y: FIELD + (F.H - 1 - lane) * TS + TS / 2 };
+    if (edge === 'hedge') return { x: SIDE * 2 + TS * 6 - (SIDE - 3) / 2, y: FIELD + (F.H - 1 - lane) * TS + TS / 2 };
+    if (edge === 'road') return { x: SIDE + lane * TS + TS / 2, y: bot + 8 };
+    return { x: SIDE + lane * TS + TS / 2, y: FIELD - 9 };
+  }
+  let curT = null;   // the season being drawn (for the tractor's fresh grass)
   function lot(F, o) {
-    o = o || {};
+    o = o || {}; curT = o.t;
     const { w } = lotSize(F), gy = gyH(F), h = FIELD + TS * F.H + ROAD, season = o.season || 0, snow = season === 3;
     let s = `<svg viewBox="0 0 ${w} ${h + gy}" class="lotsvg${o.mini ? ' mini' : ''}" role="img" aria-label="${o.mini ? F.name + "'s lot" : 'Your lot'}" xmlns="http://www.w3.org/2000/svg">`;
     // the graveyard sits beyond the field; everything else moves down to make room for it
@@ -427,15 +483,26 @@ var Draw = (function () {
     // the field along the top, the road along the bottom
     s += `<rect x="0" y="0" width="${w}" height="${FIELD}" fill="${snow ? '#f2f5f7' : season === 2 ? '#d7b863' : season === 1 ? '#cdb75a' : '#a8c56a'}"/>`;
     for (let i = 0; i < 26; i++) { const xx = (i * 37) % w, yy = 8 + (i * 13) % (FIELD - 18); s += snow ? `<path d="M${xx} ${yy + 6} q3 -5 6 0" stroke="#c7d1d6" fill="none"/>` : `<path d="M${xx} ${yy + 10} l2 -9 l2 9" stroke="${season === 2 ? '#a98a3a' : season === 1 ? '#a58f3a' : '#6f9e45'}" fill="none"/>`; }
-    if (!o.mini) s += `<text x="${w - 8}" y="14" text-anchor="end" font-size="10" font-weight="700" fill="#5b4a26" opacity=".75">THE FIELD</text>`;
+    if (!o.mini) s += `<text x="${w - 8}" y="14" text-anchor="end" font-size="10" font-weight="700" fill="#5b4a26" opacity=".75">NORTH FIELD</text>`;
     s += `<rect x="0" y="${h - ROAD}" width="${w}" height="${ROAD}" fill="#8c8478"/><path d="M0 ${h - ROAD / 2} h${w}" stroke="#e8dfa8" stroke-width="2" stroke-dasharray="14 10"/>`;
-    if (!o.mini) s += `<text x="8" y="${h - 6}" font-size="10" font-weight="700" fill="#efe7d0" opacity=".8">ROAD</text>`;
+    if (!o.mini) s += `<text x="8" y="${h - 6}" font-size="10" font-weight="700" fill="#efe7d0" opacity=".8">SOUTH ROAD</text>`;
     s += `<rect x="${SIDE - 3}" y="${FIELD - 3}" width="${TS * 6 + 6}" height="${TS * F.H + 6}" fill="${snow ? '#cfd8dd' : '#6e8f43'}" rx="3"/>`;
+    s += edges(F, w, h, season, o);
     // tiles
     const keys = [];
     for (let r = F.H - 1; r >= 0; r--) for (let c = 0; c < 6; c++) keys.push(r + ',' + c);
     for (const k of keys) { const { x, y } = tileXY(F, k); s += ground(x, y, season, x * 7 + y * 13) + `<rect x="${x}" y="${y}" width="${TS}" height="${TS}" fill="none" stroke="#00000014"/>`; }
     for (const k of keys) { const T = F.lot[k]; if (T) { const { x, y } = tileXY(F, k); s += building(F, k, T, season, x, y); } }
+    // broken defences: a red wrench badge (tap the tile to repair); a bent latch gets an amber one
+    if (CM.defence) for (const k of keys) {
+      const d = F.lot[k] && CM.defence(F, k); if (!d || d.kind === 'trap' || !d.dm) continue;
+      const { x, y } = tileXY(F, k), bad = d.broken, bx = d.kind === 'lock' ? x + 36 : x + 46, by = d.kind === 'lock' ? y + 40 : y + 4;
+      if (d.kind === 'net') s += `<g pointer-events="none"><circle cx="${x + 30}" cy="${y + 30}" r="12" fill="${SEASON_GROUND[season]}" stroke="#5b6670" stroke-width="1" stroke-dasharray="2 2"/><path d="M${x + 20} ${y + 24} l6 4 l-3 6 M${x + 40} ${y + 36} l-6 -2 l2 -6" stroke="#5b6670" stroke-width=".8" fill="none"/></g>`;
+      if (d.kind === 'lock') s += `<path d="M${x + 33} ${y + 46} l6 -3" stroke="#b3261e" stroke-width="2"/>`;
+      s += `<g class="broken" data-broken="${d.broken ? 'broken' : 'bent'}" data-k="${k}" pointer-events="none" transform="translate(${bx} ${by})"><circle cx="7" cy="7" r="8" fill="${bad ? '#b3261e' : '#d98a1a'}" stroke="#fff" stroke-width="1.5"/><path d="M3.5 10.5 l5 -5 m-1 -2 a2.6 2.6 0 1 0 3 3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"/></g>`;
+    }
+    // rats in a coop: grey rats along its foot
+    for (const k of keys) { const T = F.lot[k]; if (!T || T.k !== 'coop' || !T.rats) continue; const { x, y } = tileXY(F, k); s += `<g class="rats" data-rats="${T.rats}" data-k="${k}" pointer-events="none">`; for (let i = 0; i < T.rats; i++) s += `<svg x="${x + 2 + i * 15}" y="${y + 47}" width="20" height="16" viewBox="0 0 64 50">${PRED.rat}</svg>`; s += '</g>'; }
     // homes: crowded ones get a red outline
     const homes = CM.allHomes ? CM.allHomes(F) : CM.homes(F);
     for (const H of homes) if (H.crowded) for (const k of [H.key].concat(H.runs)) { const { x, y } = tileXY(F, k); s += `<rect x="${x + 2}" y="${y + 2}" width="${TS - 4}" height="${TS - 4}" fill="none" stroke="#d12b2b" stroke-width="2.5" stroke-dasharray="6 4"/>`; }
@@ -461,35 +528,52 @@ var Draw = (function () {
     // hired help stand by the road
     if (!o.mini) (F.help || []).forEach((x, i) => { s += helperFig(x, w - 34 - i * 46, h - ROAD + 4); });
     for (const bk of CM.tilesOf(F, 'brooder')) { const t = tileXY(F, bk); CM.birdsIn(F, bk).forEach((b, i) => { s += `<g class="bird" ${o.mini ? '' : `data-a="bird" data-id="${b.id}" role="button" aria-label="${b.nm}"`}>${chickLook(b, t.x + 14 + (i % 5) * 9, t.y + 48 - Math.floor(i / 5) * 9, 0.7)}</g>`; }); }
-    // tracks and dens at the edges
+    // tracks and dens at the sides: tonight's visitor marks every way in from its side (green where something stops
+    // it, red where it would get in), so the lot looks the same whichever way it really takes. After looking for
+    // tracks, the other half of the side is dimmed. A den knows its way in: one marker, on that lane.
     if (o.threats) for (const th of o.threats) {
-      if (th.col != null || th.lo != null) {
-        const edge = th.edge === 'road' ? h - ROAD : 0, cols = th.col != null ? [th.col] : [th.lo, th.hi];
-        for (const c of cols) {
-          const x = SIDE + c * TS + TS / 2;
-          // tonight's predator intents: where it would get to in this column, and whether something stops it
-          const m = th.when === 'tonight' && !o.mini && CM.wouldMeet ? CM.wouldMeet(F, th.k, th.edge, c) : null;
-          let label = th.den ? 'DEN' : 'TRACKS', fill = th.den ? '#fbe1d6' : '#fff3d1', stroke = th.den ? '#c0612b' : '#c9a868', ink = '#7a3b12';
-          if (m) {
-            const bad = m.res === 'open';
-            label = { fence: th.k === 'fox' ? 'FENCE 5/6' : 'FENCED', trap: 'TRAP SET', lock: 'LOCKED', open: 'OPEN!', nothing: 'SAFE' }[m.res];
-            if (bad) { fill = '#fde0d8'; stroke = '#c0392b'; ink = '#a3201a'; } else { fill = '#e3f2d3'; stroke = '#5b8c32'; ink = '#2f5a17'; }
-            if (m.at) {
-              const tp = tileXY(F, m.at), y0 = th.edge === 'road' ? h - ROAD : FIELD;
-              s += `<path d="M${x} ${y0} L${x} ${tp.y + TS / 2} L${tp.x + TS / 2} ${tp.y + TS / 2}" fill="none" stroke="${bad ? '#c0392b' : '#5b8c32'}" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round" opacity=".85" pointer-events="none"/>`;
-              if (bad) s += `<circle cx="${tp.x + TS / 2}" cy="${tp.y + TS / 2}" r="${TS / 2 - 4}" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="5 4" pointer-events="none"><animate attributeName="opacity" values="1;.3;1" dur="1.4s" repeatCount="indefinite"/></circle>`;
-            }
-          }
-          s += `<g class="track${th.den ? ' den' : ''}" ${o.mini ? '' : `data-a="threat" data-k="${th.k}"`} transform="translate(${x} ${edge + (th.edge === 'road' ? 20 : 30)})"><rect x="-27" y="-22" width="54" height="40" rx="8" fill="${fill}" stroke="${stroke}" stroke-width="1.5" opacity=".95"/>${PRED[th.k] ? `<svg x="-17" y="-22" width="34" height="27" viewBox="0 0 64 50">${PRED[th.k]}</svg>` : ''}<text y="15" text-anchor="middle" font-size="8.5" font-weight="700" fill="${ink}">${label}</text></g>`;
+      if (!th.edge || !PRED[th.k]) continue;
+      const lanes = th.lane != null ? [th.lane] : Array.from({ length: CM.laneCount(F, th.edge) }, (_, i) => i);
+      const tonight = th.when === 'tonight' && !o.mini && CM.wouldMeet;
+      let reds = 0;
+      for (const l of lanes) {
+        const dim = th.clue && (l < th.clue[0] || l > th.clue[1]), p = laneEntry(F, th.edge, l, h);
+        const m = tonight && !dim ? CM.wouldMeet(F, th.k, th.edge, l) : null, bad = m && m.res === 'open' && !m.guard;
+        if (bad) reds++;
+        if (m && m.at && bad) {
+          const tp = tileXY(F, m.at), cx = tp.x + TS / 2, cy = tp.y + TS / 2, side = th.edge === 'woods' || th.edge === 'hedge';
+          s += `<path d="M${p.x} ${p.y} L${side ? cx : p.x} ${side ? p.y : cy} L${cx} ${cy}" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round" opacity=".8" pointer-events="none"/>`;
+          s += `<circle cx="${cx}" cy="${cy}" r="${TS / 2 - 4}" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="5 4" pointer-events="none"><animate attributeName="opacity" values="1;.3;1" dur="1.4s" repeatCount="indefinite"/></circle>`;
         }
+        const fill = dim ? '#d8d4cc' : !m ? (th.den ? '#fbe1d6' : '#fff3d1') : bad ? '#fde0d8' : '#e3f2d3', stroke = dim ? '#a8a29a' : !m ? '#c9a868' : bad ? '#c0392b' : '#5b8c32', ink = bad ? '#a3201a' : '#2f5a17';
+        const mark = !m ? '' : bad ? '!' : m.res === 'nothing' ? '·' : '✓';
+        s += `<g class="lane${dim ? ' dim' : ''}" data-lane-mark="${bad ? 'open' : m ? 'safe' : 'unknown'}" pointer-events="none" opacity="${dim ? 0.45 : 1}"><circle cx="${p.x}" cy="${p.y}" r="9.5" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/><text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-size="11" font-weight="900" fill="${ink}">${mark}</text></g>`;
       }
+      // the animal's badge, at the corner of its side (tap it for the card)
+      const bw = 96, bh = 26;
+      const pos = { field: [w / 2 - bw / 2, 3], road: [w / 2 - bw / 2, h - bh], woods: [2, 3], hedge: [w - bw - 2, 3] }[th.edge];
+      const label = th.den ? 'DEN' : tonight ? (reds ? `${reds} OPEN` : 'ALL SAFE') : 'TRACKS';
+      const bad = tonight && reds > 0;
+      s += `<g class="track${th.den ? ' den' : ''}" ${o.mini ? '' : `data-a="threat" data-k="${th.k}" data-edge="${th.edge}" role="button" aria-label="${escA(CM.PRED[th.k].n)} from ${escA(CM.EDGE_N[th.edge])}"`} transform="translate(${pos[0]} ${pos[1]})"><rect width="${bw}" height="${bh}" rx="8" fill="${bad ? '#fde0d8' : tonight ? '#e3f2d3' : '#fff3d1'}" stroke="${bad ? '#c0392b' : tonight ? '#5b8c32' : '#c9a868'}" stroke-width="1.5" opacity=".96"/><svg x="3" y="1" width="31" height="24" viewBox="0 0 64 50">${PRED[th.k]}</svg><text x="${(bw + 34) / 2}" y="${bh / 2 + 3.5}" text-anchor="middle" font-size="10" font-weight="800" fill="${bad ? '#a3201a' : '#2f5a17'}">${label}</text></g>`;
     }
     // birds of prey circle over the field
-    if (o.threats && !o.mini) o.threats.filter(th => th.col == null && th.lo == null && th.when === 'tonight' && PRED[th.k]).slice(0, 1).forEach(th => {
+    if (o.threats && !o.mini) o.threats.filter(th => !th.edge && !th.at && th.when === 'tonight' && PRED[th.k] && !(CM.PRED[th.k] || {}).ground && !(CM.PRED[th.k] || {}).inside).slice(0, 1).forEach(th => {
       s += `<g class="track sky" data-a="threat" data-k="${th.k}" transform="translate(${w / 2} 4)"><ellipse cx="0" cy="38" rx="44" ry="7" fill="none" stroke="#5b4a26" stroke-dasharray="4 4" opacity=".45"/><svg x="-24" y="0" width="48" height="38" viewBox="0 0 64 50">${PRED[th.k]}</svg><text x="34" y="22" font-size="8.5" font-weight="700" fill="#7a3b12">OVERHEAD</text></g>`;
     });
-    // column numbers along the field edge (the die picks the column)
-    if (!o.mini) for (let c = 0; c < 6; c++) s += `<text x="${SIDE + c * TS + TS / 2}" y="${FIELD - 6}" text-anchor="middle" font-size="9" font-weight="700" fill="#5b4a26" opacity=".6">${c + 1}</text>`;
+    // the farm dog at his kennel (the squares he guards, faintly), and the barn cat on the coop with the most rats
+    if (F.dog && CM.kennelOf) {
+      const kk = CM.kennelOf(F);
+      if (kk) {
+        const t = tileXY(F, kk), ok = CM.trained(F);
+        if (!o.mini && !o.night) { const [r, c] = kk.split(',').map(Number), c0 = Math.max(0, c - 1), c1 = Math.min(5, c + 1), r0 = Math.max(0, r - 1), r1 = Math.min(F.H - 1, r + 1); const a = tileXY(F, r1 + ',' + c0); s += `<rect x="${a.x + 3}" y="${a.y + 3}" width="${(c1 - c0 + 1) * TS - 6}" height="${(r1 - r0 + 1) * TS - 6}" rx="10" fill="none" stroke="${ok ? '#3b6fb6' : '#b0a080'}" stroke-width="2" stroke-dasharray="3 6" opacity=".55" pointer-events="none"/>`; }
+        s += `<g class="farmanimal" ${o.mini ? '' : `data-a="animal" data-k="dog" role="button" aria-label="${escA(F.dog.nm)}, the farm dog"`} transform="translate(${t.x + 2} ${t.y + 36})"><rect x="-2" y="-4" width="44" height="34" fill="transparent"/>${PET.dog}${o.mini ? '' : `<text x="22" y="34" text-anchor="middle" font-size="8" font-weight="800" fill="#fff" stroke="#3b2c22" stroke-width="2.4" paint-order="stroke">${escA(F.dog.nm)}${ok ? '' : ' (pup)'}</text>`}</g>`;
+      }
+    }
+    if (F.cat) {
+      const cs = CM.tilesOf(F, 'coop').filter(k => !F.lot[k].tr).sort((a, b) => (F.lot[b].rats || 0) - (F.lot[a].rats || 0));
+      const at = cs[0] || CM.tilesOf(F, 'shed')[0] || CM.tilesOf(F, 'brooder')[0];
+      if (at) { const t = tileXY(F, at); s += `<g class="farmanimal" ${o.mini ? '' : `data-a="animal" data-k="cat" role="button" aria-label="${escA(F.cat.nm)}, the barn cat"`} transform="translate(${t.x + 30} ${t.y - 6})"><rect x="0" y="0" width="40" height="30" fill="transparent"/>${PET.cat}</g>`; }
+    }
     // tap targets for tiles (under the birds)
     let taps = '';
     if (!o.mini) for (const k of keys) { const { x, y } = tileXY(F, k); taps += `<rect class="tap${o.selTile === k ? ' on' : ''}" data-a="tile" data-k="${k}" x="${x}" y="${y}" width="${TS}" height="${TS}" fill="transparent"/>`; }
@@ -503,5 +587,5 @@ var Draw = (function () {
   }
   function predSvg(type, w) { return `<svg viewBox="0 0 64 50" width="${w}" height="${Math.round(w * 50 / 64)}">${PRED[type] || ''}</svg>`; }
   function predSvgInner(type) { return PRED[type] || ''; }
-  return { hen, rooster, chick, mother, broody, lookBird, chickLook, portrait, marketScene, nest, lot, lotSize, tileXY, homeColor, predator, predSvg, predSvgInner, die, ribbon, egg, logo, TS, FIELD, ROAD, SIDE };
+  return { farmAnimal, laneEntry, hen, rooster, chick, mother, broody, lookBird, chickLook, portrait, marketScene, nest, lot, lotSize, tileXY, homeColor, predator, predSvg, predSvgInner, die, ribbon, egg, logo, TS, FIELD, ROAD, SIDE };
 })();

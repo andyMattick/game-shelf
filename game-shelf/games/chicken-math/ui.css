@@ -502,3 +502,12 @@ details.worth summary b::after { content: ' ⓘ'; color: var(--muted); font-weig
 .cleanbar .pips i.half { background: linear-gradient(90deg, #5b8c32 50%, #e4dccb 50%); }
 .cleanbar.dirty .pips i.on { background: #a8743e; border-color: #7a5428; }
 .cleanbar.dirty .pips i.half { background: linear-gradient(90deg, #a8743e 50%, #e4dccb 50%); }
+/* last night's visitors in the morning report; repairs; the farm animals */
+.mnight { background: #eef1f6; border-left: 4px solid #4a5a7a; border-radius: 12px; padding: 6px 10px; }
+.mnight h3 { margin: 0 0 4px; font-size: 15px; }
+.mnight p { margin: 4px 0; display: flex; gap: 6px; align-items: flex-start; }
+.mnight p.warn { color: #8a1f17; }
+.mnight .pic { flex: none; }
+.repair { background: #fdeceb; border-radius: 10px; padding: 6px 10px; margin: 6px 0; }
+.card.animals .brow { cursor: default; }
+.card.animals .btns { display: block; margin-top: 4px; }
