@@ -138,7 +138,7 @@
     const n = Math.max(2, Math.min(5, opts.players.length));
     const st = { v: 0, gid: (seed >>> 0).toString(36) + '-' + n, seed, rng: seed ^ 0x2545f491, phase: 'play', round: 1, rounds: P.rounds, opts: { len, traitor: !!opts.traitor }, map, E: 0,
       pl: map.planets.map(p => ({ id: p.id, bugs: p.b0, hive: p.h0, holder: null, trp: 0, min: 0, pik: 0, sct: 0, ore: 0, base: null })),
-      players: [], stations: [], deck: [], discard: [], surgeAt: [], draws: 0, surges: 0, outbreaks: 0, acc: 0.5, card: null, turn: null, log: [], fx: { seq: 0 }, fxq: [], final: null, winner: null, why: null, traitorWon: false,
+      players: [], stations: [], plans: {}, pv: 0, deck: [], discard: [], surgeAt: [], draws: 0, surges: 0, outbreaks: 0, acc: 0.5, card: null, turn: null, log: [], fx: { seq: 0 }, fxq: [], final: null, winner: null, why: null, traitorWon: false,
       stats: { jumps: 0, ambush: 0, swarms: 0, stationsLost: 0, bases: 0, cleared: 0, hives: 0, invasions: 0, leadChanges: 0, leader: -1, outs: [], wiped: 0, tolls: 0, outbreaks: 0, hivesBorn: 0, spreads: 0, basesLost: 0, suppressed: 0 } };
     const houses = opts.houses || HOUSES.slice(0, n).map(h => h.key);
     for (let i = 0; i < n; i++) {
@@ -216,6 +216,7 @@
   // ---------------- turn order ----------------
   function startTurn(st, pid) {
     st.turn = { pid, sid: null, step: 'jump', probed: false, attacked: false, stirred: false, n: (st.turn && st.turn.n || 0) + 1 };
+    const seq0 = st.fx.seq || 0;
     // 1. the infestation cards: the round draws RATE[surges] of them, spread evenly over its turns (Pandemic's rate)
     st.acc = (st.acc || 0) + rate(st) / st.players.length; const due = Math.floor(st.acc + 1e-9); st.acc -= due;
     st.turn.cards = due;
@@ -229,6 +230,7 @@
     for (let i = 0; i < p.relay.length; i++) { const id = p.relay[(p.next + i) % p.relay.length]; if (st.stations[id].alive) { sid = id; p.next = (p.next + i + 1) % p.relay.length; break; } }
     st.turn.sid = sid; st.turn.step = sid == null ? 'act' : 'jump';
     fx(st, 'turn', { pid, sid, round: st.round });
+    runPlan(st, pid, seq0);
   }
   function nextTurn(st) {
     if (st.phase !== 'play') return;
@@ -564,6 +566,7 @@
   function check(st, pid, a) {
     if (st.phase !== 'play') return 'The game is over.';
     if (!a || typeof a.t !== 'string') return 'No action.';
+    if (a.t === 'plan' || a.t === 'unplan') return checkWaiting(st, pid, a); // the one waiting rule (see checkWaiting)
     if (st.turn.pid !== pid) return "It isn't your turn.";
     const P = st.players[pid], s = cur(st), step = st.turn.step;
     if (a.t === 'end') return step === 'act' ? null : 'Jump first: your station must move on.';
@@ -637,6 +640,74 @@
     return 'Unknown action.';
   }
 
+  // ---------------- waiting-time actions (the Tempo pass, Dec 4, 2026) ----------------
+  // While someone else is on turn, a seat may plan its NEXT station's jump, a landing when it arrives, and ending the
+  // turn after. It is one named rule here, never a loosening of the turn check:
+  //  - it writes only the seat's own st.plans[pid], which LF.view hides from every other seat (st.pv, the public count of
+  //    plan edits, is left out of the bots' dice, so planning can't change what a bot does);
+  //  - nothing anyone else can do or see changes, and whose turn it is never changes;
+  //  - the plan runs on the seat's own turn, after its infestation cards, one action at a time through check() and
+  //    apply() exactly as taps would (every beat still plays for the others); a card that hits a system on the route,
+  //    a lost station, or a check that now fails puts it on hold and the seat chooses again;
+  //  - a planned landing must be on a world the seat has scouted and no rival holds (plans never invade), and miners
+  //    alone don't land if bugs have reached the world since.
+  function nextStation(st, pid) { const p = st.players[pid]; if (!p) return null; for (let i = 0; i < p.relay.length; i++) { const s = st.stations[p.relay[(p.next + i) % p.relay.length]]; if (s && s.alive) return s; } return null; }
+  function checkWaiting(st, pid, a) {
+    const P = st.players[pid]; if (!P) return 'No such fleet.'; if (P.out) return 'Your fleet is out of the game.';
+    if (st.turn.pid === pid) return 'It is your turn: act now.';
+    if (a.t === 'unplan') return st.plans && st.plans[pid] ? null : 'There is no plan to cancel.';
+    const s = nextStation(st, pid); if (!s) return 'You have no station to plan for.';
+    if (a.sid !== s.id) return `Plan for ${s.name}: it flies next.`;
+    const r = reach(st, s.sys).find(o => o.to === a.to); if (!r) return 'Too far: one or two lanes.';
+    if (a.coast) { if (r.d !== 1) return 'Coasting only reaches the next system.'; if (s.fuel >= FUEL.one) return 'You have fuel: plan a jump.'; }
+    else if (s.fuel < (r.d === 1 ? FUEL.one : FUEL.two)) return `Not enough fuel (${r.d === 1 ? FUEL.one : FUEL.two} needed).`;
+    if (a.end != null && typeof a.end !== 'boolean') return 'Unknown option.';
+    if (a.land == null) return null;
+    const L = a.land, p = st.map.planets[L.planet];
+    if (!p || p.sys !== a.to || !isGround(p)) return 'Pick a world in the system you plan to reach.';
+    if (!knows(st, pid, L.planet)) return 'Plan a landing only on a world you have scouted.';
+    const q = st.pl[L.planet], owner = q.holder != null ? q.holder : (q.base ? q.base.owner : null);
+    if (owner != null && owner !== pid) return "A plan can't invade: land on a rival's world on your turn.";
+    const sh = L.ships || {}; let n = 0; for (const k of Object.keys(sh)) { if (k !== 'trp' && k !== 'min') return 'Plans land troopers and miners.'; const v = sh[k] | 0; if (v < 0 || v > s.ships[k]) return `You don't have that many ${SHIPS[k].plural} aboard.`; n += v; }
+    if (!n) return 'Choose ships to land.'; if (L.order && !ORDERS[L.order]) return 'Unknown order.';
+    return null;
+  }
+  // the state's version less plan edits: online, an action of the player on turn still goes through when the only
+  // writes since it was made were other seats' plans (compare-and-set on this, not on st.v)
+  const turnVersion = st => st.v - (st.pv || 0);
+  // every waiting action this seat could send now (for the tests and the measurement; the UI builds its own sheet)
+  function waitingLegal(st, pid) {
+    const out = []; if (st.phase !== 'play' || !st.players[pid] || st.turn.pid === pid) return out;
+    const tryA = a => { if (!check(st, pid, a)) out.push(a); };
+    const s = nextStation(st, pid); if (s) for (const r of reach(st, s.sys)) { tryA({ t: 'plan', sid: s.id, to: r.to }); tryA({ t: 'plan', sid: s.id, to: r.to, coast: true }); }
+    tryA({ t: 'unplan' }); return out;
+  }
+  // at the start of the seat's turn, after its cards: carry out the plan, or put it on hold for the seat to choose
+  function runPlan(st, pid, seq0) {
+    const pl = st.plans && st.plans[pid]; if (!pl || st.phase !== 'play') return;
+    const s = cur(st); if (!s || s.id !== pl.sid) { delete st.plans[pid]; return; }
+    const r = reach(st, s.sys).find(o => o.to === pl.to), route = [s.sys, pl.to].concat(r && r.via != null ? [r.via] : []);
+    const hit = new Set(); for (const f of st.fxq) if (f.seq > seq0 && f.kind === 'card') { for (const h of f.card.hits) hit.add(st.map.planets[h.pl].sys); for (const w of f.card.swarms || []) hit.add(w[0]); }
+    const jump = pl.coast ? { t: 'coast', to: pl.to } : { t: 'jump', to: pl.to };
+    const onRoute = route.find(x => hit.has(x)), err = check(st, pid, jump);
+    if (onRoute != null || err) { pl.held = onRoute != null ? `a card hit ${st.map.systems[onRoute].name}` : err; log(st, `📋 Your plan for ${s.name} waits for you: ${pl.held}.`, pid, false, pid); return; }
+    delete st.plans[pid];
+    const f0 = st.fx.seq, done = [`${s.name} jumps to ${st.map.systems[pl.to].name}`];
+    apply(st, pid, jump, { mut: true });
+    let ok = st.phase === 'play' && st.turn.pid === pid && st.turn.step === 'act' && s.alive;
+    if (ok && pl.land) {
+      const q = st.pl[pl.land.planet], wn = st.map.planets[pl.land.planet].name, sh = { trp: Math.min(pl.land.ships.trp | 0, s.ships.trp), min: Math.min(pl.land.ships.min | 0, s.ships.min) };
+      const d = { t: 'drop', planet: pl.land.planet, ships: sh, order: pl.land.order || 'clear' }, owner = q.holder != null ? q.holder : (q.base ? q.base.owner : null);
+      const why = owner != null && owner !== pid ? 'a rival holds it now' : sh.min && !sh.trp && (q.bugs > 0 || q.hive > 0) ? 'bugs are there now' : sh.trp + sh.min === 0 ? 'no ships to land' : check(st, pid, d);
+      if (why) { ok = false; done.push(`the landing on ${wn} waits for you (${why})`); }
+      else { apply(st, pid, d, { mut: true }); done.push(`lands ${dropText(sh)} on ${wn}`); ok = st.phase === 'play' && st.turn.pid === pid; }
+    }
+    for (const f of st.fxq) if (f.seq > f0 && f.pid === pid) f.auto = true;
+    st.turn.auto = true;
+    log(st, `📋 Your plan: ${done.join(', ')}${ok && pl.end ? ', then ends the turn' : ''}.`, pid, false, pid);
+    if (ok && pl.end && st.turn.step === 'act') apply(st, pid, { t: 'end' }, { mut: true });
+  }
+
   // ---------------- doing it ----------------
   function apply(st0, pid, a, opt) {
     const err = check(st0, pid, a); if (err) throw new Error(err);
@@ -647,6 +718,7 @@
         const r = reach(st, s.sys).find(o => o.to === a.to), from = s.sys;
         let paid = 0; if (a.t === 'coast') { s.hull = Math.max(1, s.hull - FUEL.coastDmg); } else { paid = r.d === 1 ? FUEL.one : FUEL.two; s.fuel -= paid; }
         s.prev = from; s.sys = a.to; st.turn.step = 'act'; st.stats.jumps++;
+        if (st.plans && st.plans[pid]) delete st.plans[pid]; // a plan on hold is used up when the station jumps
         log(st, `${P.short}'s ${s.name} jumps to ${st.map.systems[a.to].name}${a.t === 'coast' ? ' on empty tanks' : ''}.`, pid);
         fx(st, 'jump', { pid, sid: s.id, from, to: a.to, via: r.via, fuel: paid, coast: a.t === 'coast' });
         arrive(st, s);
@@ -723,6 +795,13 @@
         log(st, `${P.short} commissions a new station, ${ns.name}, at ${p.name}.`, pid, true); fx(st, 'rebuild', { pid, sid: ns.id, pl: a.planet, sys: p.sys }); break;
       }
       case 'end': { fx(st, 'end', { pid }); nextTurn(st); break; }
+      // waiting-time actions: they only write this seat's own hidden plan (no fx, no public log, the turn is untouched)
+      case 'plan': {
+        const L = a.land ? { planet: a.land.planet, ships: { trp: a.land.ships.trp | 0, min: a.land.ships.min | 0 }, order: a.land.order || 'clear' } : null;
+        st.plans = st.plans || {}; st.plans[pid] = { sid: a.sid, to: a.to, coast: !!a.coast, land: L, end: !!a.end, made: st.round, held: null };
+        st.pv = (st.pv || 0) + 1; break;
+      }
+      case 'unplan': { delete st.plans[pid]; st.pv = (st.pv || 0) + 1; break; }
     }
     return st;
   }
@@ -786,6 +865,7 @@
     v.fx = v.fxq.length ? v.fxq[v.fxq.length - 1] : { seq: st.fx.seq };
     if (v.fx.seq !== st.fx.seq) v.fx = { seq: st.fx.seq };
     v.log = v.log.filter(l => l.priv == null || l.priv === pid);
+    v.plans = {}; if (pid != null && st.plans && st.plans[pid]) v.plans[pid] = clone(st.plans[pid]); // plans are private
     if (v.card && !over) v.card = redact({ kind: 'card', card: v.card }, pid, hide).card;
     return v;
   }
@@ -799,7 +879,7 @@
     return g;
   }
 
-  const LF = { newGame, legal, check, apply, actor, view, wealth, swarmIndex, traitorBar, escalation, reach, dist, refuelQuote, repairQuote, crew, shipCount, liftCap, trooperPower, airSupport, myBaseIn, hasYard, defCount, planetsIn, isGround, sumShips, unitsOfWorld,
+  const LF = { newGame, legal, check, apply, actor, view, waitingLegal, nextStation, turnVersion, wealth, swarmIndex, traitorBar, escalation, reach, dist, refuelQuote, repairQuote, crew, shipCount, liftCap, trooperPower, airSupport, myBaseIn, hasYard, defCount, planetsIn, isGround, sumShips, unitsOfWorld,
     PRESETS, SHIPS, SHIP_KEYS, SOFT, STATION, DEFS, DEF_KEYS, MAX_DEFS, BASE, CAPS, UPG, FUEL, HIT, STANCES, AIMS, ORDERS, BOUNTY, HIVE_HP, HIVE_ATK, REBUILD, STOCK_CAP, START_CREDITS, OUTBREAK_MAX, SURGES, CARDS, obMax, neighbours, baseLive, rate, HIT_BUGS, level: q => (q.bugs == null ? null : q.bugs <= 0 ? 0 : q.bugs <= 4 ? 1 : q.bugs <= 8 ? 2 : 3), PERSONAS, PERSONA_KEYS, HOUSES, KIND_NAME, genMap, mulberry };
   if (typeof module !== 'undefined' && module.exports) module.exports = LF; else root.LF = LF;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,11 +1,15 @@
 # Legions of Rome
 
-A remake of the 1984 Gamemaster game of Roman civil war, for 2 to 6 players: online, on one device, or against bots.
-Each player is a Caesar with six generals and a fortified home. March legions, build cities, roads and walls, launch
+A game of Roman civil war, grown from an old board-game idea, for 2 to 6 players: online, on one device, or against bots.
+Each player is a Caesar with five generals and a fortified home. March legions, build cities, roads and walls, launch
 galleys, sign (and break) treaties, and capture every rival Caesar.
 
 ## Files
-- `map.js`: the coastlines, 47 provinces and 17 seas, grown from their centres over a grid; adjacency and straits.
+- `map.js`: the coastlines from Hibernia to Parthia and Aethiopia, 78 provinces and 23 seas, grown from their centres
+  over a grid; adjacency and straits. Every war gets its own map (`generate`): about 12 provinces a player, merged from
+  the seed, with fair starts (DESIGN.md "Every war its own map"). The old 47-province classic board is gone (Andy,
+  Dec 7, 2026): a save or room from before every war had its own map says "This save is from an older version and
+  can't be continued" (`LR.isOldSave`, `LR.OLD_SAVE`); tests that need fixed ground use `tests/fixed-map.js` (`mapSpec`).
 - `engine.js`: the rules and the bots (pure JS, runs in node). `tests/sim.js` plays all-bot games.
 - `help.js`: the game explains itself (pure functions over one seat's view, shared by the UI and the tests): the 💡
   advice line, the bots' intents, status lines, checklists for blocked actions, march choices, "while you were away"
@@ -22,13 +26,20 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 - `save.js` (shared kit): pause, save and come back. Games against bots and on one device save after every move;
   online rooms go on the Continue list, and a pause stops everyone in the room until someone resumes.
 - `ui.js`, `index.html`: setup, online rooms (`net.js`, `lobby.js`), the move / battle / buy tablet, diplomacy.
+- `olympics.js`: the four Olympic events (javelin, chariot race, target shoot, archery) on a 2D canvas colosseum, all
+  art in code; touch, mouse and keyboard. The rules of the Games are in `engine.js`.
 
-## Rules (the 1984 classic)
-- **Setup:** homes by player count from the 1984 rulebook (2: Egyptus, Hispania; 6: all six). Each Caesar starts
-  with 6 generals, 4 infantry and a fortified city at home. Turn order runs clockwise round the sea.
+## Rules (the classic game)
+- **The map:** every war draws its own map from its seed: about 12 provinces a player (24 for two, 72 for six), made
+  by merging neighbouring provinces into bigger ones ("Gallia (Narbonensis + Aquitania)", "Gallia" on the board), so no
+  two wars look alike and a replay from the seed is exact. Starting homes come from the seed too, checked for fairness
+  (DESIGN.md "Every war its own map").
+- **Setup:** each Caesar starts with 5 generals, 3 infantry, 1 cavalry, 12 talents and a walled city at home. Turn
+  order follows the seats; each seat keeps its colour.
 - **Turn:** march, battles, conquest, tribute, buy. Units only move with a leader. Infantry and catapults go 1
   province, cavalry-only legions and lone leaders 2, any distance along your own roads, and up to two seas with a
-  galley. Galleys are needed for Baetica–Tingitana, Sardinia–Corsica and Thracia–Asia/Bithynia.
+  galley. Galleys are needed for Baetica–Tingitana, Sardinia–Corsica, Thracia–Asia/Bithynia and the islands off Asia
+  (Lesbos, Rhodus); Sicilia–Neapolis and Euboea–Attica are crossed on foot.
 - **Muster:** each leader keeps his own army (up to 7) between turns. Tap a camp or its 🪧 signpost to open the muster
   screen, move troops between the unattached pool and each leader with + and −, then March. Drag a camp to march it.
   While someone else is on turn you can muster too, plan your marches and send envoys (see Waiting).
@@ -38,27 +49,26 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
 - **Battle:** each round the attacker, then the defender, rolls one die at the best enemy target: 4+ infantry,
   5+ cavalry, 6+ catapult, 3+ galley. Each catapult, and a defender's walls, is +1 (the sides cancel). The attacker may
   retreat after a round. A wiped-out side's leaders are captured; a captured Caesar's whole empire goes to the captor.
-- **Tribute:** province values plus 5 a city, collected only while you hold your home. Inflation doubles prices once
-  anyone's tribute passes 100, triples them past 200. Prices: infantry 10, cavalry 25, catapult 40, galley 25,
-  city 30, walls 25, roads free.
+- **Tribute:** province values (3, 6 or 9; a merged province pays the sum) plus 6 a city, collected only while you
+  hold your home. Inflation doubles prices once anyone's tribute reaches 110, triples them at 210. Prices: infantry 9,
+  cavalry 24, catapult 36, galley 22, city 32, walls 24, roads free.
+- **Buying at any city** (Andy, Dec 7, 2026; every game): infantry, cavalry and catapults muster at home or in any city
+  of yours you pick in the shop ("Muster in"), not one under siege or with enemy troops in it, and can join a general
+  standing there at once; galleys launch next to any city of yours. Bots pick the city by personality (home when it is
+  threatened; the cautious their most threatened city; the bold the city with a general nearest an enemy; the others
+  where a general stands). DESIGN.md "Bought troops go to any city".
 
 ## Updates (optional, chosen on the title screen)
-- **How the war ends**: *Last Caesar* (the classic fight to the end, with a 60-round safety net scored on points), or a
-  **war of 10 years** (the default) or **5 years** (the short game), 4 rounds a year, won on victory points. This
-  replaces the old 20-round "short war" switch: an old saved choice or saved game with it becomes a 5-year war. Andy,
-  Dec 6, 2026: "Let's make 10 years the default, 5 years the short game." The 3- and 8-year buttons are gone (a saved
-  3 becomes 5, an 8 becomes 10; a game already under way keeps its length), and **Simultaneous orders** are on by
-  default: everyone buys and gives orders at once. The first time an older device opens the game, its saved setup
-  switches to 10 years and simultaneous orders once (Last Caesar stays Last Caesar); after that its choices are kept.
-  Seats (all-bot wars on the Dec 6 engine, 150 each, 2 to 6 players): in a 10-year war one at a time, the first seat
-  wins 19 of 30 six-player wars (a fair share is 5); with simultaneous orders it wins 11 of 30 (seats at 6 players
-  11 / 4 / 2 / 0 / 9 / 4, at 5 players 5 / 8 / 6 / 8 / 3). Still uneven (the third and fourth seats win least), but far
-  closer. A 10-year war runs about 41 rounds (the 5-year war about 21), so it takes roughly twice as long.
+- **How the war ends**: *Last Caesar* (the fight to the end, won only by capture; the 60-round safety net scored on
+  points is a backstop the bots are tuned to stay well clear of: DESIGN.md "How the war ends, Dec 7"), or a
+  **war of 3, 5 or 8 years** (5 by default; 4 rounds a year) won on victory points. This replaces the old 20-round
+  "short war" switch: an old saved choice or saved game with it becomes a 5-year war.
 - **Weather** (on): each round is a season. Storms close seas to sailing; snow, mud and sandstorms end a march on
   entering and limit a march that starts in them to 1 province; attackers in snow roll at -1.
 - **Arena battles** (on): land battles move to a battlefield (below). Each player can switch back to the map battle
   view in the menu (☰ > Battle view), remembered on the device.
-- **Big battles** (every unit rolls), **rich start** (100 talents and a bigger army), **no inflation**.
+- **Big battles** (every unit rolls), **rich start** (90 talents, 5 infantry and 2 cavalry), **no inflation**.
+- **Olympics** (on): every 4 years from year 4 the war stops for the Games, with a truce around them (below).
 
 ## A war of N years: victory points
 Andy (Nov 29): "an X-years and the game ends option with victory points, cities, walls, generals, territories, etc."
@@ -69,7 +79,7 @@ on what. They're explained in How to play and the ❓ Key.
 
 | Category | Points |
 |---|---|
-| Provinces | 2 for every 5 talents of tribute a province pays (2 or 4 each) |
+| Provinces | 1 for every 3 talents of tribute a province pays (1, 2 or 3 a base province; a merged one pays the sum) |
 | Cities | 2 each |
 | Walls | 2 for each walled city |
 | Roads | 1 each (both ends still yours) |
@@ -221,7 +231,7 @@ The words, the defaults and what is flagged for Andy are in DESIGN.md ("Deeper s
   **3 walls**, each bought as one more layer, in any mix of **three kinds**: a **palisade** (2 wood; catapults hit it on
   4+), a **rampart** (1 wood + 1 stone; 5+) and a **stone wall** (2 stone; 6). Prices follow the resource scheme: bases
   20, 30 and 40 talents, twice that without the wood or stone, half with all of it. With Resources off there is one
-  kind, the wall, 25 talents, hit on 5+. **Catapults go first**: while a wall stands, all the besiegers' catapults
+  kind, the wall, 24 talents, hit on 5+. **Catapults go first**: while a wall stands, all the besiegers' catapults
   together roll **one die** each exchange at the outermost wall; each catapult beyond the first takes 1 off the number
   needed, and so does a sapper or an engineer, never below 2. **One hit breaks a wall.** The defenders shoot every
   exchange. No repair, no walls bought for a city under siege; with every wall down the city is stormed as before.
@@ -297,6 +307,145 @@ this morning (81 a game against 59), but a wall now takes only its recipe (2 woo
 take up to 4 wood), so they spend 71% of what they dig (70% in simultaneous orders) and keep about 37 a Caesar (26),
 against 78% and 23 this morning: still inside Andy's 70 to 90% and under 50, but near the edge (a question for Andy).
 
+## Andy's rule changes of Dec 7, 2026
+The words, the defaults and what is flagged for Andy are in DESIGN.md ("Dec 7, 2026"); each rule names its function in
+`engine.js` (`LR.DEC7_RULES`).
+- **🍞 Short rations** (Sieges on): from the 4th turn of a dug-in siege the trapped defenders roll 1 die, 1 more each
+  turn after; each 6 loses a unit, infantry first. Banner "🍞 Short rations", the city's card, 🍞 on the map.
+- **🏳️ Siege terms** (Sieges on): the besieged Caesar offers talents, wood, stone, prisoners and a general (🤝 Deals; in
+  simultaneous orders the diplomacy round). Accepted: the besiegers march out with no parting shot and the two keep a
+  **🤝 ceasefire** for 2 rounds (a peace nobody can break). Bots offer and answer terms by what the siege is worth.
+- **Relief by anyone** (changes Dec 6): any Caesar may attack the besiegers of a sealed city (they fire first); a relief
+  that breaks the siege brings a ceasefire on every side in it for 2 rounds; nobody's troops join the sealed city.
+- **🚶 Desertion** (every game): an army more than 2 provinces from every city of its owner counts its turns away; after 3
+  it rolls 1 die, 1 more each turn after, each 6 a deserter (infantry first); back in range the count is 0; each level of
+  its best general above 1 adds a province; garrisons in cities never roll. Banner, army card, 🚶 on the map.
+- **⭐ Generals level up** (every game): each general counts the battles won by his army: 1, 2, 3, 4 wins a step, 10 to a
+  **🦸 hero** (level 5). Level 3: +1 on the army's first roll; level 4: one reroll a battle. Generals who join one army each
+  keep their own level and wins, heroes too (`genKeep`, Andy, Dec 7, later; was the average, and before that "the
+  lower level"). **A peace that runs out** with both armies in one province separates them like the end of a
+  ceasefire (`peaceOut`, Andy, Dec 7, both modes).
+  Heroes are captured like generals, with their army or alone (Andy, Dec 7; were "never captured"), keep their level
+  while held and are ransomed or traded at about twice a general (`LR.genWorth`); they fight alone as 2 infantry and can
+  be bought (🦸 Hero in the shop, twice a general). `LR.awardHero` gives the Olympics' hero. The
+  Caesar's "every 5 victories, a new general" stays. Stars on the army card and the map (★n by the army), "🦸 Hero!".
+- Tests: `tests/rules-dec7.js` (every rule, both modes), `tests/rules-dec5.js` and `tests/rules-dec6.js` (the third
+  Caesar's march into a besieged province is now allowed, as a relief), `tests/browser-dec7.js` (desktop and phone,
+  Babylon; shots `dec7-rations`, `dec7-siege-terms`, `dec7-siege-terms-accepted`, `dec7-desertion`, `dec7-general-stars`,
+  `dec7-hero`, `dec7-phone`).
+
+**Sims after Andy's rule changes of Dec 7, 2026** (300 all-bot games each, `node tests/sim.js 100 '<options>' 0|100|200`,
+2 to 6 players, **0 errors in every run**; the games run to the last Caesar or the 60-round safety net, median 61 rounds
+in every run, as before). Per game; win rate is wins / games played (none above 40% or below 8%).
+
+| Run | Battles | Sieges (digs-in) | Rations: rolls / units lost | Desertion: rolls / units lost | Terms answered (accepted) | Ceasefires | Reliefs (by a third Caesar) | Level-ups / merges | Heroes (bought / earned) | Generals at the end, level 1 / 2 / 3 / 4 / 5 | Win rate by personality |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Every option off | 22.5 | | | 13.9 / 9.5 | | | | 21.2 / 9.3 | 0.97 (0.96 / 0.01) | 10.0 / 11.8 / 1.4 / 0.08 / 0.96 | builder 34, conqueror 30, horselord 20, just 27, navigator 28, serpent 17, vulture 27, wall 15 |
+| Sieges | 26.2 | 5.24 (3.22) | 1.33 / 1.05 | 14.0 / 9.1 | 0.83 (0.26) | 0.38 | 0.13 (0.01) | 21.4 / 9.0 | 0.81 (0.80 / 0.01) | 9.3 / 12.2 / 1.3 / 0.07 / 0.80 | builder 34, conqueror 29, horselord 20, just 23, navigator 21, serpent 19, vulture 32, wall 22 |
+| Resources + Sieges | 27.3 | 4.55 (2.12) | 0.44 / 0.22 | 15.6 / 9.3 | 0.70 (0.53) | 0.64 | 0.12 (0.03) | 23.5 / 10.0 | 0.68 (0.67 / 0.01) | 8.8 / 12.7 / 1.3 / 0.07 / 0.68 | builder 22, conqueror 34, horselord 22, just 27, navigator 30, serpent 18, vulture 27, wall 19 |
+| Simultaneous + Resources + Sieges | 27.3 | 5.21 (2.60) | 0.34 / 0.18 | 17.2 / 9.8 | 0.85 (0.61) | 0.98 | 0.56 (0.02) | 22.9 / 7.7 | 0.63 (0.63 / 0.00) | 8.6 / 12.4 / 1.2 / 0.04 / 0.63 | builder 23, conqueror 33, horselord 14, just 30, navigator 29, serpent 28, vulture 23, wall 21 |
+
+Generals rarely climb past level 3 by fighting: about 9 merges a game send them back to the lower level, so the heroes
+on the board are nearly all bought (a question for Andy).
+
+**After merging by the average and captured heroes (Andy, Dec 7)** (300 games each, per game): every option off, generals at
+the end 9.8 / 11.8 / 1.3 / 0.11 / 0.86 (levels 1-5), heroes 0.96 (bought 0.95, earned 0.01), heroes captured 0.08 and
+ransomed 0.07, merges 9.0 (a hero merged below 5: 0.09), 0 errors; win rates builder 33, conqueror 29, horselord 18,
+just 32, navigator 23, serpent 17, vulture 28, wall 18. Resources + Sieges: 9.2 / 12.0 / 1.3 / 0.06 / 0.61, heroes 0.70
+(all bought), captured 0.02, ransomed 0.02, merges 10.2; builder 21, conqueror 31, horselord 23, just 29, navigator 23,
+serpent 16, vulture 35, wall 19; 1 error in 300, the known "two armies share a province after a peace runs out" check
+(game 143; seen in earlier runs before this change). Rounding down keeps most merges (a level 1 and a level 2) at 1. Bots relieve someone else's siege rarely (a column clearly
+stronger than the besiegers next door is uncommon). Found by the sims and fixed: a third army sharing a province under a
+ceasefire is fought next by the Caesar on turn; and no recruits muster at a home where enemy troops stand with no siege
+(the garrison broke out while a relief column fell back).
+
+## Andy's decisions of Dec 7, 2026 (after the new map)
+- Map fairness approved: starts 4 apart at 5 and 6 players, 25% tribute fairness at 6 (Andy, Dec 7).
+- **A last-Caesar war must end by capture**; a war of N years still ends on points. The bots were tuned for it (bot
+  choices only: joint attacks, "war fever" in last-Caesar wars, galleys carrying stranded legions across the sea,
+  generals fetching leaderless troops). A rising-inflation squeeze was tried and changed nothing, so none ships.
+  DESIGN.md "How the war ends, Dec 7".
+- The classic map and old saves are gone (see Files); Olympics are one throw per event (see the Olympics); the victory
+  points text says 1 per 3 talents.
+
+**Sims after these changes** (300 all-bot games each, 2 to 6 players, `node tests/sim.js 100 '<options>' 0|100|200`,
+0 errors in every run; before: the 300-game runs on the same seeds just before the changes):
+| Options | Ended by capture | Rounds (median) | Battles a war | Win rates by personality |
+|---|---|---|---|---|
+| all off, a war of 5 years | 26 of 300 (was 3) | 21 | 12.4 (was 9.4) | builder 37, conqueror 27, horselord 20, just 32, navigator 21, serpent 18, vulture 25, wall 20 |
+| all off, last Caesar | 239 of 300, **80%** (was 14, 5%) | **35** (was 61) | 33.7 (was 14.4) | builder 26, conqueror 25, horselord 14, just 38, navigator 22, serpent 22, vulture 23, wall 29 |
+| Olympics + Resources + Sieges, simultaneous, last Caesar | 213 of 300, 71% (was 22, 7%) | 47 (was 61) | 33.3 (was 15.6) | builder 20, conqueror 21, horselord 30, just 29, navigator 23, serpent 26, vulture 29, wall 23 |
+
+## The Olympics (setup option, Dec 7, 2026)
+Andy's design; the rules, his defaults and ours (all flagged) are in DESIGN.md ("The Olympics"), each naming its function
+in `engine.js` (`LR.OLY_RULES`).
+- **When**: at the start of year 4, 8, 12... (rounds 13, 29, 45), before anything else in the round, in both modes. On
+  by default in setup; a war without the option (old saves, the sims) is unchanged to the last digit.
+- **Around them** (Andy, Dec 7, later): a countdown from 3 rounds before ("🏟️ The Olympics in 3 rounds", 2, 1) with the
+  prize bundles drawn and shown then (the same draw the Games offer); an **Olympic truce** (a ceasefire between every
+  pair of Caesars) from the round before the Games to the round after, which **lifts every siege** when it begins; no
+  negotiations of any kind during the Games; a results banner, sheet and chronicle summary at the end.
+- **Steps** (`olyEnter`, `olyScore`, `olyReveal`, `olyMedals`, `olyPick`, each a named step and action in
+  `LR.check`/`LR.apply`): everyone sends troops and generals in secret from anywhere on the map, or skips, paying an **entry fee** of 20 talents (times inflation) for each event entered, when the entries are revealed;
+  **everyone sent is gone for good, generals too**; the troops a sent general leaves behind join another general there
+  if together they make 7 or fewer, else go back to the nearest city; a general's level adds 5% a level to his province's
+  events and his archery; every score counts to the hundredth (Andy, Dec 7, later); everyone plays their events at once on their own screen (a "Pass to <name>" cover on one
+  device); the scores are revealed together; event medals pay at once; the medal table's top 3 pick prize bundles.
+- **Events** (`olympics.js`): infantry the javelin, cavalry the chariot race, catapults the target shoot, generals
+  archery. **One throw per event** (Andy, Dec 7, 2026): each extra unit of the same type sent adds +10% to that throw,
+  at most +30% (`olyExtra`, default, flagged; "3 catapults: one shot, +20%"), on top of a general's level bonus. A
+  3-second how-to, a free practice try, the one scored throw and a result screen. Touch (tap, hold, swipe, drag; buttons at least 44 px) and mouse and keyboard (click,
+  Space, arrows); every bar moves by the clock and the race runs in fixed steps, so a slow phone isn't unfair.
+- **Medals**: 1 athlete gold; 2 gold and silver; more, all three. **Ties share the medal** and its prize (two golds, then
+  bronze); on the table equal points share a place, tied Caesars pick in turn order (a tie at 3rd lets 4 pick).
+  🥇 30 talents and 2 more of that troop, 🥈 15 and 1, 🥉 10 (times inflation; archery's gold is a general).
+  Overall: 🥇 3, 🥈 2, 🥉 1 points; 1st, 2nd and 3rd pick, in that order, from one more bundle than winners, drawn from
+  the dice: a 🦸 hero, a general and 2 cavalry, 4 workers (Resources), 100 talents, an empty or new city with 3
+  infantry, 5 infantry and a catapult. New units appear at the winner's home.
+- **Bots** enter by personality from public information and score from the seeded dice when the scores are revealed
+  (never seeing anyone's). The chronicle notes entries, scores, medals, prizes; ☰ > "The last Olympic Games".
+
+**Sims** (300 all-bot games each, `node tests/sim.js 100 '<options>' 0|100|200`; win rate is wins / games played):
+
+Run after Andy's two later changes of Dec 7 (`genKeep`: merging keeps levels; `peaceOut`: a peace that runs out
+separates the armies), so the "before" rows are the new baselines:
+
+| Run | Errors | Games held a war | Caesars entering a Games | Units sent a Games: infantry / cavalry / catapults / generals | Medals 🥇/🥈/🥉 (all) | Medal talents a Games | Bundles picked (hero / general / city / troops / talents / workers / 50 T) | Generals at the end, level 1 / 2 / 3 / 4 / 5 | Win rate by personality |
+|---|---|---|---|---|---|---|---|---|---|
+| Every option off | 0 | | | | | | | 9.16 / 8.62 / 3.73 / 0.91 / 1.36 | builder 28, conqueror 34, horselord 20, just 33, navigator 24, serpent 22, vulture 28, wall 9 |
+| Olympics | 0 | 2.85 | 2.17 | 2.41 / 1.87 / 1.09 / 0.41 | 673 / 106 / 11 | 55 | 261 / 168 / 120 / 132 / 17 / – / 6 | 8.86 / 8.30 / 3.70 / 1.05 / 1.86 | builder 35, conqueror 28, horselord 18, just 30, navigator 29, serpent 19, vulture 27, wall 13 |
+| Resources + Sieges | 0 | | | | | | | 8.57 / 8.82 / 4.03 / 0.97 / 0.92 | builder 23, conqueror 29, horselord 24, just 30, navigator 27, serpent 23, vulture 27, wall 17 |
+| Olympics + Resources + Sieges | 0 | 2.88 | 2.08 | 2.35 / 1.65 / 1.01 / 0.47 | 638 / 107 / 10 | 54 | 206 / 151 / 117 / 114 / 67 / 9 / 3 | 7.86 / 8.59 / 4.17 / 1.05 / 1.53 | builder 24, conqueror 28, horselord 27, just 26, navigator 25, serpent 16, vulture 29, wall 23 |
+
+**After Andy's changes of Dec 7 (later)**: medals by athletes, shared medals, generals coming home with their troops, the
+truce that lifts sieges, the countdown, and bought troops at any city (which also moves the every-option-off baseline).
+300 all-bot games each, 0 errors in every run:
+
+| Run | Errors | Games a war | Caesars entering a Games | Units sent a Games i / c / k / generals | Units back a Games i / c / k / generals | Lost a Games i / c / k / generals | Medals 🥇/🥈/🥉 (shared) | Medal talents a Games | Sieges lifted by the truce (out / camped) | Troop buys away from home | Win rate by personality |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Every option off (new baseline) | 0 | | | | | | | | | 21% | builder 14, conqueror 41, horselord 15, just 33, navigator 25, serpent 27, vulture 31, wall 12 |
+| Olympics | 0 | 2.82 | 2.79 | 6.75 / 4.03 / 2.54 / 2.22 | 5.75 / 2.96 / 1.92 / 2.22 | 1.00 / 1.07 / 0.62 / 0 | 3049 / 2024 / 916 (70) | 356 | – | 23% | builder 17, conqueror 35, horselord 18, just 29, navigator 24, serpent 31, vulture 37, wall 8 |
+| Olympics + Resources + Sieges | 0 | 2.83 | 2.93 | 7.20 / 3.81 / 2.78 / 2.42 | 6.12 / 2.76 / 2.20 / 2.42 | 1.08 / 1.06 / 0.59 / 0 | 3026 / 2118 / 1064 (74) | 353 | 33 in 300 wars (17 / 16) | 23% | builder 19, conqueror 27, horselord 23, just 31, navigator 26, serpent 30, vulture 27, wall 17 |
+
+Every Games had its countdown (3 announcements), its truce and its results summary (847 and 850 Games). Bundles picked
+(Olympics): hero 518, troops 550, city 483, general 453, talents 94, 50 T 28. With generals coming home, bots now send
+about 2 to 3 times as many units, and about 85% of them come back (the general's own group); medals are far more common
+(a lone athlete wins gold, and most events have 3 or more), so the medal talents a Games rose from about 55 to about 355.
+The every-option-off baseline moved with buying at any city: the Conqueror up to 41% (was 34), the Builder down to 14%
+(was 28), the Wall 12% (was 9); questions for Andy below the table in DESIGN.md.
+
+The wars run 60 rounds (median 61), so most see three Games (years 4, 8 and 12). About 2 of the 2 to 6 Caesars enter
+each Games and send about 6 units (worth about 140 talents before inflation); medals and bundles pay back about as
+much on average, but most events have only 2 athletes and the loser gets nothing, so it is a gamble. Win rates by
+personality move by up to 7 points and stay between 13% and 35% with the Olympics on. With every option off the
+Olympics change nothing: before Andy's later changes, `node tests/sim.js 300 '{}'` printed the same numbers as
+before the Olympics, to the last digit. With generals keeping their levels, more of them climb (level 3 and up at the
+end about 6 a game, was about 2), and the Wall's win rate with every option off fell to 9% (the floor is 8%; a
+question for Andy). The game 143 error with Resources + Sieges ("two armies share Hispania after battles") is gone
+(`node tests/sim.js 1 '{"resources":true,"sieges":true}' 143`: 0 errors), and no error in any of the 1,200 games.
+Found by the sims and fixed: a new-city bundle could put its 3 infantry in a province where a neighbour's army stood
+(now only a province with nobody else's troops).
+
 ## Resources (setup option, Dec 5, 2026)
 Off by default; works with normal turns and with simultaneous orders. Wood and stone (talents stay the money): each
 home has a wood province and a stone province 3 to 5 steps away (a log or a stone block on the map), placed from the
@@ -371,7 +520,7 @@ secret personalities, the dice seed and other Caesars' envoys are taken out (the
 your first turn of your first war, remembers `lr:tour`, and replays from ☰ or How to play; Back, Next, Skip tour, Done;
 on a phone the card moves to the bottom of the board when it would cover its own target):
 1. **Your empire:** the treasury (talents) and the tribute your land pays; the turn: march, fight, tribute, spend.
-2. **Leaders lead legions** (the camera flies to your home camp and rings it): Caesar and 6 generals; one legion of up
+2. **Leaders lead legions** (the camera flies to your home camp and rings it): Caesar and 5 generals; one legion of up
    to 7; troops left with no leader can't march and fight at −1.
 3. **Muster:** tap the camp or its 🪧 signpost; + and −, Fill up, March ▸; the regiment bonus.
 4. **March: "Try it now"** waits for your real march: 1 province, cavalry alone 2, roads any distance; red means war;
@@ -442,6 +591,43 @@ it pays or which battle it starts, with the odds ("⚔ Dalmatia: 7 against Caesa
   conquered land, cities rise, roads pave themselves, coins fly with tribute. Moves from other screens replay the same.
 - **Plain words:** "Done marching", "Fight to the end", "Betray them".
 
+## Andy's phone report of Dec 12, 2026 (no rule changed)
+Andy played simultaneous orders on his phone. Each fix went to the cause; the engine and the balance are untouched.
+1. **"The whole screen shakes ... I always end up with the camera on another civ."** Andy, later: "I don't mind seeing
+   the troops march. The shaking comes with internal orders that aren't actually showing me anything." Causes: every
+   secret "done" (a bot finishing its buy or orders) was a beat on the board, so for a moment the board was busy and the
+   dock swapped your shop or orders out for the waiting list and back, once per bot, and the rebuilt dock jumped back to
+   the top of its scroll; and the buy reveal flew the camera to every rival's capital in turn (watched like a normal-turn
+   buy) and left it on the last one, at the start of your orders step. Fixes (render3d.js `playSim`, the `buy` beat; ui.js
+   `simPanel`): a secret "done", delivered offers and secret choices are no beat at all; a lone phase banner holds
+   nothing up; the others' purchases are placed without moving the camera (on screen a short label, off screen no time);
+   the dock keeps its scroll; a blast shakes the screen only when it is on the screen. The dock says "⏳ Waiting for
+   other Caesars… 2 of 4 done", "✓ All in → placing what was bought…" and "✓ All orders in → resolving". The marches and
+   battles still play and the camera still follows them; when they are over it comes back to your empire (`R.goHome`,
+   unless you are moving the map), and the dock tells **what the others did**, one line at a time ("Caesar Varus marches
+   on Raetia", "Caesar Galba bought 3 infantry", "… wins the battle for …", "… takes …"), with Next ▸ and ✕ (`simNews`).
+   Online rooms are unchanged: the news is read from the same fx queue every screen plays.
+2. **"When I click a general, the default should be to move."** A tap on your army now picks its leader (his reachable
+   provinces lit, the march choices listed), so the next tap marches, in normal turns and in the orders step; **⚙ Army**
+   on his card opens the muster. A camp with nobody left to march still opens its sheet; the "N free" signpost still musters.
+3. **"I don't know how to give [workers] orders to go to a mine."** Your workers have a chip on the map (👷 2, gold
+   "idle" when one has nothing to do: not in a mine, not carrying, no order); tap it, or your own land where they stand,
+   for their orders: **⛏ Go to the wood mine in … (2 turns)**, 🧺 fetch a pile or carry a load to a city, as well as
+   Mine / Haul and Move ▸. One tap sets his job and sends this turn's step (the same `job`, `wmove` and `order` actions
+   as before; a worker still walks one province a turn), and a dashed 👷 path shows the rest of the walk. The dock says
+   "👷 2 idle workers: assign", and **Next idle unit** goes through legions that can march, then idle workers.
+4. **"The troops and generals are really small ... all the pieces are swallowed up by the board."** Causes: the bigger
+   maps of Dec 7 (about 12 provinces a player) with pieces sized for the old board, a camp that got smaller in the world
+   as you zoomed in (18 px on a phone's start view, 26 px fully zoomed in), cities at a fixed 0.25 (7 px), and a start
+   view of the whole map on a phone held sideways. Now (render3d.js `UK`, `cityScale`, `empireView`): a camp is never
+   under 44 px across until far out and keeps growing as you zoom in; cities are 48 px or more, the capital 30% bigger
+   and a walled city 12%, with the name on a banner in the owner's colour and a bigger flag; zoomed out every army is a
+   bold banner in its owner's colour (the leader's portrait and the strength, at least 44x32 px); the start view is close
+   on your empire (it takes in the nearest rival capital too when that fits; otherwise a chip at the edge, "⚔ Galba ➜",
+   points to it and a tap flies there), and ⌂ goes to the whole map and back. On a phone held sideways the dock is a column on the right, so
+   the map gets the whole height (it was a 120 px strip, with the arrow pad over the menu). Measured on the start view
+   (390x664 / 844x390): camps 18 / 12 px → 65 / 67 px, the capital 7 / 4 px → 51 / 64 px. Tests: `tests/browser-dec12.js`.
+
 ## The Babylon map (Dec 6, 2026)
 
 Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Babylon.js; nothing else changes.
@@ -484,6 +670,12 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
   Menu > Map switches to Classic 3D or Flat at any time.
 
 ## Tests
+- `tests/browser-dec12.js [orders|general|workers|sizes]` (phone, 390x664 and 844x390, touch): Andy's report of Dec 12,
+  2026: no camera move and no shake while the Caesars decide, "Waiting for other Caesars…", shakes only in the
+  resolution, the camera back home and the news lines after it; a tap on a general picks him with his moves listed and
+  ⚙ Army musters; idle workers' chip, "2 idle workers: assign", Go to the mine with its path; minimum sizes (camp 40 px,
+  capital 48 px, banners 44x32 px) and bigger when zoomed in; an enemy city on the start view or the edge chip to the
+  nearest one (nothing covers it; a tap flies there); the capital well inside the map. Shots `tests/shots/dec12-*.jpg`.
 - `tests/browser-babylon.js` (desktop and phone): Babylon loads only when the war starts; taps pick an army, a
   province and a destination; a bot march and a battle play on the Babylon map; the arena still works on its canvas;
   Menu > Map switches classic, flat and back into the same war; no WebGL 2 means the classic board; deeper sieges on
@@ -504,6 +696,9 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
   `tests/browser-tempo.js` (Playwright): plan, muster and envoys while a bot marches, ▶ March them on your turn, the
   phone row (44 px buttons), and online: a waiting player's muster goes in during another's march, and the
   compare-and-set cases (shots `tests/shots/tempo-*.jpg`).
+- `node tests/rules-dec7.js` (no browser): short rations, siege terms and the ceasefire (both modes), relief by anyone,
+  desertion, generals' levels, merges keeping levels (genKeep), a peace running out (peaceOut), heroes (captured, ransomed and traded in terms; alone as 2 infantry; bought, awarded) and the bots;
+  every rule in `LR.DEC7_RULES`. `tests/browser-dec7.js [desktop|phone]`: the banners, cards, deals sheet and shop.
 - `node tests/rules-dec6.js` (no browser): deeper sieges (3 walls, wood 2 hits and stone 4, catapults only, no repair,
   no rebuilding under siege, the defenders' fire, storming once the walls fall, starving without catapults; both modes),
   mines every other round, and promotion by experience (merge, split, a full cap, the reset); every rule in
@@ -511,6 +706,20 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
 - `node tests/resources.js` (no browser): the Resources option, every named rule (`LR.RES_RULES`) on a board laid out
   by hand, placement over 200 seeds, prices and floors, yields, hauling, capture, loot, craftsmen and their bids, one
   test per skill, trades in both modes, determinism and replay, and the game unchanged with the option off.
+- `node tests/rules-olympics.js` (no browser): the Olympics: years 4 and 8, entries and their checks, skip, one throw
+  per event and the extra units' lift, scores checked, medals with 1, 2, 3 and 4 athletes, a two-way tie for gold (shared, both paid), a tie at the
+  overall top-3 cut (both pick, in turn order), the pick order, the hero bundle, a full cap, every kind of negotiation
+  refused during the Games, the countdown (rounds 10, 11, 12) and its prizes (the same draw the Games offer), the truce
+  (attacks refused, rounds 12 to 14, both modes), sieges lifted at the truce (besiegers out or camped, walls kept), a
+  general and his troops home to the nearest city (level kept; ties to home), troops without a general lost, no city to
+  return to, the results summary, bots never peek, simultaneous orders, replay, and the option off changing nothing.
+  `tests/browser-olympics.js [desktop|phone|landscape|pass|online|extra]`: the entry sheet and its warnings (each line
+  says whether its troops come home), all four events
+  played with mouse and keyboard (desktop) and with touch (phone), each fitting the screen with 44 px buttons (phone on
+  its side too), the reveal, the medal table and the prize pick; one device with two people (the cover); two tabs
+  online (secret entries and scores, the same reveal on both, the retry message, the results sheet on both); extra: the
+  countdown toast, the truce banner, "Olympic truce: the sieges are lifted", a shared medal in the medal table; the
+  results sheet. Shots `tests/shots/oly-*.jpg` (oly-countdown, oly-truce-round, oly-truce, oly-shared-medal, oly-results).
 - `node tests/nopeek.js`: bots never peek: their moves don't change when other bots' personalities, the dice seed or
   others' envoys are shuffled; `LRHelp.view` hides the same things.
 - `tests/ux.js` (desktop and phone): the tour starts by itself and highlights each target, never covered on a phone;

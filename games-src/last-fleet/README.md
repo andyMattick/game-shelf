@@ -40,7 +40,8 @@ with every number, is in **DESIGN.md** (its *Build spec* section and Andy's Pand
   (troopers with orders *Clear*, *Hold* or *Raid the hive*), pick them up, build a base, build defences, buy ships,
   refuel, repair, upgrade weapons or armour, probe next door, attack a rival station or a guarded world (choosing a
   stance and targets), set the station's standing stance. Then End turn. After the last player the round ends: miners
-  dig, bases pay 2 ₵, defences cost upkeep, hive mothers spread.
+  dig, bases pay 2 ₵, defences cost upkeep, hive mothers spread. **While the others move** you may plan your next
+  station's jump, a landing and "then end my turn"; it runs right after your cards (see Waiting below).
 - **Surface battles.** Troopers (power 3, plus armour and ranks) with air support from the gunships, carriers and
   destroyers in the system, against the bugs (and a hive mother, 10 + 2E hull, who hits for 3 a round and dies only
   after the last bug, unless you raid her: then the ships overhead bombard her). Killing one pays 15 ₵. Miners left with
@@ -120,6 +121,98 @@ miners here, buy one here, the station that carries some and when it moves, the 
 names the fix and opens the right sheet; the shipyard's cap refusal says how to fix it. `help.js`: `minerPlan`,
 `minerGroups`, `turnsUntil`.
 
+## Waiting (the Tempo pass, Dec 4, 2026)
+
+Andy: "speeding up gameplay, not by fast forwarding through events, but consolidating the amount of time when 1 person is
+moving and everyone else is watching." Measured with `node tests/waiting.js 40 standard 2,3,4,5` (all-bot games, seat 0
+stands in for you; beat lengths from `render3d.js` and `arena3d.js` at the default pacing, Fast bots off, battle scenes
+on, plus the 0.26 s before each bot move). "Before" is the same script on the code as it was that morning.
+
+**Before** (40 games a count, standard map):
+
+| fleets | waiting share: actions / beat time with no legal action | average wait | 95% of waits under | longest wait | decisions on your own turn |
+|---|---|---|---|---|---|
+| 2 | 50% / 64% | 5.4 actions, 21 s | 43 s | 15 actions, 87 s | 5.3 |
+| 3 | 66% / 77% | 10.3 actions, 39 s | 68 s | 23 actions, 114 s | 5.3 |
+| 4 | 76% / 84% | 15.4 actions, 54 s | 92 s | 32 actions, 166 s | 4.8 |
+| 5 | 80% / 86% | 19.7 actions, 67 s | 108 s | 38 actions, 177 s | 4.8 |
+
+Where the waiting fell (share of your waiting seconds, 2 / 3 / 4 / 5 fleets): the turn start, its infestation cards and
+the swarms and surface battles they set off 20 / 27 / 27 / 28%; others' landings and their surface battles 19 / 24 / 26 /
+27%; others' jumps (with the scan, lift and sale) 18 / 19 / 20 / 21%; the round end 29 / 17 / 11 / 8%; the shipyard
+6 / 5 / 6 / 6%; refuel, repair, upgrade and probe 5%; space battles, the traitor and building 1 to 3% each. Most of it
+is other fleets' moves and battles, which stay watchable, so the gain had to come from moving your own decisions into
+that time.
+
+**After** (seat 0 planning in every wait the jump its bot would choose, plus 2 miners when one of its clear worlds is
+there, `--plan`; the bots' folded buys in both):
+
+| fleets | waiting share: actions / beat time with no legal action | average wait | 95% of waits under | longest wait | decisions on your own turn | decisions made while waiting and used |
+|---|---|---|---|---|---|---|
+| 2 | 0% / 0% | 4.9 actions, 20 s | 40 s | 15 actions, 80 s | 4.2 | 0.8 |
+| 3 | 0% / 0% | 9.7 actions, 38 s | 68 s | 21 actions, 130 s | 4.0 | 0.9 |
+| 4 | 0% / 0% | 14.2 actions, 52 s | 86 s | 26 actions, 208 s | 3.7 | 0.8 |
+| 5 | 0% / 0% | 18.5 actions, 66 s | 108 s | 37 actions, 178 s | 3.7 | 0.9 |
+
+How to read it:
+- **The waiting share drops to 0% because planning is legal through every wait**, by the brief's definition (a legal
+  action exists). That is true but flatters it: a plan is one or two decisions, and after that you watch again.
+- **What really moved: your own turn.** Decisions on your own turn fell from 4.8 to 5.3 to 3.7 to 4.2 (1.1 to 1.3 fewer,
+  about a fifth): 0.8 to 0.9 a turn now happen while others move (the jump in about 8 turns out of 10, the landing when
+  you plan one), and 0.2 to 0.4 went with ×N buying. So the others watch you for about a fifth fewer decisions, and
+  "Then end my turn" can make a turn need no taps at all. Plans ran 82% of the time (3,069 of 3,750); the rest waited
+  for the player (a card on the route, or the jump no longer allowed).
+- **The others' turns are as long as before, on purpose:** every beat and battle still plays. Folding the bots' repeated
+  buys into one order (one beat, "+3 troop carriers") trimmed 0.5 to 1.1 actions (up to 2 s) from an average wait and
+  the shipyard's share from 6% to 4% (`node tests/waiting.js 40` without `--plan`: average waits 4.9 / 9.7 / 14.3 / 18.6 actions,
+  21 / 38 / 52 / 66 s). The longest wait is a single maximum that moves with each game's path (big battle scenes); the
+  95% figure is the steadier one.
+
+**What was built, and why it stays fair**
+- **Plan while you wait** (`plan` / `unplan`, one named rule in `LF.check`: `checkWaiting`, checked before the turn
+  check, never a loosening of it). While another seat is on turn you may plan your *next* station's jump, a landing on
+  arrival and "then end my turn". Fair because: it touches only your own next station and writes only `st.plans[you]`,
+  which `LF.view` hides from every other seat (the no-peek test scrambles other seats' plans and the bots' moves don't
+  change); no fx, no public log line, `st.turn` untouched, so the player on turn can do and see exactly what he could
+  before; the bots' dice hash the turn version (`v` less plan edits), so planning can't even reshuffle a bot's choice; it
+  runs on your own turn, after your cards, one action at a time through `check` and `apply` like taps, and every beat
+  plays for everyone; you plan with less information than your turn gives you, and a card on the route, a lost station
+  or a jump that's no longer allowed hands the choice back to you; a planned landing must be on a world you have scouted
+  and no rival holds (plans never invade, so all fighting with other fleets stays in turn order), and miners alone don't
+  land on a world bugs have reached since.
+- **One tap for one decision:** the shipyard buys ×1, ×3, ×5 or Max (up to 6, the engine's limit). The bots buy several
+  of one ship in one order: they ask their own brain again as if each buy had gone through and stop when it would do
+  anything else, so they buy exactly what they bought before (`tests/tempo.js` checks it), shown as one readable beat.
+- **The screen says what you can do now:** a 📋 box in the dock while others move ("You can plan now, before your turn",
+  then "Your next turn is planned" with Change and Cancel), the same on the 💡 line, a plan sheet with the reachable
+  systems, the landings you can plan there and "Then end my turn", a toast when the plan runs, and on hold the hint says
+  why and marks the planned jump. How to play has a "While the others move" section.
+- **Online:** compare-and-set on the turn version. A plan goes onto whatever the room holds if it is still allowed (so it
+  never fails because someone moved); the player on turn needs the turn version his move was made on, and other seats'
+  plans in between don't count, so a plan never knocks out the mover's action. A lost race says so: "Someone moved at the
+  same moment, so your plan wasn't saved. Tap Save plan again." (or the reason it is no longer allowed).
+
+**Rejected**
+- **Simultaneous phases:** Last Fleet has none with choices. Income, upkeep and the hive mothers' spread at the round's
+  end are automatic and already one beat, and there is no drafting.
+- **Answering out of turn:** there are no offers, trades or reactions in the rules, so nothing to answer.
+- **Setting a station's stance while others move:** it would be a reaction to the mover (turn Guarded as his station
+  arrives) and change his attack's outcome mid-turn. Even limited to stations out of his reach it saves one rare tap.
+- **Buying, refuelling or building with your other three stations while waiting:** only the flying station acts today;
+  this would add actions every round (a rule and balance change) and let you reinforce a station the mover is about to
+  attack.
+- **Letting the next fleet start early when the two don't meet:** every turn opens with infestation cards that touch the
+  whole Reach (outbreaks chain, swarms hit stations), and any jump may land beside another station. Turn order matters.
+- **Folding a bot's troopers-then-miners landings into one:** the bot decides the miners after seeing the fight, so
+  folding would change what it does.
+- **Planning buys, defences or a base on arrival:** what you can afford and need there depends on what the jump finds
+  (the scan, the ore lifted and sold); a plan you can't judge in advance would surprise you.
+
+**Left for next week**
+- Draw your own plan on the map (a gold dotted path to the planned system); now it shows in the dock and the jump list.
+- "Refuel on arrival" as a plan option (no surprises: the quote is public); then measure again.
+- The guided tour doesn't show planning yet (How to play and the 💡 line do).
+
 ## Balance
 
 `node tests/sim.js 50`: **600 all-bot games (50 for every preset and 2 to 5 fleets), 0 rule errors**; every action
@@ -155,6 +248,10 @@ every game ends. A third of the games have the traitor on.
   long map fell 88% of the time), defences counting at full cost with upkeep 1 for every 3 (the defensive bots were at
   0.6x), the traitor's mark per preset from the end-of-game Swarm index (5 a world let him win every time).
 - A standard 4-fleet game simulates in about 0.2 s (about 470 actions).
+- **After the Tempo pass (Dec 4, 2026):** `node tests/sim.js 50`, 600 games, 0 rule errors with the bots' folded buys.
+  Personalities 0.72x to 1.43x an even share (the Raider first again), bases, outbreaks and how often the Reach falls
+  within the run-to-run noise (standard 4p: 8.4 bases, Reach fell 8%; long 5p: 12.2 bases, 20%). A folded buy asks the
+  bot again for each extra ship, so a game simulates in about 0.4 to 1 s now.
 - **Starting credits 15 → 25 (Dec 1, 2026).** `node tests/sim.js 30` on the same seeds, before and after: 360 games each,
   0 rule errors both times. Bases built per game, bases lost, outbreaks, hive mothers and how often the Reach falls all
   stay within the run-to-run noise (standard 4p: 8.0 → 8.1 bases, Reach fell 13% → 7%; long 5p: 12.3 → 12.6 bases,
@@ -249,7 +346,20 @@ scenes, How to play; 📜 is the fleet log; the outbreak meter opens the Swarm s
   space battles and loot, guarded worlds, invasions, elimination, the end, the traitor, the view, `legal()` against
   `check()`).
 - `node tests/sim.js [games] [lens] [counts]`: the all-bot games and the balance report above.
-- `node tests/nopeek.js`: bots never use hidden information.
+- `node tests/nopeek.js`: bots never use hidden information (other seats' plans included: they are scrambled too).
+- `node tests/tempo.js`: the waiting-time actions (58 checks): `plan` and `unplan` allowed while another seat is on turn
+  and refused with each reason (your own turn, not the next station, too far, fuel, coasting, unscouted or rival world,
+  too many ships, pickets, no ships, bad order or option, out, game over, no such seat); a plan never changes whose turn
+  it is, what the player on turn may do, the bot's move, the turn version, the fx or the public log; it is hidden from
+  other seats; it runs after the cards with its beats marked; a card on the route, a lost station or bugs on the
+  landing world make it wait; "then end my turn" ends it; a whole 4-fleet game planning every wait has no rule errors;
+  the 💡 line offers and shows the plan from the seat's own view; the bots' folded buys equal their single buys.
+- `node tests/waiting.js [games] [len] [counts] [--plan]`: the Waiting numbers below.
+- `tests/tempo-browser.js desktop|phone|online|all` (browser): the waiting panel and the 💡 line say what you can do
+  now, the plan sheet, saving changes nothing about the bot's turn, Cancel, "then end my turn", the plan running (or
+  waiting, marked on the jump list) on your turn, the shipyard's ×3; online, Bob plans while Alice moves and both
+  writes go through, Alice's screen never holds Bob's plan, a stale move gets the retry message. Shots
+  `tests/shots/tempo-*.jpg`.
 - `node tests/miners.js [desktop|phone|both]`: landing miners late in the game. Without a browser: the evidence from 8
   real 4-fleet games, every "no miners aboard" case gets a fix that `LF.check` accepts, and each reason staged (miners
   aboard, idle miners here, digging miners here last, a yard here, all 10 out, another station carries them, bugs, a
