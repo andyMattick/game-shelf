@@ -156,7 +156,8 @@ var Draw = (function () {
     const CH = { silkie: ['#f3ecd9', '#3a332d', '#d9b67e', '#c9c2b6'], barred: ['#4a4440', '#5c5650', '#f7d33a', '#3f3a36'], sexlink: ['#d9a35a', '#e0b066', '#cf9450', '#e6bd78'],
       redsilkie: ['#e8b56c', '#d99d58', '#f0c98a', '#cf8f4c'], barredsilkie: ['#8e8a84', '#a19d96', '#7a7670', '#b3ada4'], mix: ['#c9a46a', '#8f8378', '#e0c07a', '#9c7650'] };
     const lk = b.lk || { col: 0 }, cols = CH[b.b] || ['#f7d33a', '#f2c24a', '#e8b04a', '#f9dc4d'];
-    const c = cols[lk.col % 4];
+    // a Sex-link shows its sex at hatch: pullets red-buff, cockerels pale yellow
+    const c = b.b === 'sexlink' && b.sx ? (b.sx === 'h' ? '#c97a3a' : '#f3e2a0') : cols[lk.col % 4];
     const extra = b.b === 'mix' || b.b === 'sexlink' ? `<path d="M-4 -9 q3 -3 6 0 q-3 3 -6 0 z" fill="${b.b === 'mix' ? cols[(lk.col + 1) % 4] : '#4a4440'}" opacity=".6"/>` : FLUFFY[b.b] ? `<circle cx="4" cy="-15" r="2.6" fill="${shade(c, 0.3)}"/>` : '';
     return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-2 -1 L-2 2 M2 -1 L2 2" stroke="#e08a10" stroke-width="1.2" stroke-linecap="round"/>
       <ellipse cx="0" cy="-6" rx="7" ry="6" fill="${c}"/>${extra}<circle cx="5" cy="-12" r="4" fill="${shade(c, 0.12)}"/><path d="M8.5 -12.5 l3 1 l-3 1 z" fill="#f08c19"/><circle cx="6" cy="-13" r="0.9" fill="#1d1a17"/></g>`;
@@ -166,7 +167,9 @@ var Draw = (function () {
   function portrait(b, size) {
     const s = size || 120;
     const bg = b.s === 'c' ? '#fdf1d6' : '#e9f4dc';
-    return `<svg viewBox="-34 -50 68 58" width="${s}" height="${Math.round(s * 58 / 68)}" class="portrait" aria-hidden="true"><rect x="-34" y="-50" width="68" height="58" rx="10" fill="${bg}"/><ellipse cx="0" cy="3" rx="22" ry="4" fill="#00000018"/>${b.br ? nest(0, 2, 1.1) : ''}${lookBird(b, 0, b.br ? -1 : 2, b.s === 'c' ? 2.4 : 1.25, { bow: b.pet })}</svg>`;
+    // a chick whose sex we know (chick school, or a Sex-link's colour) wears a little sign in the corner
+    const sexed = b.s === 'c' && b.sx ? `<circle cx="24" cy="-40" r="7" fill="#fff" stroke="#8a6a3a"/><text x="24" y="-36.5" text-anchor="middle" font-size="10" font-weight="800" fill="${b.sx === 'h' ? '#b0386a' : '#2f6fa8'}">${b.sx === 'h' ? '♀' : '♂'}</text>` : '';
+    return `<svg viewBox="-34 -50 68 58" width="${s}" height="${Math.round(s * 58 / 68)}" class="portrait" aria-hidden="true"><rect x="-34" y="-50" width="68" height="58" rx="10" fill="${bg}"/><ellipse cx="0" cy="3" rx="22" ry="4" fill="#00000018"/>${b.br ? nest(0, 2, 1.1) : ''}${lookBird(b, 0, b.br ? -1 : 2, b.s === 'c' ? 2.4 : 1.25, { bow: b.pet })}${sexed}</svg>`;
   }
 
   // ---------- the lot ----------
@@ -269,6 +272,14 @@ var Draw = (function () {
     } else if (T.k === 'fence') {
       s += `<g stroke="#8a6a3a" stroke-width="3"><path d="M${x} ${y + 26} h${TS} M${x} ${y + 40} h${TS}"/></g>`;
       for (let i = 0; i < 5; i++) s += `<path d="M${x + 6 + i * 13} ${y + 46} v-28 l3 -4 l3 4 v28 z" fill="${snow ? '#f4f1ea' : '#e9dcbf'}" stroke="#8a6a3a"/>`;
+    } else if (T.k === 'school') {
+      // a little red schoolhouse with a bell, and a chalkboard of chick sums by the door
+      s += `<rect x="${x + 10}" y="${y + 22}" width="44" height="34" fill="#b5452b" stroke="#6b2a1a" stroke-width="2"/>
+        <path d="M${x + 6} ${y + 24} L${x + 32} ${y + 8} L${x + 58} ${y + 24} Z" fill="${snow ? '#f4f7f9' : '#5b4630'}" stroke="#3a2a1c" stroke-width="1.5"/>
+        <rect x="${x + 28}" y="${y + 2}" width="8" height="8" fill="#f3eee2" stroke="#6b5414"/><path d="M${x + 30} ${y + 9} q2 -5 4 0 z" fill="#d4af37"/>
+        <rect x="${x + 27}" y="${y + 40}" width="10" height="16" fill="#f3eee2" stroke="#6b2a1a"/>
+        <rect x="${x + 13}" y="${y + 28}" width="12" height="9" fill="#2f3a32" stroke="#f3eee2" stroke-width="1"/><text x="${x + 19}" y="${y + 35}" text-anchor="middle" font-size="5.5" fill="#fff">2+2</text>
+        <rect x="${x + 41}" y="${y + 28}" width="9" height="8" fill="#9bc3db" stroke="#6b2a1a"/>`;
     } else if (T.k === 'trap') {
       s += `<g transform="translate(${x + 14} ${y + 22})"><rect width="36" height="22" fill="none" stroke="#57606a" stroke-width="2"/><path d="M0 0 l36 22 M12 0 v22 M24 0 v22" stroke="#57606a" stroke-width="1"/>${T.armed ? '' : '<path d="M-4 -6 l44 0" stroke="#c0392b" stroke-width="3"/>'}</g>
         ${T.armed ? '' : `<text x="${x + 32}" y="${y + 58}" text-anchor="middle" font-size="9" font-weight="700" fill="#b3261e">SPRUNG</text>`}`;

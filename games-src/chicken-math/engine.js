@@ -25,7 +25,7 @@ var CM = (function () {
     barred: { n: 'Barred', full: 'Barred Rock', lay: 10, show: 2, d: 'Good layer, handsome bird.' },
     silkie: { n: 'Silkie', full: 'Silkie', lay: 5, show: 3, d: 'Few eggs, but the fair judges love them.' },
     // crosses: hatched on the farm from two different breeds, never sold at market
-    sexlink: { n: 'Sex-link', full: 'Sex-link', lay: 13, show: 1, cross: ['red', 'barred'], d: 'A Red and Barred cross: the best layer of all. Plain at the fair.' },
+    sexlink: { n: 'Sex-link', full: 'Sex-link', lay: 13, show: 1, cross: ['red', 'barred'], sexlink: true, d: 'A Red and Barred cross: the best layer of all, and its chicks show their sex at hatch (pullets red, cockerels pale). Plain at the fair.' },
     redsilkie: { n: 'Red Silkie cross', full: 'Red Silkie cross', lay: 8, show: 2, cross: ['red', 'silkie'], d: 'A Red and Silkie cross: fluffy, lays fair.' },
     barredsilkie: { n: 'Barred Silkie cross', full: 'Barred Silkie cross', lay: 7, show: 2, cross: ['barred', 'silkie'], d: 'A Barred and Silkie cross: fluffy and barred.' },
     mix: { n: 'Barnyard mix', full: 'Barnyard mix', lay: 9, show: 0, cross: [], d: 'A bit of everything. Lays well enough; the judges shrug.' }
@@ -52,10 +52,13 @@ var CM = (function () {
       r: { n: 'Early riser', d: 'Crows before dawn. His daughters may take after him and lay 2 extra eggs a season.' } },
     showoff: { n: 'Show-off', d: '+2 in front of the fair judge.' },
     timid: { n: 'Timid', d: 'Lays nothing the night a predator comes to her coop. Petting her counts double.',
-      r: { n: 'Timid', d: 'Jumps at shadows. Petting him counts double.' } }
+      r: { n: 'Timid', d: 'Jumps at shadows. Petting him counts double.' } },
+    // taught at chick school, never born with: a cockerel's lesson
+    guard: { n: 'Guard', d: 'Trained to keep watch.',
+      r: { n: 'Guard', d: 'Trained at chick school: foxes and raccoons take 2 birds fewer from his coop (a plain rooster: 1 fewer), and he keeps the peace with another rooster.' } }
   };
   const quirkOf = (q, b) => (b && b.s === 'r' && QUIRKS[q].r) || QUIRKS[q];
-  const QUIRK_KEYS = Object.keys(QUIRKS);
+  const QUIRK_KEYS = Object.keys(QUIRKS).filter(k => k !== 'guard');   // the quirks a bird can be born with
   const BUILD = {
     coop: { n: 'Coop', p: 30, d: 'A home for a flock. Room for 2 birds, plus 2 for each run joined to it (up to 4 runs). Holds 2 bags of feed.' },
     run: { n: 'Run', p: 6, d: 'A fenced yard for one coop: room for 2 more birds. It must touch that coop or one of its runs.' },
@@ -64,7 +67,8 @@ var CM = (function () {
     shed: { n: 'Feed shed', p: 12, d: 'Holds 8 bags of feed.' },
     garden: { n: 'Garden', p: 8, d: 'Greens and scraps for the coop next to it: feeds 6 of its birds (not in Winter).' },
     fence: { n: 'Fence', p: 4, d: 'Foxes, raccoons and possums can\'t get past it. Snakes slip through.' },
-    trap: { n: 'Trap', p: 5, d: 'Catches the first ground predator that walks onto it, for good. Then reset it ($2).' }
+    trap: { n: 'Trap', p: 5, d: 'Catches the first ground predator that walks onto it, for good. Then reset it ($2).' },
+    school: { n: 'Chick school', p: 20, d: 'Lessons for chicks in their first season, anywhere on the farm: vent-sexing ($1, know now if it is a pullet or a cockerel), a vaccine ($1, never falls ill) and a lesson ($2, a pullet learns to mother, a cockerel to guard).' }
   };
   const BUILD_KEYS = Object.keys(BUILD);
   const UP = {
@@ -87,8 +91,11 @@ var CM = (function () {
     rooster: { red: [1, 1, 1, 1], barred: [1, 1, 1, 1], silkie: [1, 1, 0, 0] }
   };
   const BUY = { chick: { red: 2, barred: 3, silkie: 5 }, pullet: { red: 7, barred: 8, silkie: 12 }, hen: { red: 10, barred: 11, silkie: 15 }, rooster: { red: 8, barred: 9, silkie: 12 } };
+  // chick school: $ a chick for each lesson
+  const SCHOOL = { sex: { n: 'Vent-sex', p: 1 }, vax: { n: 'Vaccinate', p: 1 }, train: { n: 'Lesson', p: 2 } };
   const SELL = { hen: { red: 6, barred: 7, silkie: 10, sexlink: 7, redsilkie: 7, barredsilkie: 8, mix: 5 }, rooster: { red: 5, barred: 6, silkie: 8, sexlink: 4, redsilkie: 6, barredsilkie: 6, mix: 4 },
-    young: { red: 4, barred: 4, silkie: 7, sexlink: 4, redsilkie: 5, barredsilkie: 5, mix: 3 }, chick: 1, old: 3 };
+    young: { red: 4, barred: 4, silkie: 7, sexlink: 4, redsilkie: 5, barredsilkie: 5, mix: 3 }, chick: 1, old: 3,
+    pulletChick: 3, cockChick: 2 };   // a chick known to be a pullet (sexed, or a Sex-link by colour) or a cockerel
   const PRED = {
     fox: { n: 'Fox', w: [3, 1, 2, 3], ground: true, fence: true, lock: true, stop: 'a trap in its column (sure), or a fence (it digs under on a 6)', d: 'Comes in from the field down one column and takes 1 to 3 birds from the first run or open coop it finds. Traps and locks stop it; a fence does too, unless it digs under (a 6).' },
     raccoon: { n: 'Raccoon', w: [1, 2, 3, 2], ground: true, fence: true, lock: true, road: true, stop: 'locks on coops, brooder and shed, or a fence in its column', d: 'Comes at night, from the field or the road. Opens coop, brooder and shed doors: 2 birds, 3 chicks or a bag of feed. Locks, fences and traps stop it.' },
@@ -210,7 +217,7 @@ var CM = (function () {
   const showScore = b => BREED[b.b].show + b.c + (b.gs || 0) + (has(b, 'showoff') ? 2 : 0);
   function birdValue(b) {
     const s = stageOf(b);
-    if (s === 'chick') return SELL.chick;
+    if (s === 'chick') return b.sx === 'h' ? SELL.pulletChick : b.sx === 'r' ? SELL.cockChick : SELL.chick;
     if (s === 'old') return SELL.old;
     if (s === 'young') return SELL.young[b.b];
     return SELL[b.s === 'r' ? 'rooster' : 'hen'][b.b];
@@ -226,6 +233,8 @@ var CM = (function () {
   }
   function fairClass(b) { if (b.s === 'c') return null; if (b.a < 2) return b.a === 1 ? 'young' : null; return b.s === 'r' ? 'rooster' : 'hen'; }
   const isFair = t => t % 4 === 1;
+  // the grown roosters of a home who will squabble: two or more, unless a trained guard is among them (he keeps the peace)
+  function squabblers(list) { const r = list.filter(b => b.s === 'r' && b.a >= 2); return r.length > 1 && !r.some(b => has(b, 'guard')) ? r : []; }
   function slotsUsed(F) { const T = F.trip; if (!T) return 0; return T.bags + Math.ceil(T.chicks / 10) + Math.ceil(T.grown / 3); }
   function eggPrice(st) { return EGG_P[st.t % 4]; }
 
@@ -517,12 +526,15 @@ var CM = (function () {
     let n, dice = [];
     if (type === 'fox') { const r = d6(st); dice = [r]; n = FOX_TAKES[r - 1]; } else n = 2;
     let roo = null;
-    if (H.rooster && n > 0) { n--; roo = H.birds.find(b => b.s === 'r' && b.a >= 2); }
+    if (H.rooster && n > 0) {
+      roo = H.birds.filter(b => b.s === 'r' && b.a >= 2).sort((p, q) => has(q, 'guard') - has(p, 'guard'))[0];
+      n = Math.max(0, n - (has(roo, 'guard') ? 2 : 1));     // a trained guard stands off 2, a plain rooster 1
+    }
     const v = eat(grown.filter(b => b !== roo || n >= grown.length), n, k);
     const where = T.k === 'run' ? `the run of coop ${H.letter}` : `open coop ${H.letter}`;
     const saved = grown.filter(b => v.indexOf(b) < 0);
     if (roo) blog(roo, st.t, `fought off ${an(P.n).toLowerCase()} ${P.n.toLowerCase()}`);
-    const txt = roo ? `${roo.nm} the rooster fought it off${v.length ? `, but it took ${andList(markAll(v))} from ${where}.` : ` at ${where}. Nobody lost.`}` : `It raided ${where} and took ${andList(markAll(v))}.`;
+    const txt = roo ? `${roo.nm} the ${has(roo, 'guard') ? 'guard rooster' : 'rooster'} fought it off${v.length ? `, but it took ${andList(markAll(v))} from ${where}.` : ` at ${where}. Nobody lost.`}` : `It raided ${where} and took ${andList(markAll(v))}.`;
     return { txt, kills: v.length, who: markAll(v), dice, saved, roo: roo ? roo.nm : null };
   }
   function sky(st, F, x) {
@@ -579,7 +591,7 @@ var CM = (function () {
     }
     for (const H of homes(F)) {
       const bare = B.bedSkip.indexOf(H.key) >= 0;
-      const roos = H.birds.filter(b => b.s === 'r' && b.a >= 2);
+      const roos = squabblers(H.birds);   // two grown roosters squabble, unless one of them is a trained guard
       const boss = H.birds.find(b => has(b, 'bossy') && b.c < 4 && b.s !== 'c');
       for (const b of H.birds) {
         if (H.crowded || hungry || bare) b.c = Math.max(0, b.c - 1);
@@ -596,7 +608,7 @@ var CM = (function () {
         if (v.length) ev(st, 'crowd', F.id, `Coop ${H.letter} is badly crowded (${H.units} birds, room for ${H.room}): ${v[0].nm} was lost in the crush.`, { warn: F.id === 0, at: H.key, kills: 1, who: [v[0].nm] });
       } else if (H.crowded && F.id === 0) ev(st, 'crowd', F.id, `Coop ${H.letter} is crowded (${H.units} birds, room for ${H.room}): its hens laid half and lost a heart.`, { warn: true, at: H.key, kills: 0 });
       // falling ill: neglect makes it likely
-      const live = H.birds.filter(b => F.birds.indexOf(b) >= 0 && !b.sick && b.s !== 'c');
+      const live = H.birds.filter(b => F.birds.indexOf(b) >= 0 && !b.sick && b.s !== 'c' && !b.vx);   // vaccinated birds never fall ill
       if (live.length) { const r = d6(st), r2 = d6(st); if ((H.crowded || bare) ? r <= 2 : (r === 1 && r2 <= 2)) { const b = pickR(st, live); b.sick = 1; blog(b, st.t, 'fell ill'); ev(st, 'sick', F.id, `${b.nm} in coop ${H.letter} is off ${b.s === 'r' ? 'his feed. He needs' : 'her feed. She needs'} the vet (a bill at the end of next season).`, { warn: F.id === 0, at: H.key, who: [b.nm], quiet: F.id !== 0 }); } }
       // escape artists in runs without netting
       if (!H.netted && H.runs.length) for (const b of H.birds) if (has(b, 'escape') && F.birds.indexOf(b) >= 0 && d6(st) === 1) {
@@ -644,7 +656,7 @@ var CM = (function () {
     for (const b of F.birds) { if (b.nb) { delete b.nb; continue; } b.a++; if (b.miss && st.t - b.mt > 1) { delete b.miss; delete b.mt; } }  // hatched tonight: a chick all next season
     const grads = [];
     for (const b of F.birds.slice()) if (b.s === 'c' && b.a >= 1) {
-      b.s = rnd(st) < 0.5 ? 'r' : 'h'; delete b.m;
+      b.s = b.sx || (rnd(st) < 0.5 ? 'r' : 'h'); delete b.m; delete b.sx;   // sexed at school (or a Sex-link by colour): as sexed
       blog(b, st.t, b.s === 'r' ? 'grew up into a cockerel' : 'grew up into a pullet');
       if (F.lot[b.h] && F.lot[b.h].k === 'brooder') {
         const hs = homes(F).sort((x, y) => y.free - x.free || byKey(x.key, y.key));
@@ -692,7 +704,7 @@ var CM = (function () {
     const breed = crossOf(egg.damB, egg.sireB);
     const lk = { col: rnd(st) < 0.5 ? (mo || fa || { lk: { col: 0 } }).lk.col : (fa || mo || { lk: { col: 0 } }).lk.col, comb: fa ? fa.lk.comb : Math.floor(rnd(st) * 3), mark: mo ? mo.lk.mark : Math.floor(rnd(st) * 3) };
     if (rnd(st) < 0.15) lk.col = Math.floor(rnd(st) * 4);
-    const pool = [].concat(mo ? mo.q : [], fa ? fa.q : []);
+    const pool = [].concat(mo ? mo.q : [], fa ? fa.q : []).filter(x => x !== 'guard');   // a guard is trained, not born
     const q = [pool.length ? pickR(st, pool) : pickR(st, QUIRK_KEYS)];
     if (rnd(st) < 0.25) { const q2 = pickR(st, QUIRK_KEYS); if (q2 !== q[0]) q.push(q2); }
     const blue = p => p && p.rb.some(r => r[0] === 0);
@@ -704,7 +716,9 @@ var CM = (function () {
     if (fa) fa.kids = (fa.kids || 0) + 1;
     if (nest && nest !== mo) nest.raised = (nest.raised || 0) + 1;
     const from = `hatched here to ${fam.mo} and ${fam.fa}${fam.fo ? ', raised by ' + fam.fo : ''}`;
-    return newBird(st, F, { b: breed, s: 'c', a: 0, h: at, c: 2, q, lk, gs, fam, from });
+    const c = newBird(st, F, { b: breed, s: 'c', a: 0, h: at, c: 2, q, lk, gs, fam, from });
+    if (BREED[breed].sexlink) { c.sx = rnd(st) < 0.5 ? 'r' : 'h'; blog(c, st.t, c.sx === 'h' ? 'hatched red: a Sex-link pullet' : 'hatched pale: a Sex-link cockerel'); }
+    return c;
   }
 
   // ---------- the county fair (every Summer night) ----------
@@ -861,6 +875,23 @@ var CM = (function () {
         return null;
       }
       case 'land': return F.strip ? 'You already bought the back strip.' : cash(STRIP_P);
+      case 'school': {
+        const L = SCHOOL[a.what]; if (!L) return 'Which lesson?';
+        if (!tilesOf(F, 'school').length) return 'Build a chick school on the lot first.';
+        if (!Array.isArray(a.ids) || !a.ids.length) return 'Pick chicks.';
+        for (const id of a.ids) {
+          const b = bird(id); if (!b) return 'That bird is gone.';
+          if (b.s !== 'c') return `${b.nm} is grown: school is for chicks in their first season.`;
+          if (a.what === 'sex' && b.sx) return `${b.nm} is already known to be a ${b.sx === 'r' ? 'cockerel' : 'pullet'}.`;
+          if (a.what === 'vax' && b.vx) return `${b.nm} is already vaccinated.`;
+          if (a.what === 'train') {
+            if (!b.sx) return `Sex ${b.nm} first: a pullet learns to mother, a cockerel to guard.`;
+            if (b.les) return `${b.nm} has had a lesson.`;
+            if (has(b, b.sx === 'h' ? 'broody' : 'guard')) return `${b.nm} is already ${b.sx === 'h' ? 'Motherly' : 'a guard'}.`;
+          }
+        }
+        return cash(a.ids.length * L.p);
+      }
       case 'enter': {
         if (!isFair(st.t)) return 'The fair is in Summer.';
         if (!Array.isArray(a.ids) || a.ids.length > 3) return 'Up to 3 birds.';
@@ -1028,6 +1059,20 @@ var CM = (function () {
         ev(st, 'land', pid, `${me} bought the back strip of the field: 2 more rows of land ($${STRIP_P}).`, { big: pid === 0 });
         break;
       }
+      case 'school': {
+        const L = SCHOOL[a.what], got = { r: [], h: [] }, names = [];
+        money(F, -a.ids.length * L.p, 'upkeep');
+        for (const id of a.ids) {
+          const b = bird(id); names.push(b.nm);
+          if (a.what === 'sex') { b.sx = rnd(st) < 0.5 ? 'r' : 'h'; got[b.sx].push(b.nm); blog(b, st.t, `was vent-sexed at chick school: a ${b.sx === 'r' ? 'cockerel' : 'pullet'}`); }
+          else if (a.what === 'vax') { b.vx = 1; blog(b, st.t, 'was vaccinated at chick school'); }
+          else { b.les = 1; if (b.sx === 'h') { b.q.push('broody'); blog(b, st.t, 'learned to mother at chick school'); } else { b.q.push('guard'); blog(b, st.t, 'learned to guard at chick school'); } }
+        }
+        const txt = a.what === 'sex' ? `Chick school sexed ${a.ids.length} chick${a.ids.length > 1 ? 's' : ''} ($${a.ids.length * L.p}): ${got.h.length ? andList(got.h) + (got.h.length > 1 ? ' are pullets' : ' is a pullet') : 'no pullets'}${got.r.length ? `, ${andList(got.r)} ${got.r.length > 1 ? 'are cockerels' : 'is a cockerel'}` : ''}.`
+          : a.what === 'vax' ? `Chick school vaccinated ${andList(names)} ($${a.ids.length * L.p}): never ill.` : `${andList(names)} had a lesson at chick school ($${a.ids.length * L.p}).`;
+        ev(st, 'school', pid, txt, { quiet: pid !== 0, who: names });
+        break;
+      }
       case 'enter': { F.entries = a.ids.slice(); ev(st, 'enter', pid, `${me} packed the crate for the fair.`, { quiet: true }); break; }
       case 'go': { F.trip = { bags: 0, chicks: 0, grown: 0, bought: [], sold: [], cashIn: 0, cashOut: 0 }; ev(st, 'go', pid, `${me} drove to the market.`, { quiet: true }); break; }
       case 'back': {
@@ -1094,7 +1139,7 @@ var CM = (function () {
     SEASONS, W, H0, STRIP_P, STRIP_ROWS, BREED, BREEDS, ALL_BREEDS, HATCH_P, HATCH_DZ, crossOf, quirkOf, fertN, eggLots, hatchKinds, chickBreed, lotKey, sireOf, SEASON_LAY, QUIRKS, QUIRK_KEYS, BUILD, BUILD_KEYS, UP, MAX_RUNS, COOP_ROOM, RUN_ROOM, COOP_BAGS, SHED_BAGS,
     BAG_UNITS, BAG_P, NEIGHBOUR_BAG, BROOD_MAX, INC_MAX, SIT_MAX, TRUCK, EGG_P, EGG_LOW, DEMAND, STOCK, BUY, SELL, PRED, FOX_TAKES, CLASSES, PRIZE, BIS, OLD, GARDEN_UNITS,
     HEARTS, PETS, COMFORT, HEART_LAY, BEDDING, VET, LAND, LATE, PROCESS, PROCESS_OLD,
-    newGame, apply, check, actor, result, worth, worthParts, threats, wouldMeet, bills, billTotal, hungerVictims,
+    SCHOOL, squabblers, newGame, apply, check, actor, result, worth, worthParts, threats, wouldMeet, bills, billTotal, hungerVictims,
     key, rc, tile, near, tilesOf, runsOf, coops, homes, homeOf, homeAt, homeLetter, birdsIn, roomOf, storeCap, brooderRoom, feedNeed, gardenUnits, runOwners,
     eggTotal, totalBirds, birdName, stageOf, showScore, birdValue, processValue, eggsOf, fairClass, isFair, slotsUsed, eggPrice, freeRoom, entriesOf, bestFor, adult, has,
     seasonName, yearOf, when
