@@ -383,7 +383,7 @@
     pitboss: 'The Pit Boss picks which missions run this round.',
     assign: 'Your turn: who works where. Tap a colonist, then tap a building on your grid (it runs when staffed) or a mission. Each worker fires the line of the faction they are loyal to, and earns +1 on that track.',
     results: 'Results: missions roll, buildings pay out. Watch the numbers on your tiles.',
-    build: 'Build. Spend metal on the next building in your tech lines. The panel shows your next unlock and what it needs. Hover or tap a plot to preview.',
+    build: 'Build. Spend metal on the next building in your tech lines. The panel shows your next unlock and what it needs. Hover or tap a plot to preview: the outline says what that spot does. Where you build matters: beside a Relay a building pays less power, beside a Vault it is safe from quakes, and the planet strikes your dirtiest corner. Short of room? Scrap or replace an old building, under the tree.',
     burn: 'The colony breathes, eats and burns power from the shared pot. If the pot runs short, a Czar punishes the lowest producer or the biggest consumer.',
     threats: 'Planet threats: what is coming, where it will hit, how many rounds away, and what stops it. Plan your grid around them.',
     end: 'That was a round. Your goal every round: get the next building in your tech lines up and running, keep your zones clean enough, and climb all four tracks.'

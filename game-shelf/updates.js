@@ -37,6 +37,10 @@ window.ARCADE_UPDATES = {
  "cryonation": [
   {
    "date": "2026-12-21",
+   "text": "CryoNation tells you what happened and why, at the moment it happens. Every point you gain or lose comes with its reason, and a Latest list keeps them. Czar seats say who got them and why, and the vote says why the President won. Colonists who wake are named, with why (or why none woke). Your stash sits beside the shared pot. Scrap a building for half its metal back, or Replace it with a new one on the same spot. The placement preview names the corner and what the buildings next door do. The end screen breaks down your score"
+  },
+  {
+   "date": "2026-12-21",
    "text": "CryoNation: full Trust can now be reached. Heavy buildings and the AI's missions pull the colony toward Trust, and the seesaw is shorter (Trust +6 to Doubt −6). Pot metal has a job: with 3 or more in the pot, the colony braces and a planet strike comes to nothing. Mines put 1 metal a round into the pot, and the bots leave some there"
   },
   {
@@ -472,4 +476,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":4,"unconventional-thief":1,"dead-reckoning":2,"cryonation":6,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":4,"unconventional-thief":1,"dead-reckoning":2,"cryonation":7,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

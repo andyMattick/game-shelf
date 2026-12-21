@@ -29,10 +29,16 @@ Plays at 1280×800 and on a phone (390×844). The first game explains each step 
 2. **Work.** Send each colonist to a building on your grid (it runs only when staffed) or to a mission on the planet.
    Each worker fires their faction's line on the building's chart and earns you +1 on that faction's track.
 3. **Results.** Missions roll on the planet map; staffed buildings pay out on their tiles into the shared pot.
-4. **Build.** Spend metal on the next building in your tech lines, open new land, ask the pot for metal. Then the
+4. **Build.** Spend metal on the next building in your tech lines, open new land, ask the pot for metal, or scrap
+   or replace an old building (half its cost back; a replacement goes over the old one's spot). Then the
    colony breathes, eats and burns power; shortages are blamed on someone; the planet's threats move closer.
 
-Score: the sum of your four tracks (Zenith, Dusk, Verdant, Forge), changed by how the story ends.
+Score: the sum of your four tracks (Zenith, Dusk, Verdant, Forge), changed by how the story ends. The end screen
+lists each part of your score.
+
+Everything that happens to you is told on screen as it happens, with its reason: standing gained or lost, metal and
+goods in or out of your stash (shown in the top bar beside the shared pot), Czar seats won or lost, colonists woken
+(or why none woke). The latest lines stay in the "Latest, with why" list (the You tab on a phone).
 
 ## Files
 
@@ -45,4 +51,6 @@ Score: the sum of your four tracks (Zenith, Dusk, Verdant, Forge), changed by ho
   never read what they cannot see. Browser tests (need Playwright and the server above on port 8731, or `CG_URL`):
   `tests/smoke.js` whole games by clicking at 1280×800 and 390×844; `tests/save-test.js` pause, save and quit,
   Continue and `?resume=1`; `tests/explain.js` the tour, advice line, cards and checklists; `tests/pacing-test.js`
-  rivals shown one beat at a time, Skip ahead, Fast bots.
+  rivals shown one beat at a time, Skip ahead, Fast bots; `tests/regress-tell-why.js` a whole game checking that every
+  change to your standing, stash and Czar seats, and every wake-up, is shown with its reason, plus Scrap, Replace and
+  the placement preview.
