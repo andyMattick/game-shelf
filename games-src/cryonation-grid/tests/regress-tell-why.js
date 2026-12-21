@@ -26,7 +26,8 @@ async function instrument(pg) {
   await pg.evaluate(() => {
     const W = window; W.__seen = []; W.__applies = []; W.__stashBad = [];
     const vis = n => { const el = n.nodeType === 1 ? n : n.parentElement; return !!(el && el.isConnected && el.getClientRects().length); };
-    const rec = (n) => { if (!n) return; const t = (n.textContent || '').replace(/\s+/g, ' ').trim(); if (t.length >= 3 && t.length <= 700 && vis(n)) W.__seen.push({ t: performance.now(), x: t }); };
+    // a long block (a whole panel redrawn) is recorded piece by piece, so each line in it counts on its own
+    const rec = (n, d = 0) => { if (!n) return; const t = (n.textContent || '').replace(/\s+/g, ' ').trim(); if (t.length > 700 && d < 5 && n.children) { for (const c of n.children) rec(c, d + 1); return; } if (t.length >= 3 && t.length <= 700 && vis(n)) W.__seen.push({ t: performance.now(), x: t }); };
     new MutationObserver(ms => { for (const m of ms) { if (m.type === 'characterData') rec(m.target.parentElement); else { rec(m.target); for (const a of m.addedNodes) rec(a); } } })
       .observe(document.body, { subtree: true, childList: true, characterData: true });
     const snap = st => { const p = st.P.s0; return { tr: Object.assign({}, p.tr), stash: Object.assign({}, p.stash), bps: p.bps, cz: Object.assign({}, st.cz), round: st.round, over: st.over }; };
@@ -62,7 +63,7 @@ async function checkStashShown(pg) {
     await pg.waitForTimeout(2500);
     for (let i = 0; i < 30 && !(await pg.$('#mbox .bars')); i++) { await H.move(pg, false); await pg.waitForTimeout(200); }
     await pg.waitForTimeout(800);
-    const endTxt = await pg.textContent('#mbox').catch(() => '');
+    const endTxt = await pg.innerText('#mbox').catch(() => '');
     const R = await pg.evaluate(() => {
       const W = window, X = W.CG_DATA, st = W.__cg.st;
       const seen = W.__seen.map(s => ({ t: s.t, x: s.x.toLowerCase() }));
@@ -77,9 +78,10 @@ async function checkStashShown(pg) {
           const was = A.b.cz[cz] || null, now = A.a.cz[cz] || null;
           if (was === now || (was !== 's0' && now !== 's0')) continue;
           out.czar[0]++;
-          const e = A.ev.find(x => x.t === 'czar' && x.cz === cz && x.why);
-          if (!e) { out.czar[1].push(`r${A.a.round} ${X.czars[cz].name}: ${was} -> ${now}, no czar event with a reason`); continue; }
-          if (!shown(A.t, [X.czars[cz].name, e.why])) out.czar[1].push(`r${A.a.round} ${X.czars[cz].name}: "${e.why}" not on screen`);
+          // every change of this seat in this step that involves you must have a reason on screen
+          const es = A.ev.filter(x => x.t === 'czar' && x.cz === cz && (x.s === 's0' || x.from === 's0' || x.s === now));
+          if (!es.length || es.some(x => !x.why)) { out.czar[1].push(`r${A.a.round} ${X.czars[cz].name}: ${was} -> ${now}, no czar event with a reason`); continue; }
+          for (const e of es) if (!shown(A.t, [X.czars[cz].name, e.why])) { const late = seen.find(s => s.t >= A.t - 50 && s.x.indexOf(e.why.toLowerCase()) >= 0); out.czar[1].push(`r${A.a.round} ${X.czars[cz].name} (${e.how}, ${e.from || '-'} -> ${e.s || '-'}): "${e.why}" not on screen${late ? ` (it showed ${Math.round((late.t - A.t) / 1000)}s later as "${late.x.slice(0, 160)}")` : ''}`); }
         }
         const k = me.filter(e => e.t === 'wake').length;
         if (k) { out.wake[0]++; if (!shownRe(A.t, new RegExp('\\b' + k + ' colonists? woke'))) out.wake[1].push(`r${A.a.round}: ${k} woke, not shown with the count`); }
@@ -155,7 +157,7 @@ async function checkStashShown(pg) {
           const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx, y + dy]).filter(([u, v]) => u >= 0 && v >= 0 && u < N && v < N && free(v * N + u));
           if (!nb.length) continue;
           const iid = 'bt' + kind; st.B[iid] = { iid, id: kind, owner: 's0', x, y, w: 1, h: 1, crew: [], dark: 0, half: 0, built: st.round };
-          out.push({ kind, iid, cell: nb[0][1] * N + nb[0][0] }); break;
+          out.push({ kind, iid, cells: nb.map(([u, v]) => v * N + u) }); break;
         }
       }
       U.render(); return out;
@@ -164,13 +166,13 @@ async function checkStashShown(pg) {
     ok(can.length > 0, 'a building can be picked to preview');
     for (const S of setup) {
       let txt = '';
-      for (const c of can) {
+      found: for (const cell of S.cells) for (const c of can) {
         await pg.evaluate(() => { window.__cg.bsel = null; window.__cg.render(); });
         const cs = await pg.$$('.tb.can'); const el = cs[can.indexOf(c)]; if (!el) continue; await el.click(); await pg.waitForTimeout(150);
-        const g = await pg.$(`.cell[data-cell="${S.cell}"]`); if (!g) continue;
+        const g = await pg.$(`.cell[data-cell="${cell}"]`); if (!g) continue;
         const bx = await g.boundingBox(); await pg.mouse.move(bx.x + bx.width / 2, bx.y + bx.height / 2); await pg.waitForTimeout(150);
         const gh = await pg.$('#ghost:not(.bad)'); if (!gh) continue;
-        txt = (await gh.textContent()).replace(/\s+/g, ' '); break;
+        txt = (await gh.textContent()).replace(/\s+/g, ' '); break found;
       }
       const corner = /\b(NW|NE|SW|SE)\b/.test(txt) && /Æ\s*\d/.test(txt);
       const nbOk = S.kind === 'vault' ? /shield/i.test(txt) : /relay/i.test(txt);

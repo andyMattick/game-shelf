@@ -77,4 +77,31 @@ for (const seed of [3, 4]) {
   }
   assert(seen >= 4, 'exposing and sharing brings on the Reckoning (' + seen + '/8)');
 }
+// the end screen's score lines add up to the score, for every ending
+{
+  const seenE = {};
+  for (let seed = 30; seed < 70; seed++) {
+    const st = play(seed, { noPlayer: true }).st; seenE[st.ending] = 1;
+    for (const s of CG.SEATS) { const sum = CG.scoreParts(st, s).reduce((a, x) => a + x.n, 0); assert(sum === CG.finalScore(st, s), `score lines add up (seed ${seed}, ${st.ending}, ${s}: ${sum} vs ${CG.finalScore(st, s)})`); }
+  }
+  assert(Object.keys(seenE).length >= 3, 'score lines checked over several endings: ' + Object.keys(seenE).join(', '));
+}
+// Replace: scrap and build in one step, in the old building's spot; pays the difference; refuses a spot elsewhere
+{
+  let st = CG.newGame(8, {});
+  while (!st.over && !(st.step.who === 's0' && st.step.k === 'build' && st.round >= 2)) st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who));
+  st = CG.clone(st); st.P.s0.stash.metal = 20;
+  const old = Object.values(st.B).find(b => b.owner === 's0' && b.id === 'hydro');
+  const opts = D.BIDS.filter(bid => !CG.replaceWhy(st, 's0', old.iid, bid, null, null, null, true));
+  assert(opts.length, 'something can replace the Hydroponics');
+  const bid = opts[0], t = CG.clone(st); delete t.B[old.iid]; const pl = CG.placements(t, 's0', bid).find(p => CG.overlaps(old, bid, p));
+  const far = CG.placements(t, 's0', bid).find(p => !CG.overlaps(old, bid, p));
+  if (far) assert(CG.apply(st, 's0', { type: 'replace', iid: old.iid, bid, x: far.x, y: far.y, rot: far.rot, bp: true }).lastRefused, 'Replace puts the new building where the old one stood');
+  const r = CG.apply(st, 's0', { type: 'replace', iid: old.iid, bid, x: pl.x, y: pl.y, rot: pl.rot, bp: true });
+  assert(!r.lastRefused, 'Replace refused: ' + (r.lastRefused && r.lastRefused.why));
+  assert(!r.B[old.iid] && Object.values(r.B).some(b => b.owner === 's0' && b.id === bid && b.x === pl.x && b.y === pl.y), 'old gone, new in place');
+  assert(r.P.s0.stash.metal === 20 + Math.floor(D.buildings.hydro.cost / 2) - CG.costOf(st, 's0', bid), 'Replace pays the difference');
+  const sum = r.ev.filter(e => e.t === 'stash' && e.s === 's0' && e.k === 'metal').reduce((a, e) => a + e.n, 0);
+  assert(sum === r.P.s0.stash.metal - 20, 'Replace says why the metal moved');
+}
 console.log('rules ok');
