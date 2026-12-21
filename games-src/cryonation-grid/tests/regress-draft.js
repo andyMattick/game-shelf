@@ -3,18 +3,26 @@
 // or a miner's mission... the color on top will correspond to the mission that they played. And then the card that
 // isn't played then will just get thrown out... what the tower is eventually going to see is how many of those missions
 // were red, blue, whatever... and then where the AI is and the strength of the colors played will affect the AI's
-// response to the colony." Holds, over seeded games:
+// response to the colony." Clarified: "you are not necessarily committing a number. You're just saying, I'm sending
+// people here";
+// "After the czars/president rule, the colonists/people who return vote for the next czar/president";
+// "if we get 2 blues and a red, or 6 blues and 2 reds... we look at that breakdown and where the AI or the planet are".
+// Holds, over seeded games:
 //   1. the map: 8 locations, 2 for each of the four jobs (miner, engineer, farmer, soldier); each location runs one
 //      mission whose best specialist is its job
 //   2. the deal: each round every leader is dealt 4 cards from one deck (no card in two hands); a card names a
-//      location (so a colour) and a crew size
+//      location (so a colour and a job) and no head count
 //   3. the draft: 3 passes; each pass every leader plays 1 card, then hands pass to the next seat (s0 → s1 → s2 → s3 →
 //      s0); the last card of each hand is thrown out; a pass's plays are hidden until everyone has played
-//   4. the tower: every played card goes into the tower (12 a round); CG.towerCount sums the crew sizes per colour
-//   5. crews: a leader can send people only to locations they played a card for, up to the cards' crew sizes; crews
-//      from several leaders at one location roll together (cumulative)
-//   6. the response: at round end the colour with the most crew in the tower (a tie at the top is "even"), with the
-//      band the seesaw stands in, picks the next round's card from the table (X.tower); the card carries its cause
+//   4. the tower: every played card goes into the tower (12 a round); CG.towerCount counts the cards per colour
+//   5. crews: a leader can send people only to locations they played a card for, any number from 1 up to the cap
+//      (X.draft.crewMax a card); crews of many sizes are sent; crews from several leaders at one location roll
+//      together and the haul is split once (cumulative)
+//   6. the response: at round end the colour with the most cards (a tie at the top is "even"), with the band the
+//      seesaw stands in, picks the AI's card (X.tower); the leading colour's strength (its share of the cards) with the
+//      planet's level (CG.planetLevel: the colony's Aether against the next strike line) adds the planet's answer
+//      (X.planet) when the colour is strong, twice as hard when overwhelming: 2 blue + 1 red is not 6 blue + 2 red.
+//      The card carries its cause
 //   7. the forecast (CG.towerForecast) names the card the tower is heading toward; when neither the tower nor the
 //      seesaw's band moves after it is read, it is the card that comes
 //   8. bots draft by their lean (each bot's own colour is its most played), and never peek: changing other hands,
@@ -22,6 +30,10 @@
 //   9. awards: a location's haul is split by the Czar for its colour (Resource, Energy, Food, Pit Boss), else the President
 //  10. old saves (made before the draft) load and play to the end; the next round is a draft
 //  11. chips: every card in your hand shows what it does, including what it adds to the tower
+//  12. "After the czars/president rule, the colonists/people who return vote for the next czar/president (sometimes
+//      it's not a vote, it's just decided by the rules we already have in place for the czars)": the next President
+//      and Czars are chosen only after the missions resolve, the hauls are split and the crews are home; the seat
+//      forecast marks each seat as a vote (an election ahead), held, or decided by rule
 // Seeds are fixed. Do not loosen the checks or change the seeds to make a change pass.  node tests/regress-draft.js
 const { CG, D } = require('../tools/load.cjs')();
 const fs = require('fs'), path = require('path');
@@ -59,7 +71,7 @@ function watch(g, opts, on) {
 
 // ---------- 2-5. the deal, the draft, the tower, crews ----------
 {
-  const bad = []; let rounds = 0, drafts = 0, hidden = 0, multi = 0, missions = 0, capOk = 0;
+  const bad = []; let rounds = 0, drafts = 0, hidden = 0, multi = 0, missions = 0, capOk = 0, anySize = 0, splits = 0; const sizes = {};
   for (let g = 1; g <= 12; g++) {
     let R = 0, firstHands = null, seenPass = {}, lastHands = null, lastPass = 0, plays = {};
     try {
@@ -77,7 +89,7 @@ function watch(g, opts, on) {
         if (!d || !d.hands) { bad.push(`g${g} r${R}: no st.draft.hands`); return; }
         if (!firstHands) {
           firstHands = clone(d.hands); rounds++;
-          const ids = []; for (const s of SEATS) { const h = d.hands[s] || []; if (h.length !== 4) bad.push(`g${g} r${R} ${s}: dealt ${h.length}`); ids.push(...h.map(c => c.id)); for (const c of h) if (!jobOf(c) || !(c.n >= 1)) bad.push(`g${g} r${R}: card ${JSON.stringify(c)} has no colour or crew`); }
+          const ids = []; for (const s of SEATS) { const h = d.hands[s] || []; if (h.length !== 4) bad.push(`g${g} r${R} ${s}: dealt ${h.length}`); ids.push(...h.map(c => c.id)); for (const c of h) if (!jobOf(c) || c.n != null) bad.push(`g${g} r${R}: card ${JSON.stringify(c)}: a colour and no head count`); }
           if (new Set(ids).size !== ids.length) bad.push(`g${g} r${R}: a card in two hands`);
           if ((st.tower || []).length) bad.push(`g${g} r${R}: tower not empty at the deal`);
         }
@@ -96,7 +108,7 @@ function watch(g, opts, on) {
         if (sp.pass === 3 && n.step && n.step.k !== 'draft') {
           const tw = n.tower || [];
           if (tw.length !== 12) bad.push(`g${g} r${R}: tower holds ${tw.length} after the draft`);
-          const cnt = fn('towerCount') ? CG.towerCount(n) : {}; const want = {}; for (const j of JOBS) want[j] = 0; for (const t of tw) want[jobOf(t)] += t.n;
+          const cnt = fn('towerCount') ? CG.towerCount(n) : {}; const want = {}; for (const j of JOBS) want[j] = 0; for (const t of tw) want[jobOf(t)] += 1;
           if (JSON.stringify(JOBS.map(j => cnt[j] || 0)) !== JSON.stringify(JOBS.map(j => want[j]))) bad.push(`g${g} r${R}: towerCount ${JSON.stringify(cnt)} vs ${JSON.stringify(want)}`);
           const disc = (n.draft && n.draft.disc) || []; if (disc.length !== 4) bad.push(`g${g} r${R}: ${disc.length} thrown out`);
           if (disc.some(c => tw.some(t => t.id === c.id))) bad.push(`g${g} r${R}: a thrown-out card was played`);
@@ -114,16 +126,20 @@ function watch(g, opts, on) {
     try {
       watch(g, {}, (st, who, a) => {
         if (st.step.k === 'assign') {
-          const mine = (st.tower || []).filter(t => t.s === who), cap = {};
-          for (const t of mine) { const mid = fn('locMission') ? CG.locMission(st, t.loc) : null; cap[mid] = (cap[mid] || 0) + t.n; }
+          const mine = (st.tower || []).filter(t => t.s === who), cap = {}, MAX = (D.draft && D.draft.crewMax) || 0;
+          for (const t of mine) { const mid = fn('locMission') ? CG.locMission(st, t.loc) : null; cap[mid] = (cap[mid] || 0) + MAX; }
           const sent = {}; for (const cid of Object.keys(a.plan || {})) { const j = a.plan[cid]; if (/^m:/.test(j) && !(st.step.forced || {})[cid]) sent[j.slice(2)] = (sent[j.slice(2)] || 0) + 1; }
-          for (const mid of Object.keys(sent)) if (!(sent[mid] <= (cap[mid] || 0))) cbad.push(`g${g} r${st.round} ${who}: ${sent[mid]} sent to ${mid}, cards allow ${cap[mid] || 0}`); else capOk++;
+          for (const mid of Object.keys(sent)) if (!(sent[mid] <= (cap[mid] || 0))) cbad.push(`g${g} r${st.round} ${who}: ${sent[mid]} sent to ${mid}, cards allow ${cap[mid] || 0}`); else { capOk++; sizes[sent[mid]] = 1; }
           if (who === 's0') {
             const notMine = Object.keys(D.locs || {}).map(k => fn('locMission') ? CG.locMission(st, k) : null).find(mid => mid && !cap[mid]);
             const c = CG.awake(st, who).find(c => CG.canWork(st, c) && !(st.step.forced || {})[c.id]);
             if (notMine && c) { const r = CG.apply(st, who, { type: 'assign', plan: { [c.id]: 'm:' + notMine } }); if (!r.lastRefused) cbad.push(`g${g} r${st.round}: sent to ${notMine} without a card`); }
             const pm = Object.keys(cap)[0];
-            if (pm) { const free = CG.awake(st, who).filter(c => CG.canWork(st, c) && !(st.step.forced || {})[c.id]); if (free.length > cap[pm]) { const pl = {}; for (const c of free.slice(0, cap[pm] + 1)) pl[c.id] = 'm:' + pm; const r = CG.apply(st, who, { type: 'assign', plan: pl }); if (!r.lastRefused) cbad.push(`g${g} r${st.round}: ${cap[pm] + 1} sent on cards for ${cap[pm]}`); } }
+            if (pm) {
+              const free = CG.awake(st, who).filter(c => CG.canWork(st, c) && !(st.step.forced || {})[c.id]);
+              for (const k of [1, Math.min(free.length, cap[pm])]) { const pl = {}; for (const c of free.slice(0, k)) pl[c.id] = 'm:' + pm; const r = CG.apply(st, who, { type: 'assign', plan: pl }); if (r.lastRefused) cbad.push(`g${g} r${st.round}: a crew of ${k} refused: ${r.lastRefused.why}`); else anySize++; }
+              if (free.length > cap[pm]) { const pl = {}; for (const c of free.slice(0, cap[pm] + 1)) pl[c.id] = 'm:' + pm; const r = CG.apply(st, who, { type: 'assign', plan: pl }); if (!r.lastRefused) cbad.push(`g${g} r${st.round}: ${cap[pm] + 1} sent, over the cap of ${cap[pm]}`); }
+            }
           }
         }
       });
@@ -132,31 +148,36 @@ function watch(g, opts, on) {
     for (const l of st.log) if (/: \d+ against \d+/.test(l.text)) missions++;
   }
   // cumulative: missions rolled with people of more than one leader
-  for (let g = 40; g <= 52; g++) { let st = CG.newGame(seedOf(g), { noPlayer: true }), acts = 0; while (!st.over) { const w = st.step.who; CG.applyInPlace(st, w, CG.botAction(st, w)); for (const e of st.ev) if (e.t === 'mission' && !e.empty) { if (e.seats.length > 1) multi++; } if (++acts > 30000) break; } }
-  ok(capOk > 50 && !cbad.length, `crews go only where your cards say, up to their crew (${capOk} checked; ${cbad.length} wrong${cbad.length ? ': ' + cbad.slice(0, 3).join('; ') : ''})`);
-  ok(multi >= 40, `crews from several leaders roll together at one location (${multi} shared missions in 13 games)`);
+  for (let g = 40; g <= 52; g++) { let st = CG.newGame(seedOf(g), { noPlayer: true }), acts = 0; while (!st.over) { const w = st.step.who; CG.applyInPlace(st, w, CG.botAction(st, w)); for (const e of st.ev) { if (e.t === 'mission' && !e.empty && e.seats.length > 1) multi++; if (e.t === 'award') splits++; } if (++acts > 30000) break; } }
+  ok((D.draft && D.draft.crewMax) >= 3 && capOk > 50 && anySize > 20 && !cbad.length, `crews go only where your cards say, any size from 1 to the cap (${capOk} checked, ${anySize} sizes tried; ${cbad.length} wrong${cbad.length ? ': ' + cbad.slice(0, 3).join('; ') : ''})`);
+  ok(Object.keys(sizes).length >= 3, `crews of different sizes go out (${Object.keys(sizes).join(', ')})`);
+  ok(multi >= 40 && splits >= 20, `crews from several leaders roll together at one location, and one leader splits the haul (${multi} shared missions, ${splits} splits in 13 games)`);
 }
 
 // ---------- 6-7. the response and its forecast ----------
 {
-  const bad = []; let resp = 0, fcChecked = 0, fcMatch = 0, fcStill = 0, tops = {};
+  const bad = []; let resp = 0, fcChecked = 0, fcMatch = 0, fcStill = 0, tops = {}, planets = 0;
   const T = D.tower || {};
   for (const b of D.doubt.bands) for (const k of JOBS.concat(['even'])) { const id = T[b.side] && T[b.side][k]; if (!id || !(D.fear[b.side] || []).some(c => c.id === id)) bad.push(`X.tower ${b.side}/${k}: ${id}`); }
   for (let g = 1; g <= 40; g++) {
-    let fc = null, fcBand = null, fcTower = null;
+    let fc = null, fcBand = null, fcTower = null, fcLevel = null;
     try {
       watch(g, { noPlayer: true }, (st, who, a) => {
         if (!fn('towerForecast')) return;
-        if (st.step.k !== 'draft' && st.round && !st.reckoned) { const f = CG.towerForecast(st); fc = f; fcBand = CG.band(st).side; fcTower = JSON.stringify(st.tower || []); }
+        if (st.step.k !== 'draft' && st.round && !st.reckoned) { const f = CG.towerForecast(st); fc = f; fcBand = CG.band(st).side; fcLevel = fn('planetLevel') ? CG.planetLevel(st) : null; fcTower = JSON.stringify(st.tower || []); }
         const n = CG.apply(st, who, a);
         for (const e of n.ev || []) if (e.t === 'tower') {
           resp++;
-          const cnt = {}; for (const j of JOBS) cnt[j] = 0; for (const t of (e.tower || st.tower || [])) cnt[jobOf(t)] += t.n;
+          const cnt = {}; for (const j of JOBS) cnt[j] = 0; for (const t of (e.tower || st.tower || [])) cnt[jobOf(t)] += 1;
           const mx = Math.max(...JOBS.map(j => cnt[j])), top = JOBS.filter(j => cnt[j] === mx).length === 1 ? JOBS.find(j => cnt[j] === mx) : 'even';
           tops[top] = (tops[top] || 0) + 1;
           if (e.top !== top) bad.push(`g${g} r${st.round}: top ${e.top}, counts say ${top}`);
           if (!T[e.side] || T[e.side][top] !== e.id) bad.push(`g${g} r${st.round}: ${e.side}/${top} gave ${e.id}`);
-          if (fc) { fcChecked++; if (fc.id === e.id) fcMatch++; if (fcBand === e.side && fcTower === JSON.stringify(e.tower || [])) { fcStill++; if (fc.id !== e.id) bad.push(`g${g} r${st.round}: forecast ${fc.id} but ${e.id} came with nothing changed`); } }
+          const S = D.towerSev || {}, strong = top !== 'even' && mx >= S.strong, wantP = strong && e.level && e.level !== 'calm' ? (D.planet && D.planet[top] && D.planet[top].id) : null;
+          if (['calm', 'restless', 'angry'].indexOf(e.level) < 0) bad.push(`g${g} r${st.round}: planet level ${e.level}`);
+          if ((e.planet || null) !== (wantP || null)) bad.push(`g${g} r${st.round}: planet answer ${e.planet} (${top} ${mx}, ${e.level}), expected ${wantP}`);
+          if (wantP) { planets++; if (e.pn !== (e.level === 'angry' ? 2 : 1) * (mx >= S.over ? 2 : 1)) bad.push(`g${g} r${st.round}: planet strength ${e.pn}`); }
+          if (fc) { fcChecked++; if (fc.id === e.id && (fc.planet || null) === (e.planet || null)) fcMatch++; if (fcBand === e.side && fcLevel === e.level && fcTower === JSON.stringify(e.tower || [])) { fcStill++; if (fc.id !== e.id || (fc.planet || null) !== (e.planet || null)) bad.push(`g${g} r${st.round}: forecast ${fc.id}/${fc.planet} but ${e.id}/${e.planet} came with nothing changed`); } }
           fc = null;
         }
         // the card in play next round is the tower's, and says why
@@ -167,7 +188,16 @@ function watch(g, opts, on) {
   ok(resp >= 300, `the tower answers at the end of each round (${resp} responses; tops ${JSON.stringify(tops)})`);
   ok(Object.keys(tops).length >= 4, 'more than one colour leads the tower across games');
   ok(fcStill >= 50 && fcMatch >= 0.6 * fcChecked, `the forecast is the card that comes when nothing moves (${fcStill} checked), and right ${fcMatch}/${fcChecked} overall`);
-  ok(!bad.length, `the response follows the table, the colours and the seesaw (${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''})`);
+  ok(planets >= 20, `the planet answers a strong colour (${planets} times in 40 games)`);
+  ok(!bad.length, `the response follows the table, the colour mix, the seesaw and the planet (${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''})`);
+  // the mix matters: 2 blue + 1 red and 6 blue + 2 red lead the same way, but only the strong lead stirs the planet
+  if (fn('towerRead') && fn('planetLevel')) {
+    let st = CG.newGame(seedOf(3), { noPlayer: true }); while (!(st.step.k === 'draft')) st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who));
+    st = clone(st); st.angerLine = SEATS.reduce((a, s) => a + CG.gridAeth(st, s), 0) + 6;
+    const mk = (b, r) => Array.from({ length: b }, (_, i) => ({ s: SEATS[i % 4], id: 'x' + i, loc: 'spire', job: 'engineer' })).concat(Array.from({ length: r }, (_, i) => ({ s: SEATS[i % 4], id: 'y' + i, loc: 'caves', job: 'miner' })));
+    const a = CG.towerRead(st, mk(2, 1)), b = CG.towerRead(st, mk(6, 2)), c = CG.towerRead(st, mk(8, 2));
+    ok(a.top === 'engineer' && b.top === 'engineer' && a.id === b.id && !a.planet && b.planet && c.planet === b.planet && c.pn === 2 * b.pn, `2 blue + 1 red: ${a.id}${a.planet ? ' + ' + a.planet : ''}; 6 blue + 2 red: ${b.id} + ${b.planet} ×${b.pn}; 8 blue: ×${c.pn} (planet ${CG.planetLevel(st)})`);
+  } else ok(false, 'CG.towerRead and CG.planetLevel exist');
 }
 
 // ---------- 8. bots draft by lean, without peeking ----------
@@ -176,7 +206,7 @@ function watch(g, opts, on) {
   const share = {}; let probes = 0; const peeks = [];
   const scramble = (st, seat, k) => {
     const s2 = clone(st), d = s2.draft;
-    for (const s of SEATS) if (s !== seat && d.hands[s]) d.hands[s] = d.hands[s].map((c, i) => Object.assign({}, c, { loc: Object.keys(D.locs)[(Object.keys(D.locs).indexOf(c.loc) + k + i) % 8], n: 1 + ((c.n + k) % 3) }));
+    for (const s of SEATS) if (s !== seat && d.hands[s]) d.hands[s] = d.hands[s].map((c, i) => Object.assign({}, c, { loc: Object.keys(D.locs)[(Object.keys(D.locs).indexOf(c.loc) + k + i) % 8] }));
     for (const s of Object.keys(d.pend || {})) if (s !== seat && d.pend[s]) d.pend[s] = Object.assign({}, d.pend[s], { loc: Object.keys(D.locs)[(Object.keys(D.locs).indexOf(d.pend[s].loc) + k) % 8] });
     if (d.deck) d.deck = d.deck.slice().reverse();
     s2.rng = (s2.rng ^ Math.imul(0x5bd1e995, k)) >>> 0;
@@ -234,11 +264,34 @@ function watch(g, opts, on) {
       watch(g, {}, (st, who) => {
         if (who !== 's0' || st.step.k !== 'draft') return;
         const cs = CG.chips(st, 's0') || [];
-        for (const c of st.draft.hands.s0) { seen++; const o = cs.find(o => o.key === c.id); if (!o || !o.a || o.a.type !== 'draft') { bad.push(`${c.id}: no option`); continue; } if (!o.chips.some(x => x.t === 'tower' && x.k === jobOf(c) && x.n === c.n)) bad.push(`${c.id}: no tower chip`); }
+        for (const c of st.draft.hands.s0) { seen++; const o = cs.find(o => o.key === c.id); if (!o || !o.a || o.a.type !== 'draft') { bad.push(`${c.id}: no option`); continue; } if (!o.chips.some(x => x.t === 'tower' && x.k === jobOf(c) && x.n === 1)) bad.push(`${c.id}: no tower chip`); }
       });
     } catch (e) { bad.push(String(e.message || e).slice(0, 120)); }
   }
   ok(seen > 40 && !bad.length, `every card in your hand has chips, with what it adds to the tower (${seen} cards; ${bad.slice(0, 3).join('; ')})`);
+}
+
+// ---------- 12. seats after the crews come home ----------
+{
+  const bad = []; let looks = 0, sel = 0;
+  for (let g = 1; g <= 12; g++) {
+    try {
+      watch(g, { noPlayer: true }, (st, who, a) => {
+        if (st.step.k === 'assign' || st.step.k === 'build') {
+          const f = fn('forecast') ? CG.forecast(st) : {}; looks++;
+          const how = f.how || {};
+          for (const cz of D.CZ) if (cz === 'president' ? (f.election ? how[cz] !== 'vote' : how[cz] !== 'held') : how[cz] !== 'rule') bad.push(`g${g} r${st.round}: forecast marks ${cz} as ${how[cz]}`);
+        }
+        const n = CG.apply(st, who, a);
+        let r = st.round;
+        for (const e of n.ev || []) {
+          if (e.t === 'round') r = e.r;
+          if ((e.t === 'election' || (e.t === 'czar' && e.how !== 'crisis')) && r > 1) { sel++; if ((n.todo || []).some(t => /^(mission|award|hurt):/.test(t)) || (n.step && /^(mission|award|assign|draft)$/.test(n.step.k) && n.round === r - 1)) bad.push(`g${g} r${r}: seats chosen with crews still out`); }
+        }
+      });
+    } catch (er) { bad.push(String(er.message || er).slice(0, 120)); }
+  }
+  ok(sel > 50 && looks > 100 && !bad.length, `the next President and Czars are chosen after the hauls are split and the crews are home; the forecast says which seat is a vote and which goes by rule (${sel} selections, ${looks} looks; ${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''})`);
 }
 
 if (fails.length) { console.error(`FAIL: ${fails.length} check(s)`); process.exit(1); }

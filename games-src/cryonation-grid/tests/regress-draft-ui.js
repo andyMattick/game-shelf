@@ -1,13 +1,16 @@
 // Regression (Andy's design, 2026-12-21): the draft and the World Tower on screen, at 1280x800 and 390x844. Plays seeded
 // games as the player by clicking (helpers.move) and checks:
 //   1. the draft step shows your hand as cards (.dcard): 4 on the first pass, then 3 and 2; each card's top is its colour
-//      (data-job) with the job icon, the location and the crew size; it says who gets the rest of your hand (.passto)
+//      (data-job) with the job icon, the location and its reward chips, and no head count; it says who gets the rest of
+//      your hand (.passto)
 //   2. tapping a card plays it: the hand shrinks by one and the next pass comes
 //   3. the tower (#tower) is on screen at every step, with a stack for each of the four colours (.tw[data-job]) and a
 //      forecast of the response it is heading toward (.twf, naming a card)
 //   4. rivals' played cards show once a pass ends (#tower .tc with a seat), never before
 //   5. after a round, the mood card names the response and its cause: the leading colour's icon or "even", and the band
-//   6. words on screen in the draft step: at most 60% of the old Send-your-people step (tests/words-baseline.json,
+//   6. the seat forecast marks which seats are a vote and which go by rule (data-how), with everyone home (Andy:
+//      "the colonists/people who return vote for the next czar/president (sometimes it's not a vote...)")
+//   7. words on screen in the draft step: at most 60% of the old Send-your-people step (tests/words-baseline.json,
 //      assign), as for every other step; screenshots of the draft, the tower and the response
 // Seeds are fixed. Do not loosen the checks to make a change pass.  node tests/regress-draft-ui.js [shots dir]
 const H = require('./helpers'), fs = require('fs'), path = require('path');
@@ -52,12 +55,18 @@ async function play(b, w, h, seed, tag) {
       R.maxTcs = Math.max(R.maxTcs || 0, t.on ? t.tcs || 0 : 0);
       if (t.on && t.tcs > t.revealed) R.early.push(`r${I.r}: ${t.tcs} cards shown, ${t.revealed} revealed`);
     }
+    if (I.k === 'assign' && I.who === I.me && !I.busy && !I.modal && R.vote == null) {
+      if (mobile) { await pg.tap('#tabs [data-t="seats"]').catch(() => {}); await pg.waitForTimeout(200); }
+      R.vote = await pg.evaluate(() => { const el = document.getElementById('forecast'); if (!el || !el.getClientRects().length) return null; const rows = [...el.querySelectorAll('[data-how]')].map(x => x.dataset.how); return { rule: rows.filter(h => h === 'rule').length, pres: rows.filter(h => h === 'vote' || h === 'held').length }; });
+      if (R.shots < 8) { await pg.screenshot({ path: `${OUT}/${tag}-assign-vote.png` }); R.shots++; }
+      if (mobile) { await pg.tap('#tabs [data-t="do"]').catch(() => {}); await pg.waitForTimeout(150); }
+    }
     if (I.k === 'draft' && I.who === I.me && !I.busy && !I.modal) {
       const key = I.r + ':' + await pg.evaluate(() => window.__cg.st.step.pass);
       if (!seen[key]) {
         seen[key] = 1; await pg.waitForTimeout(250);
         if (mobile && !(await pg.$('#tabs [data-t="do"].on'))) await pg.tap('#tabs [data-t="do"]').catch(() => {});
-        const hand = await pg.evaluate(() => { const st = window.__cg.st; return { n: st.draft.hands[st.player].length, cards: [...document.querySelectorAll('#pbody .dcard')].map(c => ({ job: c.dataset.job, icon: !!c.querySelector('.ji'), loc: (c.querySelector('.loc') || {}).textContent || '', crew: (c.querySelector('.crew') || {}).textContent || '', chips: !!c.querySelector('.chip') })), passto: (document.querySelector('#pbody .passto') || {}).textContent || '' }; });
+        const hand = await pg.evaluate(() => { const st = window.__cg.st; return { n: st.draft.hands[st.player].length, cards: [...document.querySelectorAll('#pbody .dcard')].map(c => ({ job: c.dataset.job, icon: !!c.querySelector('.ji'), loc: (c.querySelector('.loc') || {}).textContent || '', crew: !!c.querySelector('.crew'), chips: !!c.querySelector('.chip') })), passto: (document.querySelector('#pbody .passto') || {}).textContent || '' }; });
         R.hands.push(hand); if (hand.passto.trim()) R.passto++;
         R.words.push(await pg.evaluate(WORDS));
         if (R.shots < 6) { await pg.screenshot({ path: `${OUT}/${tag}-draft-${key.replace(':', '-')}.png` }); R.shots++; }
@@ -84,14 +93,15 @@ async function play(b, w, h, seed, tag) {
     const hs = R.hands;
     ok(hs.length >= 6, `${tag}: draft steps seen (${hs.length})`);
     ok(hs.length && hs.every(x => x.cards.length === x.n && x.n >= 2 && x.n <= 4) && hs.some(x => x.n === 4) && hs.some(x => x.n === 2), `${tag}: the hand shows as cards, 4 then 3 then 2 (${hs.map(x => x.cards.length).join(',')})`);
-    const badCard = [].concat(...hs.map(x => x.cards)).filter(c => ['miner', 'engineer', 'farmer', 'soldier'].indexOf(c.job) < 0 || !c.icon || !c.loc.trim() || !/[1-3]|⛏|⚙|❀|⛨/.test(c.crew) || !c.chips);
-    ok(hs.length && !badCard.length, `${tag}: each card shows its colour, job icon, location, crew and chips (${badCard.length} bare${badCard.length ? ': ' + JSON.stringify(badCard[0]) : ''})`);
+    const badCard = [].concat(...hs.map(x => x.cards)).filter(c => ['miner', 'engineer', 'farmer', 'soldier'].indexOf(c.job) < 0 || !c.icon || !c.loc.trim() || c.crew || !c.chips);
+    ok(hs.length && !badCard.length, `${tag}: each card shows its colour, job icon, location and chips, and no head count (${badCard.length} bare${badCard.length ? ': ' + JSON.stringify(badCard[0]) : ''})`);
     ok(R.passto >= hs.length - 1 && hs.length, `${tag}: the draft says who gets the rest of your hand (${R.passto}/${hs.length})`);
     ok(R.played >= hs.length - 1 && hs.length, `${tag}: tapping a card plays it (${R.played}/${hs.length})`);
     ok(R.tower[0] > 10 && !R.tower[1].length, `${tag}: the tower is on screen with 4 colour stacks and a forecast at every step (${R.tower[0]} looks${R.tower[1].length ? '; missing: ' + R.tower[1].slice(0, 2).join(' | ') : ''})`);
     ok(R.maxTcs >= 8 && !R.early.length, `${tag}: played cards show in the tower (up to ${R.maxTcs || 0}), rivals' only once the pass ends (${R.early.slice(0, 2).join('; ')})`);
     const moods = R.mood.filter(m => m.id);
     ok(moods.length >= 1 && moods.every(m => m.cause && m.top), `${tag}: the mood card names the response and its cause (${JSON.stringify(R.mood.slice(0, 2)).slice(0, 160)})`);
+    ok(R.vote && R.vote.rule >= 5 && R.vote.pres === 1, `${tag}: the seat forecast marks the vote and the seats by rule (${JSON.stringify(R.vote)})`);
     const cap = Math.floor(CAP * BASE[tag].assign), md = median(R.words);
     ok(R.words.length && md <= cap, `${tag}: the draft step shows ${md} words, at most ${cap} (60% of the old assign step's ${BASE[tag].assign})`);
   }
