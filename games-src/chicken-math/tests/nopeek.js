@@ -1,5 +1,6 @@
 // Bots never peek: at many states of all-bot games, change what a farm can't know (the dice still to come, the
-// other farms' hidden styles, and which of the two forecast columns tonight's predator will really take) and check
+// other farms' hidden styles, and which way in from its side tonight's predator will really take, within the half its
+// tracks showed if the farm looked) and check
 // its bot picks the same move.
 // node tests/nopeek.js [games=60]
 const load = require('./load');
@@ -8,7 +9,10 @@ const N = +process.argv[2] || 60;
 const STY = ['grower', 'guard', 'showman'];
 function scramble(st, pid, k) {
   const s2 = JSON.parse(JSON.stringify(st));
-  for (const F of s2.farms) if (F.next && F.next.lo != null) { F.next.col = k % 2 ? F.next.hi : F.next.lo; F.next.roll = 1 + ((F.next.roll + k) % 6); }
+  for (const F of s2.farms) if (F.next && F.next.edge && F.next.lane != null) {
+    const n = CM.laneCount(F, F.next.edge), [lo, hi] = F.next.clue || [0, n - 1];
+    F.next.lane = lo + ((F.next.lane - lo + k) % (hi - lo + 1));
+  }
   for (const F of s2.farms) if (F.id !== pid) F.style = STY[(STY.indexOf(F.style) + k) % 3];
   s2.rng = (s2.rng ^ (0x5bd1e995 * k)) | 0;
   return s2;

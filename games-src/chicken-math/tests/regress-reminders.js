@@ -29,7 +29,7 @@ tryIt('the engine list', () => {
   const hen = F.birds.find(b => b.s === 'h' && b.a >= 2 && b.a < CM.OLD); hen.br = 1; hen.sit = 0;
   // short of feed
   F.feed = 0;
-  // a fox tonight, coming straight at the open coop (column 3)
+  // a fox tonight, coming straight at the open coop (column 3; an old save's forecast, which still plays)
   F.next = { type: 'fox', edge: 'field', roll: 3, col: 2, lo: 2, hi: 3 }; F.dens = [];
   // chicks in a brooder, a chick school, a sprung trap, a muddy pond with a duck, an old hen
   F.lot[CM.key(0, 0)] = { k: 'brooder', lock: 0 }; F.lot[CM.key(0, 1)] = { k: 'school' };
@@ -43,7 +43,7 @@ tryIt('the engine list', () => {
   if (b && !(b.go && b.go.bird === hen.id)) fail('the broody to-do doesn\'t lead to her card');
   const f = has(/^feed/, 'feed short for tonight'); if (f && !/0 of \d/.test(f.txt)) fail(`the feed to-do doesn't say how many bags: "${f.txt}"`);
   if (f && !(f.go && f.go.tab === 'market')) fail('the feed to-do doesn\'t lead to the market');
-  const p = has(/^pred/, 'a fox that would get in tonight'); if (p && !/col/i.test(p.txt)) fail(`the predator to-do doesn't name the columns: "${p.txt}"`);
+  const p = has(/^pred/, 'a fox that would get in tonight'); if (p && (!/north field/i.test(p.txt) || /\bcol(umn)?s?\b/i.test(p.txt))) fail(`the predator to-do should name the side it comes from (the north field), never a column: "${p.txt}"`);
   const sc = has(/^school/, 'chicks that could go to chick school'); if (sc && !/3 chicks/.test(sc.txt)) fail(`the school to-do doesn't count the chicks: "${sc.txt}"`);
   if (sc && !(sc.go && sc.go.tile === CM.key(0, 1))) fail('the school to-do doesn\'t lead to the school');
   has(/^mud/, 'a muddy pond'); has(/^old/, 'a hen who stopped laying'); has(/^trap/, 'a sprung trap');

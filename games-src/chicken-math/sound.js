@@ -13,6 +13,8 @@
  *                lost; a hatch cracks and peeps; the fair claps, with a fanfare for your ribbons; a tune at the end.
  *   chores       (chores.js plays these) an egg into the basket plips, a wobbling egg cracks; a broom, a scrub
  *                or straw swishes, the waterer splashes; and a perfect job sparkles.
+ *   fair games   (fair-games.js plays these) a fairground organ's little run as a game starts, a pop and a chime for
+ *                an egg or a hen found, a soft thud for a miss, and a tada at the end (brighter for +2).
  *
  * It reads the game, never changes it: ui.js passes each new state (CMSound.take) and each news line it shows
  * (CMSound.news); taps on birds are heard here directly. Every cue has a minimum gap and a few at most sound at
@@ -252,16 +254,68 @@
       [1568, 2093, 2637].forEach((f, i) => tone(c, o, t + i * 0.08, { type: 'sine', f, dur: 0.35, vol: 0.07 }));
       return 0.6;
     },
+    fgstart(c, o, t) {            // a fair game starts: a fairground organ's quick run up
+      [392, 523.3, 659.3, 784].forEach((f, i) => { tone(c, o, t + i * 0.07, { type: 'square', f, dur: 0.09, vol: 0.05, lp: 1800 }); tone(c, o, t + i * 0.07, { type: 'triangle', f: f / 2, dur: 0.09, vol: 0.05 }); });
+      return 0.4;
+    },
+    fgfind(c, o, t) {             // an egg or a hidden hen found: a pop and a bright chime
+      noise(c, o, t, { dur: 0.04, vol: 0.12, f: 1500, q: 1.5 });
+      tone(c, o, t + 0.02, { type: 'sine', f: 1046.5, f2: 1568, glide: 0.06, dur: 0.18, vol: 0.1 });
+      return 0.22;
+    },
+    fgmiss(c, o, t) {             // a miss: a soft thud in the straw
+      tone(c, o, t, { type: 'sine', f: 180, f2: 110, dur: 0.12, vol: 0.12, lp: 500 });
+      noise(c, o, t, { dur: 0.06, vol: 0.05, f: 600, q: 0.8 });
+      return 0.15;
+    },
+    fgdone(c, o, t, x) {          // a fair game over: ta-da (brighter for full points)
+      const n = x && x.good ? [523.3, 784, 1046.5] : [440, 523.3, 659.3];
+      n.forEach((f, i) => tone(c, o, t + i * 0.11, { type: 'triangle', f, dur: i === 2 ? 0.45 : 0.12, vol: 0.11, lp: 2600 }));
+      return 0.7;
+    },
     end(c, o, t, x) {             // the last season: a little tune, brighter if you won
       const win = x && x.win, notes = win ? [523.3, 659.3, 784, 1046.5, 784, 1046.5] : [440, 523.3, 659.3, 587.3, 523.3, 440];
       notes.forEach((f, i) => tone(c, o, t + i * 0.2, { type: 'triangle', f, dur: i === notes.length - 1 ? 0.7 : 0.24, vol: 0.12, lp: 2500 }));
       return notes.length * 0.2 + 0.6;
     }
   };
-  const PRED_CUE = { fox: 'fox', owl: 'owl', hawk: 'hawk', snake: 'snake', raccoon: 'raccoon', possum: 'possum' };
+  // the new visitors and the farm's own animals
+  CUE.rat = (c, o, t) => {         // squeak-squeak, high and thin, with a scrabble of claws
+    for (let i = 0; i < 3; i++) tone(c, o, t + i * 0.11, { type: 'sine', f: R(3400, 3900), f2: R(4300, 4800), dur: 0.05, vol: 0.07, glide: 0.04 });
+    noise(c, o, t + 0.05, { dur: 0.28, vol: 0.05, f: 3800, q: 3 });
+    return 0.4;
+  };
+  CUE.weasel = (c, o, t) => {      // a dry, fast chitter
+    for (let i = 0; i < 6; i++) { tone(c, o, t + i * 0.055, { type: 'square', f: R(1700, 2100), f2: R(1400, 1600), dur: 0.03, vol: 0.05, bp: 2000, q: 3 }); noise(c, o, t + i * 0.055, { dur: 0.02, vol: 0.04, f: 3000, q: 2 }); }
+    return 0.4;
+  };
+  CUE.stray = (c, o, t) => {       // a big dog: two deep barks
+    for (let i = 0; i < 2; i++) { const at = t + i * 0.3; tone(c, o, at, { type: 'sawtooth', f: 260, f2: 150, dur: 0.16, vol: 0.28, bp: 600, q: 1.6, a: 0.01 }); noise(c, o, at, { dur: 0.12, vol: 0.12, f: 700, q: 1.2 }); }
+    return 0.65;
+  };
+  CUE.bark = (c, o, t) => {        // your dog: a brighter woof-woof-woof as he chases it off
+    for (let i = 0; i < 3; i++) { const at = t + i * 0.17; tone(c, o, at, { type: 'sawtooth', f: 520, f2: 330, dur: 0.1, vol: 0.22, bp: 1000, q: 1.8, a: 0.008 }); noise(c, o, at, { dur: 0.06, vol: 0.08, f: 1400, q: 1.4 }); }
+    return 0.55;
+  };
+  CUE.meow = (c, o, t) => {        // the barn cat: a short mrr-ow
+    tone(c, o, t, { type: 'sawtooth', f: 520, f2: 820, dur: 0.18, vol: 0.12, bp: 1400, q: 3 });
+    tone(c, o, t + 0.18, { type: 'sawtooth', f: 820, f2: 480, dur: 0.26, vol: 0.12, bp: 1400, q: 3 });
+    return 0.5;
+  };
+  CUE.creak = (c, o, t) => {       // a defence gives way: a splintering crack and a creak
+    noise(c, o, t, { dur: 0.09, vol: 0.22, f: 1500, q: 0.8 });
+    tone(c, o, t + 0.08, { type: 'sawtooth', f: 180, f2: 110, dur: 0.4, vol: 0.08, bp: 420, q: 6, vib: 18, vibHz: 22 });
+    return 0.55;
+  };
+  CUE.mend = (c, o, t) => {        // a repair: three taps of the hammer and a bright ping
+    for (let i = 0; i < 3; i++) noise(c, o, t + i * 0.12, { dur: 0.04, vol: 0.18, f: 2200, q: 2 });
+    tone(c, o, t + 0.4, { type: 'triangle', f: 1318.5, dur: 0.25, vol: 0.07 });
+    return 0.7;
+  };
+  const PRED_CUE = { fox: 'fox', owl: 'owl', hawk: 'hawk', snake: 'snake', raccoon: 'raccoon', possum: 'possum', rat: 'rat', weasel: 'weasel', stray: 'stray' };
   CUE.possum = (c, o, t) => CUE.raccoon(c, o, t, { lo: true });
   // the shortest gap between two of one cue, in seconds
-  const GAP = { cluck: 0.35, rooster: 0.6, quack: 0.45, drake: 0.4, peep: 0.25, coin: 0.09, tally: 1.5, hammer: 0.5, bustle: 3, crow: 2, lost: 1.6, hatch: 1, applause: 2, fanfare: 2, end: 3, bell: 1, broody: 0.8, eggpick: 0.06, crack: 0.2, sparkle: 1, sweep: 0.08, splash: 0.15 };
+  const GAP = { cluck: 0.35, rooster: 0.6, quack: 0.45, drake: 0.4, peep: 0.25, coin: 0.09, tally: 1.5, hammer: 0.5, bustle: 3, crow: 2, lost: 1.6, hatch: 1, applause: 2, fanfare: 2, end: 3, bell: 1, broody: 0.8, eggpick: 0.06, crack: 0.2, sparkle: 1, sweep: 0.08, splash: 0.15, rat: 0.6, weasel: 0.6, stray: 0.8, bark: 0.8, meow: 1, creak: 0.4, mend: 0.5, fgstart: 1, fgfind: 0.06, fgmiss: 0.08, fgdone: 1 };
   const last = {};
   let busyUntil = [];
   const now = () => (G.performance ? performance.now() : Date.now()) / 1000;
@@ -374,15 +428,20 @@
           // the outcome lands when the predator reaches the end of its walk on the lot
           const fast = (() => { try { return JSON.parse(localStorage.getItem('cm.fast') || 'false'); } catch (x) { return false; } })();
           const step = fast ? 140 : 300;
-          const pts = e.sky ? 2 : 1 + (e.path || []).length + (e.at && e.res === 'ate' ? 1 : 0) + (e.res === 'nothing' ? 1 : 0);
+          const pts = e.sky || e.inside ? 2 : 2 + (e.path || []).length + (e.at && (e.res === 'ate' || e.res === 'dog' || e.res === 'watch') ? 1 : 0) + (e.res === 'nothing' ? 1 : 0);
           const ms = 60 + (pts - 1) * step + 40;
           if (ui && ui.U && ui.U.skip) break;
           if (e.res === 'fence' || e.res === 'net') later(ms, 'thud');
           else if (e.res === 'lock') later(ms, 'rattle');
           else if (e.res === 'trap') later(ms, 'snap');
           else if (e.res === 'ate' && e.who && e.who.length) later(ms, 'lost');
+          else if (e.res === 'dog') later(ms, 'bark');
+          else if (e.res === 'cat') later(ms, 'meow');
+          if (e.broke) later(ms + 250, 'creak');
           break;
         }
+        case 'dog': if (mine) S.play('bark'); break;
+        case 'cat': if (mine) S.play('meow'); break;
         case 'lay': if (mine && e.eggs) S.play('tally', { n: e.eggs }); break;
         case 'hatch': if (mine && e.n) S.play('hatch'); break;
         case 'broody': if (mine) S.play('broody'); break;

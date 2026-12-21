@@ -21,11 +21,11 @@ of `engine.js`, so each can be changed in one place.
 
 | Call | Why |
 |---|---|
-| Fox, raccoon, possum and snake come in on the ground, from the field (raccoons and possums also from the road), down one column. Hawks and owls drop on runs without netting. | A column is a simple rule you can read on the grid, and it makes where you put fences and traps the defence decision. |
+| Fox, raccoon, possum and snake come in on the ground, from the field (raccoons and possums also from the road), down one column. Hawks and owls drop on runs without netting. (Dec 21: now from four sides, with the way in hidden; see "Predators from four sides" below.) | A column is a simple rule you can read on the grid, and it makes where you put fences and traps the defence decision. |
 | A threats list shows each danger, how far off it is (tonight, next season, by season) and what stops it | You plan for something you can see coming. Every row names its fix. |
-| Tonight's ground threats are drawn on the lot: a dashed path down their column to the first thing they reach, labelled FENCED, TRAP SET, LOCKED, SAFE or OPEN! in green or red. Sky threats circle over the field. | The forecast becomes a picture. `wouldMeet` works out the result with no dice, so the label never lies, except for the fox's dig, which is shown as "FENCE 5/6". |
+| Tonight's ground threats are drawn on the lot: a dashed path down their column to the first thing they reach, labelled FENCED, TRAP SET, LOCKED, SAFE or OPEN! in green or red. (Dec 21: now a mark on every way in from tonight's side, red or green.) Sky threats circle over the field. | The forecast becomes a picture. `wouldMeet` works out the result with no dice, so the label never lies, except for the fox's dig, which is shown as "FENCE 5/6". |
 | A fox digs under a fence on a 6 | Careful farms never lost a bird, so losses never got personal. One chance in six keeps the fence worth building but not a guarantee. A trap is the sure answer. |
-| A predator that gets a meal makes a den (at most 1) and comes back down the same column | Losses repeat if you don't fix them, and you know exactly where to put the fix. |
+| A predator that gets a meal makes a den (at most 1) and comes back down the same column (Dec 21: the same way in, from the same side) | Losses repeat if you don't fix them, and you know exactly where to put the fix. |
 | A rooster may fight a predator off, and the news says so by name | It gives the rooster a job and a moment. |
 
 ## Every bird is someone
@@ -58,7 +58,7 @@ of `engine.js`, so each can be changed in one place.
 | The fair is in the day, before the night. Three classes (best hen, best rooster, best young bird) and Best in Show. Each entry gets a judge's comment. | Judging before the night means a chick hatched that night can't win. The comments make the show about the bird. |
 | Ribbons go on the bird's shelf and on her coop on the lot | Wins stay visible. |
 | Seasons change the lot: blossom in Spring, long grass in Summer, leaves in Fall, snow in Winter | The year should feel like it passes on the land you farm. |
-| The night plays out on the lot: predators walk their column, stop at a fence or get in, birds are taken by name | Watching it happen is what makes it personal. The screen shows the night before the new season, and the morning card waits for a tap. |
+| The night plays out on the lot: predators walk in from their side, stop at a fence or get in, birds are taken by name | Watching it happen is what makes it personal. The screen shows the night before the new season, and the morning card waits for a tap. |
 
 ## The economy
 
@@ -176,7 +176,7 @@ build until it passed.
 | A pond ($15) holds 4 Pekin ducks. The market sells laying ducks, drakes and ducklings. Ducks live only at a pond, chickens never. | A second animal with its own home, small enough to fit on the lot. |
 | Duck eggs sell for the eating price + $4 a dozen, 2 dozen a season (tuned down from + $5 and 3 dozen, see balance). | Worth having, not a replacement for hens. |
 | The pond needs clean water: a $2 bill each season. Skip it and the pond turns to mud (drawn brown), its ducks lose a heart and may fall ill, until you pay. | "Messy fun cost": ducks are a chore you can see. |
-| Foxes love ducks: a fox down the pond's column takes some. Hawks and owls never take a duck, snakes never a grown duck. | Their own predator story, using the same forecast and fences. |
+| Foxes love ducks: a fox whose way in reaches the pond takes some. Hawks and owls never take a duck, snakes never a grown duck. | Their own predator story, using the same forecast and fences. |
 | A drake makes duck eggs fertile; no hen will sit on them, so they hatch only in the incubator, and take 2 nights. Ducklings grow up in the brooder and move to the pond (or go to a neighbour if it is full). Ducks never cross with chickens. | Slower and different from chicks; keeps broody hens for chickens. |
 | Ducks have names, quirks in pond words ("Quacks before dawn"), stories and graves like everyone else; a drake is "he". Ducks are not shown at the fair. | Every bird is someone. |
 
@@ -423,3 +423,125 @@ broke 5 → 4 of 900, wins showman 25% → 26%, guard 32% → 27%, grower 44% �
 Tuned on the way: the guard first paid the crew for every clean ($340 average, 22% of wins), so it now cleans by hand
 and pays only for the yearly clean-out; the showman first cleaned at 3 instead of 2.5 and won 37%, so all bots clean
 at 2.5.
+
+## The county fair: tips and fair-day games; an easier first game (Dec 21, 2026)
+
+Andy: "I'm not sure how I can get better at the fair... so maybe we get tips on that as well?" and "If we're adding mini
+games, let's add some for the fair? Best guess for rooster, find the most eggs for broody, chicken hide and seek, etc?
+These don't decide the winner, but they go toward the decision." And: a first game should not show everything at once.
+Red first, three tests, each committed alone and run red on the old game: `tests/regress-fair-tips.js` (no breakdown,
+no "what would raise it", no reasons after judging), `tests/regress-fair-games.js` (no games, no bonus, no bot scores),
+`tests/regress-first-game.js` (Spring of year 1 showed 536 to 563 words and 15 things to do, no notes, no way to turn
+guidance off).
+
+### Fair tips
+
+| Decision | Why |
+|---|---|
+| `CM.showParts(b)` splits a show score into its parts: breed, hearts, show stock ★, Show-off, the grooming kit, Show strut. They always add up to `showScore` (the test checks 1,500 birds). | One source for the numbers the tips show, next to the formula, so they can't drift apart. |
+| The Fair tab, in every season, shows each class's likely entry as chips (🐔 Silkie 3 + ❤️ 4 + 🧴 kit 1 = 8 + 🎲 1–6, 3–6 with Show manners, + 🎪 0–2 on fair day). The Summer morning card shows the same chips, smaller. | Numbers and icons, not prose. Seen before the fair, when you can still do something. |
+| "To raise it": up to 4 lines, each starting with what it adds: +N ❤️ visits (with the visits left this season; out of season, "in Spring and Summer"), +1 🧴 the grooming kit (today's stall, or when it comes), +0–2 🎪 the fair game, +2 a Silkie or Orpington over a Red, +1 🎓 Show strut / +0–2 Show manners at chick school, +1 ★ show stock. | Every way to do better that the game has, in the order that is quickest to act on. |
+| The rivals' likely entries are chosen and scored only from what anyone can see: breed, show stock, and the show score the bird had at an earlier fair; hearts are guessed at 3 ("breed 3 + ~3❤️"). Each says "you lead", "close: the die decides" or "they lead". | No peeking: the test changes every rival's hearts and style and the tab must not change. |
+| After the judging, each of your placings says why: "Blanche placed 2nd of 3: 9 + roll 3 = 12; Maple Hollow's Hazel had 13." The winner's says who came next. A die lifted by Show manners says so ("a 1, steadied"). | The fair stops being a black box: you see the margin and what it came down to. |
+
+### Fair-day games
+
+| Decision | Why |
+|---|---|
+| Three games, one for each class (`CM.FAIR_GAMES`): **Guess the rooster** (the rooster entry), **Egg hunt for the broody hen** (the hen), **Chicken hide and seek** (the young bird). Each is played once a fair, from the Fair tab in Summer (and a to-do line), in 10 to 20 seconds, by tap or mouse. | One game each keeps it short and makes each entry's bonus its own. |
+| Each scores 0, 1 or 2 (`FAIRG_MAX`), added to that entry's ring score. The engine clamps whatever it is sent. | The ring score (show 3 to 12 + a die of 1 to 6) still decides; 2 is less than half the die's spread, so a good game tips a close class but never wins a lopsided one. |
+| Skip (before or during a game) records the game as skipped: 0, and no second go. Closing mid-game counts what you had. | "Skipping forfeits the bonus." No replaying for a better score. |
+| Guess the rooster: your rooster entry on a scale beside a sack of feed; the slider starts at 7 lb; three hints come as the clock runs (the breed's usual range, heavier or lighter than the sack, and the judge's 2 lb window). Within ½ lb: +2; within 1½ lb: +1. 20 s. | Waiting for hints is the choice; putting the hints together is the skill. |
+| Egg hunt: 6 small eggs in a fair pen of bales, a bucket, a crate and grass tufts, some tucked under a tuft, with feathers and pebbles to fool you. A miss costs a second. 5 or more in 15 s: +2; 3 or more: +1. | A looking game: tapping everywhere costs time. |
+| Hide and seek: 12 bales, crates, buckets and barrels; the young bird hides behind one. An empty spot clucks how near: CLUCK! next door, cluck two away, faint farther. After 9 s a tail peeks out. Found in 2 taps: +2; in 4: +1. 8 looks, 20 s. | Warmer and colder as sound and words; the peeking tail stops it from dragging. |
+| Each game ends on a score card: the points (a big +0, +1 or +2), what it was ("Found Pip in 3 taps"), what would have scored more, and the rivals' points at the same game. | A short, clear result. |
+| The judge's sheet shows the points on their own line ("🥚 +2 from the egg hunt", "skipped: +0") and in the sum ("Show 9 + judge 🎲3 + 🎪 2 = 14"). | The bonus is visible where the result is. |
+| Bots play by style, rolled at Summer's dawn from a hash of the seed, the season and the farm, so the game's own dice are untouched: the showman scores 0/1/2 with 15/45/40% (1.25 on average), the guard 25/50/25 (1.0), the grower 30/50/20 (0.9). | The showman is the farm that practises, a little better, not a lot; the sims stay comparable with the old dice. |
+| Sounds (`sound.js`): a fairground organ's run as a game starts, a pop and chime for a find, a soft thud for a miss, a ta-da at the end (brighter for +2). | Each game sounds like the fair. |
+
+### First-game easing
+
+| Decision | Why |
+|---|---|
+| A game is a first game when the tour had not been seen when it began (`S.first`, kept in the save with the notes seen, `gseen`). The menu has "First-game guide notes: on/off" (`cm.guide`); off shows everything at once and no notes. | Experienced players are never slowed down; a new player gets it without asking. |
+| `guide.js`: one short note at a time, under the to-do row, with "Got it"; the next comes when it is due. Spring Y1: time with the birds, collecting eggs (when there are any), the market (on the Market tab), ending the season. From Summer Y1: the fair (its tips and games), the special stall, the price board, hired help, chick school (when there are chicks), hatching fertile eggs, a dirty coop, more land (from Fall). | "One short note at a time, at the moment it matters." |
+| Held until pointed out: the Hired help button, Just now, the fertile-egg lots (a count instead), and before the first drive the special stall's preview and the price board (Spring Y1 only); the back strip until Fall Y1. Nothing else is hidden and nothing for good. | They are noise in the first season: the prices have no history yet, help costs wages a new farm can't spare, and the strip costs $50. |
+| The tour keeps its 4 steps at half the words (191 → 94). The details it dropped (Motherly hens, flies, price charts, the stall) come as notes when they matter, and all are in How to play. | Less to read before the first tap. |
+| Measured by `regress-first-game.js` (words on the first morning card, the tour, the notes, the Lot and the Market tab; distinct things to do): Spring Y1 went from 536–563 words and 15 things to about 350–380 words and 12. The test caps it at 420 and 13. | A number to hold the line. |
+| How to play has a section on the county fair (the score, the tips, the games) and a line on the guide. | |
+
+A trip's news line lists named birds before counted ones ("bought Truffle (from Maple Hollow), 1 easter egger hen"): the old
+order ("1 easter egger hen, Truffle (from ...)") read as if Truffle was the hen; the rooster-words check caught it once the
+dice changed.
+
+Sim, 300 games, before → after: average worth $366 → $366 (10th $221 → $222, 90th $517 → $518), careful farms broke 4 → 4
+of 900, wins showman 26% → 27%, guard 27% → 27%, grower 48% → 47%, prize money a farm $75 → $74. Tuned on the way: the
+bots' games first took their rolls from the game's dice, which reshuffled every later die (average $359, broke 6 of
+900: noise, not the games), so they now come from a hash; then the showman scored 0/1/2 at 5/35/60% and won 33% of
+games, so it is 15/45/40%.
+
+## Predators from four sides, repairs, and new animals (Dec 21, 2026)
+
+Andy: "I think it's too easy to stop them when they say which columns they are coming through." "If they are stopped by
+something, I have to repair it the next day." "And let's add rats / etc." "Just the animal and the direction? And
+let's add east/west if we can."
+
+### Sides, not columns
+
+| Decision | Why |
+|---|---|
+| The lot has four sides: the north field (top), the south road (bottom), the west woods (left) and the east hedge (right), drawn and labelled. A ground predator comes from one side and walks one way in: a column from the field or road, a row from the woods or hedge (`F.next = {type, edge, lane}`). | "Add east/west". Four sides make the whole fence line matter, not just the top row. |
+| The forecast names the animal and its side, never its way in. Each animal has its own sides: fox the woods or field, raccoon the road or hedge, possum the hedge, snake the field or woods, weasel the woods or hedge, stray dog the road. | "Just the animal and the direction". Covering a whole side costs more than covering one column, so a night can go wrong for a careful farm. Knowing the animal still tells you a lot (a snake only fears traps, a stray dog digs). |
+| Looking for tracks costs a visit (one of the 3 a season you also spend petting) and tells you which half of the side (the half nearer the road or the field, the woods or the hedge). | A trade between hearts and safety, and a way to narrow a side you can't afford to cover. |
+| On the lot, every way in from tonight's side gets a mark at its edge: a red ! with a dashed path to what it would reach, a green ✓ where a fence, trap, lock or the dog stops it, a grey dot where it would find nothing. Outside the tracks' half they are dimmed. The threat badge sits on that side. Column numbers are gone. | The forecast is still a picture you can act on, and the red marks show exactly what is left to cover. `wouldMeet` still has no dice in it, so a green mark never lies (except the fox's and stray dog's dig, which the card names). |
+| A den keeps its way in (it was seen last night), from the same side. A stray dog never dens: it roams. | Repeat visits stay fixable. A stray dog that came back down the road every night killed far too many birds (sim: 390 deaths in 150 games). |
+| Old saves: a den or forecast that names a column (`col`) is read as that column from the field or road. | Old saves must load and play. |
+
+### Repairs
+
+| Decision | Why |
+|---|---|
+| Whatever stops a predator takes a knock: a fence breaks, run netting tears, a lock bends the first time and breaks the second. A sprung trap stays sprung as before. Broken, it stops nothing until repaired; a bent lock still holds once (a weasel slips through it). | "If they are stopped by something, I have to repair it the next day." A night you won still costs something, and the next night is tenser. |
+| A repair is $2 and one tap (the tile card, or the to-do list's line naming it: "The fence by the west woods is broken: repair $2"). The chore hand mends everything at dawn. | Cheap enough not to be a tax, one more thing to remember; hired help keeps its value. |
+| Broken things are drawn on the lot (a snapped fence, a red badge), and the morning report's "Last night" list says what broke. | You see the damage where it is. |
+| Bots repair what is broken every season, and a bent lock only when a weasel is coming. | They play the same rules; the guard style spends most on it. |
+
+### Rats, weasels and stray dogs
+
+| Decision | Why |
+|---|---|
+| **Rats** live inside a coop (up to 3), drawn as rats on it. A dirty coop or eggs left in its nest boxes draws one in a night; a clean coop with nothing left out drives one off. Each rat takes 2 eggs from the nest boxes; 2 or more take a bag of feed (not from a locked feed shed); 3 take a chick. Fences never stop them. | They tie into the chores already in the game: collect your eggs and clean your coop, or pay for it in eggs. "Dirt draws rats" is on the to-do line. |
+| Rat traps ($3, on a coop) catch one a night. | A fix you buy, like a lock. |
+| **Weasel**: small, from the woods or hedge, stopped by fences, traps and whole locks, but it slips through a bent latch and broken things. It takes up to 3 chicks, or a bird if there are none. | Makes the bent lock matter and threatens the brooder, which nothing else did much. |
+| **Stray dog**: off the road, goes for runs and open coops and takes one bird. It digs under a plain fence a third of the time (a 5 or 6) unless the fence has a dig guard ($3 of buried wire). Roosters don't fight it. Rare (Summer and Winter only). | A big, scary, rare visitor with its own fix. Taking one bird and never denning keeps it from wrecking a farm (it did, first). |
+| The fox digs under a plain fence on a 6 as before; a dig guard stops that too. The dig now shows in the same night line ("dug under the fence by the west woods (a 6) and broke it"). | One fix for both diggers; one line, so the morning report doesn't show it twice. |
+
+### The barn cat, the farm dog and the chicken tractor
+
+| Decision | Why |
+|---|---|
+| The travelling trader at market always has a **barn cat** ($8) and a **farm dog** pup ($10). One of each a farm, each named, each eating a bag a season like a bird. They show on the lot (the cat on the coop with the most rats, the dog at his kennel) and on the Flock tab. | Andy remembered cats and dogs; they were never built. Named animals on the lot, like the birds. |
+| The cat catches 2 rats a night. Hungry, she may catch a chick. | The rat answer that needs no tapping, with a cost if you neglect her. |
+| The dog needs a **kennel** ($6). A pup chases the hens until trained: 2 lessons, a visit each. Trained and fed, he chases off the first ground predator a night that comes onto the 8 squares round his kennel; it shows as a green mark and a bark. | Where you put the kennel is the decision, the same kind of decision as fences. Training costs visits, like the tracks. |
+| A **chicken tractor** ($14) is a pen on wheels: a home for 3 birds, no runs, no lock. Move it once a season (not in Winter) to an empty square: it is spotless again, its rats and damage are left behind, and its birds forage (half feed, not in Winter). Flimsy: a predator that reaches it gets in unless a fence on its way, or the dog, stops it. | A cheap home with an upkeep chore and a risk, and a reason to look at where the fences are. |
+| Bots: the guard style trains a dog and builds a kennel where most homes are; every bot buys a cat once rats come or it has 3 coops; the grower builds a tractor once it has 6 grown birds and moves it each season; guards look for tracks when a side has 3 or more open ways in, and fence the field and woods. | The rivals use what you can use. |
+
+### Other words
+
+- The coop card, threat card, advice and to-do lines name places in words ("the fence by the west woods", "the coop
+  nearer the road") and never a column number.
+- The night plays from the side: the animal walks in from its edge to what it reaches. Each new animal has its own sound
+  (a rat's squeak, a weasel's chitter, a stray's deep barks, the farm dog's bark, the cat's meow, a creak when something breaks, a
+  hammer when it's mended).
+
+### Balance
+
+Sim, 300 games, before → after: average worth $366 → $319 (10th $221 → $172, 90th $517 → $462), careful farms broke
+4 → 18 of 900 (2%), birds lost to predators 0.9 → 1.6 a farm, predator visits that ate something 7% → 18%, predators
+stopped 10.0 → 9.1, wins showman 26% → 27%, guard 27% → 27%, grower 48% → 47% (the guard's average worth $361 → $315).
+Nights are meant to be harder: the forecast no longer hands you the column. Tuned on the way: the first stray dog
+denned on the road and came back every night (a farm lost 390 birds in 150 games to it), so it roams, takes one bird,
+skips ponds, doesn't fight roosters and comes only in Summer and Winter; the first version broke 50 of 900 careful
+farms, mostly cash spirals where a bot spent everything on fences and nets in its first season and then couldn't pay
+for repairs, so bots now keep a repair fund ($8 over their feed money) before building defences for later nights;
+the farm dog and kennel were cut to $10 and $6 so a guard farm does not lose money on them.

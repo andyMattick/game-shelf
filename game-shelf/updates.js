@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "chicken-math": [
   {
    "date": "2026-12-21",
+   "text": "Predators now come from four sides: the north field, the south road, the west woods and the east hedge. You're told the animal and its side, not the exact way in, so cover the side or spend a visit looking for tracks. Whatever stops a predator gets damaged and needs a $2 repair. New trouble: rats in dirty coops, weasels and a stray dog. New help: a barn cat, a farm dog you train, and a chicken tractor you move to fresh grass. The Fair tab now shows what makes up each entry's score, how to raise it, and the rivals' likely entries. Fair day has three quick games (guess the rooster's weight, an egg hunt, hide and seek) that add a little to your entries. A first game brings things in one at a time"
+  },
+  {
+   "date": "2026-12-21",
    "text": "Chores. Each morning the eggs wait in the nest boxes: tap a coop and collect them by hand (shoo the hen sitting on them, and be quick before they crack), collect them all at once and lose about 1 in 10, or hire an egg collector. Coops get dirty: a clean coop lays more, keeps its birds happier and falls ill less, and a filthy one lays less and gets sick. Clean it out yourself (sweep, scrub, wash the waterer, fresh straw; how well you do sets how clean it gets), pay the crew, or hire a coop cleaner. Every coop needs its clean-out once a year by the end of Fall"
   },
   {
@@ -508,4 +512,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":10,"unconventional-thief":1,"dead-reckoning":2,"cryonation":9,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":11,"unconventional-thief":1,"dead-reckoning":2,"cryonation":9,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

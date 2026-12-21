@@ -5,7 +5,8 @@ of squares seen from above, the road along the bottom, an open field full of fox
 runs, a brooder, an incubator, a feed shed, a garden, fences and traps on it, and every bird lives where you put her.
 Each bird has a name, a look, one or two quirks, hearts for how much she trusts you, and a life story. Drive to market
 once a season to sell eggs (fertile ones fetch more as hatching eggs) and buy feed and birds; pay the season's bills; then watch the night on your lot: tonight's
-fox walks in down its column and your fence holds, or it doesn't. Every Summer your best birds walk the ring at the
+fox comes out of the west woods or the field (you know which side, never which way in) and your fence
+holds, or it doesn't. Every Summer your best birds walk the ring at the
 county fair. The farm worth the most at the end wins.
 
 A coop with a grown rooster lays fertile eggs that remember their mother and father. Give a lot of them to a broody
@@ -34,6 +35,27 @@ once and lose about 1 in 10 to cracks; a hired collector does it at dawn. Eggs l
 fall ill less; dirty ones draw flies. Clean it out yourself (sweep, scrub, wash, fresh straw: your score sets the new
 level) or pay the crew $3 for a Clean (4), and give every coop its yearly clean-out by the end of Fall.
 
+**Predators** come from four sides: the north field, the south road, the west woods and the east hedge. The forecast
+names the animal and its side; which way in it takes (one of the six columns from the field or road, one of the rows
+from the woods or hedge) stays hidden until the night, so a careful farm covers the side, or spends a visit looking for
+tracks to learn which half. Fox, raccoon, possum, snake, a **weasel** (slips through a bent latch, deadly to chicks)
+and a **stray dog** off the road (digs under a plain fence unless it has a dig guard) come on the ground; hawks and owls
+from the sky. **Rats** come from inside: a dirty coop or eggs left in the nest boxes draws them; rat traps, a barn cat
+or a clean coop gets rid of them. What stops a predator takes a knock: a fence or netting breaks, a lock bends, then
+breaks, and it does nothing until you **repair** it ($2 a tap, or the chore hand mends it at dawn). From the trader: a
+**barn cat** (catches rats) and a **farm dog** pup (train him and he guards the squares round his kennel). A **chicken
+tractor** is a pen on wheels for 3 birds that you move to fresh grass each season.
+
+At the **county fair** (every Summer) your best hen, rooster and young bird each walk the ring: breed + hearts + extras
++ the judge's die. The Fair tab breaks each likely entry into those parts, says what would raise it ("+1 ❤️ time with
+her: 2 visits left") and sets it beside the rivals' likely entries, from what you can see. On fair day three short
+games each add 0 to 2 to one entry: **Guess the rooster** (his weight), **Egg hunt for the broody hen** and **Chicken
+hide and seek**. Skip one and its points are lost; the other farms play too. After the judging each placing says why,
+in numbers.
+
+A **first game** brings things in over its first two seasons: one short guide note at a time, when each thing matters,
+with a few buttons (hired help, the back strip, the price board) waiting until then. The menu turns the guide off.
+
 Every design call, with its reason, is in `DECISIONS.md`.
 
 - Open `index.html` from any static server. No build step, no libraries, no image files: every picture is SVG drawn in
@@ -52,10 +74,12 @@ Every design call, with its reason, is in `DECISIONS.md`.
 
 | File | What it is |
 |---|---|
-| `engine.js` | The rules (`CM`): pure and deterministic, plain JSON state with its own seeded dice (`st.rng`), `apply(st, pid, action)` returns a new state, `check` says why an action is not allowed. Every number is in the tables at the top. `threats` lists what is coming and how soon; `wouldMeet` says what tonight's predator would reach in a column; `bills` lists the season's bills and who pays for skipping each. |
-| `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or which of the two forecast columns a predator will really take. |
+| `engine.js` | The rules (`CM`): pure and deterministic, plain JSON state with its own seeded dice (`st.rng`), `apply(st, pid, action)` returns a new state, `check` says why an action is not allowed. Every number is in the tables at the top. `threats` lists what is coming and how soon; `wouldMeet` says what a predator would reach on one way in from a side; `bills` lists the season's bills and who pays for skipping each. |
+| `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or which way in from its side a predator will really take. |
 | `api.js` | The standard engine API for the pipeline checks and a Unity/C# port. |
-| `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, tracks and dens at the edges with tonight's path, memorial markers, dice, ribbons. |
+| `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, the cat and dog, the four sides with tonight's ways in (red where it would get in, green where something stops it), broken defences and rats, memorial markers, dice, ribbons. |
+| `fair-games.js`, `fair.css` | The county fair's tips (`CMFair`: each likely entry's score parts, what would raise it, the rivals' likely entries from what anyone can see, the reasons for each placing) and its three fair-day games, which send one `fairgame` action when they end. |
+| `guide.js` | The first-game guide (`CMGuide`): one note at a time when a thing matters, and which buttons wait until it is pointed out. |
 | `chores.js` | The chores as mini games (`Chores`): collecting the eggs and cleaning out a coop. Each only reads the state and sends one action when it ends (`collect` or `clean`), like any other tap. |
 | `sound.js` | Sound (`CMSound`): synthesised cues and the yard's ambience. It only listens: `ui.js` hands it each new state and each news line it shows, and it hears taps on birds itself. Each cue has a minimum gap and at most 4 sound at once. `CMSound.count[cue]` counts cue calls for the tests; `CMSound.render(cue)` renders one offline. |
 | `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
@@ -68,7 +92,7 @@ with `NODE_PATH=$(npm root -g)`.
 
 ```bash
 node tests/sim.js 300 3         # all-bot games: rule errors, stalls, money, flock sizes, lot use, losses, wins by style
-node tests/nopeek.js 60         # bots choose the same with the dice to come, rivals' styles and tonight's real column changed
+node tests/nopeek.js 60         # bots choose the same with the dice to come, rivals' styles and tonight's real way in changed
 node tests/regress-fertile-eggs.js   # crosses, the real mother and the foster mother, hatching-egg prices (red first, Dec 21)
 node tests/regress-rooster-words.js  # no rooster called she/her or given eggs, no hen called he, in news, stories and every card (needs the browser)
 node tests/regress-graveyard.js     # every lost bird kept with her story, family and who missed her; headstones on the lot open it (needs the browser)
@@ -90,6 +114,13 @@ node tests/regress-prices.js URL         # prices move with supply and demand; h
 node tests/regress-market-hover.js URL   # hover or tap a bird at market for its card (needs the browser)
 node tests/regress-egg-collect.js URL    # eggs wait in the nest boxes; by hand, all at once, the collector, bots; old saves (red first, Dec 21)
 node tests/regress-coop-clean.js URL     # cleanliness, its effects, the yearly clean-out, the cleaning game, the crew, bots (red first, Dec 21)
+node tests/regress-pred-sides.js URL    # predators come from a side (four sides), never a named column; the lot shows the side (red first, Dec 21)
+node tests/regress-pred-repair.js URL   # fences, netting and locks break or bend when they stop something; repairs (red first, Dec 21)
+node tests/regress-pred-new.js URL      # rats, weasels and stray dogs (red first, Dec 21)
+node tests/regress-pred-animals.js URL  # the barn cat, the farm dog and the chicken tractor (red first, Dec 21)
+node tests/regress-fair-tips.js URL     # the score's parts add up, what would raise it, rivals without peeking, placing reasons (red first, Dec 21)
+node tests/regress-fair-games.js URL    # three fair games, capped bonus, skip forfeits, bots by style, the judge's line (red first, Dec 21)
+node tests/regress-first-game.js URL    # Spring of year 1 shows at most 420 words and 13 things; notes one at a time; guide off (red first, Dec 21)
 node tests/regress-sound.js       # Sound toggle and volume kept, first-tap audio, cues in a short game, no AudioContext (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
@@ -114,3 +145,12 @@ average $411 (was $390 on the same test), careful farms broke 2 of 900 (was 5), 
 
 After Motherly hens and the bots' new habits (ducklings, rare-egg boxes, chick days): $394 (10th $242, 90th $541),
 broke 5 of 900, wins showman 20%, guard 34%, grower 48%.
+
+After the fair's tips and games (Dec 21, 2026): $366 (10th $222, 90th $518), broke 4 of 900, wins showman 27%, guard 27%,
+grower 47% (before: $366, broke 4, showman 26%, guard 27%, grower 48%).
+
+After predators from four sides with hidden ways in, repairs, rats, weasels, stray dogs, the cat, the dog and the
+chicken tractor (Dec 21, 2026): $319 (10th $172, 90th $462; was $366 on the same test just before), careful farms broke
+18 of 900 (was 4), birds lost to predators 1.6 a farm (was 0.9), wins showman 27%, guard 27%, grower 47%.
+With the fair and the predators together: $316 (10th $177, 90th $453), careful farms broke 21 of 900, birds lost
+1.7 a farm, wins showman 26%, guard 30%, grower 45%.
