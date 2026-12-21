@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "chicken-math": [
   {
    "date": "2026-12-21",
+   "text": "The market is now between the farms: you buy only birds the other farms list (named, with their stories), and birds you mark for sale are listed at a price you pick. A bird nobody buys gets a warning, then is processed the next season. The travelling trader still brings ducks and rare things. Prices move with what every farm sold and bought, with charts and a reason for each change, and the end screen shows how each farm's worth adds up. Reminders stay on screen as a to-do list, with This morning and Just now buttons. Chick school works on all your chicks at once and teaches seven lessons. Hire a farm kid, a chore hand or a night watch. One pet per coop. Hover or tap any bird at market for its card. And every game names its birds differently"
+  },
+  {
+   "date": "2026-12-21",
    "text": "Chicken Math has sound: clucks and peeps when you tap a bird, a crow at the start of each season, birdsong by day and crickets at night, a fox's yip or an owl's hoot when something comes for the flock, a thud when your fence holds, coins at market, a hatch, and applause at the fair. Turn it off or set the volume in the menu"
   },
   {
@@ -496,4 +500,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":8,"unconventional-thief":1,"dead-reckoning":2,"cryonation":8,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":9,"unconventional-thief":1,"dead-reckoning":2,"cryonation":8,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

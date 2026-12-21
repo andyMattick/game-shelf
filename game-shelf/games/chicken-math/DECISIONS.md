@@ -297,6 +297,74 @@ Tuning:
 
 Without that tuning, average worth was $383 with 6 of 900 farms broke.
 
+<<<<<<< HEAD
+## Farmhands batch, phase 1 (Dec 21, 2026)
+Andy: "I like the reminders at the beginning of the season, but once they disappear, i can't remember what they are";
+"chick school seems to only teach mothering and guarding"; "having to click every chick at the training school";
+"we should be able to hire people to help us care for our pets"; "mark birds in our flock for sale at market...and no
+more than 1 pet per coop"; "it's kind of dumb we always start with the same names for the birds".
+
+| Decision | Why |
+|---|---|
+| A to-do row under the threats lists the season's jobs (`CM.reminders`: broody hens, feed, an open way in, birds overhead, a chick for school, mud, a sprung trap, a sick bird, an old hen to decide on, eggs to sell). A line opens the bird, square or tab it is about, and ticks itself off (struck through) when done; ticks stay for the season. | The morning's lines vanish with the toast; a list that stays and ticks off is a plan you can see. |
+| ☀️ Morning reopens the season's report; 🕑 Just now keeps the last 8 toasts. | "I can't remember what they were." |
+| Chick school opens one screen with every chick, ticked by default: "Sex all: 7 chicks × $1 = $7", vaccinate all, and each lesson for the ticked pullets or cockerels, cost shown first. The screen stays open after each job. | One tap for the group, and the sum before you pay. |
+| Seven lessons, one a bird. Pullets: Motherly, Show manners (the judge's 1 or 2 counts as 3), Good forager (half feed outside Winter), Brave (never Timid, never bolts from a run). Cockerels: Guard, Gentle (a grown Gentle rooster stops the bossing in his coop), Show strut (+1 show score). Taught quirks are never inherited. | Each lesson changes something you can see: the fair, the feed bill, the run, the bossing. |
+| Time with the birds is a sheet with everyone's hearts and "Pick for me" (fewest-hearts-a-coop-can't-lift first; the fair birds before Summer). | 9 taps a season became 2. |
+| The flock list has Select: tick birds, then "Move to coop B" or "Mark n for sale". At market, "Buy what tonight needs: n bags". | Moving 3 birds took 6 taps, now 5 (and 2 more birds cost 2 taps, not 4); feed for the night is 1 tap. |
+| Hired help: a farm kid ($3: a heart each for the 2 birds with fewest hearts, every night), a chore hand ($4: bedding, pond water and sprung traps done, those bills gone), a night watch ($5: scares off the first ground predator that would get in each night). Wages are lines on the bills; skip one and that helper leaves. They stand by the road on the lot; tap one for what they did last night. Bots hire when they can afford 4 seasons of wages and the job fits their style, and let help go when cash runs low and in the last season. | "Hire people to help care for our pets": each job is one you can watch happen. |
+| Mark for sale: a toggle on the bird's card and in the flock's Select; a price tag on the lot and in the flock list; at market "Your birds for sale" and "Sell all marked" in one tap. | Decide at home, sell in one tap. |
+| One pet a coop: keeping a second pet in a coop is refused with the reason and the coops without a pet to move her to (or mark her for sale). Old saves with two pets keep them; no new ones join. | Andy's rule; old farms aren't punished. |
+| Names start from a hash of the game's seed, the farm and the bird's id; pools are 168 hen, 75 rooster, 50 chick, 40 duck and 40 drake names (old ones kept). The dice are untouched, so the sim is unchanged. | Every game began with Pepper, Bramble, Olive, Dottie, Goldie, Agnes and Bruno. |
+
+Test corrections after the red commits (none loosened):
+- `regress-farmhands.js`: the kid check now strips Bossy from the test flock (a random bossy hen took the heart the kid
+  gave, so the check depended on the seed), and wants 3 hearts, not 2 (a fed coop gives the +1 on its own, so 2 passed
+  without the kid). The night-watch news check reads only predator lines (it matched the hiring line before).
+- `regress-group-chores.js`: it used `CM` in Node without loading the engine (a ReferenceError in the test itself).
+
+A bug the old tests caught: the night watch's variable shadowed the lot width (`W`), so no ground predator ever ate
+(chick-school, ducks and motherly tests failed, and the careless farmer got richer in the sim). Renamed.
+
+Balance (300 all-bot games, 3 years): before $394 (10th $242, 90th $541), careful broke 5 of 900, wins
+showman 20% / guard 34% / grower 48%; careless $3, broke 296 of 300. After phase 1: $393 ($245, $538), 5 of 900,
+20 / 33 / 49; careless $3, 296 of 300. No tuning needed.
+
+## Farmhands batch, phase 2: a market between the farms (Dec 21, 2026)
+Andy: "the only things I can buy at the market are things other farms are selling...and if I offer to sell, if they
+aren't sold, they are warned, then processed...we can still have the travelling guy come around with rare things";
+"marketplace logic so the prices aren't always the same...supply and demand...with graphs"; "I'm not sure where all
+the $ values come from"; "mousing over chickens at the market should give info as well".
+
+| Decision | Why |
+|---|---|
+| Birds at market are the other farms' listings (`CM.forSale`): each keeps its name, age, hearts, quirks and life story, and its card says where it was bred. Buying one moves the bird itself; the seller is paid and told. | A bird from a neighbour is somebody, not stock. |
+| The travelling trader is the only outside seller: ducks and drakes always, the special stall as before, and a breed's birds only while the farms list too few of that kind (`market.gap`: fewer hens than farms, fewer roosters than farms less one, no chicks in Spring). A note says why he has them. | Farms can always get birds (the sim's broke rate held at 5 of 900), but most birds now come from farms. |
+| Listing: mark a bird for sale and pick an asking price from a suggested one that shows its working ("Red rooster: usual $5 × 90% (roosters are down) + $1 for ribbons = $6"). Unsold after one night: warned, in the morning report and on the listing, with Lower the price and Take off sale. Unsold after a second night: processed at the lower of the process and base value. Bots live by the same rule: they cut a warned price to 3/4, or process the bird at home. | Andy's rule; the warning is the chance to act. |
+| "Sell all to the dealer now" stays: half today's value, at once. | A way out the same day when cash is short. |
+| Prices move each night with what the farms did: eggs against the 3 dozen a farm the town usually buys (cheaper over 2×, dearer under 0.6×, ±$2 at most, drifting back otherwise); feed against 15 grown birds a farm (+$2 / −$1 at most); hens, roosters, chicks and ducks by listed against bought (±8% a season, 70%–140%). A warned listing a farm takes home and processes counts as listed and unsold. | Supply and demand you can read; bounds keep a run of bad luck from ruining a farm. |
+| A Prices board on the market page: each price with a sparkline, an arrow against last season and, on tap, a bigger chart with the one-line reason (the egg reason splits the season's usual price from supply and demand). Sell rows carry arrows; the news names the farm whose eggs flooded the stall. | "With graphs", and "where the $ values come from". |
+| Worth is shown as its parts on Rivals (tap ⓘ by "Farm worth now") and on the end screen for every farm ("$412 = $150 cash + $140 birds + $122 buildings − $0 owed"). Birds count at today's prices. | Same. |
+| Hover (or tap ⓘ, or focus) a bird at market, in the scene or a row: a card with eggs a season, egg colour, show score, feed, what its chicks will be, the seller and the price. | Andy's request; tap works on a phone. |
+| Hired help is a table of jobs (`CM.HELP`): id, wage, icon, card line, names, a look for the lot (shirt, legs, size, a prop drawn in draw.js), when it works (dawn, chores or night) and `work(st, F, x)`, which does the job and returns the season report's line. | Two more jobs (an egg collector, a coop cleaner) are planned: each is a new entry plus its effect. |
+
+Bots: list spares (extra roosters, old hens, cockerel chicks, young Barnyard mixes, chicks beyond grow room, the youngest
+of a crowded coop, and near-retired hens when hens are dear); buy from farms first (a rooster for a coop with none,
+hens, chicks when chick days has none, ducks) within a cap that drops when eggs are cheap; never buy grown birds on a
+day they bought a box of the trader's eggs (the chicks need the room).
+
+Test corrections after the red commits (none loosened):
+- `regress-prices.js`: the bird check valued farm 0's rooster from the flock at the end; bots now process a warned
+  listing, so he could be gone. It now values the same rooster, as he was, before and after.
+
+Balance (300 all-bot games, 3 years): after phase 1 $393 (10th $245, 90th $538), careful broke 5 of 900, wins
+showman 20% / guard 33% / grower 49%, careless $3 (296 of 300 broke). Phase 2 first build (150 games): $364; tuning:
+bots process warned spares at home, the trader fills a gap with full stock, the egg and feed baselines were re-centred
+(3 dozen and 15 birds a farm; the egg glut line moved from 1.5× to 2×): $383. Counting processed listings as unsold
+brought it to $372 (10th $234, 90th $509), careful broke 5 of 900, wins showman 25% / guard 32% / grower 44%,
+careless $5 (295 of 300 broke). Worth is a little lower because the market now takes a cut (the dealer's half price,
+processed listings, birds at today's prices); nobody goes broke more often, so it was left there.
+=======
 ## Sound (Dec 21, 2026)
 
 The game had no sound; it needs it to go on itch.io. The aim: warm, cosy and farmyard, never annoying, with the night a
@@ -317,3 +385,4 @@ little tense.
 
 Levels, rendered offline at full volume (the default is half): every cue peaks between 0.09 and 0.28 (-21 to -11 dB
 full scale), none clips, and none lasts over 1.7 s. The ambience peaks at 0.01 to 0.02.
+>>>>>>> origin/main
