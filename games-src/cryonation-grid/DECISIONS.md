@@ -285,3 +285,65 @@ game. Names came from a fixed stepping through one list, so the same faces woke 
   peace 49, too late 51 (were 92/109/49/50); harvest 17% (was 15%). Over 1,000 games the old code gives loyal 43% and
   the new 44%, so the loyal lean is unchanged within the noise; it is still too high (left for later, as asked).
   Leaving out the guaranteed miner (three drawn) cost the pot metal (1.95 average) and helped the Loyalist (46%).
+
+## Clarity: awards, chips, seats, line-ups, mood, fewer words (2026-12-21)
+
+Andy: "Not more words, just better info... I want to stop asking why so much." "The latest has SO many words that I
+can't even see most of them." He wanted mission hauls split by one person, the pluses and minuses of each choice
+shown, a forecast of the next Czars and President, more on buildings, a say in who wakes, and cards showing how the
+colony feels about the AI as a whole.
+
+- **One leader splits each haul.** When a crew of several leaders succeeds, the Czar for the mission's area (energy,
+  food, resource for metal and oxygen, Pit Boss for military and the Hole, Planet Rep for waste and the surface) splits
+  it; with no such Czar, the President; a leader alone on a mission just takes their share. Choices: split fair (each
+  other leader +1 regard, +1 on the area's track), all to one leader (+2 regard from them, −1 from the rest, +1 Dusk),
+  keep it (−1 regard from each, +1 Doubt, +1 Dusk), stiff one (their share to the pot, −2 regard, +1 Forge).
+- **Regard is a grudge or a favour.** Each leader holds a number toward each other one. It is a tie-break, not a vote:
+  a tied Czar seat goes to whom the President regards best, and a tied leader within the winning faction to whom the
+  others back (clamped to ±3). It halves at each election, so it fades. Hurting someone's crew, cutting their rations,
+  blaming them, aiming a strike at them, granting land and approving or refusing metal move it too.
+- **Bots split by personality.** The Loyalist splits fair but stiffs a leader it holds a grudge against (−2 or worse);
+  the Baron favours a friend (+2 or better) and keeps a metal haul one time in four; the Smuggler keeps one in three;
+  the Green leader splits fair. When you are not the one splitting, one line says who split it, how and why; when it
+  costs you (kept, or you were stiffed or favoured) it waits for a tap.
+- **Chips come from the rules.** Each option is applied to a copy of the game and the events it makes become chips
+  (standing per track, metal and goods, the AI meter, Trust/Doubt, regard, hurt, dark buildings, land, threats, seats
+  gained or lost). Missions show their odds from the exact dice (traits a leader cannot see count as none), the AI's
+  pressure, the cost, who splits the haul and the danger. The test applies every option and compares: 0 wrong.
+- **Seats forecast.** A light copy runs the seat-filling and the vote with your plan's standing (a lot tie is shown as
+  a tie, not rolled). Desktop: a box on the left; phone: a Seats tab. Pointing at a choice shows the seats if you took it.
+- **Buildings at a glance.** Tiles show output and ϟ upkeep; the build list shows output, upkeep, cost, tier and four
+  dots for the faction lines (bright when you have a known worker of that faction who fits); tapping a tile opens a
+  compact chart with each faction's line, the corner, and the standing building it earns.
+- **The opening is a pick.** A sure farmer wakes with you, HALCYON adds one for its first mission (Zenith-loyal 3 times
+  in 10, otherwise another faction: at 100% Zenith won the first vote 55% of the time), and you pick 3 from 6 (always
+  an engineer, a miner and a farmer in the line-up). Loyalties of the founding crew are known; standing and seats move
+  as you pick. Bots pick an engineer and a miner, then their lean, then skill.
+- **Later wake-ups are a pick too.** You pick n from n + 2 (loyalty a guess); HALCYON adds one only after its mission
+  went out short-handed (fewer than 2 on it), to the leader highest on the AI meter. Those passed over go back to
+  sleep and turn up in a later line-up: the same person, job and loyalty, so a name never comes back as someone else.
+- **The mood card stays on screen**: face, band, the card in play with a short effect, what people say, and the last
+  pushes toward Trust or Doubt. Each band now has 5 cards (10 new): faith and informers (deep trust), thanks and eager,
+  queue and whispers (uneasy), graffiti and slowdown, meetings and barricade (deep doubt). Pods fast and pods jam now
+  work (the jam was undone by the manifest truth; it now applies last).
+- **Fewer words.** Latest lines are one short line each (icon, number, reason clipped), grouped by round; tap for the
+  detail. Captions for small gains are grouped into one; seats you gain or lose, and hauls that cost you, are a tap.
+  The fear card stays up about 5 seconds. The election sheet and the AI box lost their paragraphs. Words on screen per
+  step are measured against the old screen (`tests/words-baseline.json`) and must be at most 60% of it.
+- **Where the words went.** Latest keeps a line per change (track name, number, reason clipped) in a short scroll box;
+  the caption groups them (all the workers on a track in one line, icons) and shows at most three. What your own
+  choice did goes to Latest without a caption (you saw it on the chips). A rival's wounded, a fair split you were not
+  on and a rival's blame are a line in the log, not a caption. The AI's line fades after a few seconds. Tile floats
+  show a tick and the standing earned (the tile already shows what it makes). The tier on a tile is dots; idle is 💤.
+  Rival cards show score, regard and their strongest track (the numbers on hover). The build list names its lines by
+  icon. On a phone, tiles show their glyph (the name is on the chart), the pot shows its use only when it is close,
+  and the seesaw's ends are arrows. The generic advice line ("Each choice shows what it does") is gone: the chips say it.
+- **Big moments wait for a tap:** a seat you gain or lose, a split that costs you, a rival's new law. The fear card
+  holds its beat about 4 seconds at normal speed, then stays on the mood card.
+- **Ready for a different mission phase.** Awards take a resolved mission's crews and haul (reward → awarder →
+  giveShares), so they work whatever sends the crews; the mood card only shows `st.fear`, whatever chooses it.
+- Bots keep a reserve of 5 metal (was 4) and keep hauls less often, to hold the pot's metal at 2 or more.
+- Sims (300): wins baron 21, green 16, loyal 45, smuggler 17 (were 23/15/42/20); endings ruin 98, uprising 78, peace
+  59, too late 65 (were 103/97/49/51); harvest 15% (was 17%). Over 200 seeded games the harvest probe gives 11.5% and
+  pot metal 2.08 in rounds 4–10. Fewer uprisings and more games that end too late; the cause is not pinned
+  down. The Loyalist is still too strong (left for later).

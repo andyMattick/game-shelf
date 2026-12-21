@@ -13,7 +13,7 @@
   function coin(st, s, salt) { let h = 2166136261 ^ (st.botSeed | 0); const k = s + '|' + st.round + '|' + (st.step ? st.step.k : '') + '|' + salt + '|' + st.log.length; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
   const lean = (st, s) => st.P[s].lead || 'baron';
   // metal a bot leaves in the pot so the colony can brace against a strike due soon (the smuggler leaves none)
-  const keep = (st, s) => lean(st, s) === 'smug' ? 0 : st.threats.some(t => !t.gone && t.land - st.round <= 2) ? 6 : 4;
+  const keep = (st, s) => lean(st, s) === 'smug' ? 0 : st.threats.some(t => !t.gone && t.land - st.round <= 2) ? 6 : 5;
   const LEAN_TR = { baron: 'forge', green: 'verdant', loyal: 'zenith', smug: 'dusk' };
   const leader = (st, not) => CG.standings(st).map(x => x.s).find(x => x !== not);
   const loyalOf = c => c.lk ? c.loyal : c.guess;
@@ -158,6 +158,17 @@
   const PERKS = { baron: ['deepdrill', 'prefab', 'salvager', 'lamps', 'heatsink'], green: ['greenhouse', 'scrubbers', 'mirrors', 'vaultplus', 'scouts'], loyal: ['heatsink', 'prefab', 'skip', 'lamps', 'relayplus'], smug: ['salvager', 'scouts', 'lamps', 'surveyor', 'skip'] };
   CG.botAction = function (st, s) {
     const step = st.step, L = lean(st, s), k = step.k;
+    if (k === 'wake') return { type: 'wake', ids: step.open ? step.cur.slice() : CG.autoPicks(st, s, step.opts, step.n, LEAN_TR[L]) };
+    if (k === 'award') {
+      // green splits fair; the loyalist splits fair but stiffs a leader it holds a grudge against; the baron favours a
+      // friend or keeps a metal haul; the smuggler keeps it more often than not
+      const r = coin(st, s, 'award'), others = step.seats.filter(x => x !== s), rg = x => CG.relOf(st, s, x);
+      const has = k => step.seats.some(x => (step.share[x] || {})[k]);
+      if (L === 'loyal') { const foe = others.slice().sort((a, b) => rg(a) - rg(b))[0]; return foe && rg(foe) <= -2 ? { type: 'award', choice: 'stiff', x: foe } : { type: 'award', choice: 'fair' }; }
+      if (L === 'baron') { const fr = others.slice().sort((a, b) => rg(b) - rg(a))[0]; if (fr && rg(fr) >= 2) return { type: 'award', choice: 'favour', x: fr }; return has('metal') && r < 0.25 ? { type: 'award', choice: 'keep' } : { type: 'award', choice: 'fair' }; }
+      if (L === 'smug') return { type: 'award', choice: r < 0.35 ? 'keep' : 'fair' };
+      return { type: 'award', choice: 'fair' };
+    }
     if (k === 'place') { const bid = step.need[0], pl = bestPlace(st, s, bid); return { type: 'place', bid, x: pl.x, y: pl.y, rot: pl.rot }; }
     if (k === 'law') { const pr = LAWS[L]; return { type: 'law', id: step.opts.slice().sort((a, b) => (pr.indexOf(a) < 0 ? 99 : pr.indexOf(a)) - (pr.indexOf(b) < 0 ? 99 : pr.indexOf(b)))[0] }; }
     if (k === 'order') {
