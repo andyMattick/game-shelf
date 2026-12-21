@@ -61,6 +61,10 @@ window.ARCADE_UPDATES = {
  "cryonation": [
   {
    "date": "2026-12-21",
+   "text": "CryoNation shows more and says less. You pick 3 of 6 colonists to wake, seeing each one's loyalty and job, and HALCYON adds one for its mission. Every choice has +/- chips showing what it does. The Seats box forecasts the next Czars and President as you plan. Mission crews add up, then the Czar or President splits the haul: fairly, to a favourite or all for themselves, and colonists remember. A mood box shows how the colony feels about the AI. Building tiles show output, upkeep and who works them, with a chart for each. Cards stay up longer"
+  },
+  {
+   "date": "2026-12-21",
    "text": "CryoNation starts differently every game. Each leader wakes a different crew of five, and your starting standing comes from who is loyal to what (the opening tells you). The first vote is no longer always Zenith: each faction wins it about a quarter of the time, and a tie is settled by a runoff, then HALCYON's vote, then lots, all shown on the election screen. Colonists get new names each game"
   },
   {
@@ -504,4 +508,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":10,"unconventional-thief":1,"dead-reckoning":2,"cryonation":8,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":10,"unconventional-thief":1,"dead-reckoning":2,"cryonation":9,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
