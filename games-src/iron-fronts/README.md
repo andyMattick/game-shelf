@@ -40,6 +40,361 @@ territories or seas there are. All names, wording, map art and rules text are or
 - **Online:** the shared room kit. The host picks the theater; "Swap sides" rotates the seats. The host's device runs
   the bots (another player's takes over if the host goes quiet).
 
+## Simultaneous rounds (Dec 8, 2026: the default for new games)
+Andy: "rounds are purchase / place new units in home country; each side plans their move; messages go to coders; both
+sides plan moves; battles; retreats; get money". Every side acts at the same time, so nobody waits for anyone. The old
+game is still there: switch on **Take turns** on the start screen. Old saves load as games in turns.
+
+**A round, as a player sees it**
+1. **Buy & place** (everyone at once, in secret). Tap + to buy, then a gold factory to put each unit (as many a round
+   as the territory is worth; ships next to a coastal factory). Press **Done**. Nobody sees your buys until everyone is
+   done; then all are placed together. Units you didn't place go to the factory nearest the front. New units defend at
+   once and move from the next round (as in Take turns, where they arrive at the end of the turn).
+2. **Plan** (in secret). Tap a stack, then where it goes: red to attack, gold to move. Land, sea and air, attacks and
+   ordinary moves, all in one plan; your arrows show on the map. Press **Done**.
+3. **Codebreakers.** The plans go out "in code". When everyone is done, each side's intercept stations roll a die each
+   and crack the enemy orders the dice point at: they show as "🔓 Intercepted: 4 infantry Kiev → Smolensk" in the dock and as blue dashed arrows tagged
+   INTERCEPTED on the map; your own orders the enemy cracked are tagged SEEN. Change your plan if you like, Done again.
+4. **Every move at once**, then the **battles one at a time**, in a fixed order shown in the dock and the war diary:
+   border clashes, sea battles, troops landing from the sea, land battles and bombing raids.
+5. **Retreats:** after each round of dice in a battle, the side that moved in may press on or **pull back**.
+6. **Reinforce** (Dec 12): units that didn't move or fight move up into their own side's land, everyone at once, in
+   secret; no battles.
+7. **Income:** planes fly home, battleships are repaired, everyone collects money. The top bar shows ✓ (done) or …
+   (still planning) by every power all round long.
+
+**How many orders are cracked: intercept stations and dice** (Andy, Dec 8, 19:02 and 19:17; `CODEBREAK` in
+`engine.js`, the one place to tune it). In simultaneous rounds only stations break codes: no stations, nothing cracked.
+When every plan is sealed, each side rolls one die per 📡 station it holds (up to 5, `CODEBREAK.stn`), from the war's
+dice, so a replay rolls the same. An order is a target and a plan may hold any number of them (Dec 12, 14:24: see
+"Orders, labels and Reinforce" below). Each plan's orders are numbered 1 to 6 (`CODEBREAK.slots`) in a fixed order
+(sorted by a hash of the war, round, seat, target and units, so nobody can choose which of theirs is "order 1"), and the
+numbers repeat (the 7th order is 1 again). A die cracks **every** order with its number, so every order can be cracked
+and a big plan shows more of itself; a 6 finds nothing in a plan of 5 orders or fewer. **Two enemy players**: each
+player's plan is numbered on its own, and a die cracks its number in every enemy plan.
+
+**How deep a crack reads** (Andy, 19:17: "if you roll 2 on the same line, you get code breaker next level on that
+line"): each cracked order is read on the Signals ladder, like the Take-turns telegram: **1** where it starts; **2** +
+its target (the plan's main blow, its biggest order, stays blacked out █████); **3** + its size (small, medium, large);
+**4** + the kinds of troops (and a bombing raid); **5** every unit (and mines dropped), which reads like "Intercepted:
+4 infantry Kiev → Smolensk". A single die reads at the side's own codebreaking level with Signals on (points, huts,
+captured codebooks, ciphers and head starts all count, as in Take turns), or at level 3 with Signals off
+(`CODEBREAK.plain`); never below 1 (`CODEBREAK.floor`). Each matching die after the first adds a level to that order: a
+pair +1, a triple +2, up to 5. (The floor comes first, so a pair at level 0 reads at 2.) Only what the level allows is
+ever sent to the other side: the cracked seat's screen works it out from its plan, and the open checks it.
+
+**The codebreakers' reveal** (Andy, 19:20: "this will be a highlight"): every 📡 station on the map pulses and sends
+radio waves toward the enemy; the dice tumble in and land (a 6 fizzles: static, NO SIGNAL; matching dice snap together
+with a chime and a PAIR / TRIPLE badge); each cracked order appears as a scrambled telegram strip that decodes letter by
+letter, split-flap style, to its level (the lines above stay blacked out, and a pair visibly unscrambles one more line);
+then its arrow draws itself across the map with its INTERCEPTED tag; then, briefly, what the enemy cracked of yours.
+About 4-8 seconds; a tap skips to the end; ▶ Replay stays in the dock. Only your own side's cracks, never behind a
+pass-the-device curtain; with reduced motion it shows the end at once. It is only a show: the game state has already
+moved on, so bots and tests never wait for it. DOM and CSS transforms for the box; a few arcs a frame on the map.
+
+**📡 Intercept station**: a building bought for $10 each (`XCOST.stn`; 1-2 are a normal buy, all 5 = $50 a big one)
+and placed like a factory, in a territory the power has held since the start of the round. Several can be bought in one
+round, up to 5 a side. It stays with its territory, so an enemy that takes it gets its die. Shown as a 📡 pin on the map
+(2D and 3D). Only in simultaneous rounds (with Signals on, huts and ciphers can be bought there too: they set the level cracks read at). Bots buy one at a time, about every other round when they can spare it,
+aiming at 1 in round 1, 2 by round 4, then 3 (4 from $50, 5 from $70: more dice, more pairs). In the revise, bots read a crack at its level: exact units at 5, a guess from its size and kinds at 3-4, only where it starts below that, and place them far from the front.
+
+**Rules I had to decide (Andy can change any of them)**
+- **Border clash** (units passing each other): enemy groups that cross the *same border in opposite directions*
+  (Kiev → Smolensk while Smolensk → Kiev, or two fleets swapping sea zones) meet on it and fight each other alone,
+  before any other battle, both rolling their attack numbers. After each round of dice either may pull back, which
+  loses the clash. Andy's rule (Dec 8, 16:13: "let winner choose where they want, loser has to go to a adjacent 3rd
+  location if they can"): the **winner chooses** to carry on to its destination or to stay where it started; the
+  **loser falls back to a third place** next to the one it started from: its own (land) or free of enemy warships
+  (sea), and neither of the two clash places. With several, it picks; both choices are made at once, in secret.
+  *My reading of "if they can":* with no such place, the loser stays where it started. If both pull back in the same
+  round, both stay home. Planes fly over each other; troops aboard ride with their transport; boarding and landing
+  are not crossings. Bots carry on unless their destination is too strong (under 40% to win) and fall back to the
+  place with most of their own units.
+- **Meeting in one place:** on land, whoever holds the territory defends (troops that moved in to help defend too);
+  at sea the side that was there before the round defends, and if both fleets sailed in, both attack (both decide at
+  once, in secret, whether to pull back).
+- **Retreats are after each round of dice, inside the battle** (not a separate step), using the old rule: back where
+  the units came from (or a neighbouring territory of yours with no enemy in it). When both sides moved in, both choose
+  at the same time, in secret. Troops that landed from the sea can't pull back; nothing pulls back out of weather.
+- **Planes that attack fly home by themselves** after the battle: to where you sent them on, else where they took off,
+  else the nearest place they can reach; with nowhere to land they are lost. A transport that lands troops stays put.
+- **Landings** happen after the sea battles, if the transport survived and no enemy warships are left in its zone.
+  Tanks take the empty land they drive through unless the enemy also arrives there.
+- **Event cards** that are kept are played during the buy; playing one asks everyone who was done to look again.
+- **Battles need a button press** by the attacking side (Roll the dice / Fight it out), as before, so a person can
+  watch each one.
+- **Hidden plans** (the online room never gets them): a plan stays on the screen that wrote it (the local save, or
+  this browser's storage for an online room) and the game only gets a *seal* (a hash of the plan with a random salt).
+  When everyone is done, each screen opens its own plan by itself and the engine refuses a plan that doesn't match its
+  seal, or cracked orders that don't match the first plan. So no room, save or other screen holds a plan before the
+  reveal. Bots work their plans out again from the public board. Limits: a plan written on one device can't be opened
+  from another (the war waits until that device is back); bots' salts come from the war's id, so a cheat with the dev
+  tools could test plans against them, as they could read the dice seed already.
+- **Balance** (see Test results): in simultaneous rounds the bots attack into defenders who move at the same time, and
+  the Axis took far fewer cities. At the standard targets the Axis won 16% in the Eastern Front and 36% in the
+  Pacific over 360 all-bot wars. So each theater has `victory.simul`, a number of victory cities fewer the Axis needs
+  in simultaneous rounds (Eastern −3: 5 of 14 in a short war, approved by Andy on Dec 8; Pacific 0 since Andy's
+  border-clash rule, which helps Japan: −1 then gave Japan 77%), on top of easier/standard/harder.
+  The start screen shows the numbers for the mode chosen. The bots also learned two things for these rounds: count a
+  share of the enemy troops next door as defenders (`REINF`), and keep one unit in a victory city, factory or capital
+  the enemy could walk into.
+
+## Enemy plans, the map key and the arrows (Dec 12, 2026)
+Andy, on his phone, about the red dashed "NEXT 14" arrows: "I don't know what the 'next' words mean or what the arrows
+mean. Are these suggestions?" and "I thought for Iron Fronts the moves were simultaneous and we used the code breaking to
+determine the actions of the enemy?"
+- **One source of enemy plans in simultaneous rounds: the codebreakers.** No forecast arrows there any more; the map
+  shows only your own plan, 🔓 INTERCEPTED orders (blue) and 👁 SEEN orders (orange). The territory card's forecast line
+  is gone too; in its place an exposure line from what is in reach, with no guess at the enemy's plan ("⚠ Exposed: up to
+  14 enemy units within reach · 4 hold it"), and, in the revise step, any cracked order that starts or ends there. The
+  ☰ option reads "Enemy plans: from your codebreakers" and says so when tapped. The advice line talks about "this round".
+- **Take turns keeps the forecasts,** now labelled for what they are: "⚠ FORECAST 14" on the arrow, "⚠ Forecast (a
+  guess, not their orders)" on the card, and the ☰ option "Enemy forecasts on the map".
+- **Every arrow says what it is:** 🔓 INTERCEPTED n, 👁 SEEN n, 🎭 DECOY, ⚠ FORECAST n; your own moves carry their unit
+  count. Far out on a phone a kind's tag drops its count but keeps its word. **🗺 Key** (top right of the map, 44 px, folds away) lists
+  every arrow of the current mode, your own included. The first time each kind shows, a one-line tip appears under the
+  key for 6 seconds (once, never blocking; `if:arrowTips`). **Tapping an arrow or its tag** explains it: what it is, how
+  sure it is, and what you could do.
+- **The codebreakers' reveal says what wasn't cracked:** "🔓 Cracked: 2 enemy orders. 🔒 Not cracked: any order numbered
+  2, 4 (no die landed there). No blue arrow doesn't mean no attack." (in the reveal and in the dock).
+
+## Touch: pinch, pan and double-tap (Dec 12, 2026)
+Andy: "Pinching and zooming on the Iron Fronts game is acting weird." Reproduced with real touch events at 390x664 and
+844x390 (`tests/pinch.js`). What was weird, and why:
+- **The map slid away from under the fingers** (110-128 px in a 3x pinch): the pinch zoomed toward the middle of the
+  screen and then panned by the fingers' movement, so the spot between them didn't stay put; the camera also eased
+  toward its target, so it lagged and slid on a moment after the fingers stopped.
+- **One finger turned the map** (and a pinch whose first finger landed a moment early turned and tilted it): one-finger
+  drag was "orbit", from the mouse.
+- **No double-tap**: the second tap was a second tap on the territory.
+- **No + / − on phones** (hidden under 640 px wide), and the camera buttons were 40 px.
+- **The 2D view (no WebGL) had no pinch or pan at all, and every finger lifting counted as a tap**, so a pinch could
+  place or order units there.
+- The page itself could be zoomed by a pinch that started on the dock or top bar (the viewport allowed it).
+Now: the map follows the fingers directly while they are down (no easing); a pinch zooms around the point between the
+fingers (that ground stays under them) and never turns or tilts; one finger pans (mouse: drag still turns, right- or
+shift-drag pans; the wheel zooms around the pointer); a double-tap zooms in 2x there (at the closest zoom: back to the
+whole map), except while placing units, where taps on a factory add one each; a pinch, a pan, the finger left over
+after a pinch and a double-tap's second tap are never taps. Zoom runs from 0.74x to 8x the whole-map view. +, −, 🎯 are
+44 px and show on phones. During a war the viewport is locked (`maximum-scale=1`), the game screen has
+`touch-action: pan-x pan-y` and iPhone gesture events are cancelled, so only the map zooms. The 2D view does the same.
+
+## Staged planning (Dec 12, 2026: the default)
+Andy: "When I go to move, I want to move in stages, since each troop does a different thing. Ground troops (cycle
+through each group of them in my army), then artillery (either move or attack), then planes (raid, support or bomb),
+then boats (subs first since they have the special attack), then all of the other ones. As I cycle through the unit type,
+somewhere on the screen I should see their attack and defense values as well as other special rules."
+- Used in the Plan and Revise steps of simultaneous rounds and in the combat and non-combat moves of Take turns, with the
+  same controls. **Stages** (from the unit table's classes): 🪖 Ground (infantry, tanks), 💥 Artillery, ✈ Planes
+  (fighters, bombers), ⚓ Boats (subs first, then destroyers, cruisers, carriers, battleships), 📦 Other (AA guns,
+  transports). A stage with nothing to move is skipped. The stage bar shows each stage and "n/m"; tap one to jump.
+- **Groups:** one place's stack of that stage's units at a time, nearest the front first (steps to enemy land or
+  units); the camera centres on it and the places it can reach light up. ◀ and Skip ▶ cycle; "group 2 of 5"; the next
+  stage's icon jumps ahead. After each move the next group comes up by itself. Units that already have an order are
+  left out, so in the revise step only units without orders show. Tapping any of your stacks still jumps to it. Done is
+  always there.
+- **Actions first, then the target**, only those the rules give that group (worked out from where it can really go):
+  ⚔ Attack / Attack & support (artillery: "each artillery lifts one attacking infantry to 2") / Support a battle
+  (planes) / Attack (first strike) (subs); ✸ Bomb a factory (bombers, with strategic bombing on); ➜ Move / Fly (no
+  fight). Choosing one lights only its targets.
+- **Unit info:** the kinds in the group with Attack, Defence, Moves and Cost from `IFE.K`, each kind's special rules in
+  plain words, the count, and what applies here (barbed wire, weather, aces, a dig-in). In the dock on phones, folding
+  to one line ("A1 D2 M1"); above the war diary on wide screens. The menu's Unit chart is unchanged.
+- **Free planning** (a button in the stage bar; `if:freePlan`) gives the old tap-any-stack way.
+- Only how a person enters moves: each move is made by the same calls as a tap on the map, so plans, seals, bots and
+  online rooms are unchanged.
+- **Where Andy's words and the rules differ** (no rules were changed): planes have two ways to hit the enemy here, a
+  battle (shown as "Support a battle") and strategic bombing of a factory (the engine calls it a raid; shown as "Bomb a
+  factory"), so "raid" and "bomb" are the same thing. Subs' first strike isn't an order: it happens by itself in a sea
+  battle (unless the enemy has a destroyer), so their action is "Attack (first strike)". There are no terrain modifiers in
+  the rules, so the info panel shows wire, weather, aces and dig-ins.
+
+## Revising the plan after the codebreakers (Dec 12, 2026)
+Andy: "After the code breaking rounds, I need the ability to do movement with troops that haven't moved yet INTO the
+place I was going to attack, or cancel movements that I had originally planned." The rules already allowed it (the
+revise plan is a whole new plan, checked like the first; `simPlanError`), and it worked through free taps; it wasn't
+said anywhere but a short hint, and the wire orders were dropped from the revise draft (fixed). Now: the banner says
+"Your codebreakers cracked 2 enemy orders. You can still change your plan: send more troops, or cancel moves. Press Done
+when ready."; the step opens with nothing picked, so the dock shows first what was cracked, then your plan and the stage bar (Start ▶ or a tap on a stack adds a move); staged planning shows only units without orders; the plan list gives every move ✕ (cancel: its units get
+no order) and ↪ (send those units somewhere else); a move the enemy cracked is marked "👁 SEEN by the enemy: you may
+change it, but they already know your first plan" (what they cracked stays what they cracked). Bots revise as before;
+online, each screen seals its revised plan and the engine opens both, as before.
+
+## Orders, labels and Reinforce (Dec 12, 2026)
+Andy, 07:52: "only have 5 orders at a time to make them all crackable. The order would be planes, tanks from A to B;
+tanks and men from A to C, etc." 07:53: "you would label each order as definite, maybe, decoy. Definites can't be taken
+back, maybes can and decoys can never happen." 07:55: "after both sides battle, you can pull up reinforcements from the
+back to the front, but they don't fight."
+
+**Orders** (`simOrders` in `engine.js`). Andy, 10:35: "an order is choosing 5 countries, anyone that can make it can be
+part of that order." **An order is one target** (a territory or a sea zone). Every unit whose move ends there, or whose
+first attack leg does (a plane that strikes and flies back is in its target's order), joins it, from any start, by land,
+sea or air: Kiev → Smolensk and Orsha → Smolensk are one order; Kiev → Smolensk and Kiev → Bryansk are two. Troops that
+land on B bring the transports carrying them and the warships ending in the sea zone they land from into order B, so a
+landing with its boats and escorts is one order. Each start is a group of the order (`parts`). The plan still stores its
+moves as before (so how they run is unchanged); orders are worked out from them. Ordinary moves into your own land are
+orders too (their target is where they go: Andy's rule as written).
+- **No cap** (Andy, 14:24: "don't limit it to 5 attacks... not necessary"; `CODEBREAK.maxOrders` 0). From 07:52 to
+  14:24 a plan held at most 5; that rule is gone, and setting `maxOrders` again would bring back the cap, the
+  "Orders n of max" counter and the greyed targets.
+- **Every order is numbered** 1 to `CODEBREAK.slots` (6) in the hidden hash order, repeating, and a die cracks every
+  order with its number, so no order is ever out of reach (the point of Andy's first rule).
+- **Two players on one side** (I chose): each player has their own plan and their own numbers, and a die cracks its
+  number in **every** enemy plan. So nobody's orders are squeezed by a teammate's, every order stays crackable, and a
+  die reads the same share of the enemy's orders whether they have one commander or two. (A shared cap would need
+  teammates to agree before sealing and leave each with 2 or 3 orders; dice that pick a player as well halve each
+  die's chance against a two-player side.) Only the Pacific's 3-player game has a two-player side.
+- **Take turns has no such problem**: there the telegram lists every sealed attack at the reader's level, with no
+  numbers or dice, so nothing changed there.
+
+**Labels.** Every order (target) carries one: **✅ Definite** (`plan.lab[target] = 'D'`), **❔ Maybe** (the default) or **🎭 Decoy**
+(`plan.decoys`). The label is in the sealed plan only (never in the state or the room before it is opened), and a crack
+never shows it: a cracked decoy has exactly the shape of a cracked real order at every level, and the "main blow" mark
+goes to the biggest order, decoys included. **The crack ladder** (Andy's shape, 10:35): **1** where it comes from (its
+start places, up to 3, or the regions they are in if there are more); **2** + the target (the main blow's blacked out);
+**3** + its size; **4** + the kinds of troops and "by sea" for a landing (planes show as the air kind: "air support");
+**5** every unit and where each group comes from ("Smolensk ← 4 infantry from Kiev, 1 fighter from Orsha").
+- **Definite**: in the revise it can't be cancelled, retargeted, relabelled or lose a group; more units, from any
+  start, may join it (`simReviseError`, checked when the revised plan is opened against the first plan).
+- **Maybe**: in the revise ✕ on the order cancels it (all its units stay put with no order); an order from several
+  starts lists each group on its own row with ↪ (take that group out and pick a new target for it) and ✕ (that group
+  stays put); a one-group order has ↪ on its line. Left alone, it happens as planned.
+- **Decoy**: never happens. It names a target and a stack of real units that could reach it this round (checked like a
+  real move from the start of the round), is an order like any other, gets a number and can be cracked. Its units stay
+  free for a real order elsewhere (the decoy just names them). A real order can't go to a decoy's target. A decoy is one
+  stack: an order from several starts, or with a landing, can't be switched to a decoy (cancel groups first). In the revise a
+  decoy can be cancelled but not made real, and no new decoys can be added (the codebreakers have already listened). In
+  simultaneous rounds decoys are free (the slot is the cost); Take turns still charges `DECOY_COST`. When the plans are
+  opened the war diary says "🎭 ...'s decoy never happens: Hungary → Western Ukraine."
+
+**Reinforce** (after all the battles, before income; `simReinfReveal`). Andy (Dec 12): "only into friendly lands, not empty". I extended the simultaneous-rounds machinery
+(a new sealed wait, `reinf`, like the buy and the plan) rather than the Take-turns reaction "reinforce" (that is a
+reaction to a telegram before the enemy's attack, not a step after the battles). Each player may move units that
+neither moved in an order (or a clash or retreat) nor fought this round, with their normal moves, into land their side
+already holds with no enemy in it (never empty, neutral or enemy land, so a reinforcement never takes a territory);
+planes land there too. No attacks, no boarding or landing from the sea, ships stay put (so
+two fleets can't end up in one sea zone with no battle). New units still wait a round. A decoy's units may reinforce.
+Reinforcements aren't orders (no limit, nothing to crack: they come after the codebreakers). Both sides seal, then all
+are opened and move together; no battle starts. `opts.reinforce = false` skips the step (only the sims use it).
+
+**On screen.** The plan and revise steps count the orders ("3 orders"); the plan list has one line per target:
+"Order B → Smolensk: 4 infantry + 2 tanks + 1 fighter", "from Kiev (4 infantry + 2 tanks), Orsha (1 fighter)", with a
+row per group when there are several, lettered so nobody takes them for the secret numbers, with ✅ ❔ 🎭 to tap, ↪ and
+✕. Your arrows (one from each start to the target) are tagged ✅ 3 or ❔ 3, 💥 for artillery bombarding; a decoy is
+drawn dashed in brass (🎭 DECOY), on your screen only. In the revise a Definite shows 🔒 "Definite: can't be changed"
+in place of its buttons. The Reinforce step reads "Reinforce: move troops up to the front. They won't fight this
+round.", uses the same staged picker (rear groups first, only groups with somewhere to go), lights only your own land
+and seas with no enemy ships, and has Done and Skip reinforcing.
+
+**Bots.** They plan as before (no trimming since the cap went); idle artillery next to enemy troops bombards
+(`addBombards`, preferring a target they attack). The
+main blow (the biggest attack) is Definite, the rest Maybe; now and then, by its hidden personality (`BLUFF`, 10-30% of
+rounds) and only against an enemy with stations, a bot gives up a slot for a decoy from a front stack at an enemy
+neighbour no real order goes to. In the revise a bot keeps its Definite orders and decoys and plans the rest again; if
+that breaks a rule, its first plan stands. Bots read cracks as before: a crack has no label, so they can't peek at one.
+In Reinforce they top up threatened places from the rear (the planner of the non-combat move, kept to these rules).
+
+## The coward's roll, ships in Reinforce, artillery bombard (Dec 12, 2026)
+Andy, 14:22: "is retreat an option in iron fronts? all i see is next round, but we should be able to disengage with a
+cowards roll? ships should be able to reinforce land and artillery should be able to fire into a space or move".
+
+**Why he only saw "Next round".** A defender never had a retreat, in either mode; an attacker could only pull back units
+that had a safe place to go, so the button was often greyed; and "Fight it out" stayed on for every later battle of
+the round (the decide step was skipped by itself). Now "Fight it out" runs one battle only.
+
+**The coward's roll** (`RETREAT` in `engine.js`: need 4, fast 1, out 1, min 2, max 6), both modes, both sides. In any
+decide step either side may pull back. It rolls one die: 4+ gets away clean, 3+ when every leaving unit moves 2 or more,
+5+ when it is outnumbered by the enemy's fighting units. On a miss the enemy fires once more, free (its attackers at
+their attack, defenders at their defence; nobody fires back; cheapest lost first), and the survivors still go.
+Attackers go back where they came from; **defenders** go next door to a place of their side with no enemy in it (ships:
+a sea zone free of enemy warships) and leave this one to the attacker. Troops that landed from the sea still can't pull
+back (my choice: a friendly transport in the zone would make a rescue rule of its own; left for Andy). In simultaneous
+rounds, when both may pull back, both decide at once in secret; in Take turns the defender is asked after the attacker
+presses on (a "🛡 Hold / ↩ Pull back" step). The decide screen reads "Press on: 34% to win · Pull back: 4+ to get away
+clean (50%), or they get a free shot"; the roll tumbles in the dock ("🎲 Coward's roll: Germany needs 4+ · Rolled 1:
+caught! The enemy fires once more: 1 tank lost. The rest still get away.") and over the battle on the map. Bots: an
+attacker as before (losing badly); a defender only from a hopeless fight (under 12%), never from its capital, a
+factory or a victory city.
+
+**Ships in Reinforce.** Warships and transports move into sea zones with no enemy ships; transports may take fresh troops
+aboard and land them, only on land their side already holds (never empty, neutral or enemy land); troops already aboard
+may come too unless their transport moved or fought. Still no battles and nothing to crack. Both sides' plans are
+checked on the board as it was, then applied together; ships of both sides that end in one sea zone both turn back.
+Bots move fleets up too.
+
+**Artillery bombard** (simultaneous rounds; Take turns is unchanged). Instead of moving, artillery that hasn't moved may
+fire from where it stands into enemy land next door: one shot each at its attack (2), after the sea battles and
+landings and before the land battles, so it softens up a place an attack is about to hit. The target's own artillery
+fires back once at the guns (counter-battery: my choice; anti-aircraft guns don't, they only fire at planes, and
+nothing else there can reach them). Hits come off land units, cheapest first. A bombard is an order to its target (an
+order is a target): labelled, numbered and crackable; a crack at level 4 says "artillery fire". In staged planning the
+artillery stage offers "💥 Bombard (stay put)" beside Attack and Move; its targets light up in orange.
+
+## Codebreaker school (Dec 12, 2026)
+Andy, 14:09: "a codebreaker tutorial in the game that shows the original orders, reads the code reports and shows how to
+reinforce the area or run". One scripted round on a slice of the Eastern Front, played by the real engine (a fresh
+game built inside the page, `lessonGame`): Germany against a scripted Soviet plan (an attack on East Prussia, a move up
+into Belorussia, a decoy at Slovakia; `Bots.botAction` is wrapped while the lesson runs), with a seed picked so your 3
+stations roll a pair on the attack's secret number and a 6. Offered on the title screen, in How to play and ☰, and once
+on a first-timer's first simultaneous war ("First time with codebreakers? Try the 3-minute lesson"). Never saved, no
+result posted. Every step spotlights one thing (a button, a report line, a place on the map), the rest dimmed; the card
+sits where the target isn't; Skip and Back on every step; "Do it for me" on the action steps. The steps: intro; your
+main blow (Poland → Belorussia); make it ✅ Definite; a ❔ Maybe (Poland → Western Ukraine); a 🎭 Decoy (East Prussia →
+Baltic States); no limit on orders, secret numbers 1-6; seal; the enemy's sealed plan; your codebreakers roll; the
+report line by line (from, target, size, kinds, what it hides: no blue arrow doesn't mean no attack, a crack may be a
+decoy); your answer: 🛡 Reinforce it (↪ the Maybe infantry into East Prussia, with the hold chance before and after)
+or 🏃 Run (pull the troops back to Poland: what you give up), each with "Show me the other way"; Definite means
+definite; Done; the battles (with "Pull back for me" when a decide step comes: the coward's roll); Reinforce
+(Germany → Poland); Done; the recap with "Start a real war" (or "Back to my war").
+
+## Barbed wire, mines, aces and free troops (Dec 8, 2026: both modes)
+Andy: "on land, troops that don't move are allowed to build defenses... think barbed wire"; "in water, troops are
+allowed to drop mines in the ocean"; "destroyers can see from a space away... all but a 6 clear them"; "destroyers are
+also susceptible, but they are the only ones who can clear them"; "levels for our planes (think aces)... track battles
+overall and once you get to certain numbers, you get free recruitment of units".
+- **🚧 Barbed wire.** Troops that stay put build it in a territory their side holds (simultaneous: "Wire here" in the
+  plan, built at the end of the round if the side still holds it with troops there; Take turns: in the non-combat
+  move). One line a territory, kept for the rest of the war even when the territory changes hands. **Effect (one
+  line): while the side that built it defends there, the wire stops one of the attacker's hits in the first round.**
+  **Removing:** the other side, holding the territory, clears it the same way (troops that stay put, a round's work).
+  Shown on the map as a barbed ring tagged WIRE, in the builder's colour.
+- **💣 Mines.** Warships (not transports) drop mines in the sea zone they move out of: "Drop mines" on the move. The
+  zone is secret: the state holds only a seal of each minefield, the side that laid it sees it on its map (grey ✷),
+  and when ships come near, that side's screen or bot opens just the minefields in the zones concerned (a "mine check",
+  automatic) and each is settled at once, so nothing about an untouched minefield stays in the state. For a minefield,
+  in this order: (1) a destroyer one sea zone away (either side) finds it on 2-6 and sweeps it the same turn on 1-5 (my
+  call: find, then sweep in one go); found but not swept, it shows on everyone's map (red ✷); the owner's own
+  destroyers know where it is and just sweep; (2) every surface ship that entered (transports, battleships, carriers,
+  cruisers, destroyers; the layer's own too) rolls: hit on 1-2 (a transport sinks with its troops, a battleship is
+  damaged first); submarines pass; (3) a destroyer that entered and survived sweeps on 1-5 (my call: the mines strike
+  first). Only destroyers find and clear mines, so an escort protects only by sweeping. Cracked orders can give away a
+  minefield ("drops mines in ..."). In Take turns a mine check comes after the combat move and after the non-combat
+  move.
+- **✈ Aces.** Every plane keeps its own record (planes already have their own identity in the engine). Winning a
+  battle it took part in counts: 1 win makes level 2, 3 wins level 3, 6 wins level 4 (the cap; Legions' ladder).
+  Aces hit more easily: +1 at levels 2 and 3, +2 at level 4 (`ACE` in `engine.js`). A plane keeps its level wherever it
+  flies; stacks don't merge or share levels (as in Legions). Casualties come from lower levels first. The stack badge
+  shows its best ace (★3) and the war diary names aces in battle ("Ace level 3").
+- **🎖 Free units: pick 3 of 5** (Andy, Dec 8, 16:12: "randomly pick 5 troops each time and they can choose 3 and
+  everyone sees the next group coming out"). Each side counts battles won (border clashes count; bombing raids
+  don't). Each side's **next draw of 5 units is always rolled and on show to everyone** (the 🎖 chip in the top bar;
+  tap it for both sides: "Next at 6 wins: tank, fighter, infantry, infantry, destroyer"). At 3, 6, 10, 15, 21, 28
+  and 36 wins (`WINS.at`, unchanged) the side picks 3 of its 5 at its next buy: in simultaneous rounds secretly with
+  the rest of the buy, in Take turns in the buy step of the power the draw is for (it must pick before buying). The
+  picked units are placed like bought ones (ships in a sea zone next to a factory), and the next draw is rolled at
+  once. The draw comes from the war's dice. It is for the side's power with the most income when it is rolled; if
+  that power is gone by the pick, the side's next power takes it. Units it may draw: what that power can buy, ships
+  only with a coastal factory (China: infantry and artillery), never AA guns. **The weights** (`DRAW_W`, the one place
+  to tune them): infantry 14, artillery 7, tank 2, fighter 0.6, bomber 0.4, submarine 0.8, destroyer 0.6, transport
+  0.8, cruiser 0.25, carrier 0.15, battleship 0.1. **Worth:** keeping the best 3 of 5, a draw averages about $13 on
+  land and $15 with ships (200,000 simulated draws); the old fixed reward (2 infantry and an artillery) was $10.
+  Old saves get their draws rolled when play goes on. Bots keep the 3 worth the most, ships only with a naval plan,
+  and infantry when their capital is in danger.
+- **Bots:** they wire the fronts they hold (two places at a time, most important first) and clear enemy wire; drop
+  mines (once a round) where enemy transports can reach and their own don't sail; remember their own minefields and
+  steer transports away from known ones unless a destroyer is there; keep destroyers with their transports (the fleet
+  rallies on them); and lose low-level planes before aces.
+
 ## Rules (the classic, in our own words)
 - **A turn**, power by power (Germany, then the Soviets; Japan, the US, China, Britain): buy units, combat move,
   battles, non-combat move, place the new units, collect income. Money carries over.
@@ -177,8 +532,8 @@ functions over one power's view (`IFE.fog`), so it reads only what that seat may
   nowhere to land yet: fly it to Finland", reinforcing a place in danger. Place: where, and "End turn: you collect $51
   (territories 44, Arctic convoy (Murmansk) 3, ...)". Tap it to fly to the place and open its card; ✕ or ☰ turns it off.
 - **Cards and intents.** Hover or tap any place for its card; press and hold to look without acting. Your own places
-  show what they face ("⚠ 12 could attack, 4 hold it: 70% it falls · 🏭 places 8 a turn"). The enemy's plans for its
-  next turn come from the bots' own planner (`IFBots.makePlan`) run on what you can see: dashed arrows in its colour on
+  show what they face ("⚠ 12 could attack, 4 hold it: 70% it falls · 🏭 places 8 a turn"). In Take turns (since Dec 12
+  only there: simultaneous rounds use the codebreakers), the enemy's plans for its next turn come from the bots' own planner (`IFBots.makePlan`) run on what you can see: dashed arrows in its colour on
   the map during your buy, orders and place steps (☰ turns them off), and on its stacks' and your threatened places'
   cards: "Next Soviet Union turn: likely attacks Warsaw with 9 units from Belorussia (65% to win if nothing changes)".
 - **Checklists on blocked actions.** A greyed + in the shop, a greyed Retreat, a place a selected stack can't reach and a
@@ -336,6 +691,36 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - `node tests/regress-eastern-balance.js [game-dir]` (in `games-src/iron-fronts/tests/`; default: the live shelf copy):
   600 seeded all-bot Eastern wars; fails if the Axis is outside 40-55% or the Anvil is more than 10 points above the
   other Axis commanders (about 3-5 minutes on 4 cores).
+- `node tests/simul.js`: the rules of simultaneous rounds on set-up positions (67 checks): every step, sealed buys and
+  plans (nothing in the state but hashes), the codebreakers (deterministic, limited, set by the level), the revise,
+  moves at once, a meeting at one place, border clashes, pulling back (alone and both at once in secret), income,
+  planes flying home, no peeking, an exact replay, old saves playing in turns.
+- `node tests/orders.js`: Andy's Dec 12 order rules (66 checks): an order is a target, no cap (a 6th fine), numbers repeating past 6,
+  joining allowed, the engine's own check), every order numbered and crackable, Definite / Maybe / Decoy in the revise,
+  a decoy's crack shaped like a real one, no label in any crack, decoys never moving, Reinforce (units that fought or
+  moved can't, no enemy land, no battles, sealed then opened together), and the bots (5 orders, Definite, reinforcing).
+- `NODE_PATH=$(npm root -g) node tests/orders-ui.js [portrait|landscape]`: the same through the UI on a phone, as a
+  first-time player (screenshots `tests/shots/orders-*.jpg`).
+- `node tests/dec12-rules.js`: the coward's roll (both sides, both modes, a clean roll and a failed one, no peeking),
+  ships in Reinforce (into empty seas only, troops landed only on held land, ships that meet turn back) and the
+  artillery bombard (an order to its target, guns stay put, counter-battery, cracked at level 4) (42 checks).
+- `NODE_PATH=$(npm root -g) node tests/dec12-ui.js [portrait|landscape]`: the same on a phone (screenshots
+  `tests/shots/dec12-*.jpg`). `tests/lesson.js [portrait|landscape|desktop|all]`: the Codebreaker school start to
+  finish, both answers, every spotlight on a real visible element (screenshots `tests/shots/lesson-*.jpg`).
+- `node tests/defenses.js`: barbed wire, mines, aces and free troops (42 checks), in both modes.
+- `node tests/simul-sim.js <theater> [games]`: all-bot wars in simultaneous rounds, with the rules checked after every
+  action, peek checks every 11th decision (others' seals, minefields, the dice and the personalities shuffled), and
+  "no plan in the state while sealed"; it reports win rates, length, clashes, cracked orders, plans changed after the
+  intercepts, and wire, mines, aces and free troops.
+- `NODE_PATH=$(npm root -g) node tests/pinch.js [3d|2d|both] [portrait|landscape|both]`: pinch, pan, double-tap,
+  zoom limits, the buttons and page zoom on a phone, with real touch events (CDP), in 3D and 2D.
+- `NODE_PATH=$(npm root -g) node tests/stages.js [eastern|pacific] [portrait|landscape]`: staged planning and the
+  revise step through the UI. `tests/online-revise.js`: the revise step in a two-tab online room, with a Definite order, a decoy and the Reinforce step.
+- `NODE_PATH=$(npm root -g) node tests/browser-simul.js [phone|desktop|both]`: one full simultaneous round through the
+  UI at 390x664 and 1440x900 (screenshots `tests/shots/simul-*.jpg`).
+- The browser tests that check the Take-turns screens (`ux.js`, `signals-ui.js`, `watch.js`, `online-signals.js`,
+  `shots-signals.js`, `shots-phone-fix.js`) switch "Take turns" on in their set-up; `smoke.js`, `save.js`,
+  `online.js`, `pick.js` and `fit-probe.js` now play the default, simultaneous rounds.
 - `node tests/sim.js eastern 1000` and `node tests/sim.js pacific 1000`: all-bot wars with mixed options (one in five
   to the finish, bombing and aid on and off, 2 and 3 seats in the Pacific). After every action the rules are checked
   (unit ids unique, every unit on the map and of the right kind for land or sea, cargo aboard a transport in the same
@@ -382,6 +767,98 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
   unchanged: Japan 42.0% (report's seeds), 45.3% (offset 7000 × 400). 0 rule errors, 0 peeks. Simultaneous rounds, 80
   wars: Axis 50% before and after. `tests/regress-eastern-balance.js`: red before the fix (Axis 60.5%, Anvil 71.3%
   against 55.0%), green after (Axis 51.3%, Anvil 44.1%). Golden replays unchanged (none has the Anvil).
+- **No cap, the coward's roll, ships in Reinforce, artillery bombard, Codebreaker school (Dec 12, 2026).** Engine:
+  `orders.js` 66/66, `dec12-rules.js` 42/42, `simul.js` 91/91, `signals.js` 70/70, `defenses.js` 54/54, `explain.js`
+  46/46. Browser (touch): `lesson.js` portrait, landscape and desktop; `dec12-ui.js` portrait and landscape;
+  `orders-ui.js` Eastern portrait and Pacific portrait; `stages.js`; `online-revise.js` (two tabs); `arrows.js`;
+  `pinch.js` 3D portrait; `smoke.js`: all passed. `browser-simul.js` phone: all but "See the map puts it away" (the phone
+  box steps aside by itself first on this loaded machine; timing only). Pipeline checks: no FAIL.
+  All-bot wars, 60 a theater, same seeds, 0 errors, 0 peeks (before these rules → after): Pacific Axis 58% → 62% (2
+  players 20/30, 3 players 17/30), Eastern 42% → 55%; orders cracked a war 13.3 → 23.0 and 26.1 → 50.6; orders a
+  plan 4.5 → 7.4 and 4.8 → 9.8 (largest 17 and 21; no cap); coward's rolls 9.1 and 3.3 a war (about half clean, half
+  by defenders); bombards 9.6 and 12.9 a war (0.5-0.6 hits each); ships reinforcing 13.0 moves a war in the Pacific.
+  Take turns (`sim.js`, 12 and 10 wars): 0 errors, 0 peeks.
+- **Five orders (an order is a target), labels and Reinforce (Dec 12, 2026).** `tests/orders.js` 65/65, `simul.js`
+  92/92, `signals.js` 70/70, `defenses.js` 54/54, `explain.js` 46/46. Browser (touch): `orders-ui.js` Eastern portrait,
+  Pacific portrait and landscape (a landing with its transport and escort shown as one order), `stages.js`,
+  `online-revise.js` (two tabs: Definite, decoy, Reinforce, boards equal after each step), `pinch.js` 3D portrait,
+  `smoke.js`: all passed. `arrows.js` and `browser-simul.js`: their timing checks (the arrow card's 7 s auto-close, the
+  codebreakers' reveal stepping aside on a phone) failed on a heavily loaded machine and passed on an idle one earlier
+  the same day; `arrows.js` also needs our dice to crack something, which is luck. Pipeline checks: no FAIL.
+  All-bot wars in simultaneous rounds, 60 a theater, same seeds, 0 errors and 0 peeks. Axis wins, before today → with
+  5 orders a start→target pair (first try) → with an order a target (now): Eastern 42% → 50% → 42%; Pacific 60% → 22%
+  → 58% (2 players 17/30, 3 players 18/30). Mean length: Eastern 8.7 → 8.3 rounds, Pacific 9.6 → 9.3. Orders cracked a
+  war: Eastern 27.2 → 26.1, Pacific 11.8 → 13.3. Plans wanted 8.9 (Eastern) and 7.0 (Pacific) targets on average
+  before the cap (largest 19 and 15); 5 targets binds in 80% and 69% of plans; sealed plans hold 4.8 and 4.5 orders,
+  36% and 58% of them attacks. Decoys in 17% and 8% of plans (2.8 and 2.0 a war). Bots reinforce 5.8 and 2.9 moves a
+  player a round.
+- **Arrows, pinch, staged planning and the revise step (Dec 12, 2026).** Engine and bots untouched. `tests/signals.js`
+  70/70, `tests/explain.js` 46/46, `tests/defenses.js` 54/54, `tests/simul.js` 92/92; `tests/sim.js eastern 20` and
+  `tests/simul-sim.js eastern 10`: 0 errors, 0 peeks. Browser (390x664 and 844x390, touch): `tests/pinch.js` all passed
+  in 3D and 2D (before: 110-128 px drift, one finger turned the map, page zoom 1.9-5x, 2D pinch = 2 taps);
+  `tests/stages.js` eastern portrait and landscape, pacific landscape; `tests/arrows.js` portrait and landscape;
+  `tests/online-revise.js`; `browser-simul.js`, `ux.js` (phone), `pick.js`, `smoke.js`, `online-signals.js` all passed.
+  `watch.js` failed 3 timing checks on a heavily loaded machine, the same 3 on the code from before these changes.
+  Pipeline (`run-all.mjs`): unity and pacing WARN as before, no FAIL.
+- **Station dice, cracks read on the ladder, and the codebreakers' reveal (Dec 8, 2026, night).** All-bot wars in
+  simultaneous rounds, 100 a theater, mixed options (`tests/simul-sim.js`), 0 rule errors, 0 peeks, no cracked order
+  ever showing more than its level:
+
+  | simultaneous | Axis | Allies | notes |
+  |---|---|---|---|
+  | Eastern, before (free cracks) | 48% | 52% | |
+  | Eastern, now | 42% | 58% | 28 cracks a war (levels 1-5: 663, 1150, 771, 172, 64); 6.6 stations a war |
+  | Pacific, before | 60% | 40% | |
+  | Pacific, now | 59% | 41% | 12 cracks a war (319, 398, 348, 55, 61); 2.4 stations a war |
+
+  Eastern moved toward the Allies: with Signals on (the default) the Soviets start at codebreaking level 2 and Germany
+  at 0, so Soviet cracks read deeper. Still inside 35-65; the victory shift (`victory.simul`, now −3) can move it back.
+  Rules tests: `tests/simul.js` 92/92 (no stations, die-to-order, a 5 with fewer than 5 orders, a 6, pairs and
+  triples, the cap of 5 dice and 5 stations, the same war rolls the same dice, two enemy players' numbering, Signals on
+  and off, the level floor), `tests/defenses.js` 54/54, `tests/signals.js` 70/70, `tests/explain.js` 46/46.
+  Browser: `tests/browser-simul.js` phone and desktop (the reveal starts by itself, ends by itself, Replay, a tap skips,
+  "See the map"; screenshots `tests/shots/codebreak-<phone|desktop>-1-start … 5-map.jpg`, and with `VIDEO=1` a clip,
+  `tests/shots/codebreak-phone.webm`); `tests/online.js` (two tabs to the end of a war). The two-tab run found a race
+  in the local rooms (two screens writing the same version at once, one write lost): `net.js` and `onDoc` now take
+  the stored copy and the lost move is made again.
+- **Pick 3 of 5, the new border-clash rule and the intercept station (Dec 8, 2026, evening).** All-bot wars, 100 a
+  theater and mode, mixed options (`tests/simul-sim.js`, `tests/sim.js`), 0 rule errors, 0 peeks:
+
+  | | Axis | Allies | notes |
+  |---|---|---|---|
+  | Eastern, take turns, before (Dec 2) | 59% | 41% | |
+  | Eastern, take turns, now | 48% | 52% | 6.6 free picks a war; wire 13.5 |
+  | Eastern, simultaneous, now | 48% | 52% | Axis target −3; 5.3 picks, 3.3 intercept stations a war |
+  | Pacific, take turns, before (Dec 2) | 52% | 48% | |
+  | Pacific, take turns, now | 53% | 47% | 9.1 picks; 3.5 minefields (2.4 swept) |
+  | Pacific, simultaneous, now | 60% | 40% | Axis target back to standard (−1 gave 77%); 8.0 picks, 0.8 stations, 10.7 minefields (7.4 swept, 2.6 ships struck) |
+
+  Earlier today (fixed free troops, old clash rule): Eastern 56/44 turns and 48/52 simultaneous; Pacific 49/51 turns
+  and 61/39 simultaneous (with −1). Before any shift the simultaneous Axis won 16% (Eastern) and 36% (Pacific).
+  Rules tests: `tests/simul.js` 78/78, `tests/defenses.js` 54/54, `tests/signals.js` 70/70 (one check runs only if a
+  battle lasts two rounds, and the dice now fall differently), `tests/explain.js` 46/46. Browser:
+  `tests/browser-simul.js` at 390x664 and 1440x900 (the 🎖 panel with both sides' next 5, the pick of 3 in the buy,
+  a full round, Save and quit mid-plan and Continue, buttons at least 44 px, the map 42-74% of the height, no page
+  errors).
+- **Simultaneous rounds, barbed wire, mines, aces and free troops (Dec 8, 2026, afternoon).** All-bot wars, 100 a theater,
+  mixed options (`tests/simul-sim.js` and `tests/sim.js`), 0 rule errors, 0 peeks:
+
+  | | Axis | Allies | rounds (mean) | notes |
+  |---|---|---|---|---|
+  | Eastern, take turns, before (Dec 2) | 59% | 41% | 8.3 | |
+  | Eastern, take turns, after | 56% | 44% | 9.3 | wire 14.3 a war, minefields 0.2, aces to level 4: 15, free troops 7.2 |
+  | Eastern, simultaneous | 48% | 52% | 8.8 | Axis target −3; 2.8 border clashes, 29.7 orders cracked a war |
+  | Pacific, take turns, before (Dec 2) | 52% | 48% | 9.6 | |
+  | Pacific, take turns, after | 49% | 51% | 9.3 | wire 7.6, minefields 3.7 (2.4 swept, 0.4 ships struck), free troops 9.3 |
+  | Pacific, simultaneous | 61% | 39% | 9.4 | Axis target −1; 8.1 border clashes; minefields 10.5 (6.8 swept, 3.0 ships struck) |
+
+  Before the `victory.simul` shift (and the bots' two new habits) the simultaneous Axis won 16% (Eastern, 90 wars) and
+  36% (Pacific, 90 wars). In simultaneous rounds the bots changed their plan after the intercepts 41-43% of the time.
+  Rules tests: `tests/simul.js` 67/67, `tests/defenses.js` 42/42, `tests/signals.js` 71/71, `tests/explain.js` 46/46
+  (its tour checks now cover both modes). Browser: `tests/browser-simul.js` (390x664 and 1440x900: a full round,
+  Save and quit mid-plan and Continue, every dock button at least 44 px, the map keeps 42-74% of the height, no page
+  errors); `smoke`, `ux`, `save`, `online` (short), `signals-ui`, `online-signals`, `pick`, `watch` and `fit-probe`
+  all pass. The pipeline check (`run-all.mjs`): unity WARN and pacing WARN as before, no FAIL.
 - **The game explains itself (Dec 2, 2026).** `tests/explain.js`: 46 of 46 pass. The advice line in staged states
   (buy with Berlin threatened: "Berlin is outnumbered 4 to 1: infantry holds it cheapest. 8 infantry ($24) placed there
   should hold it.", where 8 is the fewest that bring the bots' danger measure under 30%; spending; over capacity; the

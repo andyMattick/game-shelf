@@ -182,7 +182,9 @@
     seats: { 2: [['de'], ['su']] },
     sides: [{ team: 'axis', name: 'Germany', blurb: 'Strike fast and take the Soviet cities before their factories catch up.' }, { team: 'allies', name: 'The Soviet Union', blurb: 'Trade land for time, then turn the tide.' }],
     // victory: a short war of N rounds counts victory cities; to the finish, a capital (or enough cities) decides it
-    victory: { shortRounds: 8, axisShort: 8, axisFinish: 12, alliesFinish: null },
+    // simul: in simultaneous rounds the Axis needs this many cities fewer (the defender sees attacks coming and moves at
+    // the same time; 360 all-bot wars at the standard target gave the Axis 16%, Dec 8, 2026; see README "Balance")
+    victory: { shortRounds: 8, axisShort: 8, axisFinish: 12, alliesFinish: null, simul: -3 },
     setup: {
       'Germany': 'inf3 art1 tank1 ftr1 bmb1 aa1', 'West Germany': 'inf2 aa1 ftr1', 'South Germany': 'inf2', 'East Prussia': 'inf4 art2 tank2 ftr1', 'Poland': 'inf6 art2 tank4 ftr2 bmb1',
       'Bohemia': 'inf1', 'Austria': 'inf2 art1', 'Slovakia': 'inf1', 'Hungary': 'inf2 tank1', 'Romania': 'inf4 art1 tank1 ftr1', 'Bulgaria': 'inf1', 'Yugoslavia': 'inf1', 'Denmark': 'inf1',
