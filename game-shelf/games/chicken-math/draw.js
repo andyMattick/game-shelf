@@ -96,9 +96,11 @@ var Draw = (function () {
     const s = size || 34;
     return `<svg viewBox="0 0 34 46" width="${s}" height="${Math.round(s * 46 / 34)}" class="ribbon" aria-label="${t} place ribbon"><path d="M10 24 l-6 20 l7 -4 l4 6 l3 -20 z M24 24 l6 20 l-7 -4 l-4 6 l-3 -20 z" fill="${c}" stroke="#555" stroke-width=".8"/><circle cx="17" cy="16" r="13" fill="${c}" stroke="#555"/><circle cx="17" cy="16" r="9" fill="#fff8" /><text x="17" y="20" text-anchor="middle" font-size="9" font-weight="700" fill="#222">${t}</text></svg>`;
   }
+  // an egg; color is a hex or one of the engine's egg colours (white, cream, brown, blue, olive, choc); chocolate eggs are speckled
   function egg(size, color) {
-    const s = size || 18;
-    return `<svg viewBox="0 0 16 20" width="${s * 0.8}" height="${s}" class="egg" aria-hidden="true"><ellipse cx="8" cy="11" rx="6.5" ry="8" fill="${color || '#f2dfc0'}" stroke="#b89462"/></svg>`;
+    const s = size || 18, E = typeof CM !== 'undefined' && CM.EGG_COL && CM.EGG_COL[color], fill = E ? E.c : color || '#f2dfc0';
+    const dots = color === 'choc' ? '<circle cx="6" cy="8" r=".8" fill="#4a2a18"/><circle cx="10" cy="12" r=".7" fill="#4a2a18"/><circle cx="7" cy="15" r=".6" fill="#4a2a18"/>' : '';
+    return `<svg viewBox="0 0 16 20" width="${s * 0.8}" height="${s}" class="egg" aria-hidden="true"><ellipse cx="8" cy="11" rx="6.5" ry="8" fill="${fill}" stroke="#b89462"/>${dots}</svg>`;
   }
   function logo(w) {
     return `<svg viewBox="0 0 320 168" width="${w || 320}" class="logo" role="img" aria-label="Chicken Math">
@@ -118,17 +120,42 @@ var Draw = (function () {
     sexlink: ['#a9552e', '#b9683a', '#9b4b27', '#c27c4a'],
     redsilkie: ['#c8742c', '#b5532a', '#d9944e', '#a8602f'],
     barredsilkie: ['#7c7a76', '#5f5d59', '#93908b', '#6a6661'],
-    mix: ['#9b6b3d', '#6d6258', '#c49a5c', '#7d4b2e']
+    mix: ['#9b6b3d', '#6d6258', '#c49a5c', '#7d4b2e'],
+    // the new breeds: a white Leghorn, a muffed Easter Egger, a dark copper Marans, a big buff Orpington; an Olive Egger
+    // keeps the Easter Egger's muffs in darker colours
+    leghorn: ['#fbfaf5', '#f4f1e8', '#efe9dc', '#fffdf8'],
+    eeg: ['#a0703f', '#8a8580', '#c9a15a', '#6d5a48'],
+    marans: ['#2b2522', '#3a2f29', '#33291f', '#463a30'],
+    orpington: ['#e0ac5c', '#d99d48', '#e8b96d', '#cf9442'],
+    olive: ['#5f5a3c', '#6d6650', '#7c6a46', '#4e4a3a']
   };
+  const MUFFS = { eeg: 1, olive: 1 };
   const FLUFFY = { silkie: 1, redsilkie: 1, barredsilkie: 1 }, BARS = { barred: 1, sexlink: 1, barredsilkie: 1 };
   const COMB = [
     'M7 -26 q1.5 -3 3 0 q1.5 -3 3 0 q1.5 -2 2 1 l-8 1 z',          // single
     'M7 -25 q4 -4 8 0 l-8 1 z',                                   // rose
     'M8 -25 q1 -2.5 2 0 q1 -3 2 0 q1 -2.5 2 0 z'                 // pea
   ];
+  // a Pekin duck: long white body, upturned tail, flat orange bill; a drake has the curl in his tail
+  function duckLook(b, x, y, s, o) {
+    const flip = o.left ? -1 : 1, lk = b.lk || { col: 0 }, c = ['#fbfaf4', '#f6f3e8', '#fffdf6', '#f2efe2'][lk.col % 4], dark = shade(c, -0.18);
+    const curl = b.s === 'r' ? `<path d="M-15 -12 q-3 -6 1 -7 q3 0 1 3" stroke="${dark}" stroke-width="1.4" fill="none" stroke-linecap="round"/>` : '';
+    const bits = `${o.heart ? '<path d="M-2 -34 c-2 -3 -6 0 -3 3 l3 3 l3 -3 c3 -3 -1 -6 -3 -3z" fill="#e0475b"/>' : ''}${o.sick ? '<text x="-4" y="-32" font-size="10" fill="#3f8f3f">~</text>' : ''}${o.bow ? '<path d="M5 -27 l-3 -2 v4 z M5 -27 l3 -2 v4 z" fill="#e0679b"/>' : ''}`;
+    return `<g transform="translate(${x} ${y}) scale(${s * flip} ${s})">
+      <ellipse cx="0" cy="-12" rx="19" ry="13" fill="transparent"/>
+      <path d="M-5 -1 l-3 3 h5 z M3 -1 l-3 3 h5 z" fill="#f0a030"/>
+      <path d="M-16 -10 L-20 -16 L-12 -12 Z" fill="${dark}"/>${curl}
+      <ellipse cx="-1" cy="-8" rx="15" ry="8" fill="${c}" stroke="${dark}" stroke-width=".6"/>
+      <path d="M-9 -9 C-3 -5 4 -6 7 -9" stroke="${dark}" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      <path d="M6 -12 C7 -16 7 -19 9 -21" stroke="${c}" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <circle cx="10" cy="-21" r="5.5" fill="${c}" stroke="${dark}" stroke-width=".5"/>
+      <path d="M14 -22 q5 -1 8 1 q-1 2.5 -8 2 z" fill="#f09a1e" stroke="#c9761a" stroke-width=".5"/>
+      <circle cx="11.5" cy="-22.5" r="1.2" fill="#1d1a17"/>${bits}</g>`;
+  }
   function lookBird(b, x, y, s, o) {
     o = o || {};
     if (b.s === 'c') return chickLook(b, x, y, s);
+    if (b.b === 'duck') return duckLook(b, x, y, s, o);
     const lk = b.lk || { col: 0, comb: 0, mark: 0 }, pal = PAL[b.b] || PAL.red;
     const c = pal[lk.col % pal.length], dark = shade(c, -0.28), light = shade(c, 0.55);
     const flip = o.left ? -1 : 1, silk = !!FLUFFY[b.b], roo = b.s === 'r';
@@ -139,25 +166,43 @@ var Draw = (function () {
     if (b.b === 'sexlink') marks += `<path d="M7 -15 C10 -13 12 -9 9 -6 C6 -8 5 -11 7 -15 Z" fill="#f1e4c8" opacity=".9"/>`;      // the pale neck
     if (b.b === 'redsilkie') marks += `<g fill="${shade(c, -0.25)}" opacity=".7"><circle cx="-7" cy="-13" r="2.6"/><circle cx="-1" cy="-6" r="2.2"/></g>`;
     if (b.b === 'mix') { const p2 = PAL.mix[(lk.col + 2) % 4]; marks += `<g fill="${p2}" opacity=".95"><path d="M-11 -12 q4 -5 8 -1 q-2 5 -8 1 z"/><path d="M0 -6 q5 -3 7 1 q-4 3 -7 -1 z"/><circle cx="-4" cy="-15" r="2"/></g>`; }
-    const comb = `<path d="${COMB[lk.comb % 3]}" fill="#d7322b" transform="${roo ? 'translate(-1 -1) scale(1.15)' : ''}"/>`;
+    if (MUFFS[b.b]) marks += `<g fill="${b.b === 'eeg' ? '#e3c79a' : '#8a7f58'}"><circle cx="14" cy="-16" r="3.2"/><circle cx="9.5" cy="-15" r="2.6"/><path d="M12 -14 q2 4 -2 4 q-3 -1 -1 -4 z"/></g>`;   // muffs and beard
+    if (b.b === 'marans') marks += `<path d="M5 -24 C10 -18 11 -12 7 -6" stroke="#c06a2a" stroke-width="3.2" fill="none" stroke-linecap="round"/>`;                 // copper hackles
+    if (b.b === 'leghorn') marks += `<ellipse cx="13" cy="-18.5" rx="1.6" ry="1.3" fill="#fff" stroke="#d8d2c4" stroke-width=".4"/>`;                                  // white earlobe
+    // a Leghorn's big floppy comb; an Easter Egger's small pea comb
+    const ck = MUFFS[b.b] ? 2 : lk.comb % 3, combT = b.b === 'leghorn' ? (roo ? 'translate(-3 -4) scale(1.4)' : 'translate(-2 -2) scale(1.3) rotate(-8 11 -25)') : roo ? 'translate(-1 -1) scale(1.15)' : '';
+    const comb = `<path d="${COMB[ck]}" fill="#d7322b" transform="${combT}"/>`;
     const tail = roo ? `<path d="M-12 -12 C-26 -18 -26 -36 -14 -38 C-16 -30 -12 -24 -6 -18 Z" fill="${shade(c, -0.45)}"/><path d="M-12 -14 C-22 -22 -20 -32 -12 -31 C-12 -24 -9 -20 -5 -17 Z" fill="${b.b === 'red' ? '#1f5c45' : dark}"/>`
       : `<path d="M-15 -14 C-22 -20 -20 -28 -12 -26 C-9 -16 -6 -14 -2 -14 Z" fill="${dark}"/>`;
+    const big = b.b === 'orpington';   // a big, round, soft bird
     const body = silk ? `<ellipse cx="0" cy="-11" rx="14" ry="11" fill="${c}"/><circle cx="10" cy="-21" r="7.5" fill="${c}"/><circle cx="8" cy="-26" r="4.5" fill="${light}" opacity=".7"/>`
+      : big ? `<ellipse cx="-1" cy="-11" rx="16" ry="12.5" fill="${c}"/><path d="M-8 -12 C-2 -6 6 -7 8 -12" stroke="${dark}" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cx="10" cy="-21" r="6.5" fill="${c}"/>`
       : `<ellipse cx="0" cy="-10" rx="13" ry="${roo ? 10 : 9.5}" fill="${c}"/><path d="M-6 -11 C-1 -6 5 -7 7 -11" stroke="${dark}" stroke-width="1.4" fill="none" stroke-linecap="round"/><circle cx="10" cy="-20" r="6" fill="${c}"/>`;
     const neck = roo && !silk ? `<path d="M2 -18 C8 -14 10 -8 6 -4" stroke="#e0a33a" stroke-width="3" fill="none"/>` : '';
     const bits = `${o.heart ? '<path d="M-2 -36 c-2 -3 -6 0 -3 3 l3 3 l3 -3 c3 -3 -1 -6 -3 -3z" fill="#e0475b"/>' : ''}${o.sick ? '<text x="-4" y="-34" font-size="10" fill="#3f8f3f">~</text>' : ''}${o.rosette ? '<circle cx="-3" cy="-9" r="3.2" fill="#2a6fd6" stroke="#fff" stroke-width=".8"/>' : ''}${o.bow ? '<path d="M5 -28 l-3 -2 v4 z M5 -28 l3 -2 v4 z" fill="#e0679b"/>' : ''}`;
+    const legs = b.b === 'marans' ? `<path d="M-4 -2 L-4 3 M3 -2 L3 3" stroke="#8b8378" stroke-width="1.8" stroke-linecap="round"/><path d="M-6 0 l2 -1 M1 0 l2 -1 M-6 2 l2 -1 M1 2 l2 -1" stroke="${dark}" stroke-width="1"/>`   // feathered legs
+      : `<path d="M-4 -2 L-4 3 M3 -2 L3 3" stroke="${b.b === 'leghorn' ? '#f0c419' : '#d98a1f'}" stroke-width="1.6" stroke-linecap="round"/>`;
     return `<g transform="translate(${x} ${y}) scale(${s * flip} ${s})">
-      <path d="M-4 -2 L-4 3 M3 -2 L3 3" stroke="#d98a1f" stroke-width="1.6" stroke-linecap="round"/>
+      ${legs}
       ${tail}${body}${neck}${marks}${comb}
       <path d="M15.5 -21 l5 1.5 l-5 1.6 z" fill="#f0a419"/><path d="M13.5 -17 q1.5 3.5 -1 4" fill="#d7322b"/>
       <circle cx="11.5" cy="-21.5" r="1.3" fill="#1d1a17"/>${bits}</g>`;
   }
   function chickLook(b, x, y, s) {
+    if (b.b === 'duck') return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-3 -1 l-2 2 h3 z M2 -1 l-2 2 h3 z" fill="#f0a030"/>
+      <ellipse cx="-1" cy="-5" rx="8" ry="5.5" fill="#f9e27a"/><path d="M-9 -6 l-3 -3 l4 1 z" fill="#efcf5a"/><circle cx="5" cy="-11" r="4" fill="#fbe88c"/>
+      <path d="M8 -12 q3 -.5 5 .8 q-1 1.6 -5 1.2 z" fill="#f09a1e"/><circle cx="6" cy="-12" r=".9" fill="#1d1a17"/></g>`;   // a duckling: yellow, with a flat bill
     const CH = { silkie: ['#f3ecd9', '#3a332d', '#d9b67e', '#c9c2b6'], barred: ['#4a4440', '#5c5650', '#f7d33a', '#3f3a36'], sexlink: ['#d9a35a', '#e0b066', '#cf9450', '#e6bd78'],
-      redsilkie: ['#e8b56c', '#d99d58', '#f0c98a', '#cf8f4c'], barredsilkie: ['#8e8a84', '#a19d96', '#7a7670', '#b3ada4'], mix: ['#c9a46a', '#8f8378', '#e0c07a', '#9c7650'] };
+      redsilkie: ['#e8b56c', '#d99d58', '#f0c98a', '#cf8f4c'], barredsilkie: ['#8e8a84', '#a19d96', '#7a7670', '#b3ada4'], mix: ['#c9a46a', '#8f8378', '#e0c07a', '#9c7650'],
+      leghorn: ['#fbf3b0', '#fff5c2', '#f6eca0', '#fdf6c8'], eeg: ['#a5774a', '#8c6a4c', '#b98e5c', '#7a6048'], marans: ['#3a3330', '#4a403a', '#2f2a27', '#554a42'],
+      orpington: ['#f2cf7a', '#eec36a', '#f5d78c', '#e8bb60'], olive: ['#6f6a4c', '#7c7560', '#5e5a40', '#868062'] };
     const lk = b.lk || { col: 0 }, cols = CH[b.b] || ['#f7d33a', '#f2c24a', '#e8b04a', '#f9dc4d'];
-    const c = cols[lk.col % 4];
-    const extra = b.b === 'mix' || b.b === 'sexlink' ? `<path d="M-4 -9 q3 -3 6 0 q-3 3 -6 0 z" fill="${b.b === 'mix' ? cols[(lk.col + 1) % 4] : '#4a4440'}" opacity=".6"/>` : FLUFFY[b.b] ? `<circle cx="4" cy="-15" r="2.6" fill="${shade(c, 0.3)}"/>` : '';
+    // a Sex-link shows its sex at hatch: pullets red-buff, cockerels pale yellow
+    const c = b.b === 'sexlink' && b.sx ? (b.sx === 'h' ? '#c97a3a' : '#f3e2a0') : cols[lk.col % 4];
+    const extra = b.b === 'eeg' || b.b === 'olive' ? `<path d="M-6 -9 q6 -4 12 0 M-6 -6 q6 -4 12 0" stroke="#4a3626" stroke-width="1.2" fill="none" opacity=".7"/>`   // chipmunk stripes
+      : b.b === 'marans' ? `<circle cx="-2" cy="-7" r="2.5" fill="#f2e6c8" opacity=".55"/>`                                                          // a pale belly patch
+      : b.b === 'orpington' ? `<ellipse cx="0" cy="-6" rx="8" ry="6.6" fill="none" stroke="${shade(c, -0.15)}" stroke-width="1"/>`                   // round and fluffy
+      : b.b === 'mix' || b.b === 'sexlink' ? `<path d="M-4 -9 q3 -3 6 0 q-3 3 -6 0 z" fill="${b.b === 'mix' ? cols[(lk.col + 1) % 4] : '#4a4440'}" opacity=".6"/>` : FLUFFY[b.b] ? `<circle cx="4" cy="-15" r="2.6" fill="${shade(c, 0.3)}"/>` : '';
     return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-2 -1 L-2 2 M2 -1 L2 2" stroke="#e08a10" stroke-width="1.2" stroke-linecap="round"/>
       <ellipse cx="0" cy="-6" rx="7" ry="6" fill="${c}"/>${extra}<circle cx="5" cy="-12" r="4" fill="${shade(c, 0.12)}"/><path d="M8.5 -12.5 l3 1 l-3 1 z" fill="#f08c19"/><circle cx="6" cy="-13" r="0.9" fill="#1d1a17"/></g>`;
   }
@@ -166,7 +211,9 @@ var Draw = (function () {
   function portrait(b, size) {
     const s = size || 120;
     const bg = b.s === 'c' ? '#fdf1d6' : '#e9f4dc';
-    return `<svg viewBox="-34 -50 68 58" width="${s}" height="${Math.round(s * 58 / 68)}" class="portrait" aria-hidden="true"><rect x="-34" y="-50" width="68" height="58" rx="10" fill="${bg}"/><ellipse cx="0" cy="3" rx="22" ry="4" fill="#00000018"/>${b.br ? nest(0, 2, 1.1) : ''}${lookBird(b, 0, b.br ? -1 : 2, b.s === 'c' ? 2.4 : 1.25, { bow: b.pet })}</svg>`;
+    // a chick whose sex we know (chick school, or a Sex-link's colour) wears a little sign in the corner
+    const sexed = b.s === 'c' && b.sx ? `<circle cx="24" cy="-40" r="7" fill="#fff" stroke="#8a6a3a"/><text x="24" y="-36.5" text-anchor="middle" font-size="10" font-weight="800" fill="${b.sx === 'h' ? '#b0386a' : '#2f6fa8'}">${b.sx === 'h' ? '♀' : '♂'}</text>` : '';
+    return `<svg viewBox="-34 -50 68 58" width="${s}" height="${Math.round(s * 58 / 68)}" class="portrait" aria-hidden="true"><rect x="-34" y="-50" width="68" height="58" rx="10" fill="${bg}"/><ellipse cx="0" cy="3" rx="22" ry="4" fill="#00000018"/>${b.br ? nest(0, 2, 1.1) : ''}${lookBird(b, 0, b.br ? -1 : 2, b.s === 'c' ? 2.4 : 1.25, { bow: b.pet })}${sexed}</svg>`;
   }
 
   // ---------- the lot ----------
@@ -269,6 +316,21 @@ var Draw = (function () {
     } else if (T.k === 'fence') {
       s += `<g stroke="#8a6a3a" stroke-width="3"><path d="M${x} ${y + 26} h${TS} M${x} ${y + 40} h${TS}"/></g>`;
       for (let i = 0; i < 5; i++) s += `<path d="M${x + 6 + i * 13} ${y + 46} v-28 l3 -4 l3 4 v28 z" fill="${snow ? '#f4f1ea' : '#e9dcbf'}" stroke="#8a6a3a"/>`;
+    } else if (T.k === 'pond') {
+      // a pond: clear water with reeds and a lily pad, or brown mud when the water bill was skipped; ice in Winter
+      const water = T.mud ? '#8a6a42' : snow ? '#d6e6ee' : '#6fb2d6', rim = T.mud ? '#6b4f2e' : '#4f8fb3';
+      s += `<g class="pond${T.mud ? ' mud' : ''}"><ellipse cx="${x + 32}" cy="${y + 36}" rx="28" ry="22" fill="${water}" stroke="${rim}" stroke-width="2"/>
+        <ellipse cx="${x + 24}" cy="${y + 30}" rx="12" ry="4" fill="#ffffff" opacity="${T.mud ? 0.08 : 0.28}"/>
+        ${T.mud ? `<circle cx="${x + 20}" cy="${y + 44}" r="3" fill="#5e4426"/><circle cx="${x + 42}" cy="${y + 30}" r="2.4" fill="#5e4426"/><circle cx="${x + 36}" cy="${y + 50}" r="2" fill="#5e4426"/>` : `<ellipse cx="${x + 45}" cy="${y + 47}" rx="5" ry="3" fill="#5e9a35"/><path d="M${x + 45} ${y + 47} l4 -2" stroke="${water}" stroke-width="1"/>`}
+        <path d="M${x + 6} ${y + 26} v-14 M${x + 9} ${y + 24} v-17 M${x + 12} ${y + 26} v-12" stroke="#5e8a35" stroke-width="2" stroke-linecap="round"/><ellipse cx="${x + 9}" cy="${y + 8}" rx="1.6" ry="3.4" fill="#7a5636"/></g>`;
+    } else if (T.k === 'school') {
+      // a little red schoolhouse with a bell, and a chalkboard of chick sums by the door
+      s += `<rect x="${x + 10}" y="${y + 22}" width="44" height="34" fill="#b5452b" stroke="#6b2a1a" stroke-width="2"/>
+        <path d="M${x + 6} ${y + 24} L${x + 32} ${y + 8} L${x + 58} ${y + 24} Z" fill="${snow ? '#f4f7f9' : '#5b4630'}" stroke="#3a2a1c" stroke-width="1.5"/>
+        <rect x="${x + 28}" y="${y + 2}" width="8" height="8" fill="#f3eee2" stroke="#6b5414"/><path d="M${x + 30} ${y + 9} q2 -5 4 0 z" fill="#d4af37"/>
+        <rect x="${x + 27}" y="${y + 40}" width="10" height="16" fill="#f3eee2" stroke="#6b2a1a"/>
+        <rect x="${x + 13}" y="${y + 28}" width="12" height="9" fill="#2f3a32" stroke="#f3eee2" stroke-width="1"/><text x="${x + 19}" y="${y + 35}" text-anchor="middle" font-size="5.5" fill="#fff">2+2</text>
+        <rect x="${x + 41}" y="${y + 28}" width="9" height="8" fill="#9bc3db" stroke="#6b2a1a"/>`;
     } else if (T.k === 'trap') {
       s += `<g transform="translate(${x + 14} ${y + 22})"><rect width="36" height="22" fill="none" stroke="#57606a" stroke-width="2"/><path d="M0 0 l36 22 M12 0 v22 M24 0 v22" stroke="#57606a" stroke-width="1"/>${T.armed ? '' : '<path d="M-4 -6 l44 0" stroke="#c0392b" stroke-width="3"/>'}</g>
         ${T.armed ? '' : `<text x="${x + 32}" y="${y + 58}" text-anchor="middle" font-size="9" font-weight="700" fill="#b3261e">SPRUNG</text>`}`;
@@ -310,7 +372,7 @@ var Draw = (function () {
     for (const k of keys) { const { x, y } = tileXY(F, k); s += ground(x, y, season, x * 7 + y * 13) + `<rect x="${x}" y="${y}" width="${TS}" height="${TS}" fill="none" stroke="#00000014"/>`; }
     for (const k of keys) { const T = F.lot[k]; if (T) { const { x, y } = tileXY(F, k); s += building(F, k, T, season, x, y); } }
     // homes: crowded ones get a red outline
-    const homes = CM.homes(F);
+    const homes = CM.allHomes ? CM.allHomes(F) : CM.homes(F);
     for (const H of homes) if (H.crowded) for (const k of [H.key].concat(H.runs)) { const { x, y } = tileXY(F, k); s += `<rect x="${x + 2}" y="${y + 2}" width="${TS - 4}" height="${TS - 4}" fill="none" stroke="#d12b2b" stroke-width="2.5" stroke-dasharray="6 4"/>`; }
     // birds
     for (const H of homes) {

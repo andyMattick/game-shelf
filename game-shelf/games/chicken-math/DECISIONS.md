@@ -140,3 +140,69 @@ Andy: "can we setup a mini graveyard for the chickens lost? and their stories?" 
 | The markers on the tile where a bird died are gone. | They couldn't be tapped, and with every bird kept they would cover the lot. |
 | Birds sold or processed are not in the graveyard; opening one by name says "That bird has left the farm." | They weren't lost. |
 | How to play has a line about the apple tree, and the morning after a loss says where she rests and to tap her name. | |
+
+## The first expansion: chick school, four breeds, ducks, the market stall (Dec 21, 2026)
+Andy: "I think we need to imagine new ways to expand it (maybe other animals, equipment to buy, things only sold at the
+market, etc)? also, more breeds would be great. I think we only have 3 right now...and most of my chicks come out as
+roosters. Do we still have the chick training facility?" Four parts, each red first: a failing test committed alone
+(`tests/regress-chick-school.js`, `regress-new-breeds.js`, `regress-ducks.js`, `regress-market-stall.js`), then the
+build until it passed.
+
+### Chick school
+
+| Call | Why |
+|---|---|
+| A lot building ($20), not a menu. On a chick's card, the brooder's card and the school's own card: vent-sex ($1), vaccinate ($1), and once sexed a lesson ($2). | It comes back as the "training facility" Andy remembered, and it has to earn its square. |
+| Vent-sexing tells you now, at an honest 50/50. It never changes the odds. | "Most of my chicks come out as roosters" was bad luck (and the start rooster's chicks): the fix is knowing early and having good things to do with cockerels, not loading the dice. |
+| A pullet's lesson makes her Motherly (broody twice as often). A cockerel's makes him a Guard: foxes and raccoons take 2 fewer from his coop (a plain rooster 1), and he keeps the peace with a second rooster. | Two real jobs for extra roosters. The guard quirk is taught, never inherited. |
+| Vaccinated chicks never fall ill. | A cheap, visible insurance. |
+| Sex-link chicks show their sex at hatch (pullets red, cockerels pale), free. | That is what a sex-link is for. |
+| At market a known pullet chick sells for $3, a known cockerel chick $2, an unknown chick as before. The swap meet (below) takes roosters too. | Ways to handle extra roosters: sell young, keep one as a guard, swap him. |
+| Chick school takes chicks only, not ducklings. | Lessons are about chickens; keeps the duck rules simple. |
+
+### Four new breeds and egg colours
+
+| Call | Why |
+|---|---|
+| White Leghorn: lays 14, white eggs, flighty (gets out of runs without netting now and then). Easter Egger: 10, blue eggs, muffs and beard. Copper Marans: 8, dark chocolate eggs, feathered legs, sold only by the travelling trader. Buff Orpington: 9, big (eats 1½ shares), calm (shrugs off a bossy hen), often broody, a good mother (eggs under her hatch on a 2+). | Each has one thing it is for, visible in its art and card. |
+| An Easter Egger with a Red, Barred, Marans or Orpington hatches an Olive Egger (olive eggs). Other new pairs hatch Barnyard mix. `crossOf` is total and symmetric. | One new cross that teaches "blue × brown = olive"; the rest stay simple. |
+| Blue and olive eggs sell for the eating price + $4 a dozen, chocolate + $5, a rainbow dozen (3 each of 4 colours) + $8; 2 colour dozens a season per farm, then the eating price. The market shows each price as a sum: "$6 + $4 = $10". | The arithmetic is the game's name; the cap keeps colour eggs a bonus, not a money machine. |
+| Each breed has its own colours, comb, muffs, feathered legs or size in portraits and on the lot; eggs are drawn in their colour (chocolate speckled). | You should tell a Marans from an Orpington at a glance. |
+
+### Ducks
+
+| Call | Why |
+|---|---|
+| A pond ($15) holds 4 Pekin ducks. The market sells laying ducks, drakes and ducklings. Ducks live only at a pond, chickens never. | A second animal with its own home, small enough to fit on the lot. |
+| Duck eggs sell for the eating price + $4 a dozen, 2 dozen a season (tuned down from + $5 and 3 dozen, see balance). | Worth having, not a replacement for hens. |
+| The pond needs clean water: a $2 bill each season. Skip it and the pond turns to mud (drawn brown), its ducks lose a heart and may fall ill, until you pay. | "Messy fun cost": ducks are a chore you can see. |
+| Foxes love ducks: a fox down the pond's column takes some. Hawks and owls never take a duck, snakes never a grown duck. | Their own predator story, using the same forecast and fences. |
+| A drake makes duck eggs fertile; no hen will sit on them, so they hatch only in the incubator, and take 2 nights. Ducklings grow up in the brooder and move to the pond (or go to a neighbour if it is full). Ducks never cross with chickens. | Slower and different from chicks; keeps broody hens for chickens. |
+| Ducks have names, quirks in pond words ("Quacks before dawn"), stories and graves like everyone else; a drake is "he". Ducks are not shown at the fair. | Every bird is someone. |
+
+### The special stall at market
+
+| Call | Why |
+|---|---|
+| Each season one special stall: the travelling trader (Marans pullets, $14, and boxes of 6 Marans or Easter Egger hatching eggs, $8, to set that night), chick days (Spring and Summer: sexed pullet chicks, $2 more than plain), the swap meet (a spare rooster for a pullet of the day's breed), the feed mill (feed $5 a bag instead of $6, and a $8 sack of heritage grain: that night each hen who lays lays 2 more eggs), the show-grooming kit (Spring and Summer: $4, +1 show score until the fair). | Things only sold at market, and a reason to look every trip. |
+| Never the same stall two seasons running. The market's front page names today's stall before you drive. | Worth checking, and you can plan the trip. |
+| One stall for every farm with one stock: what a rival buys, you can't. | Rivals see the same stall; it is a small race. |
+| Bots use it: they swap spare roosters, buy mill feed and grain when enough hens lay, Marans pullets and chick-day pullets when they have room and money, and showmen groom their fair birds. | The rivals should play the same game you do. |
+| Old saves (no stall) load and play; the next dawn sets one up. | Old saves still load. |
+
+### Test corrections after the red commits
+Only one: `regress-market-stall.js` set up its farm with 2 bags of feed and room to store 2, so the mill test could
+never buy feed. The farm now gets a feed shed, as the ducks test's farm does. The expectation (mill feed costs less than
+a usual bag) is unchanged.
+
+### Two word fixes found by the rooster-words test
+A chick with the Escape artist quirk could get out of a run and be "very pleased with herself", then grow into a
+cockerel: chicks now stay close and only grown birds escape. The trip summary listed a swap-meet pullet by name right
+after "1 barred rooster"; it now says "a Barred pullet from the swap meet" and the news names her in her own sentence.
+
+### Balance (300 all-bot games, 3 years)
+Before: average worth $390 (10th $234, 90th $535), careful farms broke 5 of 900, showman wins 11%, guard 40%, grower
+52%. After the four parts and tuning: average $411 (10th $250, 90th $576), broke 2 of 900, showman 17%, guard 35%,
+grower 50%. Before tuning it was $425: duck eggs went from + $5 to + $4 and 3 to 2 dozen a season, the trader's pullet
+$12 to $14 and heritage grain $6 to $8. The game is about 5% richer with the new options, and the showman (who now
+grooms and keeps Orpingtons) wins more often, which evens the styles.
