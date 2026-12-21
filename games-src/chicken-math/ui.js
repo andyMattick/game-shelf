@@ -204,7 +204,7 @@
     const b = $('big'); b.hidden = false; $('news').hidden = true;
     let art = '', title = '', body = `<p>${esc(e.txt)}</p>`;
     if (e.k === 'season') { art = `<div class="bigicon">${SICON[e.t % 4]}</div>`; title = e.txt; body = morningReport(e.t); }
-    else if (e.k === 'fairsoon') { art = `<div class="ribrow">${Draw.ribbon(0, 40)}${Draw.ribbon(1, 40)}</div>`; title = 'County fair this Summer'; body = `<p>At the end of this season your best hen, rooster and young bird walk the ring. Hearts count: spend time with the birds you mean to show. Pack the crate on the Fair tab.</p>`; }
+    else if (e.k === 'fairsoon') { art = `<div class="ribrow">${Draw.ribbon(0, 40)}${Draw.ribbon(1, 40)}</div>`; title = 'County fair this Summer'; body = `<p>At the end of this season your best hen, rooster and young bird walk the ring. Hearts count: spend time with the birds you mean to show. The Fair tab has tips and the fair-day games.</p>${window.CMFair && e.t === st().t ? `<div class="tipsmini">${CMFair.tipsHtml({ compact: true })}</div>` : ''}`; }
     else if (e.k === 'fair') { return showFair(e.fair); }
     else if (e.k === 'over') { art = Draw.logo(220); title = 'The last season is over'; }
     else if (e.k === 'land') { art = '<div class="bigicon">🌾</div>'; title = 'More land'; }
@@ -290,7 +290,7 @@
     const fr = st().fairs[i]; if (!fr) return '';
     return fr.classes.map(cl => `<div class="ring"><h3>${esc(CM.CLASSES[cl.c].n)}</h3>${cl.rows.map(r => {
       const F = st().farms[r.f];
-      return `<div class="entrant ${r.f === ME ? 'me' : ''}">${Draw.portrait({ b: r.b, s: r.s, lk: r.lk, c: r.c, q: r.q }, 64)}<div class="einfo"><b>${esc(r.nm)}</b> <small>${esc(F.name)}</small><p class="judge">“${esc(judgeSays(r, F))}”</p><small>Show ${r.show} + judge ${Draw.die(r.roll, 16)} = <b>${r.score}</b></small></div>${r.place != null ? Draw.ribbon(r.place, 34) : ''}</div>`;
+      return `<div class="entrant ${r.f === ME ? 'me' : ''}">${Draw.portrait({ b: r.b, s: r.s, lk: r.lk, c: r.c, q: r.q }, 64)}<div class="einfo"><b>${esc(r.nm)}</b> <small>${esc(F.name)}</small><p class="judge">“${esc(judgeSays(r, F))}”</p><small>Show ${r.show} + judge ${Draw.die(r.roll, 16)}${r.eff !== r.roll ? ` → ${r.eff}` : ''}${r.mini ? ` + 🎪 ${r.mini}` : ''} = <b>${r.score}</b></small>${window.CMFair ? CMFair.miniLine(r) : ''}${r.f === ME && window.CMFair ? `<small class="why">${esc(CMFair.placingWhy(fr, cl, r))}</small>` : ''}</div>${r.place != null ? Draw.ribbon(r.place, 34) : ''}</div>`;
     }).join('')}</div>`).join('') + (fr.bis ? `<p class="bis">🏆 Best in Show: <b>${esc(fr.bis.nm)}</b> of ${esc(st().farms[fr.bis.f].name)} (+$${CM.BIS})</p>` : '');
   }
   function showFair(i) {
@@ -1076,16 +1076,17 @@
   function fairTab() {
     const s = st(), F = me();
     let h = `<div class="pad"><h2>🎀 The county fair</h2>`;
+    const key = '<p class="fairkey">Score = 🐔 breed + ❤️ hearts + extras (★ stock, ✨ Show-off, 🧴 kit, 🎓 strut) + 🎲 the judge\'s die' + (CM.isFair(s.t) ? ` + 🎪 a fair game (0–${CM.FAIRG_MAX})` : '') + '. Most wins each class; top two get ribbons.</p>';
     if (CM.isFair(s.t)) {
-      const ent = CM.entriesOf(F);
-      h += `<p>Tonight! Pack one bird for each class. Score = breed + hearts + bloodline (+2 for a show-off) + the judge's die.</p>`;
+      const ent = CM.entriesOf(F), pick = {};
       for (const c in CM.CLASSES) {
         const pool = F.birds.filter(b => CM.fairClass(b) === c && !b.sick).sort((a, b) => CM.showScore(b) - CM.showScore(a));
-        h += `<section class="card"><h3>${esc(CM.CLASSES[c].n)} <small>${esc(CM.CLASSES[c].d)}</small></h3><div class="birdgrid">${pool.map(b => `<button class="bchip ${ent[c] && ent[c].id === b.id ? 'on' : ''}" data-a="enter" data-c="${c}" data-id="${b.id}" type="button">${Draw.portrait(b, 50)}<small>${esc(b.nm)} · ${CM.showScore(b)}</small></button>`).join('') || '<p class="hint">Nobody to show.</p>'}</div></section>`;
+        pick[c] = pool.length > 1 ? `<h4>Enter instead</h4><div class="birdgrid">${pool.map(b => `<button class="bchip ${ent[c] && ent[c].id === b.id ? 'on' : ''}" data-a="enter" data-c="${c}" data-id="${b.id}" type="button">${Draw.portrait(b, 50)}<small>${esc(b.nm)} · ${CM.showScore(b)}</small></button>`).join('')}</div>` : '';
       }
+      h += `<p><b>Tonight!</b> Your likely entries, what they score, and how to do better.</p>${key}` + (window.CMFair ? CMFair.gamesHtml() + CMFair.tipsHtml({ pick }) : '');
     } else {
       const next = s.t - (s.t % 4) + 1 + (s.t % 4 > 1 ? 4 : 0);
-      h += next < s.end ? `<p>Next fair: end of Summer, year ${CM.yearOf(next)}. Classes: best hen, best rooster, best young bird. Spend time with the birds you mean to show; breed from winners (their chicks get show stock ★).</p>` : '<p>No more fairs this game.</p>';
+      h += next < s.end ? `<p>Next fair: end of Summer, year ${CM.yearOf(next)}. Classes: best hen, best rooster, best young bird. Your likely entries today, and how to raise them before then:</p>${key}${window.CMFair ? CMFair.tipsHtml() : ''}` : '<p>No more fairs this game.</p>';
     }
     if (F.ribbons.length) h += `<section class="card"><h3>Your ribbons</h3>${F.ribbons.map(r => `<div class="kv">${Draw.ribbon(r.place, 26)}<span>${esc(r.nm)}: ${esc(r.c === 'bis' ? 'Best in Show' : CM.CLASSES[r.c].n)}, ${esc(CM.when(r.t))}</span></div>`).join('')}</section>`;
     st().fairs.forEach((fr, i) => { h += `<section class="card"><h3>Fair, ${esc(CM.when(fr.t))}</h3>${fairResultHtml(i)}</section>`; });
@@ -1469,6 +1470,7 @@
       case 'buy': { const a = { t: 'buy', item: d.item, breed: d.breed, n: num(d.n) }; if (d.to) a.to = num(d.to); act(a); break; }
       case 'q': { const v = (U.q[d.key] || 0) + num(d.d); U.q[d.key] = Math.max(num(d.min), Math.min(num(d.max), v)); render(); break; }
       case 'enter': fairPick(d.c, num(d.id)); break;
+      case 'fgPlay': if (window.CMFair) CMFair.play(d.g); break;
       case 'menu': menuSheet(); break;
       case 'help': helpSheet(); break;
       case 'log': logSheet(); break;
@@ -1519,5 +1521,5 @@
 
   showTitle();
   if (window.GameSave && GameSave.wantsResume && GameSave.wantsResume()) { const sv = GameSave.loadLocal(); if (sv && sv.payload && sv.payload.st) resume(sv); }
-  window.CM_UI = { get S() { return S; }, act, render, skipAll, U, billsSheet, closeSheet, myTurn };
+  window.CM_UI = { get S() { return S; }, act, render, skipAll, U, billsSheet, closeSheet, myTurn, showBig };
 })();

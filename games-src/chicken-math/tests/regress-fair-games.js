@@ -114,9 +114,9 @@ async function screen() {
     await pw.press(pg, '#main [data-a="fgPlay"][data-g="seek"]', mobile);
     await pw.press(pg, '#fairgame [data-a="fgStart"]', mobile);
     for (let k = 0; k < 16 && !(await card()); k++) {
-      const sp = await pg.$('#fairgame [data-a="seek"]:not([disabled])'); if (!sp) break;
+      const sp = pg.locator('#fairgame [data-a="seek"]:not([disabled])').first(); if (!(await sp.count())) break;
       if (k === 1) await pg.screenshot({ path: `${SHOTS}/seek-play-${tag}.png` });
-      await sp.scrollIntoViewIfNeeded(); if (mobile) await sp.tap(); else await sp.click(); await pg.waitForTimeout(120);
+      if (mobile) await sp.tap({ timeout: 2000 }).catch(() => {}); else await sp.click({ timeout: 2000 }).catch(() => {}); await pg.waitForTimeout(150);
     }
     await pg.waitForTimeout(400);
     const sc = await card(), sp2 = await pts('seek');

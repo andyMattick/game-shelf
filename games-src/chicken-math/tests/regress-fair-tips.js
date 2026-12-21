@@ -53,7 +53,7 @@ async function screen() {
     const setup = await pg.evaluate(() => {
       let st = CM.newGame(5150, { farms: 3, years: 3, name: 'Sunny Side Farm' }), n = 0;
       while (!st.over && n++ < 6000 && !(st.t === 1 && CM.actor(st) === 0)) { const p = CM.actor(st); st = CM.apply(st, p, CMBot.act(st, p)); }
-      const F = st.farms[0], hen = F.birds.find(b => CM.fairClass(b) === 'hen');
+      const F = st.farms[0], hen = CM.entriesOf(F).hen;   // her likely entry: groomed, so her breakdown shows the kit
       if (hen) { hen.c = 3; hen.gk = 1; }
       CM_UI.S.st = st; CM_UI.S.seen = st.evN; CM_UI.U.queue = []; CM_UI.U.tab = 'fair'; CM_UI.render();
       return { t: st.t, actor: CM.actor(st), hen: hen && hen.id };
