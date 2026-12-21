@@ -697,6 +697,9 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
 - `node tests/gang-rivals.js 120`: rival gangs (see above). `NODE_PATH=/opt/npm-tools/node_modules node tests/rival-noleak.js`:
   rule F in the browser, vs bots and on one device (no rival rider drawn, tappable, held in the shown state or named on
   screen; no hidden officer on an outlaw screen). `node tests/gang-reckon-check.js`: the posse's reckoning.
+- `node tests/regress-gang-balance.js` (Dec 21, written before the fix): 240 seeded one-gang Gang v Gang games must give
+  the gang 35-60% (it was 14.6% on Dec 20's code, 42.1% after the fix), and `orderFlow` must not crash on a bribe, a
+  hand-over or a horse record.
 - `node tests/traps.js`: Andy's Dec 19 rules: a trap springs once (its officers are used up and it is on the public
   record once), a sprung trap is in the paper (classic reports on both sides; Gang v Gang's Border Gazette and reports),
   a trap catches only part of a crew (one robber an officer, never both of a crew of two; a lone robber is caught), no
