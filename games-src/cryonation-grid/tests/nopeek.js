@@ -1,6 +1,6 @@
 // Bots never peek: at many states of all-bot games, change what the deciding seat cannot know (rivals' hidden
-// loyalties and traits, the AI's secret, the truth deck, another seat's private order, the dice still to come)
-// and check its bot picks the same move. node tests/nopeek.js [games=40]
+// loyalties and traits, the AI's secret, the truth deck, another seat's private order, the dice still to come, and in the draft
+// other leaders' hands and unrevealed plays) and check its bot picks the same move. node tests/nopeek.js [games=40]
 const { CG, D } = require('../tools/load.cjs')();
 const N = +process.argv[2] || 40;
 const TR = D.TR, SEC = D.SECRETS, TRAITS = Object.keys(D.traits);
@@ -14,6 +14,12 @@ function scramble(st, seat, k) {
   s2.secret = SEC[(SEC.indexOf(s2.secret) + k) % SEC.length];
   s2.truthDeck = s2.truthDeck.slice().reverse();
   if (s2.order && s2.order.admin !== seat) s2.order.id = ['core', 'divert', 'fudge'][k % 3];
+  // the draft: other leaders' hands and their unrevealed plays (a card keeps its id; its place and colour change)
+  if (s2.draft && D.LOCS) {
+    const turn = c => { const l = D.LOCS[(D.LOCS.indexOf(c.loc) + k) % D.LOCS.length]; c.loc = l; c.job = D.locs[l].job; };
+    for (const o of Object.keys(s2.draft.hands || {})) if (o !== seat) { s2.draft.hands[o].forEach(turn); s2.draft.hands[o].reverse(); }
+    for (const o of Object.keys(s2.draft.pend || {})) if (o !== seat && s2.draft.pend[o]) turn(s2.draft.pend[o]);
+  }
   s2.rng = (s2.rng ^ Math.imul(0x5bd1e995, k)) >>> 0; s2.seed = (s2.seed + k * 7919) >>> 0;
   return s2;
 }

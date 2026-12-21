@@ -167,7 +167,7 @@
     const st = { game: 'cryonation-grid', v: 1, seed: seed >>> 0, rng: (seed >>> 0) ^ 0x9e3779b9, round: 0, step: null, over: false, cands: {}, spare: [], sleep: [], rel: {},
       player: opts.noPlayer ? null : 's0', P: {}, zA: {}, B: {}, nB: 0, col: {}, nC: 0, pods: X.game.pods,
       pot: { o2: 16, food: 16, energy: 14, metal: 8, rare: 0, art: 0 }, cz: {}, czWhy: {}, noHold: {}, crisis: {}, law: null, ruling: null,
-      board: [], run: [], recAI: null, recPres: null, plan: {}, mods: {}, order: null, doubt: X.doubt.start, fear: null, threats: [], nT: 0,
+      board: [], run: [], draft: null, tower: [], nextFear: null, recAI: null, recPres: null, plan: {}, mods: {}, order: null, doubt: X.doubt.start, fear: null, threats: [], nT: 0,
       anger: 0, angerLine: X.anger.first, secret: null, truthDeck: [], reckoned: null, ending: null, core: null, drunk: 0, hole: 1,
       todo: [], log: [], ev: [], flags: {}, met: [], stats: { built: 0, strikes: 0, fizzled: 0, wrecked: 0, killed: 0, hurt: 0, ok: 0, great: 0, fail: 0, short: { o2: 0, food: 0, energy: 0 }, finds: 0, shared: 0, harvests: 0, exposed: 0, laws: [] } };
     st.botSeed = Math.imul((seed >>> 0) ^ 0x2545f491, 0x9e3779b1) >>> 0; // the bots' own coin stream, apart from the game's dice
@@ -202,8 +202,7 @@
   // (the default picks stand until then).
   function aiFirstMission(st) {
     const ws = { hunger: 'zenith', loop: 'zenith', bait: 'hole', seed: 'forge' }[st.secret];
-    if (ws === 'hole') return 'h1';
-    const l = byFac(ws); return l[(1 + st.seed + TR.indexOf(ws)) % l.length].id;
+    return aiLoc(st, ws, 1 + st.seed);
   }
   function startCrew(st, s, lean) {
     const S = X.start, specs = S.inLineup.slice(), lw = {};
@@ -302,7 +301,7 @@
     if (st.round >= X.game.rounds) { finish(st); return null; }
     st.round++;
     const r = st.round;
-    st.flags = {}; st.recAI = null; st.recPres = null; st.order = null; st.run = []; st.plan = {}; st.fear = null;
+    st.flags = {}; st.recAI = null; st.recPres = null; st.order = null; st.run = []; st.plan = {}; st.fear = null; st.tower = []; st.draft = null;
     for (const s of SEATS) { const p = st.P[s]; p.made = { o2: 0, food: 0, energy: 0 }; p.use = { o2: 0, food: 0, energy: 0 }; p.cut = {}; p.builtR = 0; p.req = 0; p.stashFill = 0; }
     st.crisis = {};
     ev(st, { t: 'round', r });
@@ -311,14 +310,16 @@
     if (X.game.elections.indexOf(r) >= 0) seq.push('election');
     seq.push('seats');
     if (!st.reckoned) seq.push('order');
-    seq.push('board', 'recommend', 'pitboss');
+    seq.push('board', 'recommend', 'deal');
     const order = SEATS.filter(s => s !== st.player).concat(st.player ? [st.player] : []);
+    // the draft: each pass every leader plays one card (hidden until all have), then the hands pass on
+    for (let p = 1; p <= X.draft.plays; p++) { for (const s of order) seq.push('draft:' + p + ',' + s); seq.push('pass:' + p); }
     for (const s of order) seq.push('assign:' + s);
     seq.push('resolve', 'grant', 'produce');
     if (r === 7) for (const s of order) seq.push('perkOffer:' + s + '-r7');
     const pres = st.cz.president, border = pres ? [pres].concat(SEATS.filter(s => s !== pres)) : SEATS.slice();
     for (const s of border) seq.push('build:' + s);
-    seq.push('foodcut', 'energycut', 'burn', 'threats', 'rep', 'land', 'roundEnd', 'round');
+    seq.push('foodcut', 'energycut', 'burn', 'threats', 'rep', 'land', 'tower', 'roundEnd', 'round');
     st.todo.splice(1, 0, ...seq);
     return null;
   };
@@ -436,16 +437,64 @@
   }
   const outBase = bid => { const m = B[bid].make; const k = Object.keys(m)[0]; return k ? m[k] : (B[bid].clean || 0); };
 
-  // the fear deck: one card a round, by where the colony's mood stands
+  // ---------- the World Tower: the colony's mood card and the planet's answer, from the colours played ----------
+  // the cards in the tower per colour
+  function towerCount(st, tw) {
+    const out = {}; for (const j of X.JOBS) out[j] = 0;
+    for (const t of tw || st.tower || []) if (out[t.job] != null) out[t.job]++;
+    return out;
+  }
+  CG.towerCount = towerCount;
+  // the planet's level: how close the colony's Aether stands to the next strike line (the same count the threats use)
+  function planetLevel(st) {
+    if (st.ending === 'peace') return 'calm';
+    const ae = SEATS.reduce((a, s) => a + gridAeth(st, s) * (aiZone(st, s) === 'favoured' ? 2 : 1), 0), gap = st.angerLine - ae;
+    return gap <= X.planetAt.angry ? 'angry' : gap <= X.planetAt.restless ? 'restless' : 'calm';
+  }
+  CG.planetLevel = planetLevel;
+  // what the tower says. The AI: the colour with the most cards (a tie at the top: even) read against the seesaw's
+  // band. The planet: when that colour is strong (X.towerSev.strong cards or more) and the planet is not calm, it
+  // answers that colour, 1 (restless) or 2 (angry), doubled when the colour is overwhelming (X.towerSev.over or more)
+  function towerRead(st, tw) {
+    const counts = towerCount(st, tw), mx = Math.max(...X.JOBS.map(j => counts[j])), lead = X.JOBS.filter(j => counts[j] === mx);
+    const top = lead.length === 1 ? lead[0] : 'even', bd = band(st), id = X.tower[bd.side][top];
+    const level = planetLevel(st), str = top === 'even' ? 0 : mx, sev = str >= X.towerSev.over ? 'overwhelming' : str >= X.towerSev.strong ? 'strong' : 'mild';
+    const P = top !== 'even' && sev !== 'mild' && level !== 'calm' ? X.planet[top] : null;
+    return { counts, top, side: bd.side, band: bd.name, id, card: X.fear[bd.side].find(c => c.id === id), level, sev, str,
+      planet: P ? P.id : null, pn: P ? (level === 'angry' ? 2 : 1) * (sev === 'overwhelming' ? 2 : 1) : 0 };
+  }
+  CG.towerRead = towerRead;
+  // the forecast: what the tower would answer now, from the cards shown so far, the seesaw and the planet
+  CG.towerForecast = st => towerRead(st);
+  // the planet's answer, at once
+  function planetAnswer(st, top, n) {
+    const P = X.planet[top];
+    if (top === 'miner') for (const s of SEATS) addAeth(st, s, dirtiest(st, s), n, 'planet');
+    if (top === 'engineer') st.pot.energy = Math.max(0, st.pot.energy - 2 * n);
+    if (top === 'farmer') { st.pot.food += n; st.pot.o2 += n; }
+    if (top === 'soldier') for (let i = 0; i < n; i++) { const s = aimList(st)[0], kind = i ? 'quake' : 'storm'; const t = { id: 't' + (st.nT++), kind, s, z: dirtiest(st, s), land: st.round + X.threats[kind].eta, made: st.round }; st.threats.push(t); ev(st, { t: 'threat', th: t }); }
+    log(st, `The planet answers: ${P.name}. ${P.text.replace(/{2n}/g, String(2 * n)).replace(/{n}/g, String(n)).replace('{s}', n > 1 ? 's' : '')}`, { big: 1 });
+  }
+  PH.tower = st => {
+    if (st.reckoned) { st.nextFear = null; return null; }
+    const t = towerRead(st);
+    st.nextFear = { r: st.round + 1, id: t.id, side: t.side, top: t.top, counts: t.counts, level: t.level, sev: t.sev, planet: t.planet, pn: t.pn };
+    ev(st, { t: 'tower', id: t.id, side: t.side, top: t.top, counts: t.counts, level: t.level, sev: t.sev, planet: t.planet, pn: t.pn, tower: clone(st.tower || []) });
+    log(st, `The tower: ${t.top === 'even' ? 'no colour leads' : X.jobs[t.top].name + ' leads, ' + t.sev} (${X.JOBS.map(j => X.jobs[j].icon + t.counts[j]).join(' ')}); the colony ${t.band}, the planet ${t.level}. Next round: ${t.card.name}.`, { big: 1 });
+    if (t.planet) planetAnswer(st, t.top, t.pn);
+    return null;
+  };
+  // the mood card in play: the tower's answer from last round (round 1, or a save from before the tower: an empty tower)
   PH.fear = st => {
     if (st.reckoned) return null;
-    const bd = band(st), pool = X.fear[bd.side];
-    const card = pick(st, pool);
-    st.fear = { id: card.id, side: bd.side };
+    const nf = st.nextFear && st.nextFear.r === st.round ? st.nextFear : Object.assign(towerRead(st, []), { r: st.round });
+    st.nextFear = null;
+    const card = X.fear[nf.side].find(c => c.id === nf.id), bd = X.doubt.bands.find(b => b.side === nf.side);
+    st.fear = { id: card.id, side: nf.side, top: nf.top, counts: nf.counts, level: nf.level, sev: nf.sev, planet: nf.planet || null, pn: nf.pn || 0 };
     const id = card.id;
     if (id === 'czarno') { const cs = ['food', 'energy', 'resource', 'pitboss', 'rep'].filter(c => st.cz[c]); st.fear.cz = cs.length ? pick(st, cs) : null; }
-    ev(st, { t: 'fear', id, side: bd.side, cz: st.fear.cz || null });
-    log(st, `Fear deck (${bd.name}): ${card.name}. ${card.text}${st.fear.cz ? ' (The ' + X.czars[st.fear.cz].name + '.)' : ''}`, { big: 1 });
+    ev(st, { t: 'fear', id, side: nf.side, top: nf.top, counts: nf.counts, planet: st.fear.planet, cz: st.fear.cz || null });
+    log(st, `The tower's answer (${nf.top === 'even' ? 'even' : X.jobs[nf.top].name + ' led'}, ${bd.name}): ${card.name}. ${card.text}${st.fear.cz ? ' (The ' + X.czars[st.fear.cz].name + '.)' : ''}`, { big: 1 });
     if (id === 'gift') for (const s of SEATS) if (st.P[s].meter >= 2) stash(st, s, 'energy', 2, 'the AI\'s gift (fear card)');
     if (id === 'aether') for (const s of SEATS) for (let z = 0; z < 4; z++) addAeth(st, s, z, 1, 'fear');
     if (id === 'volunteers') for (const s of SEATS) {
@@ -579,24 +628,69 @@
   const byFac = f => X.missions.filter(m => m.fac === f);
   const mdef = id => X.missions.find(m => m.id === id);
   CG.mdef = mdef;
+  // the eight locations: every one runs each round; the Hole's mission is its current level
+  function locMission(st, loc) { return loc === 'hole' ? 'Lh' + Math.min(3, st.hole || 1) : X.locs[loc].mid; }
+  CG.locMission = locMission;
+  // the location the AI wants (its secret's faction; the Hole for the bait), turning between the faction's two places
+  function aiLoc(st, ws, k) {
+    if (ws === 'hole') return locMission(st, 'hole');
+    const ls = X.LOCS.filter(l => X.jobs[X.locs[l].job].fac === ws);
+    return locMission(st, ls[((k || 0) % ls.length + ls.length) % ls.length]);
+  }
   PH.board = st => {
-    const r = st.round, out = [];
-    for (const f of TR) { const l = byFac(f); out.push(l[(r + st.seed + TR.indexOf(f)) % l.length].id); }
-    out.push('h' + Math.min(3, st.hole));
-    const sl = byFac('surface'); out.push(sl[Math.floor(rand(st) * sl.length)].id);
-    st.board = out;
+    const r = st.round, out = X.LOCS.map(l => locMission(st, l));
+    st.board = out; st.run = out.slice();
     if (!st.reckoned && !(st.fear && st.fear.id === 'static')) {
       const ws = { hunger: ['zenith', 'forge'], loop: ['zenith', 'hole'], bait: ['hole', 'zenith'], seed: ['forge', 'zenith'] }[st.secret];
-      st.recAI = out.find(m => mdef(m).fac === ws[0]) || out[0];
+      st.recAI = aiLoc(st, ws[0], r + st.seed);
       st.lastAI = { r, mid: st.recAI, n: 0 };
       log(st, `The Admin announces the AI's recommendation: ${mdef(st.recAI).name}.`);
     }
-    st.forced = [];
-    if (lawIs(st, 'quota') && st.recAI) st.forced.push(st.recAI);
-    const hole = out[4];
-    if (lawIs(st, 'overtime') || st.flags.bait) st.forced.push(hole);
+    st.forced = []; // every location runs, so nothing needs forcing (the Pit Boss's pick is gone)
     return null;
   };
+  // the deal: X.draft.copies cards per location, shuffled; each leader gets X.draft.hand. A card says only where.
+  PH.deal = st => {
+    if (st.draft && st.draft.r === st.round) return null;
+    const deck = []; for (const l of X.LOCS) for (let k = 1; k <= X.draft.copies; k++) deck.push({ id: l + '-' + k, loc: l, job: X.locs[l].job });
+    shuffle(st, deck);
+    const hands = {}, played = {}; for (const s of SEATS) { hands[s] = deck.splice(0, X.draft.hand); played[s] = []; }
+    st.draft = { r: st.round, hands, pend: {}, played, disc: [], pass: 1 };
+    st.tower = [];
+    ev(st, { t: 'deal', r: st.round });
+    return null;
+  };
+  const nextSeat = s => SEATS[(SEATS.indexOf(s) + 1) % SEATS.length];
+  CG.nextSeat = nextSeat;
+  PH.draft = (st, arg) => {
+    const [p, s] = arg.split(','), d = st.draft;
+    if (!d || d.pend[s] || !(d.hands[s] || []).length) return null;
+    return { k: 'draft', who: s, pass: +p, to: nextSeat(s), of: X.draft.plays };
+  };
+  // everyone has played: the plays are shown and go into the tower, and each hand passes to the next seat; after the
+  // last pass the card left in each hand is thrown out
+  PH.pass = (st, arg) => {
+    const p = +arg, d = st.draft; if (!d || d.pass !== p) return null;
+    const shown = [];
+    for (const s of SEATS) {
+      const c = d.pend[s]; if (!c) continue;
+      d.hands[s] = d.hands[s].filter(x => x.id !== c.id);
+      const t = { s, id: c.id, loc: c.loc, job: c.job, p };
+      st.tower.push(t); d.played[s].push(t); shown.push(t);
+    }
+    const hs = {}; for (const s of SEATS) hs[nextSeat(s)] = d.hands[s];
+    d.hands = hs; d.pend = {}; d.pass = p + 1;
+    if (p >= X.draft.plays) for (const s of SEATS) { d.disc.push(...d.hands[s]); d.hands[s] = []; }
+    ev(st, { t: 'reveal', p, plays: shown });
+    log(st, `Draft ${p}: ${shown.map(t => `${st.P[t.s].name} ${X.jobs[t.job].icon} ${X.locs[t.loc].name}`).join(', ')}.`);
+    return null;
+  };
+  // how many a leader may send to a location mission: X.draft.crewMax for each card they played for it
+  function cardCap(st, s, mid) {
+    const m = mdef(mid); if (!m || !m.job) return Infinity;
+    return (st.tower || []).filter(t => t.s === s && locMission(st, t.loc) === mid).length * X.draft.crewMax;
+  }
+  CG.cardCap = cardCap;
   PH.recommend = st => {
     const pr = st.cz.president; if (!pr || st.recPres) return null;
     return { k: 'recommend', who: pr, opts: st.board.filter(m => m !== st.recAI) };
@@ -615,7 +709,8 @@
   function canJoin(st, s, mid) {
     const m = mdef(mid);
     if (st.run.indexOf(mid) < 0) return false;
-    if (TR.indexOf(m.fac) >= 0 && st.P[s].tr[m.fac] <= 0) return false;
+    if (m.job) { if (!(cardCap(st, s, mid) > 0)) return false; }
+    else if (TR.indexOf(m.fac) >= 0 && st.P[s].tr[m.fac] <= 0) return false;
     if (m.tags.indexOf('waste') >= 0 && modsFor(st, s, st.plan[s] || {}).noWaste) return false;
     return true;
   }
@@ -646,7 +741,8 @@
       } else if (/^m:/.test(t)) {
         const mid = t.slice(2);
         if (st.run.indexOf(mid) < 0) return 'that mission is not running';
-        if (TR.indexOf(mdef(mid).fac) >= 0 && st.P[s].tr[mdef(mid).fac] <= 0) return `too low on ${X.tracks[mdef(mid).fac].name} to join`;
+        if (mdef(mid).job) { if (!(forced && forced[cid] === t)) { used[t] = (used[t] || 0) + 1; const cap = cardCap(st, s, mid); if (!cap) return `play a card for ${X.locs[mdef(mid).loc].name} to send people there`; if (used[t] > cap) return `at most ${cap} to ${X.locs[mdef(mid).loc].name}`; } }
+        else if (TR.indexOf(mdef(mid).fac) >= 0 && st.P[s].tr[mdef(mid).fac] <= 0) return `too low on ${X.tracks[mdef(mid).fac].name} to join`;
       } else return 'bad job';
     }
     for (const cid of Object.keys(forced || {})) if (plan[cid] !== forced[cid]) return 'the AI has taken that colonist for its mission';
@@ -843,12 +939,12 @@
   // who splits a mission's haul: the Czar for the mission's area (X.award), else the President
   function awarderOf(st, mid) {
     const m = mdef(mid), A = X.award;
-    const cz = m.fac === 'hole' ? A.hole : m.fac === 'surface' ? A.surface : A.area[m.tags[0]];
+    const cz = m.job ? A.job[m.job] : m.fac === 'hole' ? A.hole : m.fac === 'surface' ? A.surface : A.area[m.tags[0]];
     if (cz && st.cz[cz] && !czarOff(st, cz)) return { s: st.cz[cz], cz };
     return st.cz.president ? { s: st.cz.president, cz: 'president' } : null;
   }
   CG.awarderOf = awarderOf;
-  const areaTrack = m => TR.indexOf(m.fac) >= 0 ? m.fac : m.fac === 'hole' ? 'dusk' : 'verdant';
+  const areaTrack = m => m.job ? X.jobs[m.job].fac : TR.indexOf(m.fac) >= 0 ? m.fac : m.fac === 'hole' ? 'dusk' : 'verdant';
   CG.areaTrack = areaTrack;
   // hand out the shares: to[s] names who gets s's share (s itself, another leader, or 'pot')
   function giveShares(st, m, seats, share, to) {
@@ -1499,6 +1595,12 @@
         ev(st, { t: 'law', id: a.id, s: who }); log(st, `${fname(st, who)} passes a law: ${X.laws[st.ruling].find(l => l.id === a.id).name}.`, { big: 1, s: who }); break;
       case 'order': if (t !== 'order' || ['obey', 'change', 'defy', 'expose'].indexOf(a.choice) < 0) return refuse('obey, change, defy or expose');
         if (a.choice === 'expose' && st.fear && st.fear.id === 'quiet') return refuse('Quiet channel: nobody can expose an order this round'); doOrder(st, a); break;
+      case 'draft': {
+        if (t !== 'draft') return refuse('play one of your cards');
+        const d = st.draft, c = d && (d.hands[who] || []).find(x => x.id === a.card);
+        if (!c) return refuse('play a card from your hand');
+        d.pend[who] = c; ev(st, { t: 'drafted', s: who }); break;
+      }
       case 'recommend': if (t !== 'recommend' || s.opts.indexOf(a.mid) < 0) return refuse('recommend one of the missions'); st.recPres = a.mid; log(st, `The President recommends ${mdef(a.mid).name}.`, { s: who }); break;
       case 'pitboss': {
         if (t !== 'run' || !Array.isArray(a.mids)) return refuse('pick the missions to run');
@@ -1581,7 +1683,7 @@
     advance(st);
     return st;
   };
-  const ONE = { award: 1, order: 1, recommend: 1, pitboss: 1, assign: 1, hurt: 1, sabotage: 1, find: 1, meet: 1, grant: 1, perk: 1, approve: 1, foodcut: 1, energycut: 1, punish: 1, rep: 1 };
+  const ONE = { draft: 1, award: 1, order: 1, recommend: 1, pitboss: 1, assign: 1, hurt: 1, sabotage: 1, find: 1, meet: 1, grant: 1, perk: 1, approve: 1, foodcut: 1, energycut: 1, punish: 1, rep: 1 };
   CG.apply = function (st, who, a) { return CG.applyInPlace(clone(st), who, a); };
   // ---------- the forecast: who holds which seat next, and who wins the next election ----------
   // Runs the same rules on a light copy: a crisis so far costs its seat at the round's end; the election (if one is
@@ -1596,7 +1698,7 @@
     const pending = st.todo.indexOf('seats') >= 0;
     let elect;
     if (!pending) {
-      if (st.round >= X.game.rounds) return { round: st.round, seats: Object.fromEntries(X.CZ.map(c => [c, st.cz[c] || null])), election: null, last: 1 };
+      if (st.round >= X.game.rounds) return { round: st.round, seats: Object.fromEntries(X.CZ.map(c => [c, st.cz[c] || null])), election: null, how: Object.fromEntries(X.CZ.map(c => [c, c === 'president' ? 'held' : 'rule'])), last: 1 };
       for (const cz of X.CZ) { const h = f.cz[cz]; if (h && st.crisis && st.crisis[cz]) { (f.noHold[h] = f.noHold[h] || {})[cz] = st.round + 1; if (cz !== 'president') f.cz[cz] = null; } }
       f.round = st.round + 1;
       elect = X.game.elections.indexOf(f.round) >= 0;
@@ -1611,7 +1713,8 @@
     }
     if (!f.cz.president) f.cz.president = st.prio[0];
     fillSeats(f);
-    return { round: f.round, seats: Object.fromEntries(X.CZ.map(c => [c, f.cz[c] || null])), election, why: f.czWhy };
+    const how = {}; for (const cz of X.CZ) how[cz] = cz === 'president' ? (election ? 'vote' : 'held') : 'rule';
+    return { round: f.round, seats: Object.fromEntries(X.CZ.map(c => [c, f.cz[c] || null])), election, how, why: f.czWhy };
   };
 
   // ---------- chips: what each choice does, by the rules ----------
@@ -1704,6 +1807,27 @@
         if (sp.k === 'aim') ch.push({ t: 'threat', s: x.key, kind: sp.kind });
         if (sp.k === 'grant' && !ch.some(c => c.t === 'land')) ch.push({ t: 'land', s: x.key, n: sp.n });
         put(x.key, x.a, ch);
+      }
+      return out;
+    }
+    if (sp.k === 'draft') {
+      // a card: where it sends people, what that mission pays, and what it adds to the tower (and whether that turns
+      // the tower's answer)
+      const now = towerRead(st), mineSoFar = st.tower || [];
+      for (const c of st.draft.hands[s] || []) {
+        const mid = locMission(st, c.loc), m = mdef(mid), ch = [{ t: 'tower', k: c.job, n: 1 }];
+        if (m.tr && TR.indexOf(m.fac) >= 0) ch.push({ t: 'tr', s, k: m.fac, n: m.tr, ok: 1 });
+        if (m.trk) for (const k of Object.keys(m.trk)) ch.push({ t: 'tr', s, k, n: m.trk[k], ok: 1 });
+        for (const k of Object.keys(m.rew)) ch.push({ t: 'res', s, k, n: m.rew[k], ok: 1, haul: 1 });
+        if (m.land) ch.push({ t: 'land', s, n: m.land });
+        if (m.clear) ch.push({ t: 'clean', s, n: m.clear });
+        if (m.find) ch.push({ t: 'find' });
+        if (st.recAI === mid && !st.reckoned) ch.push({ t: 'ai', n: aiHard(st, mid) });
+        if (m.dg) ch.push({ t: 'risk', n: m.dg });
+        const aw = awarderOf(st, mid); if (aw) ch.push({ t: 'awarder', s: aw.s, cz: aw.cz });
+        const then = towerRead(st, mineSoFar.concat([{ s, id: c.id, loc: c.loc, job: c.job }]));
+        if (!st.reckoned && (then.id !== now.id || then.planet !== now.planet)) ch.push({ t: 'resp', id: then.id, side: then.side, planet: then.planet });
+        put(c.id, { type: 'draft', card: c.id }, ch);
       }
       return out;
     }

@@ -347,3 +347,88 @@ colony feels about the AI as a whole.
   59, too late 65 (were 103/97/49/51); harvest 15% (was 17%). Over 200 seeded games the harvest probe gives 11.5% and
   pot metal 2.08 in rounds 4–10. Fewer uprisings and more games that end too late; the cause is not pinned
   down. The Loyalist is still too strong (left for later).
+
+## The draft and the World Tower (2026-12-21)
+
+Andy, on the cards: "I think we have 4 colors that we can play with. One of them is going to be mining, energy, food,
+maybe soldiers... if we have 8 locations, 2 of them would correspond to like red... the color on top will correspond
+to the mission that they played. And then the card that isn't played then will just get thrown out... what the tower
+is eventually going to see is how many of those missions, how many were red, blue, whatever, that were totally
+played, and then where the AI is and the strength of the colors that were played then will affect the AI's response
+to the colony or the planet's response to the colony."
+
+On the three tiers: "You've got the buildings on the planet that you are personally building up for your colony...
+You have your citizens then that you'll be using to staff those buildings, and then the other citizens and people
+that you'll be using to send out to various missions playing the cards... If there's 4 cards, you'll end up playing 3,
+I guess. The 4th one is unplayed. And you are not necessarily committing a number. You're just saying, I'm sending
+people here... So if I go to Soldierville Hole and you go to the hole, we'll fight the hole together, and then the
+czars step in and award the prizes for that. And then after all of that, depending on the strength of the colors that
+was played, if we get 2 blues and a red, or 6 blues and 2 reds, or whatever, then we look at that breakdown and where
+the AI or the planet are, and they'll have repercussions based on that color combination and the level of
+planet/AI."
+
+On the seats: "After the czars/president rule, the colonists/people who return vote for the next czar/president
+(sometimes it's not a vote, it's just decided by the rules we already have in place for the czars)."
+
+- **Three tiers.** Buildings stay as they were. Colonists either staff your buildings or go out on the missions your
+  cards name. The Build step is unchanged.
+- **Four colours, four jobs** (`X.jobs`): ⛏ Mining (orange), ⚙ Energy (blue), ❀ Food (green), ⛨ Soldiers (violet).
+  The colours are the factions' own (Forge, Zenith, Verdant, Dusk), so a colour reads the same on the map, the cards
+  and the tracks. A card always shows its job icon too, for colour-blind play.
+- **Eight places, two per job** (`X.locs`): Ice Caves and the Hole (Mining), the Spire and Mirror Field (Energy), Farm
+  Dome and the Vents (Food), the Wreck and Old Camp (Soldiers). Every place runs every round; the Hole's mission is
+  its current level. Cut from the old job board: the salvage yard's runs and fence, night work (sabotage), the waste
+  pits, the haze and the pod vault, so each place has one mission and one meaning. The Hole now counts for Forge
+  standing (+1), as it is a mining place.
+- **The deal**: a deck of 24 (3 cards for each place), 4 to each leader. Three passes: everyone plays one card face
+  down, then the plays are shown and go into the tower, and each hand passes to the next seat. After the third pass
+  the card left in each hand is thrown out. 12 cards go into the tower each round.
+- **A card sends people, not a number.** In Send your people you may put 1 or more colonists on a place you played a
+  card for, up to 4 for each such card (`X.draft.crewMax`): enough for a real choice, small enough that a crew of
+  your whole colony cannot go out on one card. A place without your card is closed to you. Cards show only the place,
+  the colour and what it pays.
+- **Missions are shared.** Everyone who sent people to a place rolls together, and the Czar for that colour splits
+  the haul (Mining: Resource Czar; Energy: Energy Czar; Food: Food Czar; Soldiers: Pit Boss), else the President.
+  The award code is the same as before.
+- **Targets.** With crews spread over more places, missions failed 9 times in 10 at the old targets. Location
+  missions now need 10 or 11 (the Hole 11 to 13), a full haul 5 more. Two colonists who fit make it about 7 times in
+  10, one alone rarely. Bots send at least 2 to a place when they send anyone, one more to the President's pick.
+  Mirror Field also suits farmers and the Ice Caves engineers, so HALCYON's opening pick (a colonist for its first
+  mission) still varies as it did with the old board.
+- **The map** labels each place by its name and job icon; once crews are out it shows only the places they went to.
+- **Words held to the cap.** The tower box adds a few words to every step and shared crews roll more dice, so: the
+  dice box names the place, shows each die's bonus as dots (the number on hover) and the hazard as "⚠3 vs 1"; on a
+  phone the top bar drops the phase name on your own move (the panel heading says it) and the mood line drops the band
+  name when a card is in play (the face and the seesaw show it). The Send step lists only the places you hold a card
+  for, each with its crew against its cap (e.g. 1/4); nobody is put on a mission for you.
+- **A seat you lose to someone else** now also says who took it and why, beside your own loss.
+- **The Pit Boss no longer picks the runs** (every place runs); the seat keeps who is hurt and the Soldiers' hauls.
+  Old saves mid-round finish that round on the old board, then draft from the next.
+- **The World Tower** holds every card played this round. At round end the AI answers by one simple table
+  (`X.tower`): the colour with most cards (a tie at the top: "even") × the seesaw band → a card from that band's deck.
+  Strength: 5 or more of the leading colour is strong, 7 or more overwhelming (`X.towerSev`).
+- **The planet's level** is how close the colony's Aether stands to the next strike line, the same count the threats
+  use (`angerLine` minus everyone's grid Aether, doubled for leaders the AI favours): 4 or less is angry, 10 or less
+  restless, else calm (`X.planetAt`). Chosen because players already see and change it with their buildings.
+- **The planet answers** a strong colour when it is not calm (`X.planet`): Mining → tremors (Aether in every grid's
+  dirtiest corner); Energy → the ice drinks the power (pot energy −2 each); Food → the ice gives (pot food and oxygen
+  +1 each); Soldiers → the planet pushes back (a storm at the most-aimed grid). Restless 1, angry 2, doubled when
+  overwhelming. So "2 blue + 1 red" is just the band's Energy card; "6 blue + 2 red" is that card and the planet
+  drains power; "8 blue" drains twice as hard.
+- **When it shows.** The tower box sits under the mood card (in the top bar on a phone) all round: a stack per colour,
+  one block per card in its colour, edged in the player's colour, and "→ card" for where it is heading (🌍 if the
+  planet would answer). It changes as cards are shown, never before. At round end the answer is captioned; next
+  round it comes into play, and the mood card names it with its cause (the leading colour's icon and count, = for
+  even, 🌍 if the planet answered). Each card in your hand shows ▲ and its colour, and ⇄ if playing it would change
+  the answer. Round 1 (and an old save's next round) uses the even answer: nothing has been played yet.
+- **The fear deck is gone as a draw.** Its cards are the tower's answers: each band's 5 cards fill its row of the
+  table, one per colour and one for even.
+- **Seats after the crews come home.** The order is: missions roll, hauls are split, crews come home, then the next
+  round's Czars and President are chosen, as before at the start of the round. The President is a vote only in rounds
+  1, 5 and 9 (otherwise held); every Czar seat goes by its rule. The Seats box marks the vote (🗳) and says on each
+  row which it is. There is no home-staff-only vote.
+- **Bots draft by lean**: the Baron plays Mining, the Green leader Food, the Loyalist Energy, the Smuggler Soldiers,
+  each most of the time, weighing the haul, their crew's jobs and the AI's pick. They do not see other hands or the
+  plays still face down (`tests/nopeek.js`, `tests/regress-draft.js`).
+- **Kept as it was**: the AI's recommended mission (now one of its faction's two places) and the President's; the
+  penalty for skipping them; the Admin's orders; elections and laws.

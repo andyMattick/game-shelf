@@ -69,6 +69,9 @@
       case 'loy': return `<i class="chip loy" style="--k:${X.tracks[c.k].color}" title="${c.sure ? 'loyal to ' : 'seems loyal to '}${X.tracks[c.k].name}${c.sure ? '' : ' (a guess: 1 in 6 is wrong)'}">${X.tracks[c.k].icon}${c.sure ? '' : '?'}</i>`;
       case 'law': return `<i class="chip info" title="binds everyone until the next election">⚖</i>`;
       case 'ai': return `<i class="chip dn" title="the AI's mission: ${c.n} harder">◉+${c.n}</i>`;
+      case 'tower': return `<i class="chip tw" style="--k:${X.jobs[c.k].color}" title="adds a ${esc(X.jobs[c.k].name)} card to the tower">▲${X.jobs[c.k].icon}</i>`;
+      case 'resp': return `<i class="chip dn" title="turns the tower's answer to ${esc((fearDef(c.id) || {}).name || c.id)}${c.planet ? ', and the planet answers' : ''}">⇄${c.planet ? '🌍' : ''}</i>`;
+      case 'find': return '<i class="chip up" title="may find something">?</i>';
       case 'info': return c.locked ? '<i class="chip dn" title="you need standing on its track to join">🔒</i>' : `<i class="chip info" title="${c.n ? 'held back a round' : 'nothing changes now'}">${c.n ? '⏸' : '='}</i>`;
     }
     return '';
@@ -105,7 +108,8 @@
     const rows = X.CZ.map(cz => {
       const a = st.cz[cz] || null, b = f.seats[cz] || null, ch = a !== b, d = X.czars[cz];
       const nmH = x => x ? `<b style="color:${seatCol(x)}">${esc(shortNm(x))}</b>` : '<span class="muted">—</span>';
-      return `<div class="fr2${ch ? ' ch' : ''}${b === s0 ? ' me' : ''}" data-a="czinfo" data-cz="${cz}" title="${esc(d.name)}: ${esc(d.can)}"><span class="ic">${d.icon}</span>${ch ? nmH(a) + '<span class="ar">→</span>' + nmH(b) : nmH(a)}</div>`;
+      const how = (f.how || {})[cz] || 'rule';
+      return `<div class="fr2${ch ? ' ch' : ''}${b === s0 ? ' me' : ''}" data-a="czinfo" data-cz="${cz}" data-how="${how}" title="${esc(d.name)}: ${esc(d.can)} (${how === 'vote' ? 'chosen by vote' : how === 'held' ? 'held until the next vote' : 'goes by rule'}, after the crews come home)"><span class="ic">${d.icon}${how === 'vote' ? '🗳' : ''}</span>${ch ? nmH(a) + '<span class="ar">→</span>' + nmH(b) : nmH(a)}</div>`;
     }).join('');
     let el = '';
     if (f.election) { const e = f.election, mx = Math.max(...TR.map(k => e.sums[k])); el = `<div class="fel">Vote r${f.round}: ${TR.map(k => `<span style="color:${X.tracks[k].color}${e.sums[k] === mx ? ';font-weight:800' : ''}">${X.tracks[k].icon}${e.sums[k]}</span>`).join(' ')} → ★${esc(shortNm(e.pres))}${e.tie ? ' <span class="muted" title="' + esc(e.tie.text) + '">(tie)</span>' : ''}</div>`; }
@@ -129,7 +133,28 @@
     const bd = CG.band(st), c = st.fear ? fearDef(st.fear.id) : null;
     const push = (U.pushes || []).slice(-3).reverse().map(p => `<i class="chip ${p.n > 0 ? 'dn' : 'up'}" title="${esc(p.why)}">${p.n > 0 ? '▶'.repeat(Math.min(3, p.n)) : '◀'.repeat(Math.min(3, -p.n))}</i>`).join('');
     const ph = phone();
-    return `<span class="face" title="${esc(bd.name)}">${FACE[bd.side] || '😐'}</span><div class="mtx"><b>${esc(bd.name)}</b>${c ? ` · <span class="card" title="${esc(c.text)}">${esc(c.name)}: ${esc(c.short)}</span>` : ''}${c && !ph ? `<div class="say">${esc(c.say)}</div>` : ''}${push && !ph ? `<div class="push">${push}</div>` : ''}</div>`;
+    return `<span class="face" title="${esc(bd.name)}">${FACE[bd.side] || '😐'}</span><div class="mtx">${ph && c ? '' : `<b>${esc(bd.name)}</b>`}${c ? `${ph ? '' : ' · '}${causeHtml(st.fear)}<span class="card" title="${esc(c.text)}">${esc(c.name)}: ${esc(c.short)}</span>` : ''}${c && !ph ? `<div class="say">${esc(c.say)}</div>` : ''}${push && !ph ? `<div class="push">${push}</div>` : ''}</div>`;
+  }
+
+  // why this card is in play: the colour that led the tower (or = when none led), and 🌍 if the planet answered
+  function causeHtml(f) {
+    if (!f || !f.top) return '';
+    const n = f.counts && f.top !== 'even' ? f.counts[f.top] : 0;
+    return `<span class="cause" title="${f.top === 'even' ? 'no colour led the tower' : esc(X.jobs[f.top].name) + ' led the tower with ' + n}${f.planet ? '; the planet answered' : ''}">${f.top === 'even' ? '=' : `<span style="color:${X.jobs[f.top].color}">${X.jobs[f.top].icon}${n}</span>`}${f.planet ? '🌍' : ''}</span> `;
+  }
+  // ---------- the World Tower: every card played this round, by colour, and where it is heading ----------
+  function towerHtml() {
+    const st = U.st; if (!st) return '';
+    const tw = st.tower || [];
+    const cols = X.JOBS.map(j => `<div class="tw" data-job="${j}" style="--k:${X.jobs[j].color}" title="${esc(X.jobs[j].name)}: ${tw.filter(t => t.job === j).length}"><span class="ji">${X.jobs[j].icon}</span><span class="stk">${tw.filter(t => t.job === j).map(t => `<i class="tc" data-s="${t.s}" style="border-color:${seatCol(t.s)}"></i>`).join('')}</span></div>`).join('');
+    let f = '';
+    if (st.reckoned) f = '✖ HALCYON offline';
+    else { const r = CG.towerForecast(st); f = `→ ${esc(r.card ? r.card.name : r.id)}${r.planet ? ' 🌍' : ''}`; }
+    return `<div class="tws">${cols}</div><div class="twf" title="what the tower answers at round end, if nothing changes">${f}</div>`;
+  }
+  function towerFull() {
+    const st = U.st, r = st.reckoned ? null : CG.towerForecast(st), S = X.towerSev;
+    return `<h2>The World Tower</h2><p class="small">Each card played adds its colour. At round end the AI answers the colour with most cards, read against the colony's mood. A tie: the even answer.</p><p class="small">${S.strong}+ of one colour, and the planet answers too, if it is restless or angry. ${S.over}+: twice as hard.</p>${r ? `<p class="small">Now: ${r.top === 'even' ? 'even' : X.jobs[r.top].icon + ' ' + esc(X.jobs[r.top].name) + ' ' + r.str} · ${esc(r.band)} · planet ${r.level} → <b>${esc(r.card.name)}</b>${r.planet ? ` + 🌍 ${esc(X.planet[r.top].name)}` : ''}</p>` : ''}`;
   }
 
   // ---------- the AI's voice ----------
@@ -251,8 +276,8 @@
   }
 
   // ---------- the round's four steps ----------
-  const STEPOF = { open: 0, pick: 1, award: 3, round: 1, wake: 1, fear: 1, election: 1, seats: 1, order: 1, board: 2, recommend: 2, pitboss: 2, assign: 2, resolve: 3, mission: 3, hurt: 3, sabotage: 3, find: 3, meet: 3, grant: 3, produce: 3, perkOffer: 3, build: 4, approve: 4, foodcut: 4, energycut: 4, burn: 4, punish: 4, threats: 4, aim: 4, rep: 4, land: 4, roundEnd: 4, place: 0 };
-  const PHNAME = { open: 'Wake your crew', pick: 'Pods open', award: 'Split the haul', place: 'Set up', round: 'A new round', wake: 'Pods open', fear: 'The fear deck', election: 'Election', seats: 'Seats', order: 'The AI\'s order', board: 'Job board', recommend: 'The President\'s pick', pitboss: 'Missions chosen', assign: 'Send your people', resolve: 'Missions', mission: 'Missions', hurt: 'An accident', sabotage: 'Night work', find: 'A find', meet: 'Survivors', grant: 'Land grant', produce: 'Payout', perkOffer: 'Blueprints', build: 'Build', approve: 'Metal request', foodcut: 'Food Czar', energycut: 'Energy Czar', burn: 'The colony breathes', punish: 'A shortage', threats: 'The planet stirs', aim: 'Planet Rep', rep: 'Planet Rep', land: 'Strikes', roundEnd: 'Round end' };
+  const STEPOF = { open: 0, pick: 1, award: 3, round: 1, wake: 1, fear: 1, election: 1, seats: 1, order: 1, board: 2, deal: 2, draft: 2, pass: 2, recommend: 2, pitboss: 2, assign: 2, resolve: 3, mission: 3, hurt: 3, sabotage: 3, find: 3, meet: 3, grant: 3, produce: 3, perkOffer: 3, build: 4, approve: 4, foodcut: 4, energycut: 4, burn: 4, punish: 4, threats: 4, aim: 4, rep: 4, land: 4, tower: 4, roundEnd: 4, place: 0 };
+  const PHNAME = { open: 'Wake your crew', pick: 'Pods open', award: 'Split the haul', place: 'Set up', round: 'A new round', wake: 'Pods open', fear: 'The tower\'s answer', election: 'Election', seats: 'Seats', order: 'The AI\'s order', board: 'Missions', deal: 'The deal', draft: 'Play a card', pass: 'Cards shown', tower: 'The tower', recommend: 'The President\'s pick', pitboss: 'Missions chosen', assign: 'Send your people', resolve: 'Missions', mission: 'Missions', hurt: 'An accident', sabotage: 'Night work', find: 'A find', meet: 'Survivors', grant: 'Land grant', produce: 'Payout', perkOffer: 'Blueprints', build: 'Build', approve: 'Metal request', foodcut: 'Food Czar', energycut: 'Energy Czar', burn: 'The colony breathes', punish: 'A shortage', threats: 'The planet stirs', aim: 'Planet Rep', rep: 'Planet Rep', land: 'Strikes', roundEnd: 'Round end' };
   const phaseKey = st => (st.todo[0] || 'round').split(':')[0];
 
   // ---------- render ----------
@@ -273,7 +298,9 @@
   function renderTop() {
     const st = U.st, ph = phaseKey(st), sn = STEPOF[ph];
     $('rndT').textContent = st.round ? `Round ${st.round} / ${X.game.rounds}` : 'Landing';
-    $('phT').textContent = (PHNAME[ph] || '') + (phone() && st.round ? ` · ★${CG.total(st, me())}` : '');
+    // a phone names the phase only while you wait: on your move the panel's heading names it
+    const myMove = phone() && st.step && st.step.who === me();
+    $('phT').textContent = (myMove ? '' : PHNAME[ph] || '') + (phone() && st.round ? `${myMove ? '' : ' · '}★${CG.total(st, me())}` : '');
     for (const el of $('steps').children) { const k = +el.dataset.s; el.className = k === sn ? 'on' : k < sn ? 'done' : ''; }
     // the pot: numbers tick toward the real value
     const need = { o2: 0, food: 0, energy: 0 };
@@ -297,6 +324,7 @@
     const mood = $('mood'), host = phone() ? $('top') : $('left');
     if (mood.parentElement !== host) { if (phone()) host.appendChild(mood); else host.insertBefore(mood, $('meBox')); }
     mood.innerHTML = moodHtml();
+    const tow = $('tower'); if (tow) { if (tow.parentElement !== host) { if (phone()) host.appendChild(tow); else host.insertBefore(tow, $('meBox')); } tow.innerHTML = towerHtml(); }
     $('spd').textContent = U.speed + '×';
   }
   // your own stash: what only you can spend. Changes pulse, with the amount, as their reason shows below.
@@ -750,10 +778,12 @@
     let c = U.selC ? st.col[U.selC] : bestFree(null, m.specs);
     if (!c) { caption('Nobody free to send. Take someone off a job first.'); return; }
     if ((st.step.forced || {})[c.id]) { caption(`The AI has taken ${c.name} for its mission.`, 'bad'); return; }
+    const cap = CG.cardCap(st, me(), mid);
+    if (U.plan[c.id] !== 'm:' + mid && Object.keys(U.plan).filter(x => U.plan[x] === 'm:' + mid).length >= cap) { caption(`At most ${cap} to ${m.name}: ${X.draft.crewMax} for each card you played.`); return; }
     U.plan[c.id] = U.plan[c.id] === 'm:' + mid ? 'rest' : 'm:' + mid; U.selC = null; Snd.play('tap'); render();
   }
   function missionCard(mid, opts) {
-    const st = U.st, m = CG.mdef(mid), fac = m.fac, col = X.tracks[fac] ? X.tracks[fac].color : fac === 'hole' ? '#c9a24f' : '#9ac4e0';
+    const st = U.st, m = CG.mdef(mid), fac = m.fac, col = m.job ? X.jobs[m.job].color : X.tracks[fac] ? X.tracks[fac].color : fac === 'hole' ? '#c9a24f' : '#9ac4e0';
     const isAI = st.recAI === mid && !st.reckoned, isP = st.recPres === mid, hard = CG.aiHard(st, mid);
     const mineIds = Object.keys(U.plan).filter(c => U.plan[c] === 'm:' + mid);
     const tgs = [];
@@ -763,8 +793,9 @@
     const extra = [m.clear ? `<i class="chip up aeth" title="clears ${m.clear} Aether">Æ−${m.clear}</i>` : '', m.land ? `<i class="chip up" title="+${m.land} plots">⊞+${m.land}</i>` : '', m.ward ? '<i class="chip up" title="a windbreak: quakes pass you for 3 rounds">⛉</i>' : '', m.wake ? '<i class="chip up" title="opens a pod by hand: +1 colonist">☺+1</i>' : '', m.find ? '<i class="chip up" title="may find something">?</i>' : '', m.sabotage ? '<i class="chip dn" title="switch off a rival building; caught: −2 Dusk">◼</i>' : ''].join('');
     const key = (opts && opts.key) || 'm:' + mid, cm = chipsNow()[key];
     const join = opts && opts.assign;
+    if (join && m.job) { const cap = CG.cardCap(st, me(), mid); if (cap < Infinity) tgs.push(`<span class="tagx" title="${X.draft.crewMax} for each card you played here">${mineIds.length}/${cap}</span>`); }
     return `<button class="mcard${join && mineIds.length ? ' on' : ''}${opts && opts.off ? ' off' : ''}" style="--c:${col}" data-a="${opts && opts.a || 'mis'}" data-mid="${mid}" data-ck="${key}" title="Need ${m.tg + hard} on the dice (${m.gr + hard} for the full haul) · danger ${m.dg} · up to ${m.max} · best: ${m.specs.map(s => X.specs[s].name).join(', ')}">
-      <h4>${esc(m.name)} ${tgs.join(' ')}<span class="sp">${m.specs.map(s => X.specs[s].icon).join('')}</span></h4>
+      <h4>${m.job ? `<span style="color:${X.jobs[m.job].color}">${X.jobs[m.job].icon}</span>` : ''}${esc(m.name)} ${tgs.join(' ')}<span class="sp">${m.specs.map(s => X.specs[s].icon).join('')}</span></h4>
       ${chipsH(cm || [{ t: 'res', s: me(), k: Object.keys(m.rew)[0], n: m.rew[Object.keys(m.rew)[0]] || 1, ok: 1 }], '')}${extra ? `<span class="chips">${extra}</span>` : ''}
       ${join && mineIds.length ? `<div class="who">${mineIds.map(c => `<span class="tagx" style="background:#2b2515">${X.specs[st.col[c].spec].icon}${esc(st.col[c].name.split(' ')[0])}</span>`).join('')}</div>` : ''}
     </button>`;
@@ -830,7 +861,7 @@
   }
   const clip = (t, n) => { const w = String(t).split(/\s+/); return w.length > n ? w.slice(0, n).join(' ') + '…' : t; };
   function waitWhat(step) {
-    return ({ place: 'is placing their starting buildings.', law: 'is choosing a law.', order: 'is reading the AI\'s private order.', recommend: 'is picking a mission to back.', pitboss: 'is choosing which missions run.', assign: 'is sending their people.', hurt: 'is choosing who gets hurt.', sabotage: 'is out doing night work.', find: 'found something.', meet: 'met survivors out on the ice.', grant: 'is handing out land.', perk: 'is choosing a blueprint.', build: 'is building.', approve: 'is weighing a metal request.', foodcut: 'is deciding on a food cut.', energycut: 'is deciding on a power cut.', punish: 'is picking who to blame for the shortage.', aim: 'is aiming the planet\'s next strike.', rep: 'is deciding whether to hold a strike back.' })[step.k] || 'is deciding.';
+    return ({ place: 'is placing their starting buildings.', law: 'is choosing a law.', order: 'is reading the AI\'s private order.', recommend: 'is picking a mission to back.', draft: 'is playing a card.', pitboss: 'is choosing which missions run.', assign: 'is sending their people.', hurt: 'is choosing who gets hurt.', sabotage: 'is out doing night work.', find: 'found something.', meet: 'met survivors out on the ice.', grant: 'is handing out land.', perk: 'is choosing a blueprint.', build: 'is building.', approve: 'is weighing a metal request.', foodcut: 'is deciding on a food cut.', energycut: 'is deciding on a power cut.', punish: 'is picking who to blame for the shortage.', aim: 'is aiming the planet\'s next strike.', rep: 'is deciding whether to hold a strike back.' })[step.k] || 'is deciding.';
   }
   const btn = (a, t, extra, cls) => `<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" ${extra || ''}>${t}</button>`;
   // an option button: its name, and its chips (what it does, by the rules); hover shows its seat forecast
@@ -896,6 +927,7 @@
       h += `<div class="sec"><h3>★ Back one mission</h3>${step.opts.map(m => missionCard(m, { a: 'rec', key: m })).join('')}</div>`;
       return h;
     }
+    if (k === 'draft') return draftHtml(step);
     if (k === 'pitboss') {
       if (!U.pbSel) { U.pbSel = step.forced.slice(); for (const m of [st.recAI, st.recPres].concat(st.board)) if (m && U.pbSel.indexOf(m) < 0 && U.pbSel.length < X.runMax) U.pbSel.push(m); }
       h += guideBox('pitboss');
@@ -909,7 +941,8 @@
       if (Object.keys(step.forced || {}).length) h += `<div class="box small" style="border-color:var(--ai);margin-bottom:8px">◉ Devoted: the AI takes ${Object.keys(step.forced).map(c => esc(st.col[c].name.split(' ')[0])).join(', ')}.</div>`;
       h += `<div class="sec"><div class="row" style="margin-top:0"><button class="btn sm" data-a="autoplan">Suggest</button><button class="btn sm ghost" data-a="clearplan">Clear</button></div>${free.length ? `<p class="small">Free: ${free.map(c => `<a href="#" data-a="selc" data-cid="${c.id}" style="color:${U.selC === c.id ? '#fff' : 'var(--gilt)'}">${X.specs[c.spec].icon}${esc(c.name.split(' ')[0])}</a>`).join(' ')}</p>` : ''}</div>`;
       if (phone()) h += `<div class="sec"><div style="display:flex;flex-wrap:wrap;gap:5px">${crewList().filter(c => CG.canWork(st, c)).map(crewCard).join('')}</div></div>`;
-      h += `<div class="sec"><h3>Missions</h3>${st.run.map(m => missionCard(m, { assign: 1 })).join('')}</div>`;
+      const shown = st.run.filter(m => CG.canJoin(st, s0, m) || Object.values(U.plan).some(x => x === 'm:' + m) || !CG.mdef(m).job);
+      h += `<div class="sec"><h3>Your cards</h3>${shown.map(m => missionCard(m, { assign: 1 })).join('')}</div>`;
       h += `<button class="btn go big" data-a="sendplan">Send them</button>`;
       return h;
     }
@@ -966,6 +999,14 @@
       return h;
     }
     return `<div class="sec">…</div>`;
+  }
+  // the draft: your hand as cards. A card's top is its colour (the job); it says where it sends people and what
+  // that mission pays. Play one; the rest of your hand goes to the next leader.
+  function draftHtml(step) {
+    const st = U.st, hand = st.draft.hands[me()] || [], cm = chipsNow(), ph = phone();
+    const cards = hand.map(c => { const J = X.jobs[c.job], L = X.locs[c.loc], ch = cm[c.id] || [];
+      return `<button class="dcard opt" data-a="draft" data-card="${c.id}" data-job="${c.job}" style="--k:${J.color}" title="${esc(J.name)}: ${esc(CG.mdef(CG.locMission(st, c.loc)).name)}"><span class="top"><span class="ji">${J.icon}</span></span><span class="loc">${esc(L.name)}</span>${chipsH(ph ? ch.slice(0, 4) : ch)}</button>`; }).join('');
+    return `${guideBox('draft') || guideBox('tower')}<div class="sec"><h3>Play ${step.pass}/${step.of}</h3><div class="dhand">${cards}</div><p class="small passto">Rest → ${whoS(step.to)}</p></div>`;
   }
   function buildHtml(step) {
     const st = U.st, s0 = me(), p = P(s0);
@@ -1044,6 +1085,8 @@
       case 'award': act(Object.assign({ type: 'award', choice: el.dataset.c }, el.dataset.x ? { x: el.dataset.x } : {})); return;
       case 'order': act({ type: 'order', choice: el.dataset.c }); return;
       case 'rec': act({ type: 'recommend', mid: el.dataset.mid }); return;
+      case 'draft': act({ type: 'draft', card: el.dataset.card }); return;
+      case 'towerinfo': modal({ dismiss: 1, html: towerFull(), ok: 'Close' }); return;
       case 'pb': { const m = el.dataset.mid; if (st.step.forced.indexOf(m) >= 0) { caption('That one must run.'); return; } const i = U.pbSel.indexOf(m); if (i >= 0) U.pbSel.splice(i, 1); else if (U.pbSel.length < X.runMax) U.pbSel.push(m); else caption(`At most ${X.runMax}.`); render(); return; }
       case 'pbgo': if (act({ type: 'run', mids: U.pbSel })) U.pbSel = null; return;
       case 'selc': { const c = st.col[el.dataset.cid]; if (st.step.k !== 'assign') return; if (!CG.canWork(st, c)) { caption(`${c.name}: ${jobLabel(c)}.`); return; } U.selC = U.selC === c.id ? null : c.id; Snd.play('tap'); render(); if (U.selC) caption(`${c.name} selected: tap a building on your grid, or a mission.`); return; }
@@ -1191,8 +1234,10 @@
       const d = X.czars[e.cz], mine = e.s === s0 || e.from === s0;
       const h = e.s ? `<b>${d.icon} ${esc(nm(e.s))} ${e.s === s0 ? 'are' : 'is'} now ${esc(d.name)}</b>${e.from && e.from !== e.s ? ` (was ${esc(nm(e.from))})` : ''}: ${esc(e.why)}.${mine && e.s === s0 ? ` <span class="why">The ${esc(d.name)}: ${esc(d.does)}</span>` : ''}`
         : `<b>${d.icon} ${esc(nm(e.from))} ${e.from === s0 ? 'lose' : 'loses'} the ${esc(d.name)} seat</b>: ${esc(e.why)}.`;
-      const sh = e.s ? `${d.icon} ${esc(shortNm(e.s))} now ${esc(d.name)}` : `${d.icon} ${esc(shortNm(e.from))} loses ${esc(d.name)}`;
+      const sh = e.s ? `${d.icon} ${esc(shortNm(e.s))} now ${esc(d.name)}` : `${d.icon} ${esc(shortNm(e.from))} ${e.from === s0 ? 'lose' : 'loses'} ${esc(d.name)}`;
       if (e.cz === 'president' && e.how === 'elected') { U.presWhy = e; note(curR, h, !mine, sh); return; } // the election sheet says it
+      // a seat you just lost, filled by someone else: say who and why, with the loss
+      if (!mine && evs.some(x => x.t === 'czar' && x.cz === e.cz && x.from === s0)) { beat(0.6, () => { note(curR, h, 0, sh); caption(h); }); return; }
       if (!mine) { note(curR, h, 1, sh); return; }
       // a seat you gain or lose matters: it waits for a tap
       beat(0, () => { note(curR, h, 0, sh); renderLeft(); Snd.play(e.s === s0 ? 'good' : 'bad'); moment(`<h2>${d.icon} ${e.s === s0 ? 'You are ' + esc(d.name) : 'You lose ' + esc(d.name)}</h2><p>${esc(e.why)}.</p>${e.s === s0 ? `<p class="small">${esc(d.does)}</p>` : ''}`); });
@@ -1217,6 +1262,8 @@
         case 'czar': czarNote(e); break;
         case 'stash': if (e.s === s0) mineS.push(e); break;
         case 'fear': beat(4.0, () => { showFear(e); renderTop(); }); break;
+        case 'reveal': beat(0.9, () => { caption(e.plays.map(t => `<span style="color:${seatCol(t.s)}">${esc(t.s === s0 ? 'You' : shortNm(t.s))}</span> <span style="color:${X.jobs[t.job].color}">${X.jobs[t.job].icon}</span>${esc(X.locs[t.loc].name)}`).join(' · ')); renderTop(); }); break;
+        case 'tower': beat(2.0, () => { renderTop(); caption(`▲ The tower: ${e.top === 'even' ? 'no colour leads' : `<span style="color:${X.jobs[e.top].color}">${X.jobs[e.top].icon}</span> leads`} → <b>${esc((fearDef(e.id) || {}).name || e.id)}</b> next round.${e.planet ? ` 🌍 ${esc(X.planet[e.top].name)}!` : ''}`, e.planet ? 'bad' : ''); if (e.planet) { Snd.play('threat'); shake(); } }); break;
         case 'election': beat(0, () => electionModal(e)); break;
         case 'law': if (e.s === s0) beat(0.6, () => caption(`⚖ You pass <b>${esc(lawDef(e.id).name)}</b>.`)); else beat(0, () => moment(`<h2>⚖ ${esc(lawDef(e.id).name)}</h2><p>${esc(lawDef(e.id).text)}</p><p class="small muted">${esc(nm(e.s))}'s law, binding everyone until the next election.</p>`)); break;
         case 'expose': beat(2.0, () => { caption(`<b>${esc(nm(e.s))}</b> expose${e.s === s0 ? '' : 's'} the AI's order: “${esc(e.text)}”`, 'bad'); aiSay('expose'); Snd.play('fear'); }); break;
@@ -1274,7 +1321,7 @@
     const c = fearDef(e.id); Snd.play('fear');
     const col = { 'deep trust': '#5aa0ff', trust: '#8fc0f0', uneasy: '#c9c3b4', doubt: '#e0a070', 'deep doubt': '#ef6a4a' }[e.side];
     const el = document.createElement('div'); el.className = 'fearcard'; el.style.cssText = `--c:${col};position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:40;margin:0`;
-    el.innerHTML = `<span class="tiny" style="color:${col};letter-spacing:.12em">FEAR DECK · ${esc(e.side.toUpperCase())}</span><b>${esc(c.name)}</b><span class="small">${esc(c.text)}${e.cz ? ` (${esc(X.czars[e.cz].name)})` : ''}</span>`;
+    el.innerHTML = `<span class="tiny" style="color:${col};letter-spacing:.12em">THE TOWER · ${e.top && e.top !== 'even' ? X.jobs[e.top].icon + (e.counts ? e.counts[e.top] : '') : '='}${e.planet ? ' 🌍' : ''} · ${esc(e.side.toUpperCase())}</span><b>${esc(c.name)}</b><span class="small">${esc(c.text)}${e.cz ? ` (${esc(X.czars[e.cz].name)})` : ''}</span>`;
     $('mid').appendChild(el); setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 3600 / pace());
   }
   function electionModal(e) {
@@ -1335,9 +1382,11 @@
   $('viewBtn').onclick = () => { setMap(!U.map); if (U.map) mapTags(); Snd.play('tap'); };
   function mapTags() {
     const st = U.st; if (!st || !U.map) return;
-    const ms = (st.run && st.run.length ? st.run : st.board) || [];
+    const sent = st.step && st.step.k !== 'assign' && !st.todo.some(t => /^(assign|draft|deal)/.test(t)); // this round's crews are out
+    const crewed = sent ? Object.keys(st.crews || {}).filter(m => (st.crews[m] || []).length) : [];
+    const ms = crewed.length ? crewed : (st.run && st.run.length ? st.run : st.board) || []; // once crews are out, only where they went
     const W = $('mapView').clientWidth || 600, clampX = (p, m) => ({ x: Math.max(m, Math.min(W - m, p.x)), y: p.y });
-    $('mapMarks').innerHTML = ms.map(mid => { const m = CG.mdef(mid), p = clampX(toScreen(CM.SITES[m.site]), 64); const n = Object.values(st.crews || {}).length ? ((st.crews || {})[mid] || []).length : 0; return `<div class="mtag" style="left:${p.x}px;top:${p.y - 6}px;--c:${X.tracks[m.fac] ? X.tracks[m.fac].color : '#c9a24f'}">${st.recAI === mid && !st.reckoned ? '◉ ' : ''}${st.recPres === mid ? '★ ' : ''}${esc(m.name.replace('The Hole: ', 'Hole: '))}${n ? ' · ' + n : ''}</div>`; }).join('') + U.dice.map(d => d.html).join('');
+    $('mapMarks').innerHTML = ms.map(mid => { const m = CG.mdef(mid), p = clampX(toScreen(CM.SITES[m.site]), 64); const n = sent ? ((st.crews || {})[mid] || []).length : 0; return `<div class="mtag" style="left:${p.x}px;top:${p.y - 6}px;--c:${m.job ? X.jobs[m.job].color : X.tracks[m.fac] ? X.tracks[m.fac].color : '#c9a24f'}">${m.job ? X.jobs[m.job].icon + ' ' : ''}${st.recAI === mid && !st.reckoned ? '◉ ' : ''}${st.recPres === mid ? '★ ' : ''}${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}${n ? ' · ' + n : ''}</div>`; }).join('') + U.dice.map(d => d.html).join('');
   }
   function missionBeat(e) {
     const m = CG.mdef(e.mid);
@@ -1345,14 +1394,14 @@
     beat(1.3, () => {
       const W = $('mapView').clientWidth || 600, p0 = toScreen(CM.SITES[m.site]), p = { x: Math.max(80, Math.min(W - 80, p0.x)), y: p0.y };
       const st = U.st, rows = e.rolls.map(r => `<span class="die roll" style="border:2px solid ${seatCol(r.s)}">?</span>`).join('');
-      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div><div class="tiny muted">need ${e.tg}</div></div>` }];
+      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div><div class="tiny muted">need ${e.tg}</div></div>` }];
       mapTags(); Snd.play('dice');
     });
     beat(1.6, () => {
       const W = $('mapView').clientWidth || 600, p0 = toScreen(CM.SITES[m.site]), p = { x: Math.max(80, Math.min(W - 80, p0.x)), y: p0.y }, st = U.st;
-      const rows = e.rolls.map(r => `<span class="die land" style="border:2px solid ${seatCol(r.s)}" title="${esc(st.col[r.cid].name)}">${r.d}</span><span class="tiny">+${r.b}</span>`).join(' ') + e.extra.map(x => `<span class="die land">${x.d}</span>`).join('');
+      const rows = e.rolls.map(r => `<span class="die land" style="border:2px solid ${seatCol(r.s)}" title="${esc(st.col[r.cid].name)}: ${r.d} +${r.b}">${r.d}</span><span class="tiny" title="+${r.b}: skill, job and bonuses">${'•'.repeat(Math.max(0, r.b))}</span>`).join(' ') + e.extra.map(x => `<span class="die land">${x.d}</span>`).join('');
       const res = e.great ? '<span class="ok">Full success!</span>' : e.ok ? '<span class="ok">Success</span>' : '<span class="badc">Failed</span>';
-      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div><div class="res">${e.sum} vs ${e.tg}: ${res}</div><div class="tiny ${e.accident ? 'badc' : 'muted'}">hazard die ${e.hz} (danger ${e.dg})${e.accident ? ': an accident!' : ''}</div></div>` }];
+      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div><div class="res">${e.sum} vs ${e.tg}: ${res}</div><div class="tiny ${e.accident ? 'badc' : 'muted'}" title="hazard die ${e.hz}; ${e.dg} or under hurts someone">⚠${e.hz} vs ${e.dg}${e.accident ? ': an accident!' : ''}</div></div>` }];
       mapTags(); Snd.play(e.ok ? 'good' : 'bad'); Snd.play('land');
       const mine = e.seats.indexOf(me()) >= 0; if (mine) caption(`${esc(m.name)}: ${e.sum} against ${e.tg}. ${e.great ? 'A full success!' : e.ok ? 'Success.' : 'Failed.'}`, e.ok ? 'good' : 'bad');
     });
@@ -1384,7 +1433,8 @@
     ['#grid', 'This is your colony: a 6×6 grid. The middle is open; the striped edge opens later. Each 3×3 corner collects Aether (waste). At 6 it turns poison, at 12 it chokes. Where you build matters: beside a Relay a building pays less power, beside a Vault it is safe from quakes, and the planet strikes your dirtiest corner.'],
     ['#pot', 'The shared pot. Everyone\'s buildings pay oxygen, food and energy in, and everyone breathes and eats from it. Metal for building is your own.'],
     ['#seesaw', 'The colony\'s mood toward HALCYON, from Trust to Doubt. Full Doubt brings the Reckoning.'],
-    ['#mood', 'The mood card: how the colony feels about HALCYON now, the card in play and what it does, and the last few pushes toward Trust (T) or Doubt (D).'],
+    ['#mood', 'The mood card: how the colony feels about HALCYON now, the card in play, what caused it (the colour that led the tower, or = for none; 🌍 if the planet answered), and the last few pushes toward Trust or Doubt.'],
+    ['#tower', 'The World Tower: every card played this round, one block each in its colour, edged in the player\'s colour. → is the answer it is heading for: the colour with most cards, read against the mood. Tap for the rule.'],
     ['#meBox', 'Your score: four faction tracks added up, the AI meter, and Latest: each gain and loss, short. Tap a line for the detail.'],
     ['#forecast', 'Seats: who holds each Czar seat next round, and who wins the next vote. It moves as you plan; point at a choice to see what it would change.'],
     ['#tabs [data-t="seats"]', 'Seats: who holds each Czar seat next round, and who wins the next vote, as you plan.'],
@@ -1417,11 +1467,13 @@
       <p><b>Your grid.</b> Your colony is a 6×6 grid; the middle 4×4 starts open. Each round you place buildings on it. Bigger buildings take more room, so space runs out. Each corner of the grid collects Aether (waste) from the buildings there; at 6 it turns poison.</p>
       <p><b>Where you build matters.</b> A building beside a Power Relay pays 1 less power upkeep; one beside a Waste Vault is shielded from quakes; the planet aims its strikes at your dirtiest corner, and passes over a corner under 3 Aether. Pick a building and point at a plot: the outline says what that spot will do. To make room, scrap or replace an old building from the Build step (half its metal back).</p>
       <p><b>Your goal.</b> Climb all four tracks: ${trI('zenith')} (the AI), ${trI('dusk')} (black market), ${trI('verdant')} (the planet), ${trI('forge')} (industry). Your score is the sum, changed by how the story ends.</p>
-      <p><b>Each round:</b> 1 the AI wakes colonists and a fear card is drawn; 2 send your people to work your buildings or go on missions; 3 missions roll on the planet map and staffed buildings pay out on their tiles; 4 build the next thing in your tech lines, then the colony breathes, eats and burns power from the shared pot.</p>
+      <p><b>Each round:</b> 1 the AI wakes colonists and last round's tower answer comes into play; 2 play cards, then send your people to work your buildings or to the places your cards name; 3 missions roll on the planet map and staffed buildings pay out on their tiles; 4 build the next thing in your tech lines, then the colony breathes, eats and burns power from the shared pot, and the tower answers.</p>
+      <p><b>Cards.</b> Each leader is dealt 4. Play one, pass the rest to the next leader, three times; the last card is thrown out. A card's colour is a job (⛏ Mining, ⚙ Energy, ❀ Food, ⛨ Soldiers) and it names one of 8 places, two per job. You may send up to 4 people for each card you played to that place.</p>
+      <p><b>The World Tower.</b> Every card played goes into the tower in its colour. At round end the AI answers the colour with most cards, read against the colony's mood; a tie gives the even answer. 5 or more of one colour and the planet answers too, if it is restless or angry (its Aether near the next strike); 7 or more, twice as hard. The tower box shows where it is heading.</p>
       <p><b>Your start.</b> A farmer wakes with you, HALCYON adds one for its first mission, and you pick 3 of 6. Your standing on each track starts at 2, +1 for each of them loyal to it, and the first election is in round 1, so your picks decide it. A tie goes to a runoff on how many leaders lean each way, then the AI's vote for Zenith, then lots.</p>
       <p><b>Chips.</b> Every choice shows what it does by the rules: ${trI('zenith')} +1 is standing, ▣ metal, ◉ the AI's mission, AI± your AI meter, Trust/Doubt the colony's mood, ♥/☠ a favour or grudge, ⚄ the odds, a seat chip a Czar seat you gain or lose. Dashed chips go to the shared pot; dotted ones only if the mission succeeds. 💤 on a tile: nobody works it.</p>
-      <p><b>Missions and the haul.</b> Leaders send crews out together. If it succeeds, the Czar for its area (else the President) splits the haul: fair, all to one leader, keep it, or stiff one. Grudges and favours tip tied seats and votes, and halve at each election.</p>
-      <p><b>Seats.</b> Each Czar seat goes to the leader highest on its track. The Seats box shows next round's seats and the next vote as you plan.</p>
+      <p><b>Missions and the haul.</b> Everyone who sent people to a place goes together. If it succeeds, the Czar for its colour (else the President) splits the haul: fair, all to one leader, keep it, or stiff one. Grudges and favours tip tied seats and votes, and halve at each election.</p>
+      <p><b>Seats.</b> When the crews are home, the next Czars and President are chosen: each Czar seat by its rule, the President by vote in rounds 1, 5 and 9. The Seats box shows next round's seats and the next vote as you plan.</p>
       <p><b>Loyalty.</b> Every colonist is secretly loyal to one faction. When they work a building, they fire that faction's line on the building's chart and earn +1 on that track for you.</p>
       <p><b>The AI.</b> HALCYON likes heavy industry and obedience, and wakes more people for those it likes. Your AI meter shows where you stand. The colony's mood swings between Trust and Doubt, and the mood card shows what people do about it this round: at full Doubt comes the Reckoning; at full Trust, the AI takes its harvest.</p>
       <p><b>Waking.</b> Each round you pick who wakes from a short line-up (a ? on loyalty is a guess). HALCYON adds one when its mission went out short-handed. Those you pass over go back to sleep and may turn up later.</p>

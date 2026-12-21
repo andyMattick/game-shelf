@@ -81,7 +81,7 @@ function watch(g, opts, on) {
           if (R && firstHands) { // the round that just ended: 3 plays each, the 4th thrown out
             for (const s of SEATS) if ((plays[s] || 0) !== 3) bad.push(`g${g} r${R} ${s}: ${plays[s] || 0} plays`);
           }
-          R = st.round; firstHands = null; lastPass = 0; plays = {}; seenPass = {};
+          R = st.round; firstHands = null; lastPass = 0; lastHands = null; plays = {}; seenPass = {};
         }
         if (sp.k !== 'draft') return;
         drafts++;
@@ -133,12 +133,12 @@ function watch(g, opts, on) {
           if (who === 's0') {
             const notMine = Object.keys(D.locs || {}).map(k => fn('locMission') ? CG.locMission(st, k) : null).find(mid => mid && !cap[mid]);
             const c = CG.awake(st, who).find(c => CG.canWork(st, c) && !(st.step.forced || {})[c.id]);
-            if (notMine && c) { const r = CG.apply(st, who, { type: 'assign', plan: { [c.id]: 'm:' + notMine } }); if (!r.lastRefused) cbad.push(`g${g} r${st.round}: sent to ${notMine} without a card`); }
+            if (notMine && c) { const r = CG.apply(st, who, { type: 'assign', plan: Object.assign({}, st.step.forced, { [c.id]: 'm:' + notMine }) }); if (!r.lastRefused) cbad.push(`g${g} r${st.round}: sent to ${notMine} without a card`); }
             const pm = Object.keys(cap)[0];
             if (pm) {
               const free = CG.awake(st, who).filter(c => CG.canWork(st, c) && !(st.step.forced || {})[c.id]);
-              for (const k of [1, Math.min(free.length, cap[pm])]) { const pl = {}; for (const c of free.slice(0, k)) pl[c.id] = 'm:' + pm; const r = CG.apply(st, who, { type: 'assign', plan: pl }); if (r.lastRefused) cbad.push(`g${g} r${st.round}: a crew of ${k} refused: ${r.lastRefused.why}`); else anySize++; }
-              if (free.length > cap[pm]) { const pl = {}; for (const c of free.slice(0, cap[pm] + 1)) pl[c.id] = 'm:' + pm; const r = CG.apply(st, who, { type: 'assign', plan: pl }); if (!r.lastRefused) cbad.push(`g${g} r${st.round}: ${cap[pm] + 1} sent, over the cap of ${cap[pm]}`); }
+              for (const k of [1, Math.min(free.length, cap[pm])]) { const pl = Object.assign({}, st.step.forced); for (const c of free.slice(0, k)) pl[c.id] = 'm:' + pm; const r = CG.apply(st, who, { type: 'assign', plan: pl }); if (r.lastRefused) cbad.push(`g${g} r${st.round}: a crew of ${k} refused: ${r.lastRefused.why}`); else anySize++; }
+              if (free.length > cap[pm]) { const pl = Object.assign({}, st.step.forced); for (const c of free.slice(0, cap[pm] + 1)) pl[c.id] = 'm:' + pm; const r = CG.apply(st, who, { type: 'assign', plan: pl }); if (!r.lastRefused) cbad.push(`g${g} r${st.round}: ${cap[pm] + 1} sent, over the cap of ${cap[pm]}`); }
             }
           }
         }
@@ -159,13 +159,15 @@ function watch(g, opts, on) {
   const bad = []; let resp = 0, fcChecked = 0, fcMatch = 0, fcStill = 0, tops = {}, planets = 0;
   const T = D.tower || {};
   for (const b of D.doubt.bands) for (const k of JOBS.concat(['even'])) { const id = T[b.side] && T[b.side][k]; if (!id || !(D.fear[b.side] || []).some(c => c.id === id)) bad.push(`X.tower ${b.side}/${k}: ${id}`); }
+  let turned = 0;
   for (let g = 1; g <= 40; g++) {
-    let fc = null, fcBand = null, fcTower = null, fcLevel = null;
+    let fc = null, fcBand = null, fcTower = null, fcLevel = null, lastR = 0;
     try {
       watch(g, { noPlayer: true }, (st, who, a) => {
         if (!fn('towerForecast')) return;
         if (st.step.k !== 'draft' && st.round && !st.reckoned) { const f = CG.towerForecast(st); fc = f; fcBand = CG.band(st).side; fcLevel = fn('planetLevel') ? CG.planetLevel(st) : null; fcTower = JSON.stringify(st.tower || []); }
         const n = CG.apply(st, who, a);
+        if (n.round > lastR) { if (lastR >= 1 && !n.reckoned) turned++; lastR = n.round; }
         for (const e of n.ev || []) if (e.t === 'tower') {
           resp++;
           const cnt = {}; for (const j of JOBS) cnt[j] = 0; for (const t of (e.tower || st.tower || [])) cnt[jobOf(t)] += 1;
@@ -185,7 +187,7 @@ function watch(g, opts, on) {
       });
     } catch (e) { bad.push(String(e.message || e).slice(0, 120)); }
   }
-  ok(resp >= 300, `the tower answers at the end of each round (${resp} responses; tops ${JSON.stringify(tops)})`);
+  ok(resp >= 150 && resp >= turned, `the tower answers at the end of each round (${resp} responses for ${turned} rounds turned with HALCYON on; tops ${JSON.stringify(tops)})`);
   ok(Object.keys(tops).length >= 4, 'more than one colour leads the tower across games');
   ok(fcStill >= 50 && fcMatch >= 0.6 * fcChecked, `the forecast is the card that comes when nothing moves (${fcStill} checked), and right ${fcMatch}/${fcChecked} overall`);
   ok(planets >= 20, `the planet answers a strong colour (${planets} times in 40 games)`);
