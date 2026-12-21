@@ -159,18 +159,18 @@
     st.botSeed = Math.imul((seed >>> 0) ^ 0x2545f491, 0x9e3779b1) >>> 0; // the bots' own coin stream, apart from the game's dice
     st.secret = X.SECRETS[(seed >>> 0) % X.SECRETS.length];
     st.truthDeck = shuffle(st, Object.keys(X.truths));
+    st.names = shuffle(st, X.names.slice()); // this game's colonists, in waking order: no repeats, a new cast each game
     const leaders = shuffle(st, X.LEADERS.slice());
     SEATS.forEach((s, i) => {
       const bot = st.player === s ? null : (opts.leaders && opts.leaders[i]) || leaders.pop();
       const L = bot ? X.leaders[bot] : null;
       st.P[s] = { name: L ? L.name : (opts.name || 'You'), lead: bot, open: Array(N * N).fill(0), plots: 0, stash: { metal: 4, rare: 0, art: 0, goods: 0, o2: 0, food: 0, energy: 0 }, bps: 0, bpFor: {},
-        tr: { zenith: 3, dusk: 3, verdant: 3, forge: 3 }, meter: 0, aethMade: 0, doubtBy: 0, perks: [], perkDone: {}, made: { o2: 0, food: 0, energy: 0 }, use: { o2: 0, food: 0, energy: 0 },
+        tr: { zenith: X.start.base, dusk: X.start.base, verdant: X.start.base, forge: X.start.base }, meter: 0, aethMade: 0, doubtBy: 0, perks: [], perkDone: {}, made: { o2: 0, food: 0, energy: 0 }, use: { o2: 0, food: 0, energy: 0 },
         cover: 1, freeBp: 0, truths: [], rec: { obey: 0, change: 0, defy: 0, expose: 0, shared: 0, sold: 0, kept: 0, home: 0 }, builtR: 0, cleanAcc: 0, collab: 0, ward: 0, podsShut: 0, cut: {} };
       const [a, b] = X.game.startOpen;
       for (let y = a; y <= b; y++) for (let x = a; x <= b; x++) st.P[s].open[idx(x, y)] = 1;
       st.zA[s] = [0, 0, 0, 0];
-      const specs = ['engineer', 'farmer', 'farmer', 'miner', 'soldier'];
-      for (const sp of specs) newColonist(st, s, sp, true);
+      startCrew(st, s, L ? L.lean : null);
     });
     st.prio = shuffle(st, SEATS.slice());
     st.todo = SEATS.filter(s => s !== st.player).concat(st.player ? [st.player] : []).map(s => 'place:' + s).concat(['round']);
@@ -179,11 +179,40 @@
     return st;
   };
 
-  function newColonist(st, s, spec, start) {
-    const id = 'c' + (st.nC++);
-    const name = X.names[(st.nC * 7 + (st.seed % 13)) % X.names.length];
+  // the five who wake with each leader: a farmer and an engineer for the starting Farm and Extractor and a miner for
+  // metal (X.start.sure), then two drawn
+  // (a bot's lean tilts its draws); each is loyal to a faction drawn the same way, and the leader's standing starts at
+  // the base plus one for each of the crew loyal to that track. The crew woke together, so their loyalties are known.
+  function startCrew(st, s, lean) {
+    const S = X.start, specs = S.sure.slice();
+    while (specs.length < 5) {
+      const w = Object.assign({}, X.specW);
+      if (lean) w[S.leanSpec[lean]] = Math.round(w[S.leanSpec[lean]] * S.tiltSpec);
+      for (const k of Object.keys(w)) if (specs.filter(x => x === k).length >= S.maxSpec) delete w[k];
+      specs.push(wpick(st, w));
+    }
+    shuffle(st, specs);
+    const lw = {}; for (const k of TR) lw[k] = 1; if (lean) lw[lean] = S.tiltLoyal;
+    for (const sp of specs) { const c = newColonist(st, s, sp, true, wpick(st, lw)); c.lk = true; c.guess = c.loyal; st.P[s].tr[c.loyal]++; }
+  }
+  // why a leader's standing starts where it does, for the opening: per track, the number and who is loyal to it
+  CG.startWhy = function (st, s) {
+    const crew = Object.values(st.col).filter(c => c.owner === s && c.woke === 0);
+    return { base: X.start.base, crew, tracks: TR.map(k => ({ k, names: crew.filter(c => c.loyal === k).map(c => c.name), n: X.start.base + crew.filter(c => c.loyal === k).length })) };
+  };
+  function colonistName(st, i) {
+    if (!st.names) { // a save from before the shuffled cast: the old stepping, skipping names already in the colony
+      const used = {}; for (const c of Object.values(st.col)) used[c.name] = 1;
+      for (let j = 0; j < X.names.length; j++) { const n = X.names[((i + 1 + j) * 7 + (st.seed % 13)) % X.names.length]; if (!used[n]) return n; }
+      return X.names[i % X.names.length] + ' II';
+    }
+    const lap = Math.floor(i / st.names.length);
+    return st.names[i % st.names.length] + (lap ? ' ' + ['II', 'III', 'IV', 'V'][Math.min(3, lap - 1)] : '');
+  }
+  function newColonist(st, s, spec, start, loyalTo) {
+    const id = 'c' + st.nC, name = colonistName(st, st.nC); st.nC++;
     spec = spec || wpick(st, X.specW);
-    const loyal = pick(st, TR);
+    const loyal = loyalTo || pick(st, TR);
     const guess = rand(st) < X.loyalMiss ? pick(st, TR.filter(t => t !== loyal)) : loyal;
     const tw = {}; for (const k of Object.keys(X.traits)) tw[k] = X.traits[k].w;
     const c = { id, name, owner: s, spec, vein: spec === 'miner' ? pick(st, Object.keys(X.veins)) : null, health: 2, skill: start ? 1 : Math.floor(rand(st) * 2), xp: 0,
@@ -331,19 +360,38 @@
   const czarOff = (st, cz) => !!(st.fear && st.fear.id === 'czarno' && st.fear.cz === cz);
   CG.czarOff = czarOff;
 
+  // which faction wins a vote. Most combined standing; a tie goes to a runoff on how many leaders lean each way (a
+  // leader leans to their single highest track), then, if Zenith is still in it, the AI casts the deciding vote for
+  // its own; otherwise lots are drawn. The rule that decided is returned in words for the screen.
+  function leanOf(st, s) { const v = st.P[s].tr, m = Math.max(...TR.map(k => v[k])), t = TR.filter(k => v[k] === m); return t.length === 1 ? t[0] : null; }
+  CG.leanOf = leanOf;
+  function voteWinner(st, sum) {
+    const mx = Math.max(...TR.map(k => sum[k])), top = TR.filter(k => sum[k] === mx);
+    if (top.length === 1) return { fac: top[0], tie: null };
+    const nm = k => X.tracks[k].name, list = ks => ks.length === 2 ? nm(ks[0]) + ' and ' + nm(ks[1]) : ks.slice(0, -1).map(nm).join(', ') + ' and ' + nm(ks[ks.length - 1]);
+    const lean = {}; for (const k of top) lean[k] = SEATS.filter(s => leanOf(st, s) === k).length;
+    const lm = Math.max(...top.map(k => lean[k])), top2 = top.filter(k => lean[k] === lm);
+    const head = `${list(top)} tied at ${mx}`, counts = top.map(k => `${nm(k)} ${lean[k]}`).join(', ');
+    if (top2.length === 1) return { fac: top2[0], tie: { among: top, rule: 'leaders', text: `${head}, so it went to a runoff on how many leaders lean each way (${counts}): ${nm(top2[0])} won it` } };
+    const still = `${head}, and the runoff on leaders leaning each way tied too (${counts})`;
+    if (top2.indexOf('zenith') >= 0) return { fac: 'zenith', tie: { among: top, rule: 'ai', text: `${still}, so HALCYON cast the deciding vote, for Zenith` } };
+    const fac = pick(st, top2);
+    return { fac, tie: { among: top, rule: 'lots', text: `${still}, so lots were drawn between ${list(top2)}: ${nm(fac)}` } };
+  }
+
   // elections: the faction with the most combined standing rules; its strongest leader is President and passes a law
   PH.election = st => {
     if (st.flags.elected) return st.flags.lawDone ? null : { k: 'law', who: st.cz.president, opts: st.flags.lawOpts };
     const sum = {}; for (const k of TR) sum[k] = SEATS.reduce((a, s) => a + st.P[s].tr[k], 0);
-    let fac = TR[0]; for (const k of TR) if (sum[k] > sum[fac]) fac = k;
+    const { fac, tie } = voteWinner(st, sum);
     let pres = null; for (const s of st.prio) if (pres === null || st.P[s].tr[fac] > st.P[pres].tr[fac]) pres = s;
     const was = st.cz.president || null;
     st.ruling = fac; st.cz.president = pres; st.flags.elected = 1;
-    { const why = `won the election: ${X.tracks[fac].name} has the most standing (${sum[fac]} across all leaders), and the President is the leader with the most ${X.tracks[fac].name} (${st.P[pres].tr[fac]})`;
+    { const why = `won the election: ${X.tracks[fac].name} has the most standing (${sum[fac]} across all leaders${tie ? '; ' + tie.text : ''}), and the President is the leader with the most ${X.tracks[fac].name} (${st.P[pres].tr[fac]})`;
       ev(st, { t: 'czar', cz: 'president', s: pres, from: was, how: 'elected', why }); czWhy(st, 'president', pres, why, 'elected'); }
     st.flags.lawOpts = shuffle(st, X.laws[fac].map(l => l.id)).slice(0, 3);
-    ev(st, { t: 'election', fac, s: pres, sums: sum });
-    log(st, `Election: ${X.tracks[fac].name} holds the most power (${sum[fac]}). ${fname(st, pres)} becomes President.`, { big: 1, s: pres });
+    ev(st, tie ? { t: 'election', fac, s: pres, sums: sum, tie } : { t: 'election', fac, s: pres, sums: sum });
+    log(st, `Election: ${X.tracks[fac].name} holds the most power (${sum[fac]}${tie ? '; ' + tie.text : ''}). ${fname(st, pres)} becomes President.`, { big: 1, s: pres });
     return { k: 'law', who: pres, opts: st.flags.lawOpts };
   };
   PH.seats = st => { if (!st.cz.president) { st.cz.president = st.prio[0]; const why = 'took the chair: first in the seat order, with no election held'; ev(st, { t: 'czar', cz: 'president', s: st.prio[0], from: null, how: 'first', why }); czWhy(st, 'president', st.prio[0], why, 'first'); } fillSeats(st); return null; };
