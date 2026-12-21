@@ -33,11 +33,11 @@ var CMBot = (function () {
     //    suit the farm best (layers for the grower, show birds for the showman), topped up from the next lots
     if (left > 2 && C.fertN(F) >= 2) {
       const lots = C.eggLots(F).sort((x, y) => hatchWant(style, y.breed) - hatchWant(style, x.breed) || y.n - x.n || (x.key < y.key ? -1 : 1));
-      const pick = (max, min) => { for (const L of lots) { const n = Math.min(max, L.n); if (n >= min) return { n, lot: L.key }; } return null; };
+      const pick = (max, min, hen) => { for (const L of lots) { if (hen && C.isDuck({ b: L.damB })) continue; const n = Math.min(max, L.n); if (n >= min) return { n, lot: L.key }; } return null; };   // a hen won't sit on duck eggs
       for (const b of F.birds) if (b.br && (b.sit || 0) < C.SIT_MAX) {
         const Hm = homes.find(x => x.key === b.h);
         const max = Math.min(C.SIT_MAX - (b.sit || 0), Math.max(0, (Hm ? Hm.free : 0) * 2 - (b.sit || 0)));
-        const p = pick(max, b.sit ? 1 : 2);
+        const p = pick(max, b.sit ? 1 : 2, true);
         if (p) return { t: 'sit', id: b.id, n: p.n, lot: p.lot };
       }
       for (const ik of C.tilesOf(F, 'incubator')) if ((F.lot[ik].inc || 0) < C.INC_MAX) {
@@ -50,7 +50,7 @@ var CMBot = (function () {
     // 2b. chick school: sex the chicks (cockerels go young at market), vaccinate them (the guard, or a farm with cash
     //     to spare), and teach one cockerel to guard each coop that has none
     if (!careless && C.tilesOf(F, 'school').length) {
-      const ch = F.birds.filter(b => b.s === 'c');
+      const ch = F.birds.filter(b => b.s === 'c' && !C.isDuck(b));
       const unsexed = ch.filter(b => !b.sx).map(b => b.id);
       if (unsexed.length && spend(unsexed.length * C.SCHOOL.sex.p)) return { t: 'school', what: 'sex', ids: unsexed };
       const unvax = ch.filter(b => !b.vx).map(b => b.id);
@@ -95,6 +95,8 @@ var CMBot = (function () {
       // 6. a brooder for chicks, an incubator for the showman
       if (!C.tilesOf(F, 'brooder').length && (style === 'grower' || F.cash > 70 || careless) && s <= 1) { const sp = utilSpot(F); if (sp && F.cash >= C.BUILD.brooder.p && (careless || spend(C.BUILD.brooder.p + 10))) return { t: 'build', k: 'brooder', at: sp }; }
       if (style === 'showman' && C.tilesOf(F, 'brooder').length && !C.tilesOf(F, 'incubator').length && s <= 1) { const sp = utilSpot(F); if (sp && spend(C.BUILD.incubator.p + 15)) return { t: 'build', k: 'incubator', at: sp }; }
+      // a pond for a few ducks (their eggs sell high), once the farm is on its feet
+      if (!careless && !C.ponds(F).length && left > 5 && (style !== 'showman' || F.cash > 90) && st.t >= 1) { const sp = utilSpot(F); if (sp && spend(C.BUILD.pond.p + 3 * C.BUY.hen.duck + 6)) return { t: 'build', k: 'pond', at: sp }; }
       // a chick school once chicks are coming (growers and guards; a showman with money to spare)
       if (!careless && !C.tilesOf(F, 'school').length && C.tilesOf(F, 'brooder').length && left > 4 && (style !== 'showman' || F.cash > 90) && (F.birds.some(b => b.s === 'c') || s <= 1)) { const sp = utilSpot(F); if (sp && spend(C.BUILD.school.p + 12)) return { t: 'build', k: 'school', at: sp }; }
       // 7. more room: runs on the coops, then a new coop, then the back strip
@@ -157,6 +159,7 @@ var CMBot = (function () {
       const kinds = (C.rainbowOf(F) ? ['rainbow'] : []).concat(['choc', 'blue', 'olive'].filter(k => (have[k] || 0) >= 12)).sort((x, y) => C.COLOUR_P[y] - C.COLOUR_P[x]);
       if (kinds.length) return { t: 'sellColour', kind: kinds[0], dz: 1 };
     }
+    if ((F.ddz || 0) < C.DUCK_DZ && (C.eggColours(F).duck || 0) >= 12) return { t: 'sellColour', kind: 'duck', dz: 1 };
     // sell every other dozen eggs (they spoil tonight)
     const dz = Math.floor(C.eggTotal(F) / 12);
     if (dz > 0) return { t: 'sellEggs', dz };
@@ -208,6 +211,11 @@ var CMBot = (function () {
           if (n >= 1 && (n >= 2 || room <= 2)) { const a = { t: 'buy', item: it, breed: b, n }; if (ok(a)) return a; }
         }
       }
+      // ducks for the pond
+      const pr = C.pondRoom(F);
+      // a grower adds a drake once the pond has ducks, to hatch ducklings in the incubator
+      if (pr > 0 && style === 'grower' && after(1) >= C.BUY.rooster.duck + 10 && !F.birds.some(b => b.b === 'duck' && b.s === 'r') && F.birds.filter(b => b.b === 'duck' && b.s === 'h').length >= 2 && M.stock.rooster.duck) { const a = { t: 'buy', item: 'rooster', breed: 'duck', n: 1 }; if (ok(a)) return a; }
+      if (pr > 0 && !careless) { let n = Math.min(pr, M.stock.hen.duck, (slotsLeft - 1) * 3); while (n > 0 && after(n) < n * C.BUY.hen.duck) n--; if (n >= 1) { const a = { t: 'buy', item: 'hen', breed: 'duck', n }; if (ok(a)) return a; } }
       // a rooster for a coop of hens with none (fertile eggs to hatch)
       if ((style !== 'guard' || C.tilesOf(F, 'brooder').length) && room >= 1) {
         const Hm = C.homes(F).find(x => !x.rooster && x.birds.filter(b => b.s === 'h').length >= 3 && !x.birds.some(b => b.s === 'r'));
@@ -231,7 +239,7 @@ var CMBot = (function () {
       const r = edge === 'road' ? i : F.H - 1 - i, k = key(r, col), T = F.lot[k];
       if (T && T.k === 'fence' && P.fence) return true;
       if (T && T.k === 'trap' && T.armed) return true;
-      for (const c of [col - 1, col, col + 1]) { const x = F.lot[key(r, c)]; if (x && (x.k === 'coop' || x.k === 'run' || x.k === 'brooder' || x.k === 'incubator' || (x.k === 'shed' && !x.lock))) return false; }
+      for (const c of [col - 1, col, col + 1]) { const x = F.lot[key(r, c)]; if (x && (x.k === 'coop' || x.k === 'run' || x.k === 'pond' || x.k === 'brooder' || x.k === 'incubator' || (x.k === 'shed' && !x.lock))) return false; }
     }
     return true;
   }

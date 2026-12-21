@@ -136,9 +136,26 @@ var Draw = (function () {
     'M7 -25 q4 -4 8 0 l-8 1 z',                                   // rose
     'M8 -25 q1 -2.5 2 0 q1 -3 2 0 q1 -2.5 2 0 z'                 // pea
   ];
+  // a Pekin duck: long white body, upturned tail, flat orange bill; a drake has the curl in his tail
+  function duckLook(b, x, y, s, o) {
+    const flip = o.left ? -1 : 1, lk = b.lk || { col: 0 }, c = ['#fbfaf4', '#f6f3e8', '#fffdf6', '#f2efe2'][lk.col % 4], dark = shade(c, -0.18);
+    const curl = b.s === 'r' ? `<path d="M-15 -12 q-3 -6 1 -7 q3 0 1 3" stroke="${dark}" stroke-width="1.4" fill="none" stroke-linecap="round"/>` : '';
+    const bits = `${o.heart ? '<path d="M-2 -34 c-2 -3 -6 0 -3 3 l3 3 l3 -3 c3 -3 -1 -6 -3 -3z" fill="#e0475b"/>' : ''}${o.sick ? '<text x="-4" y="-32" font-size="10" fill="#3f8f3f">~</text>' : ''}${o.bow ? '<path d="M5 -27 l-3 -2 v4 z M5 -27 l3 -2 v4 z" fill="#e0679b"/>' : ''}`;
+    return `<g transform="translate(${x} ${y}) scale(${s * flip} ${s})">
+      <ellipse cx="0" cy="-12" rx="19" ry="13" fill="transparent"/>
+      <path d="M-5 -1 l-3 3 h5 z M3 -1 l-3 3 h5 z" fill="#f0a030"/>
+      <path d="M-16 -10 L-20 -16 L-12 -12 Z" fill="${dark}"/>${curl}
+      <ellipse cx="-1" cy="-8" rx="15" ry="8" fill="${c}" stroke="${dark}" stroke-width=".6"/>
+      <path d="M-9 -9 C-3 -5 4 -6 7 -9" stroke="${dark}" stroke-width="1.2" fill="none" stroke-linecap="round"/>
+      <path d="M6 -12 C7 -16 7 -19 9 -21" stroke="${c}" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <circle cx="10" cy="-21" r="5.5" fill="${c}" stroke="${dark}" stroke-width=".5"/>
+      <path d="M14 -22 q5 -1 8 1 q-1 2.5 -8 2 z" fill="#f09a1e" stroke="#c9761a" stroke-width=".5"/>
+      <circle cx="11.5" cy="-22.5" r="1.2" fill="#1d1a17"/>${bits}</g>`;
+  }
   function lookBird(b, x, y, s, o) {
     o = o || {};
     if (b.s === 'c') return chickLook(b, x, y, s);
+    if (b.b === 'duck') return duckLook(b, x, y, s, o);
     const lk = b.lk || { col: 0, comb: 0, mark: 0 }, pal = PAL[b.b] || PAL.red;
     const c = pal[lk.col % pal.length], dark = shade(c, -0.28), light = shade(c, 0.55);
     const flip = o.left ? -1 : 1, silk = !!FLUFFY[b.b], roo = b.s === 'r';
@@ -172,6 +189,9 @@ var Draw = (function () {
       <circle cx="11.5" cy="-21.5" r="1.3" fill="#1d1a17"/>${bits}</g>`;
   }
   function chickLook(b, x, y, s) {
+    if (b.b === 'duck') return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-3 -1 l-2 2 h3 z M2 -1 l-2 2 h3 z" fill="#f0a030"/>
+      <ellipse cx="-1" cy="-5" rx="8" ry="5.5" fill="#f9e27a"/><path d="M-9 -6 l-3 -3 l4 1 z" fill="#efcf5a"/><circle cx="5" cy="-11" r="4" fill="#fbe88c"/>
+      <path d="M8 -12 q3 -.5 5 .8 q-1 1.6 -5 1.2 z" fill="#f09a1e"/><circle cx="6" cy="-12" r=".9" fill="#1d1a17"/></g>`;   // a duckling: yellow, with a flat bill
     const CH = { silkie: ['#f3ecd9', '#3a332d', '#d9b67e', '#c9c2b6'], barred: ['#4a4440', '#5c5650', '#f7d33a', '#3f3a36'], sexlink: ['#d9a35a', '#e0b066', '#cf9450', '#e6bd78'],
       redsilkie: ['#e8b56c', '#d99d58', '#f0c98a', '#cf8f4c'], barredsilkie: ['#8e8a84', '#a19d96', '#7a7670', '#b3ada4'], mix: ['#c9a46a', '#8f8378', '#e0c07a', '#9c7650'],
       leghorn: ['#fbf3b0', '#fff5c2', '#f6eca0', '#fdf6c8'], eeg: ['#a5774a', '#8c6a4c', '#b98e5c', '#7a6048'], marans: ['#3a3330', '#4a403a', '#2f2a27', '#554a42'],
@@ -296,6 +316,13 @@ var Draw = (function () {
     } else if (T.k === 'fence') {
       s += `<g stroke="#8a6a3a" stroke-width="3"><path d="M${x} ${y + 26} h${TS} M${x} ${y + 40} h${TS}"/></g>`;
       for (let i = 0; i < 5; i++) s += `<path d="M${x + 6 + i * 13} ${y + 46} v-28 l3 -4 l3 4 v28 z" fill="${snow ? '#f4f1ea' : '#e9dcbf'}" stroke="#8a6a3a"/>`;
+    } else if (T.k === 'pond') {
+      // a pond: clear water with reeds and a lily pad, or brown mud when the water bill was skipped; ice in Winter
+      const water = T.mud ? '#8a6a42' : snow ? '#d6e6ee' : '#6fb2d6', rim = T.mud ? '#6b4f2e' : '#4f8fb3';
+      s += `<g class="pond${T.mud ? ' mud' : ''}"><ellipse cx="${x + 32}" cy="${y + 36}" rx="28" ry="22" fill="${water}" stroke="${rim}" stroke-width="2"/>
+        <ellipse cx="${x + 24}" cy="${y + 30}" rx="12" ry="4" fill="#ffffff" opacity="${T.mud ? 0.08 : 0.28}"/>
+        ${T.mud ? `<circle cx="${x + 20}" cy="${y + 44}" r="3" fill="#5e4426"/><circle cx="${x + 42}" cy="${y + 30}" r="2.4" fill="#5e4426"/><circle cx="${x + 36}" cy="${y + 50}" r="2" fill="#5e4426"/>` : `<ellipse cx="${x + 45}" cy="${y + 47}" rx="5" ry="3" fill="#5e9a35"/><path d="M${x + 45} ${y + 47} l4 -2" stroke="${water}" stroke-width="1"/>`}
+        <path d="M${x + 6} ${y + 26} v-14 M${x + 9} ${y + 24} v-17 M${x + 12} ${y + 26} v-12" stroke="#5e8a35" stroke-width="2" stroke-linecap="round"/><ellipse cx="${x + 9}" cy="${y + 8}" rx="1.6" ry="3.4" fill="#7a5636"/></g>`;
     } else if (T.k === 'school') {
       // a little red schoolhouse with a bell, and a chalkboard of chick sums by the door
       s += `<rect x="${x + 10}" y="${y + 22}" width="44" height="34" fill="#b5452b" stroke="#6b2a1a" stroke-width="2"/>
@@ -345,7 +372,7 @@ var Draw = (function () {
     for (const k of keys) { const { x, y } = tileXY(F, k); s += ground(x, y, season, x * 7 + y * 13) + `<rect x="${x}" y="${y}" width="${TS}" height="${TS}" fill="none" stroke="#00000014"/>`; }
     for (const k of keys) { const T = F.lot[k]; if (T) { const { x, y } = tileXY(F, k); s += building(F, k, T, season, x, y); } }
     // homes: crowded ones get a red outline
-    const homes = CM.homes(F);
+    const homes = CM.allHomes ? CM.allHomes(F) : CM.homes(F);
     for (const H of homes) if (H.crowded) for (const k of [H.key].concat(H.runs)) { const { x, y } = tileXY(F, k); s += `<rect x="${x + 2}" y="${y + 2}" width="${TS - 4}" height="${TS - 4}" fill="none" stroke="#d12b2b" stroke-width="2.5" stroke-dasharray="6 4"/>`; }
     // birds
     for (const H of homes) {
