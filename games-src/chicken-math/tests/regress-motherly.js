@@ -289,6 +289,8 @@ async function screen() {
     // at market: where do bought chicks go?
     await pg.evaluate(() => { const c = document.querySelector('#sheet [data-a="close"]'); if (c) c.click(); CM_UI.act({ t: 'go' }); CM_UI.U.tab = 'market'; CM_UI.render(); });
     await pg.waitForTimeout(150);
+    // the market's birds are in tabs now: the chick choice and the chicks are under Chicks
+    { const ct = await pg.$('[data-a="btab"][data-btab="chicks"]'); if (ct) { await ct.click(); await pg.waitForTimeout(120); } }
     const to = await pg.$(`[data-a="chickTo"][data-id="${ids.clover}"]`);
     if (!to) fail(`${tag}: at market there is no choice to raise bought chicks under Clover ([data-a="chickTo"])`);
     else {

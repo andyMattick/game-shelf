@@ -27,10 +27,10 @@ var CM = (function () {
     red: { n: 'Red', full: 'Red layer', lay: 12, show: 1, egg: 'brown', d: 'A great layer of brown eggs. Plain at the fair.' },
     barred: { n: 'Barred', full: 'Barred Rock', lay: 10, show: 2, egg: 'brown', d: 'Good layer, handsome bird.' },
     silkie: { n: 'Silkie', full: 'Silkie', lay: 5, show: 3, egg: 'cream', d: 'Few eggs, but the fair judges love them.' },
-    leghorn: { n: 'Leghorn', full: 'White Leghorn', lay: 14, show: 1, egg: 'white', flighty: true, d: 'The top layer of white eggs. Flighty: gets out of runs without netting now and then.' },
+    leghorn: { n: 'Leghorn', full: 'White Leghorn', lay: 14, show: 1, egg: 'white', flighty: true, d: 'The top layer of white eggs. Flighty, so she gets out of runs without netting now and then.' },
     eeg: { n: 'Easter Egger', full: 'Easter Egger', lay: 10, show: 2, egg: 'blue', d: 'Lays blue eggs, which sell for more. Muffs and a beard.' },
     marans: { n: 'Marans', full: 'Copper Marans', lay: 8, show: 2, egg: 'choc', d: 'Dark chocolate eggs, the dearest at market. Feathered legs.' },
-    orpington: { n: 'Orpington', full: 'Buff Orpington', lay: 9, show: 3, egg: 'brown', big: true, calm: true, broody: true, mother: true, d: 'Big and calm: eats for one and a half, shrugs off a bossy hen, goes broody often, and eggs under her hatch on a 2+.' },
+    orpington: { n: 'Orpington', full: 'Buff Orpington', lay: 9, show: 3, egg: 'brown', big: true, calm: true, broody: true, mother: true, d: 'Big and calm. Eats for one and a half, shrugs off a bossy hen, goes broody often, and eggs under her hatch on a 2+.' },
     // crosses: hatched on the farm from two different breeds, never sold at market
     sexlink: { n: 'Sex-link', full: 'Sex-link', lay: 13, show: 1, cross: ['red', 'barred'], sexlink: true, d: 'A Red and Barred cross: the best layer of all, and its chicks show their sex at hatch (pullets red, cockerels pale). Plain at the fair.' },
     redsilkie: { n: 'Red Silkie cross', full: 'Red Silkie cross', lay: 8, show: 2, cross: ['red', 'silkie'], d: 'A Red and Silkie cross: fluffy, lays fair.' },
@@ -38,7 +38,7 @@ var CM = (function () {
     olive: { n: 'Olive Egger', full: 'Olive Egger', lay: 10, show: 1, egg: 'olive', cross: ['eeg', 'marans'], from: 'An Easter Egger and brown-egg cross', d: 'An Easter Egger crossed with a brown-egg breed: olive-green eggs that sell for more.' },
     mix: { n: 'Barnyard mix', full: 'Barnyard mix', lay: 9, show: 0, egg: 'brown', cross: [], d: 'A bit of everything. Lays well enough; the judges shrug.' },
     // not a chicken: ducks live at a pond, lay duck eggs (they sell high) and never cross with chickens
-    duck: { n: 'Pekin', full: 'Pekin', lay: 10, show: 0, egg: 'duck', duck: true, d: 'A white duck. Lives at a pond, lays big duck eggs that sell high, and is messy: the pond needs clean water every season. Foxes love ducks; hawks and owls never catch one (they dive).' }
+    duck: { n: 'Pekin', full: 'Pekin', lay: 10, show: 0, egg: 'duck', duck: true, d: 'A white duck. Lives at a pond, lays big duck eggs that sell high, and is messy, so the pond needs clean water every season. Foxes love ducks; hawks and owls never catch one (they dive).' }
   };
   const BREEDS = ['red', 'barred', 'silkie', 'leghorn', 'eeg', 'orpington', 'duck'];   // what the market stocks every season (Marans only from the travelling trader)
   const PURE = ['red', 'barred', 'silkie', 'leghorn', 'eeg', 'marans', 'orpington'];
@@ -881,7 +881,7 @@ var CM = (function () {
     if (mo) mo.kids = (mo.kids || 0) + 1;
     if (fa) fa.kids = (fa.kids || 0) + 1;
     if (nest && nest !== mo) nest.raised = (nest.raised || 0) + 1;
-    const from = `hatched here to ${fam.mo} and ${fam.fa}${fam.fo ? ', raised by ' + fam.fo : ''}`;
+    const from = `hatched here ${egg.ck === 'trader' ? "from the travelling trader's eggs" : `to ${fam.mo} and ${fam.fa}`}${fam.fo ? ', raised by ' + fam.fo : ''}`;
     const c = newBird(st, F, { b: breed, s: 'c', a: 0, h: at, c: 2, q, lk, gs, fam, from });
     if (BREED[breed].sexlink) { c.sx = rnd(st) < 0.5 ? 'r' : 'h'; blog(c, st.t, c.sx === 'h' ? 'hatched red: a Sex-link pullet' : 'hatched pale: a Sex-link cockerel'); }
     return c;
@@ -1196,8 +1196,8 @@ var CM = (function () {
   function clutchWords(got, nest) {
     if (!got.length) return '';
     const parts = [];
-    for (const x of got) { const br = BREED[chickBreed(x)].n; let p = parts.find(y => y.sire === x.sireNm && y.br === br); if (!p) parts.push(p = { sire: x.sireNm, br, dams: [] }); if (p.dams.indexOf(x.damNm) < 0) p.dams.push(x.damNm); }
-    return ' (' + parts.map(p => `${nest && p.dams.length === 1 && p.dams[0] === nest.nm ? nest.nm + "'s own" : andList(p.dams.map(d => d + "'s"))}, by ${p.sire}: ${p.br} chicks`).join('; ') + ')';
+    for (const x of got) { const br = BREED[chickBreed(x)].n, tr = x.ck === 'trader'; let p = parts.find(y => y.sire === x.sireNm && y.br === br && y.tr === tr); if (!p) parts.push(p = { sire: x.sireNm, br, tr, dams: [] }); if (p.dams.indexOf(x.damNm) < 0) p.dams.push(x.damNm); }
+    return ' (' + parts.map(p => p.tr ? `the travelling trader's eggs: ${p.br} chicks` : `${nest && p.dams.length === 1 && p.dams[0] === nest.nm ? nest.nm + "'s own" : andList(p.dams.map(d => d + "'s"))}, by ${p.sire}: ${p.br} chicks`).join('; ') + ')';
   }
   function placeBird(F, b) {
     const hs = (isDuck(b) ? pondHomes(F) : homes(F)).filter(H => H.free > 0).sort((x, y) => (y.birds.some(z => z.b === b.b) - x.birds.some(z => z.b === b.b)) || y.free - x.free || byKey(x.key, y.key));
@@ -1352,7 +1352,7 @@ var CM = (function () {
           L.pullet--; T.grown++; F.stats.bought++; pay(STALL_P.pullet, 'a Marans pullet');
           ev(st, 'stall', pid, `${me} bought ${x.nm}, a Marans pullet, from the travelling trader.`, { quiet: pid !== 0, who: [x.nm] });
         } else if (a.what === 'eggs') {
-          F.eggs.f.push({ dam: 0, damNm: "the trader's hen", damB: S.eggs, sire: 0, sireNm: "the trader's rooster", sireB: S.eggs, n: STALL_P.box, ck: 'trader', g: ['', '', '', ''] });
+          F.eggs.f.push({ dam: 0, damNm: `the trader's ${BREED[S.eggs].n}`, damB: S.eggs, sire: 0, sireNm: `the trader's ${BREED[S.eggs].n}`, sireB: S.eggs, n: STALL_P.box, ck: 'trader', g: ['', '', '', ''] });
           L.eggs--; pay(STALL_P.eggs, `${STALL_P.box} ${BREED[S.eggs].n} hatching eggs`);
           ev(st, 'stall', pid, `${me} bought a box of ${STALL_P.box} ${BREED[S.eggs].n} hatching eggs from the travelling trader. Set them tonight, or they spoil.`, { quiet: pid !== 0 });
         } else if (a.what === 'chick') {
