@@ -10,7 +10,17 @@ county fair. The farm worth the most at the end wins.
 
 A coop with a grown rooster lays fertile eggs that remember their mother and father. Give a lot of them to a broody
 hen or the incubator and the chicks get their real parents (and the broody hen is their foster mother). Two breeds
-make a cross: Red × Barred a Sex-link, a Silkie with either a Silkie cross, and any cross a Barnyard mix.
+make a cross: Red × Barred a Sex-link, a Silkie with either a Silkie cross, an Easter Egger with a Red, Barred, Marans
+or Orpington an Olive Egger, and any other cross a Barnyard mix.
+
+Seven pure breeds: Red, Barred Rock, Silkie, Leghorn (most eggs, white, flighty), Easter Egger (blue eggs), Copper
+Marans (dark chocolate eggs, only from the travelling trader) and Buff Orpington (big, calm, a good mother). Blue, olive
+and chocolate eggs, and rainbow dozens of four colours, sell for the eating price plus a premium, shown as a sum. A
+**chick school** on the lot vent-sexes chicks, vaccinates them and gives lessons (a pullet learns to mother, a cockerel
+to guard); Sex-link chicks show their sex at hatch. A **pond** holds four Pekin ducks: duck eggs sell high, the pond
+needs clean water, foxes love ducks, and duck eggs hatch only in the incubator, in two nights. Each season the market
+has one **special stall**, never the same twice running and shared by every farm: the travelling trader, chick days, the
+swap meet, the feed mill or a show-grooming kit.
 
 Every design call, with its reason, is in `DECISIONS.md`.
 
@@ -42,6 +52,10 @@ node tests/nopeek.js 60         # bots choose the same with the dice to come, ri
 node tests/regress-fertile-eggs.js   # crosses, the real mother and the foster mother, hatching-egg prices (red first, Dec 21)
 node tests/regress-rooster-words.js  # no rooster called she/her or given eggs, no hen called he, in news, stories and every card (needs the browser)
 node tests/regress-graveyard.js     # every lost bird kept with her story, family and who missed her; headstones on the lot open it (needs the browser)
+node tests/regress-chick-school.js  # sexing, vaccines, lessons, guard roosters, Sex-link chicks, honest 50/50 (needs the browser)
+node tests/regress-new-breeds.js    # Leghorn, Easter Egger, Marans, Orpington, Olive Egger; colour eggs and rainbow dozens (needs the browser)
+node tests/regress-ducks.js         # the pond, duck eggs, slow incubator hatching, mud, foxes, drake words (needs the browser)
+node tests/regress-market-stall.js  # a different stall each season, shared stock, each stall's goods, bots use it (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
 node tests/pacing-test.js       # rival turns shown step by step at about a second a beat; Skip; Fast bots
@@ -59,3 +73,6 @@ about 1 bird a game to predators: a careful farm that reads the forecast stops n
 under a fence (a 6) is what gets through. A test "careless" farmer (no defences, no bedding or vet, birds before feed)
 ends worth about −$6 and always broke. A naive player who ignores the forecast but keeps feeding loses about 5 birds in
 two years to foxes and raccoons (tools only, not in `tests/`).
+
+After the first expansion (chick school, four breeds, ducks, the market stall; Dec 21, 2026): 300 all-bot games
+average $411 (was $390 on the same test), careful farms broke 2 of 900 (was 5), wins showman 17%, guard 35%, grower 50%.

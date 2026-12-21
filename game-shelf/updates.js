@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "chicken-math": [
   {
    "date": "2026-12-21",
+   "text": "Chicken Math grows. Chick school is back: vent-sex your chicks early, vaccinate them, and teach a pullet to mother or a cockerel to guard (a guard rooster saves 2 birds from a fox). Sex-link chicks show their sex at hatch. Four new breeds: Leghorn (white eggs, the best layer), Easter Egger (blue eggs), Marans (chocolate eggs, only from the travelling trader) and Orpington (big, calm, a born mother), and Easter Eggers cross into Olive Eggers. Colour eggs and rainbow dozens sell for more. Dig a pond for Pekin ducks: duck eggs sell high, but keep the water clean. And the market has a new stall every season: the travelling trader, chick days, a swap meet, the feed mill or a grooming kit for the fair"
+  },
+  {
+   "date": "2026-12-21",
    "text": "A little graveyard under the old apple tree, at the top of your lot. Every bird you lose gets a headstone. Tap one to read her story: how she lived, her family, the eggs and ribbons, who missed her, and a line for her headstone. Tap the tree to see everyone who rests there"
   },
   {
@@ -480,4 +484,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":5,"unconventional-thief":1,"dead-reckoning":2,"cryonation":7,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":6,"unconventional-thief":1,"dead-reckoning":2,"cryonation":7,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
