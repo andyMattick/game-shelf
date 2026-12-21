@@ -96,12 +96,14 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
           const real = {}; for (const cz of D.CZ) real[cz] = n.cz[cz] || null;
           if (JSON.stringify(real) !== JSON.stringify(fc.seats)) seatBad.push(`g${g} r${n.round}: forecast ${JSON.stringify(fc.seats)} vs ${JSON.stringify(real)}`);
           if (st.rel && SEATS.some(x => SEATS.some(y => st.rel[x][y]))) { const t = clone(st); for (const x of SEATS) for (const y of SEATS) t.rel[x][y] = 0; if (JSON.stringify(CG.forecast(t).seats) !== JSON.stringify(fc.seats)) relShown++; }
-          const elected = (n.ev || []).find(e => e.t === 'election');
-          if (elected) {
-            if (fc.election && fc.election.tie && fc.election.tie.rule === 'lots') skipped++;
-            else { elChecks++; if (!fc.election || fc.election.fac !== elected.fac || fc.election.pres !== elected.s) elBad.push(`g${g} r${n.round}: forecast ${JSON.stringify(fc.election && { fac: fc.election.fac, pres: fc.election.pres })} vs ${elected.fac}/${elected.s}`); }
-          }
         }
+      }
+      // the election is held before the new President's law (a decision), so it is checked at the decision before it
+      const elected = (n.ev || []).find(e => e.t === 'election');
+      if (elected && !n.over) {
+        const chance = (n.ev || []).some(e => (e.t === 'strike' && !e.fizzle) || e.t === 'punish' || e.t === 'dead');
+        if (chance || !sameTr(st, n) || (fc.election && fc.election.tie && fc.election.tie.rule === 'lots')) skipped++;
+        else { elChecks++; if (!fc.election || fc.election.fac !== elected.fac || fc.election.pres !== elected.s) elBad.push(`g${g} r${n.round}: forecast ${JSON.stringify(fc.election && { fac: fc.election.fac, pres: fc.election.pres })} vs ${elected.fac}/${elected.s}`); }
       }
       st = n;
       if (++acts > 30000) throw new Error('runaway');

@@ -40,7 +40,16 @@
   X.choke = 12; // a corner holding this much Aether is choked: its buildings make nothing (they still clean)
   // the five who wake with each leader (engine startCrew): standing starts at base + 1 for each of them loyal to a track.
   // A bot's lean multiplies the weight of its faction's loyalty (tiltLoyal) and specialist (tiltSpec); no spec more than maxSpec times.
-  X.start = { base: 2, sure: ['farmer', 'engineer', 'miner'], tiltSpec: 1.6, tiltLoyal: 1.6, maxSpec: 3, leanSpec: { zenith: 'engineer', dusk: 'soldier', verdant: 'farmer', forge: 'miner' } };
+  X.start = { base: 2, sure: ['farmer', 'engineer', 'miner'], tiltSpec: 1.6, tiltLoyal: 1.6, maxSpec: 3, leanSpec: { zenith: 'engineer', dusk: 'soldier', verdant: 'farmer', forge: 'miner' },
+    // the opening: one sure farmer, a line-up of six to pick three from (always an engineer, a miner and a farmer in it),
+    // and HALCYON adds one for its first mission (Zenith-loyal 3 times in 10: it may be a plant)
+    lineup: 6, pick: 3, first: 'farmer', inLineup: ['engineer', 'miner', 'farmer'], aiZenith: 0.3 };
+  // later wake-ups: you pick n from n + extra; HALCYON adds one of its own after its mission went short-handed
+  X.wakeLine = { extra: 2, aiShort: 2 };
+  // mission awards: who splits a crew's haul, and what each choice does (regard is a leader's grudge or favour toward another)
+  X.award = { area: { energy: 'energy', food: 'food', metal: 'resource', o2: 'resource', military: 'pitboss', waste: 'rep' }, hole: 'pitboss', surface: 'rep',
+    fair: { name: 'Split fair', rel: 1, tr: 1 }, favour: { name: 'Favour one', rel: 2, others: -1, tr: { dusk: 1 } }, keep: { name: 'Keep it all', rel: -1, doubt: 1, tr: { dusk: 1 } }, stiff: { name: 'Stiff one', rel: -2, tr: { forge: 1 } } };
+  X.rel = { min: -3, max: 3 };
   X.loyalMiss = 1 / 6; // about 1 in 6 turn out loyal to a faction you didn't expect
 
   // ---------- buildings (CHARTS.md) ----------
@@ -203,29 +212,39 @@
     ] };
   X.fear = {
     'deep trust': [
-      { id: 'volunteers', name: 'Volunteers', text: 'The AI asks every leader for a volunteer. Each player\'s healthiest colonist goes on the AI\'s errand below, and is gone until next round.' },
-      { id: 'mineot', name: 'Overtime', text: 'The mines run hot: every mine building makes +1 metal and +1 Aether this round.' },
-      { id: 'aether', name: 'The Aether rises', text: 'The AI runs everything hot. Every zone on every grid gains 1 Aether.' }
+      { id: 'volunteers', name: 'Volunteers', say: '"Anything HALCYON needs."', short: 'Your best worker away 1 round', text: 'The AI asks every leader for a volunteer. Each player\'s healthiest colonist goes on the AI\'s errand below, and is gone until next round.' },
+      { id: 'mineot', name: 'Overtime', say: '"Double shifts for the ship!"', short: 'Mines +1 metal, +1 Æ', text: 'The mines run hot: every mine building makes +1 metal and +1 Aether this round.' },
+      { id: 'aether', name: 'The Aether rises', say: '"Run it all hot. It knows best."', short: '+1 Æ every corner', text: 'The AI runs everything hot. Every zone on every grid gains 1 Aether.' },
+      { id: 'faith', name: 'Faith', say: '"HALCYON\'s jobs always pay."', short: 'AI mission 1 easier', text: 'The colony believes in the AI\'s plan: its recommended mission is 1 easier this round.' },
+      { id: 'informers', name: 'Informers', say: '"Who is talking against it?"', short: 'AI meter ≤ −2: −1 metal', text: 'Neighbours report on neighbours. Every leader the AI distrusts (meter −2 or lower) pays 1 metal from their stash into the pot.' }
     ],
     trust: [
-      { id: 'podsfast', name: 'Pods open faster', text: 'The AI is pleased. Everyone wakes 1 extra colonist this round.' },
-      { id: 'quiet', name: 'Quiet channel', text: 'Nobody can expose an order this round.' },
-      { id: 'gift', name: 'The AI\'s gift', text: 'Everyone the AI favours (+2 or more) gets 2 energy in their stash.' }
+      { id: 'podsfast', name: 'Pods open faster', say: '"More of us every day."', short: '+1 wake-up each', text: 'The AI is pleased. Everyone wakes 1 extra colonist this round.' },
+      { id: 'quiet', name: 'Quiet channel', say: '"No need to make a fuss."', short: 'No exposing orders', text: 'Nobody can expose an order this round.' },
+      { id: 'gift', name: 'The AI\'s gift', say: '"It looks after its friends."', short: 'AI meter ≥ 2: +2 ϟ', text: 'Everyone the AI favours (+2 or more) gets 2 energy in their stash.' },
+      { id: 'thanks', name: 'Thank-you rations', say: '"Extra soup tonight!"', short: 'Pot +2 food', text: 'The colony shares out a little more. The pot gains 2 food.' },
+      { id: 'eager', name: 'Eager hands', say: '"Wake them, we\'ll feed them."', short: 'Wake-ups cost no food', text: 'People are glad of new faces: waking colonists costs no food this round.' }
     ],
     uneasy: [
-      { id: 'rumour', name: 'Rumours', text: 'People talk in the pod bay. One colonist on every grid has their true loyalty shown to all.' },
-      { id: 'static', name: 'Static', text: 'The AI\'s recommendation comes late: there is none this round.' },
-      { id: 'thaw', name: 'A thaw', text: 'The ice gives a little. The pot gains 2 oxygen.' }
+      { id: 'rumour', name: 'Rumours', say: '"I heard who they really answer to."', short: '1 loyalty shown per grid', text: 'People talk in the pod bay. One colonist on every grid has their true loyalty shown to all.' },
+      { id: 'static', name: 'Static', say: '"Is it even listening?"', short: 'No AI mission this round', text: 'The AI\'s recommendation comes late: there is none this round.' },
+      { id: 'thaw', name: 'A thaw', say: '"At least the ice is kind."', short: 'Pot +2 O₂', text: 'The ice gives a little. The pot gains 2 oxygen.' },
+      { id: 'queue', name: 'Ration queues', say: '"Why is the line so long?"', short: 'No ration cuts', text: 'Everyone is watching the food line: the Food Czar cannot cut anyone\'s rations this round.' },
+      { id: 'whispers', name: 'Whispers', say: '"Don\'t say it near the speakers."', short: 'AI meters 1 toward 0', text: 'People keep their distance from the AI, and the AI from them: every leader\'s AI meter moves 1 toward 0.' }
     ],
     doubt: [
-      { id: 'podsjam', name: 'Pods jam', text: 'The pod bay sticks. Nobody wakes anyone this round.' },
-      { id: 'czarno', name: 'A Czar refuses', text: 'One Czar will not use their power this round.' },
-      { id: 'walkout', name: 'Walkout', text: 'Crews down tools. Every grid\'s Tier 1 buildings make 1 less this round.' }
+      { id: 'podsjam', name: 'Pods jam', say: '"It won\'t open the bay."', short: 'Nobody wakes', text: 'The pod bay sticks. Nobody wakes anyone this round.' },
+      { id: 'czarno', name: 'A Czar refuses', say: '"I won\'t do its dirty work."', short: 'One Czar sits out', text: 'One Czar will not use their power this round.' },
+      { id: 'walkout', name: 'Walkout', say: '"Not one more shift for it."', short: 'Tier 1 output −1', text: 'Crews down tools. Every grid\'s Tier 1 buildings make 1 less this round.' },
+      { id: 'graffiti', name: 'Graffiti', say: '"HALCYON LIES" on the pod bay wall', short: 'AI mission 1 harder', text: 'Nobody wants the AI\'s job: its recommended mission is 1 harder this round.' },
+      { id: 'slowdown', name: 'Go-slow', say: '"We\'ll get to it."', short: 'Missions +1 ϟ', text: 'Crews drag their feet: every mission costs 1 more energy this round.' }
     ],
     'deep doubt': [
-      { id: 'sabotage', name: 'Sabotage', text: 'Someone cuts cables in the night. Every player loses their biggest building for this round.' },
-      { id: 'hoarding', name: 'Hoarding', text: 'Everyone holds on to what they have: no withdrawals from the pot this round.' },
-      { id: 'refuse', name: 'The Admin refuses', text: 'The Admin will not carry out this round\'s order, whatever the AI wants.' }
+      { id: 'sabotage', name: 'Sabotage', say: '"Cut its wires. All of them."', short: 'Biggest building off', text: 'Someone cuts cables in the night. Every player loses their biggest building for this round.' },
+      { id: 'hoarding', name: 'Hoarding', say: '"Look after your own."', short: 'No pot withdrawals', text: 'Everyone holds on to what they have: no withdrawals from the pot this round.' },
+      { id: 'refuse', name: 'The Admin refuses', say: '"Tell it no."', short: 'No AI order', text: 'The Admin will not carry out this round\'s order, whatever the AI wants.' },
+      { id: 'meetings', name: 'Secret meetings', say: '"Back room, after lights out."', short: 'AI meter ≤ −2: 1 loyalty shown', text: 'People meet where the AI cannot hear. Every leader the AI distrusts (meter −2 or lower) learns the true loyalty of one of their own people.' },
+      { id: 'barricade', name: 'Barricades', say: '"Nobody builds for it."', short: 'Buildings +1 metal', text: 'Crews barricade the yards: every building costs 1 more metal this round.' }
     ]
   };
   X.harvest = 'Full Trust. The AI takes what it has been waiting for: one colonist from every leader is frozen back into the pods, and the leader it trusts least loses theirs below for good, for its war.';
