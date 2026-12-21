@@ -112,8 +112,15 @@ var Draw = (function () {
   const PAL = {
     red: ['#b5532a', '#c8742c', '#94401d', '#d9944e'],
     barred: ['#6f6f6f', '#585858', '#8b8580', '#46423e'],
-    silkie: ['#f6f1e6', '#35302b', '#d8b27a', '#b9b2a6']
+    silkie: ['#f6f1e6', '#35302b', '#d8b27a', '#b9b2a6'],
+    // crosses wear both parents: a Sex-link is red with its Barred parent's bars and a pale neck; the Silkie crosses
+    // keep the Silkie's fluff in the other parent's colours; a Barnyard mix is patched in several
+    sexlink: ['#a9552e', '#b9683a', '#9b4b27', '#c27c4a'],
+    redsilkie: ['#c8742c', '#b5532a', '#d9944e', '#a8602f'],
+    barredsilkie: ['#7c7a76', '#5f5d59', '#93908b', '#6a6661'],
+    mix: ['#9b6b3d', '#6d6258', '#c49a5c', '#7d4b2e']
   };
+  const FLUFFY = { silkie: 1, redsilkie: 1, barredsilkie: 1 }, BARS = { barred: 1, sexlink: 1, barredsilkie: 1 };
   const COMB = [
     'M7 -26 q1.5 -3 3 0 q1.5 -3 3 0 q1.5 -2 2 1 l-8 1 z',          // single
     'M7 -25 q4 -4 8 0 l-8 1 z',                                   // rose
@@ -124,11 +131,14 @@ var Draw = (function () {
     if (b.s === 'c') return chickLook(b, x, y, s);
     const lk = b.lk || { col: 0, comb: 0, mark: 0 }, pal = PAL[b.b] || PAL.red;
     const c = pal[lk.col % pal.length], dark = shade(c, -0.28), light = shade(c, 0.55);
-    const flip = o.left ? -1 : 1, silk = b.b === 'silkie', roo = b.s === 'r';
+    const flip = o.left ? -1 : 1, silk = !!FLUFFY[b.b], roo = b.s === 'r';
     let marks = '';
     if (lk.mark === 1) marks = `<g fill="${light}" opacity=".85"><circle cx="-6" cy="-12" r="1.3"/><circle cx="-1" cy="-8" r="1.3"/><circle cx="4" cy="-12" r="1.2"/><circle cx="-8" cy="-7" r="1.1"/><circle cx="1" cy="-14" r="1.1"/></g>`;
-    else if (lk.mark === 2) marks = b.b === 'barred' ? `<g stroke="${light}" stroke-width="1.3" opacity=".8"><path d="M-10 -14 l18 0 M-12 -10 l22 0 M-11 -6 l20 0"/></g>` : `<g fill="none" stroke="${dark}" stroke-width="1.2"><path d="M-9 -9 q2 3 4 0 q2 3 4 0 q2 3 4 0 M-7 -13 q2 3 4 0 q2 3 4 0"/></g>`;
-    if (b.b === 'barred' && lk.mark !== 2) marks += `<g stroke="${light}" stroke-width="1" opacity=".55"><path d="M-9 -12 l16 0 M-10 -8 l18 0"/></g>`;
+    else if (lk.mark === 2) marks = BARS[b.b] ? `<g stroke="${light}" stroke-width="1.3" opacity=".8"><path d="M-10 -14 l18 0 M-12 -10 l22 0 M-11 -6 l20 0"/></g>` : `<g fill="none" stroke="${dark}" stroke-width="1.2"><path d="M-9 -9 q2 3 4 0 q2 3 4 0 q2 3 4 0 M-7 -13 q2 3 4 0 q2 3 4 0"/></g>`;
+    if (BARS[b.b] && lk.mark !== 2) marks += `<g stroke="${b.b === 'sexlink' ? '#f1e4c8' : light}" stroke-width="1" opacity="${b.b === 'barred' ? 0.55 : 0.75}"><path d="M-9 -12 l16 0 M-10 -8 l18 0${b.b === 'barred' ? '' : ' M-8 -4 l14 0'}"/></g>`;
+    if (b.b === 'sexlink') marks += `<path d="M7 -15 C10 -13 12 -9 9 -6 C6 -8 5 -11 7 -15 Z" fill="#f1e4c8" opacity=".9"/>`;      // the pale neck
+    if (b.b === 'redsilkie') marks += `<g fill="${shade(c, -0.25)}" opacity=".7"><circle cx="-7" cy="-13" r="2.6"/><circle cx="-1" cy="-6" r="2.2"/></g>`;
+    if (b.b === 'mix') { const p2 = PAL.mix[(lk.col + 2) % 4]; marks += `<g fill="${p2}" opacity=".95"><path d="M-11 -12 q4 -5 8 -1 q-2 5 -8 1 z"/><path d="M0 -6 q5 -3 7 1 q-4 3 -7 -1 z"/><circle cx="-4" cy="-15" r="2"/></g>`; }
     const comb = `<path d="${COMB[lk.comb % 3]}" fill="#d7322b" transform="${roo ? 'translate(-1 -1) scale(1.15)' : ''}"/>`;
     const tail = roo ? `<path d="M-12 -12 C-26 -18 -26 -36 -14 -38 C-16 -30 -12 -24 -6 -18 Z" fill="${shade(c, -0.45)}"/><path d="M-12 -14 C-22 -22 -20 -32 -12 -31 C-12 -24 -9 -20 -5 -17 Z" fill="${b.b === 'red' ? '#1f5c45' : dark}"/>`
       : `<path d="M-15 -14 C-22 -20 -20 -28 -12 -26 C-9 -16 -6 -14 -2 -14 Z" fill="${dark}"/>`;
@@ -143,10 +153,13 @@ var Draw = (function () {
       <circle cx="11.5" cy="-21.5" r="1.3" fill="#1d1a17"/>${bits}</g>`;
   }
   function chickLook(b, x, y, s) {
-    const lk = b.lk || { col: 0 }, cols = b.b === 'silkie' ? ['#f3ecd9', '#3a332d', '#d9b67e', '#c9c2b6'] : b.b === 'barred' ? ['#4a4440', '#5c5650', '#f7d33a', '#3f3a36'] : ['#f7d33a', '#f2c24a', '#e8b04a', '#f9dc4d'];
+    const CH = { silkie: ['#f3ecd9', '#3a332d', '#d9b67e', '#c9c2b6'], barred: ['#4a4440', '#5c5650', '#f7d33a', '#3f3a36'], sexlink: ['#d9a35a', '#e0b066', '#cf9450', '#e6bd78'],
+      redsilkie: ['#e8b56c', '#d99d58', '#f0c98a', '#cf8f4c'], barredsilkie: ['#8e8a84', '#a19d96', '#7a7670', '#b3ada4'], mix: ['#c9a46a', '#8f8378', '#e0c07a', '#9c7650'] };
+    const lk = b.lk || { col: 0 }, cols = CH[b.b] || ['#f7d33a', '#f2c24a', '#e8b04a', '#f9dc4d'];
     const c = cols[lk.col % 4];
+    const extra = b.b === 'mix' || b.b === 'sexlink' ? `<path d="M-4 -9 q3 -3 6 0 q-3 3 -6 0 z" fill="${b.b === 'mix' ? cols[(lk.col + 1) % 4] : '#4a4440'}" opacity=".6"/>` : FLUFFY[b.b] ? `<circle cx="4" cy="-15" r="2.6" fill="${shade(c, 0.3)}"/>` : '';
     return `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-2 -1 L-2 2 M2 -1 L2 2" stroke="#e08a10" stroke-width="1.2" stroke-linecap="round"/>
-      <ellipse cx="0" cy="-6" rx="7" ry="6" fill="${c}"/><circle cx="5" cy="-12" r="4" fill="${shade(c, 0.12)}"/><path d="M8.5 -12.5 l3 1 l-3 1 z" fill="#f08c19"/><circle cx="6" cy="-13" r="0.9" fill="#1d1a17"/></g>`;
+      <ellipse cx="0" cy="-6" rx="7" ry="6" fill="${c}"/>${extra}<circle cx="5" cy="-12" r="4" fill="${shade(c, 0.12)}"/><path d="M8.5 -12.5 l3 1 l-3 1 z" fill="#f08c19"/><circle cx="6" cy="-13" r="0.9" fill="#1d1a17"/></g>`;
   }
   function nest(x, y, s) { return `<g transform="translate(${x} ${y}) scale(${s})"><ellipse cx="0" cy="0" rx="18" ry="6" fill="#d8b45c"/><path d="M-18 -1 q4 -4 8 0 q4 -4 8 0 q4 -4 8 0 q4 -4 8 0" stroke="#b58c35" stroke-width="1.4" fill="none"/></g>`; }
   // a portrait for the bird card
