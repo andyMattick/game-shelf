@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "chicken-math": [
   {
    "date": "2026-12-21",
+   "text": "Fertile eggs remember their mother and father. Mix breeds for new chicks: Red and Barred make Sex-links (the best layers), Silkie crosses, and Barnyard mixes. Pick which eggs to hatch, sell fertile eggs as hatching eggs for more, and a broody hen raising another hen's eggs is now her foster mother. Roosters have their own card: the eggs they father, their chicks, and the guard they keep"
+  },
+  {
+   "date": "2026-12-21",
    "text": "Chicken Math rebuilt around your one-acre lot: every bird has a name and a story, predators come down from the field where you can see them, bills land on named birds, and the county fair is a show"
   },
   {
@@ -464,4 +468,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":2,"unconventional-thief":1,"dead-reckoning":2,"cryonation":6,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":3,"unconventional-thief":1,"dead-reckoning":2,"cryonation":6,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

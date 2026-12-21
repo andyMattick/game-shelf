@@ -90,3 +90,35 @@ of `engine.js`, so each can be changed in one place.
 
 ## Starting flock (Dec 21, 2026)
 The six starting hens are a mix of breeds (3 Red, 2 Barred Rock, 1 Silkie) and ages (2 to 8 seasons). Before, all six were Red hens of nearly the same age: they looked alike and all stopped laying in the same year, so the keep, sell or process choice came six times in a row. Now each hen is easier to tell apart, and retirements arrive one at a time. Sims: careful farms going broke rose from about 1% to about 2%, still rare.
+
+## Fertile eggs, crosses and the real mother (Dec 21, 2026)
+Andy: "[fertile eggs] should be worth more, and if we are tracking family tree, a different rooster breed from hen breed would give a different fertilized egg." Built red first: `tests/regress-fertile-eggs.js` failed on the old game (every chick took its father's breed; a broody hen was recorded as the mother of eggs another hen laid; the incubator credited every chick to the coop's best-scoring hen; no way to sell hatching eggs), then passed.
+
+| Call | Why |
+|---|---|
+| Fertile eggs are batches that remember the hen who laid them and the rooster who fathered them (and their parents, for the tree). Plain eggs stay a count. Both spoil overnight. | Each chick ends up with its real mother and father. |
+| The father of a coop's eggs is its best grown rooster (show score, then the oldest bird). The coop card and the rooster's card say so. | A coop with two roosters still has one clear father; it is the bird you would pick for the fair. |
+| Same pure breed: that breed. Red × Barred: Sex-link (lays 13, show 1). Red × Silkie: Red Silkie cross (8, 2). Barred × Silkie: Barred Silkie cross (7, 2). A cross or mix parent: Barnyard mix (9, 0). Either way round. | As asked. My call: two crosses of the same kind (Sex-link × Sex-link) also give a Barnyard mix, because hybrids don't breed true, and "anything with a cross parent" reads that way. |
+| Crosses sell as birds for a little less than the pure breeds they come from (Sex-link hen $7, rooster $4; Silkie crosses $7–8; Barnyard mix $5, rooster $4) and are never stocked at market. | A Sex-link is the best layer but nobody shows one; a mix is worth the least. Keeping crosses out of the market makes them something you breed. |
+| Crosses look like both parents: a Sex-link is red with its Barred parent's bars and a pale neck; the Silkie crosses have the Silkie's fluff in the other parent's colours; a Barnyard mix is patched. | You can tell a cross on the lot without opening a card. |
+| A broody hen hatching another hen's eggs is the foster mother (`fam.fo`): "Raised by Bea" on the card and the tree, "hatched here to Alice and Rex, raised by Bea" in the story. Chicks stay with the hen that hatched them. | The tree is true, and the foster mother still gets her moment. |
+| Hatching eggs: a dozen of one kind (by the chicks they hatch into) at Red $10, Barred $12, Silkie $18, Sex-link $11, Silkie crosses $9; Barnyard mix sells only to eat. 2 dozen a farm a season, then they sell at the eating price. | As asked. The 2 dozen is per farm (not shared between farms like eating eggs), so a rival can't use up your share. |
+| Selling eating eggs takes plain eggs first, then the fertile eggs worth least for hatching. | So "Sell all" never throws away your Silkie eggs at $6 before you see the hatching stall. |
+| The player picks which lot of eggs a broody hen or the incubator gets ("Sex-link chicks: 12 Barred × Red eggs from coop A, laid by Dottie and Goldie, father Bruno"), with a picture of the grown bird. Without a lot (old tests, bots that don't care) the biggest lots go first. | You choose the chicks before committing. |
+| A nest gets one egg from each hen in turn, so a clutch from a lot has every hen's eggs. | Chicks of one clutch are half-siblings, which makes a better family tree. |
+| The 36 starting eggs come from the starting hens and the Red rooster: 21 Red, 12 Barred × Red (Sex-link) and 3 Silkie × Red. | Crosses show up from the first season, and a full dozen of Sex-link eggs is ready to sell or hatch. |
+| Bots sell up to their 2 dozen hatching eggs while they pay more than eating eggs (dearest first), keep the rest for broody hens, and hatch the lot that suits them: growers want layers (Sex-link), showmen show birds (Silkie), guards a balance. No randomness, and nothing hidden is read. | They play the new rule like a farmer would; no-peek still passes. |
+| Saves are version 4; a version 3 save is refused with the "old version" message. | The egg state changed shape. |
+| Toasts show one at a time (the newest). | Brief 12: one message at a time. Building two things in a row stacked two toasts over the card. |
+
+Balance (1000 sims, 3 years): average farm worth went from $279 to about $393, careful farms broke 57 of 2999 → 9 of 2999, eggs laid per farm 766 → 949, birds at the end 12 → 17. Hatching eggs add about $8–12 a season per farm and the Sex-link is the best layer, so the whole economy is richer. Grower wins 52% (same), guard 31 → 37%, showman 17 → 11%. If this is too generous, the lever is `HATCH_DZ` (1 dozen a season) or the prices in `HATCH_P`.
+
+## Roosters are written as roosters (Dec 21, 2026)
+Andy, from Bruno's card: a rooster was "Bossy ... unless she is content", with "Eggs in her life" and "Laying this season". Red first: `tests/regress-rooster-words.js` plays seeded games and reads every news line, life story, bird card, sell and process sheet, memorial card, flock row and fair result, and fails on a rooster called she/her/hen or given eggs, laying, broody or sitting, and on a hen called he/him/his. On the old game it caught: the bird card (egg lines; Bossy, Timid, Escape artist, Early riser and Broody quirk text), the flock list ("Broody" on a rooster), the news (a sick rooster "off her feed. She needs the vet", a bossy rooster "Time with her", an escaped rooster "pleased with herself") and the fair ("A sound, honest working hen" for a Red rooster; "The judge can't take her eyes off him", which read as if he were the judge's).
+
+| Call | Why |
+|---|---|
+| Each quirk has his words: Bossy and Escape artist with he/himself, Timid "Jumps at shadows. Petting him counts double", Early riser "His daughters may take after him and lay 2 extra eggs a season", and Broody becomes "Family man" (his daughters may take after his side). | The rule is the same; a rooster's only egg-related effect is what his chicks inherit. |
+| A rooster's card shows what he does: which coop's eggs he fathers and what his chicks will be, how many chicks he has fathered, and that foxes and raccoons take one bird fewer from his coop. No egg lines for roosters, cockerels or chicks. | What a rooster is for should be on his card. |
+| A hen's card adds "Her eggs: fertile, by Bruno: Sex-link chicks" (or plain) and how many chicks came from her eggs or she raised for others. | Ties the egg work to the bird. |
+| The judge "can't look away from him"; a rooster with nothing else to say gets "A fine, upstanding rooster." Chicks' cards say "Its story". | |

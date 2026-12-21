@@ -29,16 +29,21 @@ var CMBot = (function () {
     // 1. traps that caught something are set again
     if (!careless) for (const k of C.tilesOf(F, 'trap')) if (!F.lot[k].armed && spend(C.UP.reset.p)) return { t: 'up', k: 'reset', at: k };
 
-    // 2. broody hens and the incubator get fertile eggs while there is time to raise the chicks
-    if (left > 2 && F.eggs.f >= 2) {
-      for (const b of F.birds) if (b.br && !b.sit) {
+    // 2. broody hens and the incubator get fertile eggs while there is time to raise the chicks: the lot whose chicks
+    //    suit the farm best (layers for the grower, show birds for the showman), topped up from the next lots
+    if (left > 2 && C.fertN(F) >= 2) {
+      const lots = C.eggLots(F).sort((x, y) => hatchWant(style, y.breed) - hatchWant(style, x.breed) || y.n - x.n || (x.key < y.key ? -1 : 1));
+      const pick = (max, min) => { for (const L of lots) { const n = Math.min(max, L.n); if (n >= min) return { n, lot: L.key }; } return null; };
+      for (const b of F.birds) if (b.br && (b.sit || 0) < C.SIT_MAX) {
         const Hm = homes.find(x => x.key === b.h);
-        const n = Math.min(C.SIT_MAX, F.eggs.f, Math.max(0, (Hm ? Hm.free : 0) * 2));
-        if (n >= 2) return { t: 'sit', id: b.id, n };
+        const max = Math.min(C.SIT_MAX - (b.sit || 0), Math.max(0, (Hm ? Hm.free : 0) * 2 - (b.sit || 0)));
+        const p = pick(max, b.sit ? 1 : 2);
+        if (p) return { t: 'sit', id: b.id, n: p.n, lot: p.lot };
       }
-      for (const ik of C.tilesOf(F, 'incubator')) if (!F.lot[ik].inc) {
-        const n = Math.min(C.INC_MAX, F.eggs.f, C.brooderRoom(F));
-        if (n >= 4) return { t: 'inc', at: ik, n };
+      for (const ik of C.tilesOf(F, 'incubator')) if ((F.lot[ik].inc || 0) < C.INC_MAX) {
+        const inc = F.lot[ik].inc || 0, max = Math.min(C.INC_MAX - inc, C.brooderRoom(F) - inc);
+        const p = pick(max, inc ? 1 : 4);
+        if (p) return { t: 'inc', at: ik, n: p.n, lot: p.lot };
       }
     }
 
@@ -109,6 +114,11 @@ var CMBot = (function () {
     if (!F.tripped) return { t: 'go' };
     return endTurn(st, F, careless);
   }
+  // how much a farm wants chicks of this breed: layers for the grower, show birds for the showman, both for the guard
+  function hatchWant(style, br) {
+    const B = C.BREED[br];
+    return style === 'showman' ? B.show * 10 + B.lay : style === 'guard' ? B.show * 3 + B.lay : B.lay * 2 + B.show;
+  }
   // the season's bills: pay feed, the vet, bedding, then the land, skipping from the bottom when money is short
   function endTurn(st, F, careless) {
     const all = C.bills(st, F), skip = [];
@@ -121,7 +131,12 @@ var CMBot = (function () {
   // ---------- at the market ----------
   function market(st, F, s, left, style, careless, ok, first) {
     const M = st.market;
-    // sell every dozen eggs (they spoil tonight)
+    // hatching eggs first, while the stall pays more for them than for eating eggs (the dearest kind first)
+    if (F.hdz < C.HATCH_DZ) {
+      const kinds = C.hatchKinds(F).filter(k => k.price > C.eggPrice(st) && k.n >= 12).sort((x, y) => y.price - x.price || (x.kind < y.kind ? -1 : 1));
+      if (kinds.length) return { t: 'sellHatch', kind: kinds[0].kind, dz: Math.min(Math.floor(kinds[0].n / 12), C.HATCH_DZ - F.hdz) };
+    }
+    // sell every other dozen eggs (they spoil tonight)
     const dz = Math.floor(C.eggTotal(F) / 12);
     if (dz > 0) return { t: 'sellEggs', dz };
     // sell spare roosters (one grown rooster a coop), and old hens unless they are fair birds

@@ -30,7 +30,7 @@
 
   // ---------- saving ----------
   function info() { const t = st().t; return { label: `${me().name} vs ${st().farms.length - 1} rivals`, detail: `${CM.seasonName(Math.min(t, st().end - 1))}, year ${Math.min(CM.yearOf(t), st().years)} of ${st().years}` }; }
-  function saveNow() { if (!S || !window.GameSave) return; if (S.st.over) { GameSave.clearLocal(); return; } GameSave.saveLocal({ v: 3, st: S.st, seen: S.seen, asked: S.asked }, info()); }
+  function saveNow() { if (!S || !window.GameSave) return; if (S.st.over) { GameSave.clearLocal(); return; } GameSave.saveLocal({ v: 4, st: S.st, seen: S.seen, asked: S.asked }, info()); }
 
   // ---------- the flow: rival turns, the night on the lot, the player's turn ----------
   const RIVAL_SHOW = { back: 1, build: 1, pred: 1, hunger: 1, fair: 1, season: 1, fairsoon: 1, over: 1, land: 1 };
@@ -224,7 +224,7 @@
     }
     const F = me(), g = F.graves || [];
     let h = `<div class="morning">`;
-    if (lost.length) h += `<div class="mloss"><h3>We lost</h3>${lost.map(x => { const gr = g.slice().reverse().find(z => z.nm === x.n); return `<div class="mrow">${gr ? Draw.portrait(Object.assign({ c: 0, q: [], rb: [] }, gr), 44) : ''}<div><b>${esc(x.n)}</b><small>${esc(x.how)}${gr && gr.eg ? `, ${gr.eg} eggs in her life` : ''}</small></div></div>`; }).join('')}</div>`;
+    if (lost.length) h += `<div class="mloss"><h3>We lost</h3>${lost.map(x => { const gr = g.slice().reverse().find(z => z.nm === x.n); return `<div class="mrow">${gr ? Draw.portrait(Object.assign({ c: 0, q: [], rb: [] }, gr), 44) : ''}<div><b>${esc(x.n)}</b><small>${esc(x.how)}${gr && gr.eg && gr.s === 'h' ? `, ${gr.eg} eggs in her life` : ''}</small></div></div>`; }).join('')}</div>`;
     if (lost.length) { const pine = {}; for (const b of F.birds) if (b.miss && b.mt === st().t - 1) { const L = CM.homeLetter(F, b.h); (pine[L] = pine[L] || new Set()).add(b.miss); } const lines = Object.keys(pine).map(L => `The hens of coop ${L} are quiet today: they miss ${andList([...pine[L]])} (a heart each).`); if (lines.length) h += `<div class="mmood">${lines.map(x => `<p>🕯️ ${esc(x)}</p>`).join('')}</div>`; }
     if (good.length) h += `<div class="mgood">${good.map(x => `<p>✓ ${esc(x)}</p>`).join('')}</div>`;
     if (born.length) h += born.map(x => `<div class="mborn"><div><p>🐣 ${esc(x.txt)}</p>${(x.who || []).length ? `<div class="birdgrid">${x.who.map(n => F.birds.find(b => b.nm === n)).filter(Boolean).map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 40)}<small>${esc(b.nm)}</small></button>`).join('')}</div>` : ''}</div></div>`).join('');
@@ -241,7 +241,7 @@
     const name = S && me().name, txt = name ? String(e.txt).replace(name + ': ', '').replace(new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' '), '') : e.txt;
     t.innerHTML = (e.dice ? `<span class="dice">${e.dice.map(d => Draw.die(d, 24)).join('')}</span>` : '') + `<span>${esc(cap(txt))}</span>`;
     const box = $('toasts');
-    while (box.children.length >= 3) box.removeChild(box.firstChild);
+    while (box.children.length >= 1) box.removeChild(box.firstChild);   // one message at a time
     box.appendChild(t);
     setTimeout(() => t.classList.add('gone'), 2800);
     setTimeout(() => t.remove(), 3400);
@@ -260,9 +260,9 @@
     if (r.b === 'silkie') lines.push('Lovely fluff.');
     if (r.lk && r.lk.mark === 2) lines.push('Beautiful markings.');
     if (r.lk && r.lk.comb === 1) lines.push('A neat rose comb.');
-    if (r.roll === 6) lines.push(`The judge can't take her eyes off ${her}.`);
+    if (r.roll === 6) lines.push(`The judge can't look away from ${her}.`);
     if (r.roll === 1) lines.push('The judge barely looked up.');
-    if (!lines.length) lines.push(r.b === 'red' ? 'A sound, honest working hen.' : 'A tidy bird.');
+    if (!lines.length) lines.push(r.s === 'r' ? 'A fine, upstanding rooster.' : r.b === 'red' || r.b === 'sexlink' ? 'A sound, honest working hen.' : 'A tidy bird.');
     return lines.slice(0, 2).join(' ');
   }
   function fairResultHtml(i) {
@@ -283,7 +283,15 @@
   // ---------- advice: one line, always the most useful next thing ----------
   function undecidedOld() { return me().birds.filter(b => CM.stageOf(b) === 'old' && !b.pet); }
   // fertile eggs to hold back for broody hens who have none under them yet
-  function keepFertile(F) { return Math.min(F.eggs.f, F.birds.filter(b => b.br && !b.sit).length * CM.SIT_MAX); }
+  function keepFertile(F) { return Math.min(CM.fertN(F), F.birds.filter(b => b.br && !b.sit).length * CM.SIT_MAX); }
+  // fertile eggs, lot by lot: "Barred × Red: 8 → Sex-link"
+  const bn = k => CM.BREED[k] ? CM.BREED[k].n : k;
+  const pairName = L => `${bn(L.damB)} × ${bn(L.sireB)}`;
+  const manyCoops = F => CM.homes(F).filter(H => H.rooster).length > 1;
+  function lotLine(F, L) { return `${manyCoops(F) ? `Coop ${L.letter}: ` : ''}${pairName(L)}: ${L.n} → ${bn(L.breed)}`; }
+  function lotWords(F, L) { return `${L.n} ${pairName(L)} egg${L.n > 1 ? 's' : ''} from coop ${L.letter} (laid by ${andList(L.dams)}, father ${L.sireNm})`; }
+  // a sample bird to show what the chicks of a lot grow into
+  const sampleOf = (br, sex) => ({ b: br, s: sex || 'h', lk: { col: 0, comb: 1, mark: 0 }, c: 2, q: [] });
   function sellableDz(F) { return Math.floor(Math.max(0, CM.eggTotal(F) - keepFertile(F)) / 12); }
   function advice() {
     const s = st(), F = me();
@@ -313,10 +321,10 @@
     const sitter = F.birds.find(b => b.br && b.sit);
     if (sitter) { const H = CM.homeOf(F, sitter.h); if (H && H.units + Math.ceil(sitter.sit / 2) > H.room) return { warn: true, txt: `${sitter.nm}'s ${sitter.sit} eggs hatch tonight, and each pair of chicks takes a bird's place: coop ${H.letter} (${H.units} of ${H.room}) will be crowded. Build a run beside it or move birds out.` }; }
     const broody = F.birds.find(b => b.br && !b.sit);
-    if (broody && F.eggs.f) return { txt: `${broody.nm} is broody. Tap her to give her fertile eggs to hatch.`, bird: broody.id };
+    if (broody && CM.fertN(F)) return { txt: `${broody.nm} is broody. Tap her to give her fertile eggs to hatch.`, bird: broody.id };
     const crowd = CM.homes(F).find(H => H.crowded);
     if (crowd) return { warn: true, txt: `Coop ${crowd.letter} is crowded (${crowd.units} birds, room for ${crowd.room}). Build a run beside it, move birds, or sell some.` };
-    if (CM.eggTotal(F) >= 12 && !F.tripped) return { txt: `${CM.eggTotal(F)} eggs go bad tonight. Sell them at market.`, tab: 'market' };
+    if (CM.eggTotal(F) >= 12 && !F.tripped) return { txt: `${CM.eggTotal(F)} eggs go bad tonight. Sell them at market${CM.fertN(F) >= 12 ? ': fertile ones fetch more as hatching eggs' : ''}.`, tab: 'market' };
     const aging = F.birds.filter(b => b.s === 'h' && b.a >= CM.OLD - 2 && b.a < CM.OLD);
     if (aging.length >= 2 && s.end - s.t > 2 && !F.tripped) return { txt: `${aging.slice(0, 3).map(b => b.nm).join(', ')}${aging.length > 3 ? ' and others' : ''} will stop laying within 2 seasons. Hatch or buy young hens now so they are laying when the old girls stop.`, tab: 'market' };
     if (CM.isFair(s.t) && !F.entries.length) return { txt: 'The fair is tonight. Pack the crate on the Fair tab.', tab: 'fair' };
@@ -363,9 +371,14 @@
     const lot = Draw.lot(F, { season: s.t % 4, threats: CM.threats(s, F), selTile: U.selTile, sel: U.sel, night: U.night });
     const H = CM.homes(F);
     const side = `<div class="side"><div class="card homes">${H.slice().sort((a, b) => a.letter < b.letter ? -1 : 1).map(x => `<button class="hrow" data-a="tile" data-k="${x.key}" type="button"><span class="hl" style="background:${Draw.homeColor(x.letter)}">${x.letter}</span><span><b>Coop ${x.letter}</b> <small>${x.units} of ${x.room} birds${x.crowded ? ' · <em class="bad">crowded</em>' : ''}${x.lock ? ' · 🔒' : ''}</small></span></button><div class="who">${x.birds.map(b => `<button class="wb" data-a="bird" data-id="${b.id}" type="button" title="${esc(b.nm)}">${Draw.portrait(b, 30)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`).join('')}
-      <div class="kv"><span>Feed</span><b>${F.feed} of ${CM.storeCap(F)} bags</b></div><div class="kv"><span>Fertile eggs</span><b>${F.eggs.f}</b></div><div class="kv"><span>Time with the birds</span><b>${CM.PETS - F.pets} of ${CM.PETS} left</b></div>${F.owed ? `<div class="kv bad"><span>Owed on the land</span><b>$${F.owed}</b></div>` : ''}
+      <div class="kv"><span>Feed</span><b>${F.feed} of ${CM.storeCap(F)} bags</b></div>${fertPanel(F)}<div class="kv"><span>Time with the birds</span><b>${CM.PETS - F.pets} of ${CM.PETS} left</b></div>${F.owed ? `<div class="kv bad"><span>Owed on the land</span><b>$${F.owed}</b></div>` : ''}
       ${!F.strip ? `<button class="btn small" data-a="land" type="button" ${dis({ t: 'land' })}>Buy the back strip: 2 rows ($${CM.STRIP_P})</button>` : ''}</div></div>`;
     return `<div class="lotwrap"><div class="lotbox">${lot}</div>${side}</div>`;
+  }
+  function fertPanel(F) {
+    const lots = CM.eggLots(F);
+    if (!lots.length) return `<div class="kv"><span>Fertile eggs</span><b>none</b></div><small class="hint">Eggs from a coop with a grown rooster are fertile.</small>`;
+    return `<div class="fert"><div class="kv"><span>Fertile eggs</span><b>${CM.fertN(F)}</b></div>${lots.map(L => `<div class="fertrow">${Draw.portrait(sampleOf(L.breed), 30)}<span>${esc(lotLine(F, L))}</span></div>`).join('')}</div>`;
   }
   const dis = a => { if (!myTurn()) return 'disabled'; const w = CM.check(st(), ME, a); return w ? `disabled title="${esc(w)}"` : ''; };
   const whyNot = a => { if (!S || !myTurn()) return ''; const w = CM.check(st(), ME, a); return w ? `<small class="why">${esc(w)}</small>` : ''; };
@@ -373,7 +386,7 @@
   // ---------- the flock: everyone by name ----------
   function birdRow(b) {
     const rec = [b.eg ? `${b.eg} eggs` : '', b.rb.length ? `${b.rb.length} ribbon${b.rb.length > 1 ? 's' : ''}` : '', b.sick ? 'poorly' : '', b.br ? (b.sit ? `sitting on ${b.sit}` : 'broody') : ''].filter(Boolean).join(' · ');
-    return `<button class="brow" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 46)}<span class="bi"><b>${esc(b.nm)}</b> <small>${esc(CM.BREED[b.b].n)} ${esc(stageWord(b))}</small><span>${hearts(b.c)} ${b.q.map(q => `<i class="quirk">${esc(CM.QUIRKS[q].n)}</i>`).join('')}</span>${rec ? `<small>${esc(rec)}</small>` : ''}</span></button>`;
+    return `<button class="brow" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 46)}<span class="bi"><b>${esc(b.nm)}</b> <small>${esc(CM.BREED[b.b].n)} ${esc(stageWord(b))}</small><span>${hearts(b.c)} ${b.q.map(q => `<i class="quirk">${esc(CM.quirkOf(q, b).n)}</i>`).join('')}</span>${rec ? `<small>${esc(rec)}</small>` : ''}</span></button>`;
   }
   function flockTab() {
     const F = me();
@@ -391,35 +404,76 @@
       const b = birdById(id);
       if (!b) { const g = me().graves.find(x => x.id === id); return `${closeBtn}<p>${g ? esc(g.nm) + ' is gone.' : 'That bird is gone.'}</p>`; }
       const F = me(), s = st(), stage = CM.stageOf(b);
-      const fam = b.fam;
-      const tree = fam && (fam.mo || fam.fa) ? `<div class="tree"><div class="gen"><span>${esc(fam.mm || '?')}</span><span>${esc(fam.mf || '?')}</span><span>${esc(fam.fm || '?')}</span><span>${esc(fam.ff || '?')}</span></div><div class="gen two"><span>♀ ${esc(fam.mo || '?')}</span><span>♂ ${esc(fam.fa || '?')}</span></div><div class="gen one"><span><b>${esc(b.nm)}</b></span></div></div>` : `<p class="hint">${b.log.some(l => /came with the farm/.test(l[1])) ? 'Came with the farm' : 'Came from the market'}: ${b.s === 'r' ? 'his' : 'her'} family is a mystery. Chicks hatched here get a family tree.</p>`;
+      const fam = b.fam, roo = b.s === 'r', his = roo ? 'his' : b.s === 'c' ? 'its' : 'her', him = roo ? 'him' : b.s === 'c' ? 'it' : 'her';
+      const par = (sym, nm, br) => `<span>${sym} ${esc(nm || '?')}${br ? `<small>${esc(bn(br))}</small>` : ''}</span>`;
+      const tree = fam && (fam.mo || fam.fa) ? `<div class="tree"><div class="gen"><span>${esc(fam.mm || '?')}</span><span>${esc(fam.mf || '?')}</span><span>${esc(fam.fm || '?')}</span><span>${esc(fam.ff || '?')}</span></div><div class="gen two">${par('♀', fam.mo, fam.mb)}${par('♂', fam.fa, fam.fb)}</div><div class="gen one"><span><b>${esc(b.nm)}</b><small>${esc(bn(b.b))}</small></span></div></div>${fam.fo ? `<p class="hint">🪺 Raised by ${esc(fam.fo)}, who hatched ${him} from ${esc(fam.mo)}'s egg.</p>` : ''}` : `<p class="hint">${b.log.some(l => /came with the farm/.test(l[1])) ? 'Came with the farm' : 'Came from the market'}: ${his} family is a mystery. Chicks hatched here get a family tree.</p>`;
       const kids = F.birds.filter(x => x.fam && (x.fam.mo === b.nm || x.fam.fa === b.nm)).map(x => x.nm);
+      const fostered = F.birds.filter(x => x.fam && x.fam.fo === b.nm).map(x => x.nm);
       const home = CM.homeAt(F, b.h);
       const coops = CM.homes(F).filter(H => H.key !== b.h);
       let acts = '';
       if (myTurn() && !F.trip) {
         acts += `<button class="btn go" data-a="pet" data-id="${b.id}" type="button" ${dis({ t: 'pet', id: b.id })}>🤲 Spend time with ${esc(b.nm)} (${CM.PETS - F.pets} left)</button>${whyNot({ t: 'pet', id: b.id })}`;
-        if (b.br && !b.sit) acts += `<p class="hint">They hatch tonight. Chicks stay in coop ${esc(CM.homeLetter(F, b.h))} with her: two chicks take one bird's place (room now: ${(CM.homeOf(F, b.h) || { free: 0 }).free}).</p><div class="row"><span>Give her fertile eggs (${F.eggs.f} saved):</span>${[2, 4, 6].map(n => `<button class="btn small" data-a="sit" data-id="${b.id}" data-n="${n}" type="button" ${dis({ t: 'sit', id: b.id, n })}>${n}</button>`).join('')}</div>`;
+        if (b.br && (b.sit || 0) < CM.SIT_MAX) acts += nestPicker(F, b);
         if (stage === 'old' && !b.pet) acts += `<div class="dilemma"><p><b>${esc(b.nm)} has stopped laying</b> after ${b.eg} eggs.</p><button class="btn" data-a="keep" data-id="${b.id}" type="button">Keep her as a pet</button><small>She eats a share of feed, and keeps coop ${esc(CM.homeLetter(F, b.h))} calm: no bossing, and her flock doesn't pine after a loss.</small><button class="btn" data-a="tab" data-tab="market" type="button">Sell her at market ($${CM.birdValue(b)})</button><button class="btn ghost" data-a="processAsk" data-id="${b.id}" type="button">Process her ($${CM.processValue(b)})</button></div>`;
         if (b.s !== 'c' && coops.length) acts += `<div class="row"><span>Move to:</span>${coops.map(H => `<button class="btn small" data-a="move" data-id="${b.id}" data-to="${H.key}" type="button" ${dis({ t: 'move', ids: [b.id], to: H.key })}>Coop ${H.letter} <small>${H.units}/${H.room}</small></button>`).join('')}</div>`;
-        if (b.s !== 'c' && b.a >= 1 && stage !== 'old') acts += `<button class="btn ghost small" data-a="processAsk" data-id="${b.id}" type="button">Process ${b.s === 'r' ? 'him' : 'her'} ($${CM.processValue(b)})</button>`;
+        if (b.s !== 'c' && b.a >= 1 && stage !== 'old') acts += `<button class="btn ghost small" data-a="processAsk" data-id="${b.id}" type="button">Process ${him} ($${CM.processValue(b)})</button>`;
       }
+      const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+      let facts = '';
+      if (roo) {
+        // what a rooster does: fathers a coop's eggs, and stands up to foxes and raccoons
+        const L = home ? CM.homeLetter(F, home) : '', sire = home ? CM.sireOf(F, home) : null;
+        const hens = home ? CM.birdsIn(F, home).filter(x => x.s === 'h' && x.a >= 2 && x.a < CM.OLD).length : 0;
+        facts += kv('Father of', b.a < 2 ? 'fertile eggs from his 2nd season' : !home ? 'no eggs here' : sire === b ? `the eggs of coop ${esc(L)}'s ${hens} hen${hens === 1 ? '' : 's'}` : `none: ${esc(sire ? sire.nm : '?')} fathers coop ${esc(L)}'s eggs`);
+        if (sire === b && hens) { const kinds = [...new Set(CM.birdsIn(F, home).filter(x => x.s === 'h' && x.a >= 2 && x.a < CM.OLD).map(x => bn(CM.crossOf(x.b, b.b))))]; facts += kv('His chicks will be', esc(kinds.join(', '))); }
+        facts += kv('Chicks fathered', Math.max(b.kids || 0, kids.length));
+        if (b.a >= 2) facts += kv('On guard', `foxes and raccoons take one bird fewer from coop ${esc(L || '?')}`);
+      } else if (b.s === 'h') {
+        if (b.a >= 2) {
+          facts += kv('Eggs in her life', b.eg) + kv('Laying this season', `${CM.eggsOf(b, s.t % 4, false, false, -1)} eggs`);
+          const sire = home ? CM.sireOf(F, home) : null;
+          if (b.a < CM.OLD) facts += kv('Her eggs', sire ? `fertile, by ${esc(sire.nm)}: ${esc(bn(CM.crossOf(b.b, sire.b)))} chicks` : 'plain (no grown rooster in her coop)');
+          if (b.kids || b.raised) facts += kv('Chicks', `${b.kids || 0} from her eggs${b.raised ? `, ${b.raised} raised for other hens` : ''}`);
+        }
+        if (b.a < CM.OLD) facts += kv('Laying seasons left', b.a < 1 ? 'starts next season' : b.a < 2 ? 'starts next season' : CM.OLD - b.a + ' seasons');
+      }
+      facts += kv('Fair score', CM.fairClass(b) ? CM.showScore(b) + ' + the judge\'s die' : 'too young');
+      if (b.gs) facts += kv('Bloodline', `${'★'.repeat(b.gs)} show stock`);
+      const B = CM.BREED[b.b];
       return `${closeBtn}<div class="bcard"><div class="bhead">${Draw.portrait(b, 120)}<div><h2>${esc(b.nm)} <button class="linkbtn" data-a="rename" data-id="${b.id}" type="button" aria-label="Rename">✎</button></h2>
-        <p>${esc(CM.BREED[b.b].full)} ${esc(stageWord(b))}, ${b.a} season${b.a === 1 ? '' : 's'} old${home ? `, coop ${esc(CM.homeLetter(F, home))}` : ', brooder'}</p>
+        <p>${esc(B.full)} ${esc(stageWord(b))}, ${b.a} season${b.a === 1 ? '' : 's'} old${home ? `, coop ${esc(CM.homeLetter(F, home))}` : ', brooder'}</p>
+        ${B.cross ? `<p class="hint">${esc(crossWords(b))}</p>` : ''}
         <p>${hearts(b.c)} ${b.c >= 4 ? 'Adores you' : b.c >= 3 ? 'Content' : b.c >= 2 ? 'Settling in' : b.c >= 1 ? 'Unsettled' : 'Miserable'}${b.miss ? ` · misses ${esc(b.miss)}` : ''}${b.sick ? ' · <b class="bad">poorly</b>' : ''}</p>
-        <p>${b.q.map(q => `<span class="quirk" title="${esc(CM.QUIRKS[q].d)}">${esc(CM.QUIRKS[q].n)}</span>`).join(' ')}</p></div></div>
-        <div class="quirkd">${b.q.map(q => `<p><b>${esc(CM.QUIRKS[q].n)}:</b> ${esc(CM.QUIRKS[q].d)}</p>`).join('')}</div>
-        <div class="kvs"><div class="kv"><span>Eggs in her life</span><b>${b.eg}</b></div><div class="kv"><span>Laying this season</span><b>${CM.eggsOf(b, s.t % 4, false, false, -1)} eggs</b></div>${b.s === 'h' && b.a < CM.OLD ? `<div class="kv"><span>Laying seasons left</span><b>${b.a < 1 ? 'starts next season' : CM.OLD - b.a + ' seasons'}</b></div>` : ''}<div class="kv"><span>Fair score</span><b>${CM.fairClass(b) ? CM.showScore(b) + ' + the judge\'s die' : 'too young'}</b></div>${b.gs ? `<div class="kv"><span>Bloodline</span><b>${'★'.repeat(b.gs)} show stock</b></div>` : ''}</div>
+        <p>${b.q.map(q => `<span class="quirk" title="${esc(CM.quirkOf(q, b).d)}">${esc(CM.quirkOf(q, b).n)}</span>`).join(' ')}</p></div></div>
+        <div class="quirkd">${b.q.map(q => `<p><b>${esc(CM.quirkOf(q, b).n)}:</b> ${esc(CM.quirkOf(q, b).d)}</p>`).join('')}</div>
+        <div class="kvs">${facts}</div>
         ${b.rb.length ? `<div class="ribrow">${b.rb.map(r => `<span title="${esc(r[1] === 'bis' ? 'Best in Show' : CM.CLASSES[r[1]].n)}, ${esc(CM.when(r[2]))}">${Draw.ribbon(r[0], 30)}</span>`).join('')}</div>` : ''}
         <div class="actions">${acts}</div>
-        <h3>Family</h3>${tree}${kids.length ? `<p class="hint">Chicks: ${esc(kids.join(', '))}</p>` : ''}
-        <h3>Her story</h3><ul class="life">${b.log.map(([t, x]) => `<li><small>${esc(cap(CM.when(t)))}</small> ${esc(x)}</li>`).join('')}</ul></div>`;
+        <h3>Family</h3>${tree}${kids.length ? `<p class="hint">${roo ? 'His' : 'Her'} chicks: ${esc(kids.join(', '))}</p>` : ''}${fostered.length ? `<p class="hint">Raised for other hens: ${esc(fostered.join(', '))}</p>` : ''}
+        <h3>${roo ? 'His' : b.s === 'c' ? 'Its' : 'Her'} story</h3><ul class="life">${b.log.map(([t, x]) => `<li><small>${esc(cap(CM.when(t)))}</small> ${esc(x)}</li>`).join('')}</ul></div>`;
     });
+  }
+  // what a cross is, in words that fit the bird: a hen's lay, a rooster's daughters'
+  function crossWords(b) {
+    const B = CM.BREED[b.b], from = B.cross.length ? `A ${B.cross.map(bn).join(' and ')} cross` : 'A cross of crosses';
+    return b.s === 'r' ? `${from}. His daughters lay about ${B.lay} eggs a season; fair score ${B.show} for the breed.` : b.s === 'c' ? `${from}: ${B.d.replace(/^A [^:]*: /, '')}` : `${from}: ${B.d.replace(/^A [^:]*: /, '')}`;
+  }
+  // a broody hen's nest: pick which fertile eggs she sits on, and see what they will hatch into
+  function nestPicker(F, b) {
+    const H = CM.homeOf(F, b.h), lots = CM.eggLots(F), room = SIT => CM.SIT_MAX - (b.sit || 0);
+    let h = `<div class="nest"><p class="hint">${b.sit ? `${esc(b.nm)} is sitting on ${b.sit} eggs; she has room for ${room()} more.` : `${esc(b.nm)} is broody: give her fertile eggs and they hatch tonight.`} Chicks stay in coop ${esc(H ? H.letter : '?')} with her; two chicks take one bird's place (room now: ${H ? H.free : 0}).</p>`;
+    if (!lots.length) return h + '<p class="hint">No fertile eggs today: eggs from a coop with a grown rooster are fertile.</p></div>';
+    for (const L of lots) {
+      const ns = [...new Set([2, 4, 6, L.n].map(n => Math.min(n, L.n, room())))].filter(n => n > 0).sort((x, y) => x - y).slice(-3);
+      h += `<div class="lotpick">${Draw.portrait(sampleOf(L.breed), 48)}<span><b>${esc(bn(L.breed))} chicks</b><small>${esc(lotWords(F, L))}</small></span><span class="btns">${ns.map(n => `<button class="btn small" data-a="sit" data-id="${b.id}" data-n="${n}" data-lot="${esc(L.key)}" type="button" ${dis({ t: 'sit', id: b.id, n, lot: L.key })}>${n}</button>`).join('')}</span></div>`;
+    }
+    return h + '</div>';
   }
   function processAsk(id) {
     const b = birdById(id); if (!b) return;
     openSheet(() => `${closeBtn}<div class="center">${Draw.portrait(b, 110)}</div><h2>Process ${esc(b.nm)}?</h2>
-      <p>${esc(b.log.map(x => x[1]).slice(0, 3).join('; '))}. ${b.eg ? `${b.eg} eggs in her life.` : ''}${b.rb.length ? ` ${b.rb.length} ribbon${b.rb.length > 1 ? 's' : ''}.` : ''}</p>
+      <p>${esc(b.log.map(x => x[1]).slice(0, 3).join('; '))}. ${b.s === 'h' && b.eg ? `${b.eg} eggs in her life.` : ''}${b.s === 'r' && b.kids ? `Father of ${b.kids} chick${b.kids > 1 ? 's' : ''}.` : ''}${b.rb.length ? ` ${b.rb.length} ribbon${b.rb.length > 1 ? 's' : ''}.` : ''}</p>
       <p class="hint">You get $${CM.processValue(b)}. ${b.c >= 4 ? `${esc(b.nm)} follows you around the yard.` : ''}</p>
       <div class="row"><button class="btn" data-a="close" type="button">Not today</button><button class="btn bad" data-a="process" data-id="${b.id}" type="button">Process ${esc(b.nm)}</button></div>`);
   }
@@ -460,12 +514,19 @@
     if (r === F.H - 1) return 'Foxes, raccoons and possums cross this row first: a fence here guards the whole column.';
     return '';
   }
+  // who fathers a coop's eggs, and what its hens' eggs hatch into
+  function coopEggs(F, H) {
+    const roo = CM.sireOf(F, H.key);
+    if (!roo) return H.birds.some(b => b.s === 'r') ? 'Its rooster is still a cockerel: from his 2nd season its eggs are fertile.' : 'No grown rooster: its eggs are plain, for eating.';
+    const kinds = [...new Set(H.birds.filter(b => b.s === 'h' && b.a >= 2 && b.a < CM.OLD).map(b => `${bn(b.b)} × ${bn(roo.b)} → ${bn(CM.crossOf(b.b, roo.b))}`))];
+    return `🐓 ${esc(roo.nm)} (${esc(bn(roo.b))}) fathers its eggs: they are fertile.${kinds.length ? ' ' + esc(kinds.join('; ')) + '.' : ''}`;
+  }
   function buildingCard(F, k, T, where) {
     const B = CM.BUILD[T.k], up = k2 => `<button class="btn" data-a="up" data-k="${k2}" data-at="${k}" type="button" ${dis({ t: 'up', k: k2, at: k })}>${esc(CM.UP[k2].n)} ($${CM.UP[k2].p})</button><small>${esc(CM.UP[k2].d)}</small>${whyNot({ t: 'up', k: k2, at: k })}`;
     let h = `<h2>${tileIcon(T.k)} ${esc(B.n)}${T.k === 'coop' ? ' ' + T.L : ''}</h2><p class="hint">${esc(where)}. ${esc(B.d)}</p>`;
     if (T.k === 'coop' || T.k === 'run') {
       const ck = T.k === 'coop' ? k : T.own, H = CM.homeOf(F, ck);
-      h += `<p><b>Coop ${H.letter}:</b> ${H.units} of ${H.room} birds (${H.runs.length} run${H.runs.length === 1 ? '' : 's'})${H.crowded ? ' · <b class="bad">crowded: hens lay half and lose hearts</b>' : ''}. ${H.rooster ? 'Has a rooster: its eggs are fertile.' : 'No rooster: no fertile eggs.'}</p>`;
+      h += `<p><b>Coop ${H.letter}:</b> ${H.units} of ${H.room} birds (${H.runs.length} run${H.runs.length === 1 ? '' : 's'})${H.crowded ? ' · <b class="bad">crowded: hens lay half and lose hearts</b>' : ''}. ${coopEggs(F, H)}</p>`;
       h += `<div class="birdgrid">${H.birds.map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 44)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`;
       if (T.k === 'coop' && T.rb) h += `<p>🎀 ${T.rb} ribbon${T.rb > 1 ? 's' : ''} pinned on the door.</p>`;
       if (T.k === 'coop' && !T.lock) h += `<div class="col">${up('lock')}</div>`;
@@ -478,9 +539,14 @@
     if (T.k === 'trap' && !T.armed) h += `<div class="col">${up('reset')}</div>`;
     if (T.k === 'trap' && T.armed) h += '<p>Set and waiting.</p>';
     if (T.k === 'incubator') {
-      h += `<p>${T.inc ? `${T.inc} eggs warming. They hatch tonight into the brooder.` : 'Empty.'} You have ${F.eggs.f} fertile eggs.</p>`;
-      const coopsR = CM.homes(F).filter(H => H.rooster);
-      if (coopsR.length) h += `<div class="row">${[4, 6, 10].map(n => `<button class="btn small" data-a="inc" data-at="${k}" data-n="${n}" type="button" ${dis({ t: 'inc', at: k, n })}>Set ${n} eggs</button>`).join('')}</div><small class="hint">The chicks take after the best hen and rooster of coop ${esc(coopsR[0].letter)}.</small>`;
+      const inc = T.inc || 0, cap = Math.min(CM.INC_MAX - inc, CM.brooderRoom(F) - inc), lots = CM.eggLots(F);
+      h += `<p>${inc ? `${inc} eggs warming. They hatch tonight into the brooder.` : 'Empty.'} ${lots.length ? 'Pick which eggs to set: each chick gets the hen who laid its egg as its mother.' : 'No fertile eggs: eggs from a coop with a grown rooster are fertile.'}</p>`;
+      if (!CM.tilesOf(F, 'brooder').length) h += '<p class="hint bad">Chicks hatched here need a brooder. Build one first.</p>';
+      for (const L of lots) {
+        const ns = [...new Set([4, L.n].map(n => Math.min(n, L.n, Math.max(0, CM.INC_MAX - inc))))].filter(n => n > 0).sort((x, y) => x - y);
+        h += `<div class="lotpick">${Draw.portrait(sampleOf(L.breed), 48)}<span><b>${esc(bn(L.breed))} chicks</b><small>${esc(lotWords(F, L))}</small></span><span class="btns">${ns.map(n => `<button class="btn small" data-a="inc" data-at="${k}" data-n="${n}" data-lot="${esc(L.key)}" type="button" ${dis({ t: 'inc', at: k, n, lot: L.key })}>Set ${n}</button>`).join('')}</span></div>`;
+      }
+      if (lots.length && cap < CM.INC_MAX - inc) h += `<small class="hint">Brooder room for ${Math.max(0, CM.brooderRoom(F))} chicks: chicks with no room go to a neighbour.</small>`;
     }
     if (T.k === 'garden') h += `<p>${st().t % 4 === 3 ? 'Under snow: no greens this Winter.' : 'Feeds 6 birds of the coop beside it each season.'}</p>`;
     h += `<div class="row"><button class="btn ghost small" data-a="clear" data-at="${k}" type="button" ${dis({ t: 'clear', at: k })}>Clear it away${T.k === 'coop' ? ' (and its runs)' : ''}</button></div>${whyNot({ t: 'clear', at: k })}`;
@@ -494,7 +560,7 @@
       if (F.tripped) return `<div class="pad"><div class="scene market">${marketArt()}</div><h2>Market</h2><p>You have been to market this season. It opens again next season.</p>${lastTrip()}</div>`;
       const need = CM.feedNeed(F, s.t);
       return `<div class="pad"><div class="scene market">${marketArt()}</div><h2>Saturday market</h2><p>One trip a season. The truck carries ${CM.TRUCK} loads home: a bag of feed is one load, a crate of 3 birds is one, a box of 10 chicks is one.</p>
-        <ul class="plain"><li>🥚 ${CM.eggTotal(F)} eggs to sell (${Math.floor(CM.eggTotal(F) / 12)} dozen at $${CM.eggPrice(s)} a dozen while the stall wants them)</li><li>🌾 Feed: ${F.feed} bags at home; tonight your birds eat ${need}; room to store ${CM.storeCap(F)}</li><li>🐔 Room at home for ${CM.freeRoom(F)} more birds; ${CM.brooderRoom(F)} chicks in the brooder</li></ul>
+        <ul class="plain"><li>🥚 ${CM.eggTotal(F)} eggs to sell (${Math.floor(CM.eggTotal(F) / 12)} dozen at $${CM.eggPrice(s)} a dozen while the stall wants them)</li>${CM.fertN(F) ? `<li>🐣 ${CM.fertN(F)} of them fertile: up to ${CM.HATCH_DZ - F.hdz} dozen sell as hatching eggs, $${Math.min(...Object.values(CM.HATCH_P))} to $${Math.max(...Object.values(CM.HATCH_P))} a dozen</li>` : ''}<li>🌾 Feed: ${F.feed} bags at home; tonight your birds eat ${need}; room to store ${CM.storeCap(F)}</li><li>🐔 Room at home for ${CM.freeRoom(F)} more birds; ${CM.brooderRoom(F)} chicks in the brooder</li></ul>
         <button class="btn go big" data-a="go" type="button" ${dis({ t: 'go' })}>🚚 Drive to market</button></div>`;
     }
     const slots = CM.slotsUsed(F);
@@ -503,7 +569,8 @@
     const dz = Math.floor(CM.eggTotal(F) / 12), keep = keepFertile(F), sdz = sellableDz(F);
     U.q.dz = Math.min(U.q.dz == null ? sdz : U.q.dz, dz) || sdz || dz;
     const brood = F.birds.filter(b => b.br && !b.sit);
-    h += `<section class="card"><h3>🥚 Sell eggs</h3><p>${CM.eggTotal(F)} eggs (${dz} dozen). The stall takes ${M.demand} more dozen at $${CM.eggPrice(s)}; after that $${CM.EGG_LOW}.</p>
+    h += hatchSale(s, F);
+    h += `<section class="card"><h3>🥚 Sell eggs</h3><p>${CM.eggTotal(F)} eggs (${dz} dozen). The stall takes ${M.demand} more dozen at $${CM.eggPrice(s)}; after that $${CM.EGG_LOW}.${CM.fertN(F) ? ' Plain eggs go first, then the fertile eggs worth least for hatching.' : ''}</p>
       ${keep ? `<p class="hint">🪺 ${esc(brood.map(b => b.nm).join(' and '))} ${brood.length > 1 ? 'are' : 'is'} broody: "Sell" keeps ${keep} fertile eggs back for ${brood.length > 1 ? 'them' : 'her'} to sit on.</p>` : ''}
       ${dz ? `<div class="row">${stepper('dz', 1, dz)}<button class="btn go" data-a="sellEggs" type="button" ${dis({ t: 'sellEggs', dz: U.q.dz })}>Sell ${U.q.dz} dozen</button>${sdz && sdz !== U.q.dz ? `<button class="btn" data-a="sellAllEggs" type="button">${keep ? 'All but hers' : 'All'}: ${sdz}</button>` : ''}</div>` : '<p class="hint">Not a full dozen.</p>'}</section>`;
     // sell birds: named, with their record
@@ -535,6 +602,18 @@
     h += `<button class="btn go big" data-a="driveHome" type="button">🚚 Drive home</button></div>`;
     return h;
   }
+  // fertile eggs sold to other farmers for hatching, a dozen of one kind at a time
+  function hatchSale(s, F) {
+    const kinds = CM.hatchKinds(F), left = Math.max(0, CM.HATCH_DZ - F.hdz), eat = CM.eggPrice(s);
+    const prices = Object.keys(CM.HATCH_P).map(k => `${bn(k)} $${CM.HATCH_P[k]}`).join(', ');
+    let h = `<section class="card"><h3>🐣 Hatching eggs</h3><p>Farmers pay more for fertile eggs to hatch. ${left ? `The stall wants <b>${left} more dozen</b> from you this season` : '<b>The stall has all the hatching eggs it wants from you this season</b>: more go'} at these prices${left ? '; after that they go' : ''} as eating eggs ($${eat}).</p><p class="hint">A dozen, by the chicks they hatch into: ${esc(prices)}. Barnyard mix sells only to eat.</p>`;
+    if (!kinds.length) return h + '<p class="hint">No fertile eggs today: they come from a coop with a grown rooster.</p></section>';
+    for (const x of kinds) {
+      const a = { t: 'sellHatch', kind: x.kind, dz: 1 }, dz = Math.floor(x.n / 12);
+      h += `<div class="lotpick">${Draw.portrait(sampleOf(x.kind), 48)}<span><b>${esc(bn(x.kind))} chicks: ${x.n} eggs</b><small>${x.price ? `${dz ? dz + ' dozen' : 'not a full dozen'} · $${left ? x.price : eat} a dozen${left ? '' : ' (as eating eggs)'}` : 'Eating eggs only'}</small></span>${x.price && dz ? `<span class="btns"><button class="btn small go" data-a="sellHatch" data-kind="${x.kind}" type="button" ${dis(a)}>Sell a dozen</button></span>` : ''}</div>`;
+    }
+    return h + '</section>';
+  }
   function lastTrip() {
     const e = st().ev.slice().reverse().find(x => x.k === 'back' && x.f === ME && x.t === st().t);
     if (!e || !e.trip) return '';
@@ -550,7 +629,7 @@
     const b = birdById(id); if (!b) return;
     openSheet(() => `${closeBtn}<div class="center">${Draw.portrait(b, 110)}</div><h2>Sell ${esc(b.nm)}?</h2>
       <p>${esc(CM.BREED[b.b].full)} ${esc(stageWord(b))}, ${hearts(b.c)}</p><ul class="life">${b.log.slice(-4).map(([t, x]) => `<li><small>${esc(cap(CM.when(t)))}</small> ${esc(x)}</li>`).join('')}</ul>
-      <p>${b.eg ? `${b.eg} eggs in her life. ` : ''}${b.rb.length ? `${b.rb.length} ribbon${b.rb.length > 1 ? 's' : ''}. ` : ''}A family at the market will give ${b.s === 'r' ? 'him' : 'her'} a home.</p>
+      <p>${b.s === 'h' && b.eg ? `${b.eg} eggs in her life. ` : ''}${b.s === 'r' && b.kids ? `Father of ${b.kids} chick${b.kids > 1 ? 's' : ''}. ` : ''}${b.rb.length ? `${b.rb.length} ribbon${b.rb.length > 1 ? 's' : ''}. ` : ''}A family at the market will give ${b.s === 'r' ? 'him' : 'her'} a home.</p>
       <div class="row"><button class="btn" data-a="close" type="button">Keep ${esc(b.nm)}</button><button class="btn go" data-a="sellBird" data-id="${b.id}" type="button" ${dis({ t: 'sellBirds', ids: [b.id] })}>Sell for $${CM.birdValue(b)}</button></div>`);
   }
   function stepper(key, min, max) {
@@ -620,7 +699,7 @@
       const tot = CM.billTotal(st(), F, skip), ok = tot <= F.cash;
       const warn = [];
       if (CM.eggTotal(F) >= 12 && !F.tripped) warn.push(`${CM.eggTotal(F)} eggs will go bad tonight: you haven't been to market.`);
-      for (const b of F.birds) if (b.br && !b.sit && F.eggs.f) warn.push(`${b.nm} is broody with no eggs under her.`);
+      for (const b of F.birds) if (b.br && !b.sit && CM.fertN(F)) warn.push(`${b.nm} is broody with no eggs under her.`);
       return `${closeBtn}<h2>End of ${CM.seasonName(st().t)}: the bills</h2><p class="hint">Untick what you can't pay. The cost of skipping lands on the birds named.</p>
         <div class="bills">${list.map(x => { const on = skip.indexOf(x.id) < 0; return `<button class="bill ${on ? 'on' : 'off'}" data-a="bill" data-id="${x.id}" type="button" aria-pressed="${on}"><span class="tick">${on ? '☑' : '☐'}</span><span><b>${esc(x.n)}</b><small>${on ? '' : esc('Skipping: ' + x.skip)}</small></span><b>$${x.cost}</b></button>`; }).join('')}</div>
         <div class="kv total ${ok ? '' : 'bad'}"><span>To pay</span><b>$${tot} of $${F.cash}</b></div>
@@ -645,9 +724,11 @@
     <p><b>Goal:</b> after the last season, the farm worth the most wins: cash, plus your birds at market price, plus half what your buildings cost, less anything owed on the land. Fair ribbons pay prize money.</p>
     <h3>Your birds</h3><p>Every bird has a name (tap ✎ to rename), a look, quirks, hearts and a story. A fed coop with room brings a bird up to 3 hearts; above that takes your time: spend time with up to ${CM.PETS} birds a season. Hearts mean more eggs and a better showing at the fair. Crowding, hunger, skipped bedding and losing a flock-mate cost hearts.</p>
     <p>Hens lay from their 2nd season (Red layers most, Silkies least; Winter about half). At ${CM.OLD} seasons a hen stops laying: keep her as a pet (she keeps her coop calm), sell her or process her. Chicks take their looks and a quirk from their mother and father, and the chicks of a blue-ribbon bird are show stock.</p>
-    <h3>Building</h3><p><b>Coop:</b> room for 2, plus 2 for each run joined to it (up to 4 runs). Two roosters in one coop squabble. <b>Brooder</b> for chicks, <b>incubator</b> for fertile eggs (from a coop with a rooster), <b>feed shed</b> (8 bags), <b>garden</b> (feeds 6 birds of the coop beside it), <b>fence</b>, <b>trap</b>. Locks go on coops, brooders and sheds; netting on runs.</p>
+    <h3>Fertile eggs and crosses</h3><p>A coop with a grown rooster lays fertile eggs: he is their father, the hen who laid each one its mother. Two parents of one breed hatch that breed. A Red and a Barred make a <b>Sex-link</b> (the best layer, ${CM.BREED.sexlink.lay} eggs a season); a Silkie with a Red or Barred makes a fluffy <b>Silkie cross</b>; a cross with anything makes a <b>Barnyard mix</b>. Crosses are only bred, never sold at market. Give a broody hen a lot of fertile eggs from her card, or set them in an incubator: you see the chicks they will be first. A hen who hatches another hen's eggs raises the chicks as their foster mother.</p>
+    <p>At market, fertile eggs also sell as <b>hatching eggs</b>, a dozen of one kind at a time: ${Object.keys(CM.HATCH_P).map(k => `${CM.BREED[k].n} $${CM.HATCH_P[k]}`).join(', ')} a dozen, ${CM.HATCH_DZ} dozen a season; after that they sell as eating eggs.</p>
+    <h3>Building</h3><p><b>Coop:</b> room for 2, plus 2 for each run joined to it (up to 4 runs). Two roosters in one coop squabble. <b>Brooder</b> for chicks, <b>incubator</b> for fertile eggs (from a coop with a grown rooster), <b>feed shed</b> (8 bags), <b>garden</b> (feeds 6 birds of the coop beside it), <b>fence</b>, <b>trap</b>. Locks go on coops, brooders and sheds; netting on runs.</p>
     <h3>Predators</h3><p>Each dawn you see what is coming tonight: tracks at the field (or road) edge show the columns. Foxes, raccoons, possums and snakes walk in down one column; a fence or set trap in that column stops them (snakes slip through fences), otherwise they take the first thing they can eat in that column or the one either side. Locks keep raccoons, possums and foxes out of coops. Hawks and owls drop on runs without netting. A predator that eats comes back next season the same way: its den shows at the edge.</p>
-    <h3>A season</h3><ol><li>Build, move birds, spend time with them.</li><li>Drive to market once: sell eggs (they keep one night) and birds, buy feed and birds. The truck holds ${CM.TRUCK} loads.</li><li>End the season: pay the bills (feed from the neighbour if you are short, the vet, bedding, the land). Skip what you can't afford; the birds named pay for it.</li><li>Night: predators, feeding, laying, hatching, growing up. Every Summer night, the county fair.</li></ol>`;
+    <h3>A season</h3><ol><li>Build, move birds, spend time with them.</li><li>Drive to market once: sell hatching eggs and eating eggs (they keep one night) and birds, buy feed and birds. The truck holds ${CM.TRUCK} loads.</li><li>End the season: pay the bills (feed from the neighbour if you are short, the vet, bedding, the land). Skip what you can't afford; the birds named pay for it.</li><li>Night: predators, feeding, laying, hatching, growing up. Every Summer night, the county fair.</li></ol>`;
   function helpSheet() { openSheet(() => `${closeBtn}${HELP()}`); }
   function logSheet() { openSheet(() => `${closeBtn}<h2>Farm diary</h2>${st().ev.filter(e => e.f === ME && e.k !== 'end').slice(-60).reverse().map(e => `<div class="logl"><small>${CM.seasonName(e.t)} Y${CM.yearOf(e.t)}</small> ${esc(e.txt)}</div>`).join('')}`); }
   function pause() {
@@ -744,7 +825,7 @@
   function resume(sv) {
     try {
       const p = sv.payload; if (!p || !p.st) throw new Error('empty save');
-      if (p.st.v !== 3) { alert('That save is from the old version of Chicken Math and can\'t be continued. Start a new farm!'); GameSave.clearLocal(); showTitle(); return; }
+      if (p.st.v !== 4) { alert('That save is from the old version of Chicken Math and can\'t be continued. Start a new farm!'); GameSave.clearLocal(); showTitle(); return; }
       S = { st: p.st, seen: p.st.evN, asked: p.asked || [] }; U.queue = []; U.skip = false; U.working = null; U.tab = 'lot'; U.paused = false; U.skipBills = [];
       showApp(); render(); pump();
     } catch (e) { console.warn(e); alert('That save could not be read.'); }
@@ -772,8 +853,9 @@
       case 'clear': if (confirm('Clear it away? You get nothing back.')) act({ t: 'clear', at: d.at }); break;
       case 'land': if (confirm(`Buy the back strip of the field for $${CM.STRIP_P}? Your lot grows 2 rows toward the field.`)) act({ t: 'land' }); break;
       case 'pet': act({ t: 'pet', id: num(d.id) }, true); break;
-      case 'sit': act({ t: 'sit', id: num(d.id), n: num(d.n) }, true); break;
-      case 'inc': act({ t: 'inc', at: d.at, n: num(d.n) }, true); break;
+      case 'sit': act({ t: 'sit', id: num(d.id), n: num(d.n), lot: d.lot }, true); break;
+      case 'inc': act({ t: 'inc', at: d.at, n: num(d.n), lot: d.lot }, true); break;
+      case 'sellHatch': act({ t: 'sellHatch', kind: d.kind, dz: 1 }); break;
       case 'keep': act({ t: 'keep', id: num(d.id) }, true); break;
       case 'processAsk': processAsk(num(d.id)); break;
       case 'process': act({ t: 'process', id: num(d.id) }); break;

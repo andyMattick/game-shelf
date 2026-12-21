@@ -4,16 +4,20 @@ One player against 2 or 3 bot farms, for 2, 3 or 4 years of seasons. Your farm i
 of squares seen from above, the road along the bottom, an open field full of foxes along the top. You put coops,
 runs, a brooder, an incubator, a feed shed, a garden, fences and traps on it, and every bird lives where you put her.
 Each bird has a name, a look, one or two quirks, hearts for how much she trusts you, and a life story. Drive to market
-once a season to sell eggs and buy feed and birds; pay the season's bills; then watch the night on your lot: tonight's
+once a season to sell eggs (fertile ones fetch more as hatching eggs) and buy feed and birds; pay the season's bills; then watch the night on your lot: tonight's
 fox walks in down its column and your fence holds, or it doesn't. Every Summer your best birds walk the ring at the
 county fair. The farm worth the most at the end wins.
+
+A coop with a grown rooster lays fertile eggs that remember their mother and father. Give a lot of them to a broody
+hen or the incubator and the chicks get their real parents (and the broody hen is their foster mother). Two breeds
+make a cross: Red × Barred a Sex-link, a Silkie with either a Silkie cross, and any cross a Barnyard mix.
 
 Every design call, with its reason, is in `DECISIONS.md`.
 
 - Open `index.html` from any static server. No build step, no libraries, no image files: every picture is SVG drawn in
   `draw.js`. Phone first (390 by 844 upright); on a desktop the lot sits beside a list of every bird.
 - Saves after every move (`save.js` from the arcade kit); `?resume=1` reopens the saved game. Pause, Save and quit,
-  End this game. Saves from the old version (before the lot) are refused with a message.
+  End this game. Saves from an older version (save version below 4, before fertile eggs had parents) are refused with a message.
 - Posts `arcade:result` when a game ends. Shows a back link when it sits under `/games/`.
 
 ## Files
@@ -35,6 +39,8 @@ with `NODE_PATH=$(npm root -g)`.
 ```bash
 node tests/sim.js 300 3         # all-bot games: rule errors, stalls, money, flock sizes, lot use, losses, wins by style
 node tests/nopeek.js 60         # bots choose the same with the dice to come, rivals' styles and tonight's real column changed
+node tests/regress-fertile-eggs.js   # crosses, the real mother and the foster mother, hatching-egg prices (red first, Dec 21)
+node tests/regress-rooster-words.js  # no rooster called she/her or given eggs, no hen called he, in news, stories and every card (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
 node tests/pacing-test.js       # rival turns shown step by step at about a second a beat; Skip; Fast bots
