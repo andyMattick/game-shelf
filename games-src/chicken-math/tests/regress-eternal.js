@@ -50,10 +50,12 @@ tryIt('eternal', () => {
   const boards = {}, fairs = {}, size = {};
   let errs = 0;
   for (let y = 1; y <= 12; y++) {
+    // the news keeps the last 400 events, so look for the fair just after Summer, not at the end of the year
+    try { st = until(st, s => s.t >= (y - 1) * 4 + 2); } catch (e) { errs++; fail(`year ${y}: ${e.message.slice(0, 200)}`); break; }
+    for (let t = (y - 1) * 4; t < y * 4; t++) if (st.ev.some(e => e.k === 'fair' && e.t === t)) fairs[y] = 1;
     try { st = until(st, s => s.t >= y * 4); } catch (e) { errs++; fail(`year ${y}: ${e.message.slice(0, 200)}`); break; }
     if (st.over) { fail(`the Eternal game ended in year ${y} (t=${st.t})`); break; }
     size[y] = kb(st);
-    for (let t = (y - 1) * 4; t < y * 4; t++) if (st.ev.some(e => e.k === 'fair' && e.t === t)) fairs[y] = 1;
   }
   // boards: each Spring's board is the year's
   let s2 = CM.newGame(5201, { eternal: true, allBots: true, farms: 3 });

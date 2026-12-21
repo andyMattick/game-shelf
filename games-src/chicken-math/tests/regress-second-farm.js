@@ -148,7 +148,7 @@ for (const k of KINDS) tryIt('fix ' + k, () => {
     const nB = st.evN;
     st = nightPay(st); seasons++;
     if (st.farms[0].at) fail(`${k}: the morning did not start on the home farm`);
-    if (seasons === 1 && k === 'water') {
+    if (seasons === 1 && k === 'rats') {
       if (!st.ev.some(e => e.n > nB && e.lot === 1)) fail('no events from the second farm at night');
       const lay = st.ev.filter(e => e.n > nB && e.k === 'lay' && e.f === 0);
       if (lay.length < 2) fail(`only ${lay.length} lay events for 2 farms`); else ok(`night on both farms: ${lay.map(e => e.txt).join(' / ')}`);
@@ -232,6 +232,7 @@ async function setState(pg, fn, arg) { await pg.evaluate(fn, arg); await pg.wait
       const bought = await pg.evaluate(() => CM_UI.S.st.farms[0].farm2);
       if (!bought) { fail(`${tag}: tapping Buy bought nothing`); continue; }
       for (let i = 0; i < 20 && await pg.$('#big:not([hidden]) [data-a="next"]'); i++) { await pg.click('#big [data-a="next"]'); await pg.waitForTimeout(80); }
+      await pg.click('#sheet:not([hidden]) [data-a="close"]', { timeout: 500 }).catch(() => {});   // an old hen's question may be open
       const tabs = await pg.$$('.farmtabs [data-a="farm"]');
       if (tabs.length !== 2) { fail(`${tag}: ${tabs.length} farm tabs above the lot`); continue; }
       await pg.screenshot({ path: `${SHOTS}/tabs-home-${tag}.png` });

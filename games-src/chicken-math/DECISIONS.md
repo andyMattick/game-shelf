@@ -576,3 +576,45 @@ met 10 of 241), so it counts young birds too; the film was too easy (3.8 show bi
 every coop Clean, not just no dirty one; bots signed contracts they couldn't reach (the restaurant with no blue-egg
 hens), so each style signs only what its farm can reach; buying a contract's breed is only while it is short, because
 bots that kept buying Silkies for the film lost $25 to $40 of egg money a game (with that, the guard won 24%), so only the showman buys show breeds for it.
+
+## Eternal mode, milestones and run-down farms (Dec 21, 2026)
+
+Andy: "this was actually kind of sad. lets make an eternal mode that just let's me raise my chickens? expand into other
+existing farms (buy them out)"; "i like the milestones...let's come up with about 50 of them with hints when we are
+getting close to 1"; "let's not make the rival farms up for sale, let's buyout other poorly-run farms for different
+reasons (no protection, too much water, disease, etc and try to fix it."
+
+| Decision | Why |
+|---|---|
+| **Eternal** is a fourth choice on the new-game screen ("Eternal · no last season"); `CM.newGame(seed, { eternal: true })` sets `st.eternal`, `years: 0` and an end so far off it never comes. The season game (2, 3 or 4 years) is the default and is untouched. | "Just let me raise my chickens": no final season, no winner, no end screen. Keeping season mode exactly as it was keeps its balance and every old test. |
+| The year goes round as before: a contract board every Spring, the fair every Summer, prices, stalls, predators; the rival farms keep farming (they read `st.end - st.t`, which stays large). The top bar says "Year 7", not "Year 7 of 3". | Nothing new to learn; the world simply keeps going. |
+| **📖 Our story** in the menu (both modes; `CM.story`): the year, birds, worth, eggs, chicks, ribbons and Best in Show, contracts, milestones, farms fixed, birds lost, the best birds (most ribbons, most eggs, oldest; gone ones with 🕯️), and the lot. | In Eternal there is no end screen to tell the story, so it is there whenever you want it. Save and quit and Continue work as before. |
+| **Saves stay small.** Each Spring of an Eternal game (`trimYears`): graves keep the last 60 (older ones are counted), the used-names list the last 400, egg-sale history 1 year, ribbons the last 60 (older ones counted for the story), fairs the last 12 with only the last 4 in full (older ones keep placings only). Season games never reach these caps. | Without it a save grows every year. With it, a 4-farm game levels off around 300 KB (soak below); the news log was already 400 lines. |
+| **Run-down farms for sale**: Eternal only, from Spring of year 2, two each Spring with two different troubles and names that are not a rival's. Each comes with a coop, runs, 5 to 9 birds and its trouble laid out on its lot. Price: its birds + its land ($15) + its buildings, about $60 to $120. | Andy: "not the rival farms... poorly-run farms for different reasons". Year 2, so a new farmer has a year first. Not in season mode: a short game has no time to fix one, and its balance stays the same. |
+| Six troubles, each visible and each with its own fix: 🚪 **no protection** (broken lock, bare runs, a fox den: lock, net and 3 fences or traps), 💧 **waterlogged** (wet squares: drain each, $3; a pond on one drains it too; a coop on one gets dirty faster), 🤒 **disease** (3 sick, a dirty coop: pay the vet and get every coop Clean; sickness spreads in a coop below Clean), 🐀 **rats** (rat traps or a cat and a clean coop till none are left), 🐔 **overcrowded** (9 birds in a 2-run coop: build runs or haul birds home), 🟫 **worn-out ground** (bare squares: hens whose coop or run stands on one lay 3/4; reseed, $2, or leave an empty one a night and it grows back). | Each is something the game already has (locks, nets, the vet, cleaning, rats, crowding), so fixing one teaches and uses what the player knows. Every trouble is on the lot to see. |
+| **Fixing is the goal**, counted on a bar over the second lot ("💧 Waterlogged: 2 of 6 fixed. 4 wet squares to drain ($3 each)") and on the to-do. Fixed: a card with the fanfare, the milestone, and its land is worth $70 instead of $15 (in worth and in its sale price). | "Try to fix it" needs a visible finish line and a reward. |
+| **Two lots, one farm.** Buying adds a second lot; tabs above the lot switch between them (`{ t: 'farm' }`). Cash, feed, the egg basket, hired help, time with the birds, the books and the ribbons are shared; each lot has its own coops, birds, nests, predators, graveyard and night. Bills for the second lot are named for it. The fair and contracts are the home farm's (entering and marking for the fair from the second lot are refused with a reason). A bird's card can take her to the other farm (`haul`, up to 9 at once; not chicks, broody hens or mothers). The night always ends on the home farm. | One farmer, two places: shared money and feed keeps it simple; separate lots keep each farm's trouble its own. Haul makes overcrowding fixable and lets the second farm feed the home flock. |
+| **One extra farm at a time**; sell it (its land, half its buildings, its birds) to buy another. The bots never buy. | Keeps it a project, not an empire to manage; rivals buying would race the player for a fun thing. Buy, fix and sell makes about $40 to $70 a farm: a reward, not a money machine (Eternal has no winner anyway). |
+| **52 milestones** in 8 groups, both modes, all measured from the state (a few new counters in `F.mc`: dozens sold, colour eggs, hatching dozens, chicks raised, lessons, contracts won and their kinds, farms bought and fixed, a safe year). Each: an icon, a name of 5 words or fewer, a goal. The list is below. | Andy liked the milestones; about 50, from the first season (100 eggs) to the long game (10 years, Every kind of trouble fixed). |
+| **Earned once**, kept in `F.ms` (the season earned). Several at once make one event. Earned from your own tap: a toast with the fanfare (out of the way). Earned overnight or on a rival's turn: a small card with the fanfare when the season is yours again (it waits through Skip). The list (🏅 beside the lot and in the menu) shows done ones ticked with their season and the rest with a bar and "n of goal". | "Not more words, just better info": a card is an icon, a name and "n of 52 done". Toasts mid-season don't block taps. |
+| **Hints**: the to-do list has at most one milestone line, the closest one at 75% of its goal or one step away ("🎂 Almost: A bird 5 years old, 19 of 20"); none in the very first season. | "Hints when we are getting close to 1": one at a time, so the to-do stays a to-do. |
+| First game: the Milestones button waits until Summer of year 1 (`HOLD.milestones`). Old saves: the first dawn counts what the farm already has, quietly ("Milestones so far: 9."), no flood of cards. | Spring of year 1 keeps its word budget. Old farmers aren't buried in cards. |
+
+The milestones:
+
+- **🥚 Eggs** (9): 100 eggs laid, 1,000 eggs laid, 5,000 eggs laid, 50 dozen sold, 300 dozen sold, Colour eggs sold, A rainbow dozen, Hatching eggs sold, A hen lays 100 eggs
+- **🐔 The flock** (9): 20 birds at once, 40 birds at once, 4 breeds at once, All 7 pure breeds, A duck on the farm, A bird with 5 hearts, 5 birds with 5 hearts, A bird 5 years old, A pet hen
+- **🐣 Chicks** (7): 10 chicks hatched, 100 chicks hatched, 20 chicks raised, A Sex-link hatched, 3 kinds of cross, Three generations, 10 chick-school lessons
+- **🎀 The fair** (8): First ribbon, A blue ribbon, 10 ribbons, Best in Show, Best in Show 3 times, Ribbons in every class, A bird with 3 ribbons, Full marks, fair games
+- **📋 Contracts** (3): A contract won, 5 contracts won, 4 kinds of contract won
+- **🛡️ Safe and sound** (5): 10 predators stopped, 50 predators stopped, A year with none lost, A trained farm dog, A barn cat
+- **🏡 The farm** (7): A full acre, The back strip, A spotless clean-out, Worth $500, Worth $1,000, 3 years farming, 10 years farming
+- **🏚️ Run-down farms** (4): A run-down farm bought, A run-down farm fixed, 3 farms fixed, Every kind of trouble fixed
+
+### Balance
+
+Season games, sim 300 games before → after: identical ($370, 10th $207, 90th $532, max $785; broke 20 of 900; wins
+showman 28%, guard 32%, grower 41%): nothing new reaches a season game but the milestones, which pay nothing.
+Eternal, all-bot: a farm earns about 40 of 52 milestones in 10 years (the bots never buy a farm, play the fair games
+perfectly or fill the acre). Run-down farms: price $60 to $120; each trouble takes 0 to 2 nights and $10 to $40 to fix
+with the cash to hand; sold fixed for about $150 to $170.

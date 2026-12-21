@@ -1,6 +1,6 @@
 # Chicken Math
 
-One player against 2 or 3 bot farms, for 2, 3 or 4 years of seasons. Your farm is an acre you can see: a 6 by 6 grid
+One player against 2 or 3 bot farms, for 2, 3 or 4 years of seasons, or in **Eternal** mode with no last season. Your farm is an acre you can see: a 6 by 6 grid
 of squares seen from above, the road along the bottom, an open field full of foxes along the top. You put coops,
 runs, a brooder, an incubator, a feed shed, a garden, fences and traps on it, and every bird lives where you put her.
 Each bird has a name, a look, one or two quirks, hearts for how much she trusts you, and a life story. Drive to market
@@ -58,6 +58,19 @@ trip, a petting zoo, wedding photos, a corn maze, a film crew, a restaurant, a m
 needs as chips, its deadline season and its money (🏆 prize · fee). Sign up for up to 2 a year (free); at the deadline
 the signed farm with the most points that meets every minimum wins the prize, any other that meets it gets the fee, and
 the morning shows every farm's points. You see the rivals' numbers, except their hearts.
+
+**Eternal** (on the new-game screen): no last season and no winner, just your chickens, year after year. Contracts
+every Spring, the fair every Summer, and the rival farms keep farming. **📖 Our story** (menu) tells the farm's story so
+far: years, eggs, ribbons, Best in Show and its best birds. From Spring of year 2, two **run-down farms** come up for
+sale each Spring (never the rivals), each with one trouble: no protection, waterlogged, disease, rats, overcrowded or
+worn-out ground. Buy one and tabs above the lot switch between the farms; a bar counts what is left to fix (drain the
+wet squares, reseed the bare ones, a lock, netting and fences, the vet and a clean coop, traps or a cat, more runs or
+haul birds home). Fixed, its land is worth $70, not $15; sell it and buy another. One extra farm at a time; the bots
+never buy. The cash, feed, eggs and help are shared; each farm has its own lot, birds and night.
+
+**52 milestones**, in either mode (eggs, the flock, chicks, the fair, contracts, safe and sound, the farm, run-down
+farms): a list beside the lot with a bar for each one to go, a single to-do line when one is close ("🥚 Almost: 100
+eggs laid, 99 of 100"), and a small card with a fanfare when one is earned (a toast when it comes from your own tap).
 
 A **first game** brings things in over its first two seasons: one short guide note at a time, when each thing matters,
 with a few buttons (hired help, the back strip, the price board) waiting until then. The menu turns the guide off.
@@ -128,6 +141,10 @@ node tests/regress-fair-tips.js URL     # the score's parts add up, what would r
 node tests/regress-fair-games.js URL    # three fair games, capped bonus, skip forfeits, bots by style, the judge's line (red first, Dec 21)
 node tests/regress-first-game.js URL    # Spring of year 1 shows at most 420 words and 13 things; notes one at a time; guide off (red first, Dec 21)
 node tests/regress-contracts.js URL     # the contract board, signing, open scoring, judging, to-do, bots by style, old saves, the screen (red first, Dec 21)
+node tests/regress-eternal.js URL      # Eternal mode: no last season, a board every Spring, a fair every Summer, saves stay small, our story, Save and quit (red first, Dec 21)
+node tests/regress-milestones.js URL   # 52 milestones, earned once, one close hint on the to-do, old saves quiet, the list and the celebration (red first, Dec 21)
+node tests/regress-second-farm.js URL  # run-down farms for sale from year 2, buying, the switcher, each trouble fixed, two nights, selling, bots never buy (red first, Dec 21)
+node tests/soak-eternal.js 12 20       # Eternal all-bot soak: errors, stalls, save size by year, cash and worth by year, milestones, run-down farms
 node tests/regress-sound.js       # Sound toggle and volume kept, first-tap audio, cues in a short game, no AudioContext (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
@@ -164,3 +181,7 @@ With the fair and the predators together: $316 (10th $177, 90th $453), careful f
 
 After contracts (Dec 21, 2026): $370 (10th $207, 90th $532), contract money $42 a farm a game, careful farms broke 20 of
 900, birds lost 1.7 a farm, wins showman 28%, guard 32%, grower 41%.
+
+After Eternal mode, milestones and run-down farms (Dec 21, 2026): the season game is unchanged, to the dollar: $370
+(10th $207, 90th $532, max $785), broke 20 of 900, wins showman 28%, guard 32%, grower 41%. Eternal soak (`tests/soak-eternal.js
+12 20`, 2 to 4 all-bot farms for 20 years, farm 0 buying run-down farms in half the games): no errors or stalls; the save grows fast for 5 years then levels off (64 KB in year 1, 180 KB in year 8, 245 KB in year 20, largest 302 KB: graves, names, ribbons and fairs are trimmed each Spring); cash averages $91 in year 4, $735 in year 10 and $2,031 in year 20, and flocks settle at about 44 birds; a farm earns 43 of 52 milestones on average (39 to 47); none broke; 83 run-down farms bought and 77 sold.
