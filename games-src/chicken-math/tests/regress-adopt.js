@@ -39,7 +39,8 @@ function fill(st) { // 10 eggs in the incubator, from whatever lots there are
   for (const l of CM.eggLots(st.farms[0])) { const inc = st.farms[0].lot[CM.key(0, 1)]; const room = 10 - (inc.inc || 0); if (room <= 0) break; st = CM.apply(st, 0, { t: 'inc', at: CM.key(0, 1), n: Math.min(room, l.n), lot: l.key }); }
   return st;
 }
-const newsSince = (st, n0) => st.ev.filter(e => e.n > n0 && e.f === 0).map(e => e.txt || '').join(' | ');
+// news since a point: by position in st.ev (a hatch event's own n field is its chick count, not its sequence number)
+const newsSince = (st, i0) => st.ev.slice(i0).filter(e => e.f === 0).map(e => e.txt || '').join(' | ');
 
 try {
   // 1, 2 and 4: one broody hen with an empty nest, a coop with room
@@ -47,7 +48,7 @@ try {
   st = fill(st);
   let F = st.farms[0];
   const bea = named(F, 'Hen0'); bea.br = 1; bea.sit = 0;
-  const A = bea.h, i0 = st.evN;
+  const A = bea.h, i0 = st.ev.length;
   st = night(st);
   F = st.farms[0];
   const chicks = F.birds.filter(b => b.s === 'c');
@@ -57,7 +58,8 @@ try {
   else {
     if (adopted.length > 6) fail(`Hen0 adopted ${adopted.length} chicks, more than 6`);
     if (adopted.some(c => c.h !== A)) fail('adopted chicks are not in her coop');
-    if (adopted.some(c => !c.fam || c.fam.fo !== 'Hen0')) fail('adopted chicks do not record Hen0 as foster mother');
+    // Hen0 laid some of these eggs herself: those chicks have her as mother; the rest as foster mother
+    if (adopted.some(c => !c.fam || (c.fam.mo !== 'Hen0' && c.fam.fo !== 'Hen0'))) fail('adopted chicks do not record Hen0 as their mother or foster mother');
     const H = CM.homeOf(F, A);
     if (H && H.crowded) fail(`adopting crowded coop A (${H.units} birds in room for ${H.room})`);
     const rest = chicks.length - adopted.length, inBrooder = chicks.filter(c => c.h === CM.key(0, 0)).length;

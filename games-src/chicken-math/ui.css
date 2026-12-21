@@ -272,3 +272,4 @@ body[data-season="3"] #sub { background: #eef3f7; }
 .lotpick .btn.small { min-width: 44px; min-height: 44px; }
 .nest { margin: 6px 0; }
 .gen span small { display: block; font-size: 11px; opacity: .8; }
+.nowbroody { background: #fff1d6; border: 1px solid #e6c07a; border-radius: 10px; padding: 6px 10px; margin: 8px 0; font-size: 15px; }
