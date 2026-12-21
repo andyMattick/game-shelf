@@ -155,5 +155,6 @@ node pipeline/checks/selftest/run.mjs                 # the checks check themsel
 node pipeline/checks/run-all.mjs games-src/last-fleet  # one game: PASS / WARN / FAIL per check, with reasons
 node pipeline/checks/run-all.mjs --all games-src       # every game, then a summary table (about a minute)
 node pipeline/checks/export-golden.mjs games-src/last-fleet 3   # golden replays for the Unity port
+(cd game-shelf && sh tools/check-sync.sh ../games-src/last-fleet last-fleet)  # the shelf copy is what add-game.sh makes from games-src
 ```
 Plain Node 18+, no packages, no browser, no network. Exit code 1 when any check FAILs.

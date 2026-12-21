@@ -83,6 +83,8 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 
 - **Red first: reproduce a reported problem as a failing `tests/regress-*.js` before fixing it, show it red, then green, and never loosen the test to fit.** Andy, Dec 21, 2026. The harvest and pot-metal fixes in CryoNation shipped with no test, and nothing stopped them coming back (`briefs/13-red-first.md`).
 
+- **Fix games in `games-src`, then ship with `tools/add-game.sh`; never edit only the shelf copy. Check with `game-shelf/tools/check-sync.sh`.** Iron Fronts, Dec 21, 2026: weeks of fixes went into the shelf copy only, so the source (and its tests) stayed on an early-December game, and a balance fix had to be made twice.
+
 ## First attempts (Andy, Dec 10–11, 2026: "I expect much better in first attempts")
 
 Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once and cost a second build:
