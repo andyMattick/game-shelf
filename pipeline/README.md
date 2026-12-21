@@ -118,6 +118,9 @@ The rule from the school team, for games:
 5. **Get smarter.** When a fresh reviewer or Andy finds a problem a script could have caught, add a pattern for it to
    `checks/run-all.mjs` **and** a self-test case to `checks/selftest/run.mjs` that proves the check catches it. Then
    add the lesson to `LESSONS.md`. Never weaken a check to make room.
+6. **Red first.** Every bug, balance problem or "feels wrong" report becomes a `tests/regress-*.js` that fails on the
+   code as it is, before the fix; then the fix turns it green, and the test is never loosened to fit
+   (`briefs/13-red-first.md`).
 
 ## Feedback in, lessons out
 

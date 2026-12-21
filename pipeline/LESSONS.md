@@ -81,6 +81,8 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 - **A new shelf game arrives with a `games-src/` folder and a `tests/sim.js` that prints wins by seat.** Weekly report, Dec 13, 2026: Treasure Chase, Frame Job, State of the Onion, Lanternmoor and Castle Siege were added with none, and State of the Onion's seats range from 12.5% to 28% of wins. (Could be a check: every id in `games.js` has a `games-src/` folder.)
 - **When the kit changes, every copy changes in the same pull request, in `games-src/` and on the shelf.** Weekly report, Dec 13, 2026: `save.js` gained backups and autosave on Dec 11–12, but Iron Fronts and Legions of Rome kept the old file in `games-src/` (kit PASS → WARN).
 
+- **Red first: reproduce a reported problem as a failing `tests/regress-*.js` before fixing it, show it red, then green, and never loosen the test to fit.** Andy, Dec 21, 2026. The harvest and pot-metal fixes in CryoNation shipped with no test, and nothing stopped them coming back (`briefs/13-red-first.md`).
+
 ## First attempts (Andy, Dec 10–11, 2026: "I expect much better in first attempts")
 
 Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once and cost a second build:
