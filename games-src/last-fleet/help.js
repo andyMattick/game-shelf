@@ -147,7 +147,14 @@
     const myTurn = v.turn && v.turn.pid === pid, s = myTurn && v.turn.sid != null ? v.stations[v.turn.sid] : null;
     // worlds of mine anywhere: miners without troopers
     const unguarded = v.map.planets.filter(p => LF.isGround(p) && v.pl[p.id].holder === pid && v.pl[p.id].min > 0 && v.pl[p.id].trp <= 0);
-    if (!myTurn) { for (const p of unguarded.slice(0, 1)) add(60, 'guard', `Your miners on ${p.name} are unguarded: bring troopers`, { pl: p.id }); return sortA(out); }
+    if (!myTurn) {
+      for (const p of unguarded.slice(0, 1)) add(60, 'guard', `Your miners on ${p.name} are unguarded: bring troopers`, { pl: p.id });
+      // while you wait: plan your next station's jump (LF 'plan'; your own plan is the only one your view holds)
+      const nx = LF.nextStation(v, pid), pl = v.plans && v.plans[pid];
+      if (nx && !pl) add(45, 'plan', `You can plan ${nx.name}'s next jump now, before your turn`, { sid: nx.id });
+      else if (nx && pl) add(15, 'plan', `Planned: ${nx.name} jumps to ${sysName(v, pl.to)} on your turn (tap to change)`, { sid: nx.id });
+      return sortA(out);
+    }
     if (!s) { add(90, 'rebuild', P.credits >= LF.REBUILD ? `No station flies: commission one at a base (${LF.REBUILD} ₵)` : `No station flies: a new one costs ${LF.REBUILD} ₵ at a base`); return sortA(out); }
     if (v.turn.step === 'jump') {
       const opts = LF.reach(v, s.sys).map(o => ({ o, cost: o.d === 1 ? LF.FUEL.one : LF.FUEL.two })).filter(x => s.fuel >= x.cost || x.o.d === 1);

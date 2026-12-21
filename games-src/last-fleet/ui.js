@@ -261,10 +261,13 @@
     const err = LF.check(st, pid, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return false; }
     if (!isBot) Snd.click();
     if (S.mode === 'local') { S.game = LF.apply(st, pid, act); saveLocal(); onState(); return true; }
-    S.acting = !isBot; const v = st.v, gid = st.gid; let ok = false;
+    // compare-and-set: a waiting action (a plan) goes onto whatever the room holds now if it is still allowed; an action
+    // of the player on turn needs the turn version it was made on (other seats' plans in between don't count)
+    const wait = act.t === 'plan' || act.t === 'unplan';
+    S.acting = !isBot; const tv = LF.turnVersion(st), gid = st.gid; let ok = false, why = null;
     try {
-      ok = await S.room.edit(d => { if (d.paused || !d.game || d.game.gid !== gid || d.game.v !== v || LF.check(d.game, pid, act)) return false; d.game = LF.apply(d.game, pid, act); });
-      if (!ok && !isBot) toast("That didn't go through. Try again.");
+      ok = await S.room.edit(d => { why = null; if (d.paused || !d.game || d.game.gid !== gid) return false; if (!wait && LF.turnVersion(d.game) !== tv) return false; why = LF.check(d.game, pid, act); if (why) return false; d.game = LF.apply(d.game, pid, act); });
+      if (!ok && !isBot) toast(wait ? (why ? `Your plan wasn't saved: ${why}` : "Someone moved at the same moment, so your plan wasn't saved. Tap Save plan again.") : "That didn't go through. Try again.");
     } finally { S.acting = false; refresh(); }
     return ok;
   }
@@ -276,6 +279,7 @@
     R.setState(v, S.viewer, uiFor());
     if (oreN && R.busy()) S.hudHold += oreN; else if (oreN) for (const f of fresh) if ((f.kind === 'collect' || f.kind === 'sell') && f.pid === S.viewer) oreBeat(f);
     trackAway(fresh, v); maybeTour();
+    if (fresh.some(f => f.auto && f.pid === S.viewer && f.kind === 'jump') || (fresh.some(f => f.kind === 'turn' && f.pid === S.viewer) && v.plans[S.viewer] && v.plans[S.viewer].held)) { const l = v.log.filter(x => x.priv === S.viewer && /^📋/.test(x.text)).pop(); if (l) toast(l.text, 'ore'); }
     refresh(); scheduleBot(); maybeOver();
     if (st.phase === 'over' && S.mode === 'local') Saves.clearLocal();
     const p = me(); if (p && p.traitor && S.traitorShown !== st.gid && st.phase === 'play') { S.traitorShown = st.gid; setTimeout(traitorSheet, 400); }
@@ -371,6 +375,7 @@
       const v = vw(), mx = LF.obMax(st), recent = v.discard.slice(-4).reverse();
       const sw = el('button', 'swarmBox', `<h5>☣ The Swarm <small>tap for the deck</small></h5><div class="meter">${Array.from({ length: mx }, (_, i) => `<i class="${i < st.outbreaks ? (i >= mx - 2 ? 'hot' : 'on') : ''}"></i>`).join('')}</div><p>Outbreaks <b>${st.outbreaks}/${mx}</b> · deck <b>${st.deck.length}</b> · discard <b>${v.discard.length}</b> · escalation <b>${st.E}</b></p>${recent.length ? `<p class="disc">Last cards: ${recent.map(id => `<span>${esc(v.map.planets[id].name)}${v.pl[id].hive > 0 ? ' 👑' : ''}</span>`).join('')}</p>` : ''}`);
       sw.onclick = () => swarmSheet(); panel.appendChild(sw);
+      panel.appendChild(planBox(st, p));
       const row = el('div', 'acts'); row.appendChild(btn('My stations', 'small', () => { const n = activeOrNext(); if (n) { R.flyStation(n.id); showCard(stationCard(n.id), null, null, true); } })); row.appendChild(btn('The Reach', 'small', () => R.home())); panel.appendChild(row); return;
     }
     const s = activeSt(), busy = !canAct();
@@ -382,11 +387,13 @@
     const sysN = st.map.systems[s.sys].name;
     if (st.turn.step === 'jump') {
       hint.innerHTML = `<b>${esc(s.name)}</b> must jump on from <b>${esc(sysN)}</b>. Pick a system (gold rings on the map). Fuel <b>${s.fuel}/${LF.STATION.fuel}</b>: one lane costs 1, two lanes 3.`;
+      const held = vw().plans[p.id]; if (held && held.held) hint.innerHTML = `<b>📋 Your plan waits for you:</b> ${esc(held.held)}. Jump to <b>${esc(st.map.systems[held.to].name)}</b> as planned, or pick another. ` + hint.innerHTML;
       const box = el('div', 'jumps');
       for (const o of LF.reach(st, s.sys)) {
         const cost = o.d === 1 ? LF.FUEL.one : LF.FUEL.two, can = s.fuel >= cost, coast = !can && o.d === 1;
         const b = el('button', '', `${esc(st.map.systems[o.to].name)}${o.via != null ? ` <small>via ${esc(st.map.systems[o.via].name)}, 2 lanes · ⛽${cost}</small>` : ` <small>1 lane · ⛽${cost}</small>`}<small>${esc(sysNote(o.to))}</small>`);
         b.disabled = busy || (!can && !coast); if (coast) b.innerHTML += '<small style="color:#ff9a8a">coast on empty tanks: −3 hull</small>';
+        if (held && held.to === o.to) { b.classList.add('planned'); b.innerHTML = '📋 ' + b.innerHTML + '<small>your plan</small>'; }
         b.onclick = () => commit(p.id, can ? { t: 'jump', to: o.to } : { t: 'coast', to: o.to });
         b.onmouseenter = () => R.flySys && null; box.appendChild(b);
       }
@@ -466,10 +473,62 @@
     for (const x of y.ships) {
       const r = el('div', 'yr' + (x.err ? ' no' : ''), `<div class="nm">${x.ico} ${esc(x.name)}${LF.CAPS[x.k] ? ` <em>${y.caps[x.k][0]}/${y.caps[x.k][1]}</em>` : ''}<small>${esc(x.blurb)}</small>${x.err && y.open ? `<small class="why">${esc(x.err)}</small>` : ''}</div>`);
       const b = btn(`${x.err ? '' : 'Buy · '}${x.cost} ₵`, 'small ' + (x.err ? 'dis' : 'go'), () => { if (x.err) return toast(x.err); if (!busy) commit(p.id, { t: 'buy', ship: x.k, n: 1 }); }, x.err || `Buy a ${x.name.toLowerCase()} for ${s.name}`);
-      b.dataset.buy = x.k; if (x.err) b.setAttribute('aria-disabled', 'true'); r.appendChild(b); box.appendChild(r);
+      b.dataset.buy = x.k; if (x.err) b.setAttribute('aria-disabled', 'true'); r.appendChild(b);
+      // several in one tap: x3, x5 and Max (the most you can buy here: credits, room aboard, the caps; up to 6)
+      if (!x.err && y.open) { let mx = 1; while (mx < 6 && !LF.check(st, p.id, { t: 'buy', ship: x.k, n: mx + 1 })) mx++; const many = el('div', 'many'); for (const n of [3, 5, mx].filter((n, i, a) => n > 1 && n <= mx && a.indexOf(n) === i)) { const m = btn(`${n === mx && n !== 3 && n !== 5 ? 'Max ' : ''}×${n} · ${x.cost * n} ₵`, 'small go', () => { if (!busy) commit(p.id, { t: 'buy', ship: x.k, n }); }, `Buy ${n} ${x.name.toLowerCase()}s for ${s.name} in one go`); m.dataset.buyN = n; many.appendChild(m); } if (many.children.length) r.appendChild(many); }
+      box.appendChild(r);
     }
     panel.appendChild(box);
     panel.appendChild(el('p', 'fine', `People are limited: at most ${LF.CAPS.trp} trooper companies and ${LF.CAPS.min} miners in all, aboard and landed. Income comes only from ore and bases.`));
+  }
+  // ---------- while you wait: plan your next station's jump (the Tempo pass, Dec 4, 2026) ----------
+  // The engine's 'plan' rule: only your next station, only while someone else is on turn, private to you; it runs on
+  // your turn right after your cards, and waits for you if a card hits its route.
+  const canWait = () => !!S.game && S.game.phase === 'play' && !myTurn() && !pausedNow() && !!me() && !me().out;
+  function planText(v, pl) { const s = v.stations[pl.sid], L = pl.land; return `${esc(s ? s.name : 'Your station')} → <b>${esc(v.map.systems[pl.to].name)}</b>${pl.coast ? ' (coasting)' : ''}${L ? `, then land ${[L.ships.trp ? `${L.ships.trp} 🪖` : '', L.ships.min ? `${L.ships.min} ⛏` : ''].filter(Boolean).join(' + ')} on ${esc(v.map.planets[L.planet].name)}` : ''}${pl.end ? ', then end the turn' : ''}`; }
+  function planBox(st, p) {
+    const v = vw(), pl = v.plans[p.id], nx = LF.nextStation(st, p.id);
+    if (!nx) return el('div', 'planBox', '<p>No station of yours flies next turn.</p>');
+    const box = el('div', 'planBox' + (pl ? ' set' : ''), pl
+      ? `<h5>📋 Your next turn is planned</h5><p>${planText(v, pl)}. It goes right after your infestation cards; a card on the route makes it wait for you.</p>`
+      : `<h5>📋 You can plan now, before your turn</h5><p><b>${esc(nx.name)}</b> flies next (in ${esc(st.map.systems[nx.sys].name)}). Pick its jump and a landing now, so your turn starts moving at once.</p>`);
+    const row = el('div', 'acts'); const b = btn(pl ? 'Change plan' : `Plan ${esc(nx.name)}'s jump ▸`, pl ? 'small' : 'small gold', () => planSheet(), null, !canWait()); b.id = 'planBtn'; row.appendChild(b);
+    if (pl) { const c = btn('Cancel plan', 'small', () => commit(p.id, { t: 'unplan' }), null, !canWait()); c.id = 'unplanBtn'; row.appendChild(c); }
+    box.appendChild(row); return box;
+  }
+  function planSheet() {
+    const st = S.game, p = me(); if (!st || !p || !canWait()) return; const v = vw(), s = LF.nextStation(st, p.id); if (!s) return;
+    const old = v.plans[p.id] && v.plans[p.id].sid === s.id ? v.plans[p.id] : null;
+    let to = old ? old.to : null, land = old && old.land ? old.land : null, end = !!(old && old.end);
+    const o = overlay(`<div class="sheet planSheet"><h2>📋 Plan ${esc(s.name)}'s next jump</h2><p>It flies on your next turn from <b>${esc(st.map.systems[s.sys].name)}</b> (fuel ${s.fuel}/${LF.STATION.fuel}). The plan runs right after your infestation cards. If a card hits a system on the route, it waits for you to choose again. Only you can see it.</p><div class="jumps" id="pj"></div><div id="pland"></div><label class="lbl endopt"><input type="checkbox" id="pend"> Then end my turn</label><div class="ends"><button class="btn" data-close>Not now</button><button class="btn go" id="pgo">Save plan</button></div></div>`);
+    const jb = o.querySelector('#pj'), lb = o.querySelector('#pland'), eb = o.querySelector('#pend'), gb = o.querySelector('#pgo');
+    const act = () => { const r = LF.reach(st, s.sys).find(x => x.to === to); const coast = !!r && r.d === 1 && s.fuel < LF.FUEL.one; const a = { t: 'plan', sid: s.id, to, coast, end }; if (land) a.land = land; return a; };
+    const draw = () => {
+      jb.innerHTML = '';
+      for (const r of LF.reach(st, s.sys)) {
+        const cost = r.d === 1 ? LF.FUEL.one : LF.FUEL.two, coast = s.fuel < cost && r.d === 1, can = s.fuel >= cost || coast;
+        const b = el('button', to === r.to ? 'planned' : '', `${esc(st.map.systems[r.to].name)} <small>${r.via != null ? `via ${esc(st.map.systems[r.via].name)}, 2 lanes` : '1 lane'} · ⛽${cost}${coast ? ' · coast: −3 hull' : ''}</small><small>${esc(sysNote(r.to))}</small>`);
+        b.setAttribute('aria-pressed', to === r.to); b.disabled = !can; b.dataset.to = r.to; b.onclick = () => { if (to !== r.to) land = null; to = r.to; draw(); }; jb.appendChild(b);
+      }
+      lb.innerHTML = '';
+      if (to != null) {
+        lb.appendChild(el('div', 'lbl', `When it reaches ${esc(st.map.systems[to].name)} (optional)`));
+        const opts = el('div', 'opts'), none = el('button', '', 'Nothing yet<small>I\'ll decide when I get there</small>'); none.setAttribute('aria-pressed', !land); none.onclick = () => { land = null; draw(); }; opts.appendChild(none);
+        for (const pl of LF.planetsIn(v, to)) {
+          if (!LF.isGround(pl)) continue; const q = v.pl[pl.id], own = ownerOf(q); if (q.bugs == null || (own != null && own !== p.id)) continue;
+          const choices = [];
+          if (q.bugs === 0 && !(q.hive > 0) && s.ships.min > 0) { const n = Math.min(s.ships.min, Math.max(1, LF.BASE.miners - (q.holder === p.id ? q.min : 0))), t = q.holder === p.id && q.trp > 0 ? 0 : Math.min(1, s.ships.trp); choices.push({ ships: t ? { min: n, trp: t } : { min: n }, text: `⛏ Land ${n} miner${n === 1 ? '' : 's'}${t ? ' + 1 trooper' : ''} on ${pl.name}`, sub: 'it was clear when you last saw it' }); }
+          if ((q.bugs > 0 || q.hive > 0) && s.ships.trp > 0) { const n = Math.min(s.ships.trp, Math.max(1, Math.ceil(q.bugs / 4))); choices.push({ ships: { trp: n }, text: `🪖 Land ${n} trooper compan${n === 1 ? 'y' : 'ies'} on ${pl.name}`, sub: `${q.bugs} bugs when you last saw it: clear them`, order: q.hive > 0 ? 'raid' : 'clear' }); }
+          for (const c of choices) { const L = { planet: pl.id, ships: c.ships, order: c.order || 'clear' }, on = !!land && land.planet === pl.id && JSON.stringify(land.ships) === JSON.stringify(c.ships); const b = el('button', '', `${esc(c.text)}<small>${esc(c.sub)}</small>`); b.setAttribute('aria-pressed', on); b.dataset.land = pl.id; b.onclick = () => { land = L; draw(); }; opts.appendChild(b); }
+        }
+        if (opts.children.length === 1) lb.appendChild(el('p', 'note', 'Nothing to land there that you can plan now: scouted worlds you or nobody holds, with miners or troopers aboard.')); else lb.appendChild(opts);
+      }
+      eb.checked = end; gb.disabled = to == null || !!LF.check(st, p.id, act());
+      const e = to != null && LF.check(st, p.id, act()); if (e) gb.title = e;
+    };
+    eb.onchange = () => { end = eb.checked; draw(); };
+    gb.onclick = async () => { if (to == null) return; const a = act(), e = LF.check(S.game, p.id, a); if (e) return toast(e); closeOverlay(o); if (await commit(p.id, a)) toast(`📋 Planned: ${s.name} jumps to ${st.map.systems[to].name}${land ? ' and lands' : ''}${end ? ', then ends the turn' : ''}. It runs on your turn.`); };
+    draw();
   }
   // "While you were away": what happened to you on the others' turns
   function renderAway() {
@@ -490,6 +549,7 @@
     box.innerHTML = `<button class="go2">💡 <span>${esc(a.text)}</span></button><button class="x" aria-label="Turn advice off" title="Turn the advice line off">✕</button>`;
     box.dataset.k = a.k; box.classList.remove('hidden');
     box.querySelector('.go2').onclick = () => {
+      if (a.k === 'plan' && !myTurn()) return planSheet();
       if (myTurn() && activeSt() && S.game.turn.step === 'act') {
         if (a.k === 'land' || a.k === 'miners') return dropSheet(a.pl, 'miners');
         if (a.k === 'nominers' && a.fix === 'pickhere') return liftSheet(a.pl, { min: a.n }, a.target);
@@ -796,6 +856,7 @@
       <h3>6. Buy ships</h3><p>Ships are sold at the <b>Core</b> (Meridian Yards) or <b>your own bases</b>: open the <b>🛒 Shipyard</b> tab there. Trade ports sell only fuel. People are limited: at most <b>${LF.CAPS.trp} trooper companies</b> and <b>${LF.CAPS.min} miners</b> (you start with 8 of each, and ${LF.START_CREDITS} ₵).</p>
       <h3>7. The Swarm (like Pandemic)</h3><p>Infestation cards come at the Swarm's rate. Each hit adds bugs (levels ● 1-4, ●● 5-8, ●●● 9+). A hit on a level-3 world raises a <b>hive mother</b> 👑; a hit on a hive mother's world is an <b>outbreak</b>: the bugs jump to the other worlds in the system and next door, other hive mothers break out too, and a swarm hits the stations there. Hive mothers also spread every round. <b>Surges</b> raise the escalation. Fill the outbreak meter and the Reach falls. Bugs on a base <b>suppress</b> it until troopers clear them; a base alone with a hive mother is destroyed.</p>
       <h3>Fighting</h3><p>Once a turn you may attack a rival's station in your system, or the guards over his world, with a <b>stance</b> and <b>targets</b>. A station that loses its hull is destroyed with everything aboard, and the winner loots half its cargo. Troopers can invade a rival's world once its orbit is clear.</p>
+      <h3>While the others move</h3><p>You can <b>plan your next turn</b>: the 📋 box in the dock (or the 💡 line) picks where your next station jumps, a landing when it gets there, and whether to end the turn after. Only you see the plan. It runs on your turn, right after your infestation cards, and every step still plays on everyone's screen. If a card hits a system on the route, the plan waits for you to choose again. In the 🛒 Shipyard, <b>×3, ×5 and Max</b> buy several ships in one tap.</p>
       <h3>Help on screen</h3><p>The <b>💡 line</b> in the dock suggests a next move (turn it off in the ☰ menu). <b>While you were away</b> sums up the others' turns. Hover or tap any world, station or system for its card. 📜 is the fleet log.</p>
       <h3>The hidden traitor (option)</h3><p>One player, chosen in secret, works for the Swarm: once a turn he can stir a nest. He wins alone if the Swarm index reaches its mark at the end.</p>
       <h3>Watching and camera</h3><p>Others' moves play step by step: tap the map to skip a step, <b>Skip ▸▸</b> for the rest, or turn on <b>Fast bots</b> in the menu. Drag to turn, pinch or scroll to zoom, two fingers or right-drag to pan. ⭐ goes to your station, 🎯 shows the whole galaxy.</p>

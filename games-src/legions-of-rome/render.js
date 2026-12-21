@@ -381,6 +381,9 @@
       drawNames();
       drawRes();
     }
+    // Dec 7, 2026: the 🍞 / 🚶 badges, worked out at most four times a second
+    let bAt = 0, bList = [];
+    function badgesNow() { const n = performance.now(); if (n - bAt > 250 || !bList) { bAt = n; bList = LR.badgesOf ? LR.badgesOf(vis) : []; } return bList; }
     function badge(x, y, text, k, col) {
       ctx.font = `700 ${Math.max(9, 12 * k)}px "Cinzel", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const w = ctx.measureText(text).width + 8 * k, h = 15 * k;
@@ -420,6 +423,10 @@
         if (n > 1 || kind === 'i' || kind === 'c' || kind === 'k') badge(x + 12 * k, y + 7 * k, String(n), k * 1.15, mineHere ? '#ffd75e' : col);
       });
       hitBoxes.push({ kind: 'prov', id: p, pid, x0: x0 - gap * 1.2, x1: x0 + items.length * gap, y0: sy - 80 * k, y1: sy + 16 * k });
+      // Dec 7, 2026: the best general's level (★n, 🦸 a hero) over the general, and 🚶 turns away / 🍞 short rations by the camp
+      { const gl = ls.filter(l => l.kind === 'general'), lv = gl.reduce((m, l) => Math.max(m, LR.lvOf(l)), 1), gi = items.findIndex(x => x[0] === 'general');
+        if (gl.length && lv > 1 && gi >= 0) badge(x0 + gi * gap, sy - 30 * k, lv >= LR.LV_MAX ? '🦸★5' : '★' + lv, k * 1.05, '#f2c850');
+        const bs = badgesNow().filter(b => b.p === p && b.pid === pid); bs.forEach((b, j) => badge(x0 + items.length * gap + 4 * k, sy - 10 * k + j * 17 * k, b.text, k * 1.1, b.kind === 'rations' ? '#ff8a5a' : '#c9a0ff')); }
       // a signpost for troops with no leader of their own (only your own camps)
       if (mineHere) {
         const free = poolOf(p, pid);
@@ -479,7 +486,7 @@
         const [sx, sy] = proj(P[p].x, P[p].y + 36); if (sx < -60 || sx > vw + 60 || sy < -20 || sy > vh + 20) continue;
         const k = Math.max(0.75, Math.min(1.3, cam.z / 0.55));
         ctx.font = `600 ${11 * k}px "Cinzel", Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const name = P[p].name.toUpperCase(), v = P[p].value;
+        const name = (P[p].short || P[p].name).toUpperCase(), v = P[p].value;
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,20,10,.75)'; ctx.strokeText(name, sx, sy);
         ctx.fillStyle = P[p].home ? '#ffd0c0' : '#f8efd8'; ctx.fillText(name, sx, sy);
         // tribute value in a little coin

@@ -79,7 +79,7 @@
   const SC_ = 60, X0 = -MP.W / 2 / SC_, X1 = MP.W / 2 / SC_, Z0 = -MP.H / 2 / SC_, Z1 = MP.H / 2 / SC_, BASE = -0.75;
   const ux = wx => (wx - MP.W / 2) / SC_, uz = wy => (wy - MP.H / 2) / SC_, wxOf = x => x * SC_ + MP.W / 2, wyOf = z => z * SC_ + MP.H / 2;
   const LL = (lon, lat) => { const [x, y] = MP.toW(lon, lat); return [ux(x), uz(y)]; };
-  const lonOf = x => wxOf(x) / 40 - 11, latOf = z => 56.5 - wyOf(z) / 50;
+  const lonOf = x => wxOf(x) / 40 + MP.LON0, latOf = z => MP.LAT1 - wyOf(z) / 50;
   const CELL = MP.G / SC_, GW = MP.GW, GH = MP.GH;
   const cellOf = (x, z) => clamp(Math.floor(wyOf(z) / MP.G), 0, GH - 1) * GW + clamp(Math.floor(wxOf(x) / MP.G), 0, GW - 1);
   const ridAt = (x, z) => root.LRMap.at(wxOf(x), wyOf(z));
@@ -146,16 +146,19 @@
   }
   const C = { olive: rgb(150, 146, 92), green: rgb(92, 120, 64), patch: rgb(118, 128, 72), sand: rgb(220, 190, 130), dune: rgb(235, 205, 150), hill: rgb(140, 122, 98), rock: rgb(150, 144, 136), rock2: rgb(170, 160, 146), snow: rgb(242, 244, 248), beach: rgb(222, 206, 160), wetsand: rgb(196, 178, 130), shelf: rgb(120, 150, 140), nile: rgb(96, 128, 62), forest: rgb(62, 90, 52) };
   // where things stand: a city spot and camp spots in each province (kept clear of trees)
-  const cityXZ = P.map(p => [ux(p.x - 34), uz(p.y + 4)]);
+  // where each province's city stands; refilled for the war's own map when a board is built (buildScene)
+  const cityXZ = [];
+  const placeCities = () => { cityXZ.length = 0; for (const p of P) cityXZ.push([ux(p.x - 58), uz(p.y + 4)]); }; // (Dec 12) a little further out: the bigger cities and camps stand apart
   const CAMP_SLOTS = [[0.28, 0.1], [0.42, -0.62], [0.95, 0.5], [-0.3, 0.72], [1.05, -0.35], [-0.4, -0.68]];
   function campXZ(p, i) {
     const s = CAMP_SLOTS[i % CAMP_SLOTS.length], a = [ux(P[p].x), uz(P[p].y)];
-    for (let f = 1; f > 0.05; f -= 0.2) { const x = a[0] + s[0] * f, z = a[1] + s[1] * f; if (ridAt(x, z) === p && Math.hypot(x - cityXZ[p][0], z - cityXZ[p][1]) > 0.38) return [x, z]; }
+    for (let f = 1; f > 0.05; f -= 0.2) { const x = a[0] + s[0] * f, z = a[1] + s[1] * f; if (ridAt(x, z) === p && Math.hypot(x - cityXZ[p][0], z - cityXZ[p][1]) > 0.85) return [x, z]; }
     for (let f = 1; f > 0.05; f -= 0.2) { const x = a[0] + s[0] * f, z = a[1] + s[1] * f; if (ridAt(x, z) === p) return [x, z]; }
     return [a[0] + 0.05 * i, a[1] + 0.05 * i];
   }
   // ---------- the scene ----------
   function buildScene(small, u32) {
+    placeCities();
     const t0 = (root.performance || Date).now();
     let STEP = small ? 0.16 : 0.12; if (!u32) while (((X1 - X0) / STEP + 1) * ((Z1 - Z0) / STEP + 1) > 65000) STEP += 0.01;
     const T = buildTerrain(STEP), { nx, nz, sx, sz, H, SD, MT, RV } = T, N2 = nx * nz;
@@ -615,7 +618,7 @@
     const hAt = SC.heightAt, gAt = SC.groundAt;
     // the game's raster as textures: ids (for highlights and weather) and the owner tint (rebuilt when land changes hands)
     const tex = (w, h, data, filter) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
-    const pidx = r => r < 0 ? -1 : r < 100 ? r : 64 + (r - 100); // palette slot: provinces 0-46, seas 64-80
+    const pidx = r => r < 0 ? -1 : r < 100 ? r : 96 + (r - 100); // palette slot: provinces 0-95 (78 at most), seas 96-127 (23)
     const idData = new Uint8Array(GW * GH * 4); for (let c = 0; c < GW * GH; c++) idData[c * 4] = pidx(MP.rid[c]) + 1;
     const palData = new Uint8Array(128 * 4 * 4), ownData = new Uint8Array(GW * GH * 4);
     const T_ID = BJ ? null : tex(GW, GH, idData, gl.NEAREST), T_PAL = BJ ? null : tex(128, 4, palData, gl.NEAREST), T_OWN = BJ ? null : tex(GW, GH, ownData, gl.LINEAR);
@@ -731,7 +734,28 @@
       let prev = t; for (let i = 0; i < 6000; i++) { const x = A[0] + d[0] * t, y = A[1] + d[1] * t, z = A[2] + d[2] * t, hh = hAt(x, z); if (y <= hh) { let lo = prev, hi = t; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2, yy = A[1] + d[1] * m; if (yy <= hAt(A[0] + d[0] * m, A[2] + d[2] * m)) hi = m; else lo = m; } return [A[0] + d[0] * hi, A[1] + d[1] * hi, A[2] + d[2] * hi]; } prev = t; t += clamp((y - hh) * 0.7, 0.0015, stpMax); if (y < -0.3) break; }
       return null;
     }
-    const clampPan = () => { cam.ty.tx = clamp(cam.ty.tx, X0 + 1, X1 - 1); cam.ty.tz = clamp(cam.ty.tz, Z0 + 0.8, Z1 - 0.5); };
+    // (Dec 12) close in, the view stays mostly over the board (a capital on the map's edge leaves a thin band of table at
+    // most), while the capital itself stays well clear of the screen's edge and its buttons
+    const clampPan = () => {
+      const yw = Math.abs(Math.atan2(Math.sin(cam.ty.yaw), Math.cos(cam.ty.yaw))), th = Math.tan(fovy / 2), d = cam.ty.dist;
+      const hw = yw < 0.35 ? Math.max(1, Math.min((X1 - X0) / 2, d * th * vw / vh * 0.6)) : 1, hz = yw < 0.35 ? Math.max(0.8, Math.min((Z1 - Z0) / 2, d * th / Math.max(0.5, Math.sin(cam.ty.pitch)) * 0.4)) : 0.8;
+      cam.ty.tx = clamp(cam.ty.tx, X0 + hw, X1 - hw); cam.ty.tz = clamp(cam.ty.tz, Z0 + hz, Z1 - Math.max(0.5, hz * 0.6));
+    };
+    // your empire, close enough that your capital, your army and a neighbour's city fill the screen (Dec 12)
+    const empireDist = () => cam.fitDist * (portrait() ? 0.2 : 0.19);
+    // When the nearest rival capital fits too (a little further out, never past 0.36 of the whole map), the view takes in
+    // both, so a first-time player sees his capital, his army and an enemy city at once.
+    function empireView(p) {
+      const Pt = provPt(p); cam.user = 0; cam.home = false; cam.ty.pitch = defaultPitch();
+      let cx = Pt[0], cz = Pt[2] + (portrait() ? 0.25 : -0.25), d = empireDist(); // landscape: the capital a little below the middle, under its banner
+      const rivals = vis ? vis.players.filter(q => q.id !== viewer && !q.out && q.home != null && q.home !== p).map(q => provPt(q.home)).sort((a, b) => Math.hypot(a[0] - Pt[0], a[2] - Pt[2]) - Math.hypot(b[0] - Pt[0], b[2] - Pt[2])) : [];
+      if (rivals.length) {
+        const o = rivals[0], dx = Math.abs(o[0] - Pt[0]) / 2, dz = Math.abs(o[2] - Pt[2]) / 2, th = Math.tan(fovy / 2), K = 1.8;
+        const need = Math.max(dx * K / (th * vw / vh), dz * K * Math.sin(cam.ty.pitch) / th);
+        if (need <= cam.fitDist * 0.36) { cx = (Pt[0] + o[0]) / 2; cz = (Pt[2] + o[2]) / 2; d = Math.max(d, need); }
+      }
+      focusXZ(cx, cz, d);
+    }
     function focusXZ(x, z, dist) { if (cam.user > 0 || (AR && AR.on)) return; cam.home = false; cam.ty.tx = x; cam.ty.tz = z; if (dist) cam.ty.dist = clamp(dist, cam.minD, cam.maxD); clampPan(); }
     // keep the action on screen: pan only if it would be near the edge or off it
     function bringIntoView(Pt, dist) { if (cam.user > 0 || (AR && AR.on)) return; const p = project(Pt); const off = !p || p[0] < vw * 0.15 || p[0] > vw * 0.85 || p[1] < vh * 0.16 || p[1] > vh * 0.82; if (off) { cam.home = false; cam.ty.tx = Pt[0]; cam.ty.tz = Pt[2]; clampPan(); } if (dist && cam.ty.dist > dist) { cam.home = false; cam.ty.dist = dist; } }
@@ -773,6 +797,8 @@
     // Driven by the fx queue, so every screen in an online room sees the same beats in the same order.
     let beat = null, skipAll = false, bought = null, falling = null;
     const watch = pid => !fastBotsOn() && !(hooks.isMine && hooks.isMine(pid));
+    const simOn = () => !!(st && st.opts && st.opts.simul);
+    const onScreen = Pt => { const q = project(Pt); return !!q && q[0] > 0 && q[0] < vw && q[1] > 0 && q[1] < vh; };
     const seqInfo = (stage, f, extra) => hooks.seq && hooks.seq(Object.assign({ stage, pid: f.pid, kind: f.kind, from: f.from, to: f.to, u: f.u, leader: f.leader }, extra || {}));
     function beats(f, pts, r, what) {
       if (!watch(f.pid)) return;
@@ -781,6 +807,7 @@
       step(0.9, () => { beat = { stage: 'aim', A, B, r, color, t0: t }; bringIntoView([(A[0] + B[0]) / 2, 0, (A[2] + B[2]) / 2]); seqInfo('aim', f, { what }); });
     }
     function play(f) {
+      if (hooks.news) hooks.news(f);
       if (AR && AR.take(f)) return; // the battle arena (arena3d.js) plays the rounds, the win and the captures
       if (f.kind === 'move' || f.kind === 'retreat') {
         const pts = [provPt(f.from)].concat((f.path || [{ p: f.to }]).map(ptOf)), r = route(pts);
@@ -847,13 +874,16 @@
       if (f.kind === 'eliminated') { step(2.2, () => { const h = st.players[f.pid].home, Pt = provPt(h); if (cam.user <= 0) focusXZ(Pt[0], Pt[2]); label(`Caesar ${st.players[f.pid].name} is captured!`, Pt, '#ffd36b', 2.4, true); snd('fanfare'); hooks.eliminated && hooks.eliminated(f); }, null, () => { vis = clone(st); buildOwn(); }); return; }
       if (f.kind === 'tribute') { const h = vis.players[f.pid].home; step(fast() ? 0.4 : 0.8, () => { const Pt = provPt(h); coins(Pt); label(`+${f.amount} talents`, Pt, '#ffd36b', 1.4); snd('coins'); vis.players[f.pid].gold = st.players[f.pid].gold; hooks.tribute && hooks.tribute(f); }); return; }
       if (f.kind === 'merc') { // a mercenary band musters (or rises as guerrillas) in its homeland
-        step(fast() ? 0.15 : watch(f.pid) ? 0.9 : 0.4, () => { const a = army(f.at, f.pid); a.i += f.u.i; a.c += f.u.c; a.k += f.u.k; if (watch(f.pid) || f.guerrilla) { bringIntoView(provPt(f.at)); label(f.guerrilla ? '⚔️ Guerrillas!' : '+ Mercenaries', provPt(f.at), COL(vis.players[f.pid].color), 1.2); } sparks(provPt(f.at), 10); snd('build'); });
+        step(fast() ? 0.15 : watch(f.pid) && !simOn() ? 0.9 : 0.4, () => { const a = army(f.at, f.pid); a.i += f.u.i; a.c += f.u.c; a.k += f.u.k; if (watch(f.pid) || f.guerrilla) { if (!simOn()) bringIntoView(provPt(f.at)); label(f.guerrilla ? '⚔️ Guerrillas!' : '+ Mercenaries', provPt(f.at), COL(vis.players[f.pid].color), 1.2); } sparks(provPt(f.at), 10); snd('build'); });
         return;
       }
       if (f.kind === 'buy') {
-        const seen = watch(f.pid);
+        const seen = watch(f.pid) && !simOn();
         if (seen) { const bb = bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] }); for (let q = 0; q < (f.n || 1); q++) bb.items.push({ item: f.item, at: f.at }); }
-        step(fast() ? 0.12 : seen ? 0.75 : 0.35, () => {
+        // simultaneous orders: everyone's purchases are placed at once at the start of the orders step; off the screen they
+        // take no time (they used to hold the dock for 20 s or more, a third of a second each)
+        step(fast() ? 0.12 : seen ? 0.75 : simOn() ? (onScreen(f.item === 'galley' ? seaPt(f.at) : provPt(f.at)) ? 0.3 : 0.04) : 0.35, () => {
+          if (!seen && simOn() && watch(f.pid) && onScreen(provPt(f.at))) label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' }[f.item] || 'Walls'), f.item === 'galley' ? seaPt(f.at) : provPt(f.at), COL(vis.players[f.pid].color), 1.2);
           if (seen) { const Pt = f.item === 'galley' ? seaPt(f.at) : f.item === 'city' || f.item === 'fort' ? provPt(f.at) : provPt(f.at); bringIntoView(Pt); label('+ ' + (f.n > 1 ? f.n + ' ' : '') + ({ i: 'Infantry', c: 'Cavalry', k: 'Catapult', galley: 'Galley', city: 'City', fort: vis.res ? (LR.deepOn(st) ? 'Palisade' : 'Wooden wall') : 'Walls', fortR: 'Rampart', fortS: 'Stone wall', worker: f.n > 1 ? 'Workers' : 'Worker', mine: 'Mine' })[f.item], Pt, COL(vis.players[f.pid].color), 1.2); seqInfo('buy', f, { item: f.item, at: f.at }); }
           if (f.item === 'worker' || f.item === 'mine' || f.wood || f.stone) resSync();
           if (f.item === 'i' || f.item === 'c' || f.item === 'k') { const a = army(f.at, f.pid); a[f.item] += f.n || 1; sparks(provPt(f.at), 8); }
@@ -865,9 +895,9 @@
         });
         return;
       }
-      if (f.kind === 'road') { if (watch(f.pid)) (bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] })).items.push({ item: 'road', a: f.a, b: f.b }); step(0.6, () => { if (watch(f.pid)) { bringIntoView(provPt(f.a)); seqInfo('buy', f, { item: 'road' }); } vis.roads.push({ a: f.a, b: f.b, pid: f.pid, t0: t }); roadKey = null; snd('build'); }); return; }
+      if (f.kind === 'road') { if (watch(f.pid) && !simOn()) (bought && bought.pid === f.pid ? bought : (bought = { pid: f.pid, items: [] })).items.push({ item: 'road', a: f.a, b: f.b }); step(simOn() ? 0.35 : 0.6, () => { if (watch(f.pid) && !simOn()) { bringIntoView(provPt(f.a)); seqInfo('buy', f, { item: 'road' }); } vis.roads.push({ a: f.a, b: f.b, pid: f.pid, t0: t }); roadKey = null; snd('build'); }); return; }
       if (f.kind === 'weather') { step(0.2, () => { vis.weather = clone(st.weather); hlDirty = true; hooks.weather && hooks.weather(f); }); return; }
-      if (f.kind === 'treachery') { const h = st.players[f.victim].home; step(1.6, () => { hooks.treachery && hooks.treachery(f); label('🗡️ Treachery!', provPt(h), '#ff8a7a', 2, true); cam.shake = 10; }); return; }
+      if (f.kind === 'treachery') { const h = st.players[f.victim].home; step(1.6, () => { hooks.treachery && hooks.treachery(f); label('🗡️ Treachery!', provPt(h), '#ff8a7a', 2, true); if (onScreen(provPt(h))) cam.shake = 10; }); return; }
       if (f.kind === 'treaty') { step(0.6, () => { hooks.treaty && hooks.treaty(f); if (f.yes) { const a = provPt(st.players[f.from].home), b = provPt(st.players[f.to].home); label('🕊️ Peace', [(a[0] + b[0]) / 2, Math.max(a[1], b[1]), (a[2] + b[2]) / 2], '#e8f4ff', 1.6, true); } }); return; }
       if (f.kind === 'offer') { step(0.1, () => {}); return; }
       if (f.kind === 'inflation') { step(0.2, () => { hooks.inflation && hooks.inflation(f); }); return; }
@@ -900,21 +930,62 @@
         step(reduced ? 0.4 : 0.85, () => { beat = { stage: 'go', A: pts[0], B: pts[pts.length - 1], r, color, t0: t }; bringIntoView(pts[pts.length - 1]); seqInfo('go', f, { what: 'haul' }); snd('tick'); }, null, () => { beat = null; resSync(); for (const m of marks) label(m.text, provPt(m.p), color, 1.2); });
         return;
       }
-      step(fast() || !seen ? 0.25 : 0.7, () => { for (const m of marks) label(m.text, provPt(m.p), color, 1.3); if (seen && marks.length && f.kind !== 'mines') bringIntoView(provPt(marks[0].p)); if (f.kind === 'resCapture' || f.kind === 'captives') snd('chain'); resSync(); });
+      step(fast() || !seen ? 0.25 : 0.7, () => { for (const m of marks) label(m.text, provPt(m.p), color, 1.3); if (seen && marks.length && f.kind !== 'mines' && !simOn()) bringIntoView(provPt(marks[0].p)); if (f.kind === 'resCapture' || f.kind === 'captives') snd('chain'); resSync(); });
+    }
+    // (Dec 12) when the nearest rival capital is off the screen, a chip at the edge points to it ("⚔ Caesar Galba ➜");
+    // a tap flies there. Kept clear of the map's buttons (the right column, the arrow pad, the bottom row).
+    let rivalPtr = null, ctlBoxes = null;
+    function drawRival() {
+      rivalPtr = null; if (!vis || viewer == null || !vis.players[viewer] || vis.players[viewer].out || (AR && AR.on) || cam.home) return;
+      const mine = provPt(vis.players[viewer].home), rv = vis.players.filter(q => q.id !== viewer && !q.out && q.home != null).sort((a, b) => { const A = provPt(a.home), B = provPt(b.home); return Math.hypot(A[0] - mine[0], A[2] - mine[2]) - Math.hypot(B[0] - mine[0], B[2] - mine[2]); })[0];
+      if (!rv) return; const Pt = provPt(rv.home), q = project(Pt); if (q && q[0] > 0 && q[0] < vw && q[1] > 0 && q[1] < vh) return;
+      // the way to it on the screen: from the ground at the middle of the view, a short step toward it, projected
+      const c0 = [cam.tx, hAt(cam.tx, cam.tz), cam.tz], L = Math.hypot(Pt[0] - c0[0], Pt[2] - c0[2]) || 1, st2 = Math.min(0.5, L), c1 = [c0[0] + (Pt[0] - c0[0]) / L * st2, c0[1], c0[2] + (Pt[2] - c0[2]) / L * st2], p0 = project(c0), p1 = project(c1); if (!p0 || !p1) return;
+      const sl = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1, dx = (p1[0] - p0[0]) / sl, dy = (p1[1] - p0[1]) / sl;
+      const txt = '⚔ ' + String(rv.name).replace(/^Caesar\s+/, ''); ctx.font = `800 14px ${BODY}`; const w = ctx.measureText(txt).width + 40, h = 34;
+      const x0 = 8 + w / 2, x1 = vw - (portrait() ? 64 : 8) - w / 2, y0 = 12 + h / 2, y1 = vh - Math.min(portrait() ? 150 : 76, vh * 0.3) - h / 2, cx = vw / 2, cy = vh / 2;
+      const kx = Math.abs(dx) < 1e-4 ? 1e9 : ((dx > 0 ? x1 : x0) - cx) / dx, ky = Math.abs(dy) < 1e-4 ? 1e9 : ((dy > 0 ? y1 : y0) - cy) / dy, k = Math.max(0, Math.min(kx, ky));
+      const x0c = clamp(cx + dx * k, x0, x1), ang = Math.atan2(dy, dx), col = COL(rv.color); let y = clamp(cy + dy * k, y0, y1);
+      if (!ctlBoxes || t - ctlBoxes.t > 0.5) { const list = []; if (root.document) { const sr = ov.getBoundingClientRect(); for (const e of root.document.querySelectorAll('#panPad button, #viewCtl button')) { const r = e.getBoundingClientRect(); if (r.width) list.push([r.left - sr.left, r.top - sr.top, r.right - sr.left, r.bottom - sr.top]); } } ctlBoxes = { t, list }; }
+      const ctl = ctlBoxes.list;
+      const free = b => !overlaps(b, 4) && !ctl.some(q => b[0] < q[2] + 6 && b[2] > q[0] - 6 && b[1] < q[3] + 6 && b[3] > q[1] - 6);
+      let x = x0c; for (const [ox, oy] of [[0, 0], [0, -(h + 8)], [0, h + 8], [-(w * 0.6), 0], [0, -2 * (h + 8)], [-(w * 0.6), -(h + 8)], [0, 2 * (h + 8)], [-w, 0], [0, -3 * (h + 8)]]) { const xx = clamp(x0c + ox, x0, x1), yy = clamp(y + oy, y0, y1); if (free([xx - w / 2, yy - h / 2, xx + w / 2, yy + h / 2])) { x = xx; y = yy; break; } } // never over an army's banner, a name or the map's buttons
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6; rr(x - w / 2, y - h / 2, w, h, 17); ctx.fillStyle = 'rgba(28,18,10,.9)'; ctx.fill(); ctx.restore();
+      ctx.lineWidth = 2.4; ctx.strokeStyle = col; rr(x - w / 2, y - h / 2, w, h, 17); ctx.stroke();
+      const lft = dx < -0.3; // the arrow on the side it points to
+      ctx.textAlign = 'left'; ctx.fillStyle = '#fbe9c0'; ctx.fillText(txt, x - w / 2 + (lft ? 30 : 12), y + 1); ctx.textAlign = 'center';
+      ctx.save(); ctx.translate(lft ? x - w / 2 + 15 : x + w / 2 - 15, y); ctx.rotate(ang); ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-5, -6); ctx.lineTo(-2, 0); ctx.lineTo(-5, 6); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.restore();
+      rivalPtr = { pid: rv.id, home: rv.home, x, y, w, h }; placed.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
+      hits.push({ kind: 'rival', id: rv.home, pid: rv.id, x0: x - w / 2, x1: x + w / 2, y0: y - Math.max(h, 44) / 2, y1: y + Math.max(h, 44) / 2, d: -1 });
     }
     function drawRes(ppu) {
       if (!vis || !vis.res || (AR && AR.on)) return;
-      const M2 = ART.resMarks(vis), k = clamp(ppu / 38, 0.95, 1.35);
+      const M2 = ART.resMarks(vis), k = clamp(ppu / 32, 0.85, 1.5), myH = new Set((ui.hands || []).map(w => w.p)); // (Dec 12) bigger mine and pile badges
       for (const b of M2.land) {
         const x = ux(P[b.p].x + 22), z = uz(P[b.p].y + 64), q = project([x, hAt(x, z) + 0.02, z]); if (!q || q[0] < -40 || q[0] > vw + 40 || q[1] < -20 || q[1] > vh + 20) continue;
         const o = vis.own[b.p]; b.color = o >= 0 ? COL(vis.players[o].color) : null;
         placed.push(ART.resBadge(ctx, q[0], q[1], b, k, FONT));
       }
       for (const o of M2.other) {
+        if (myH.has(o.p) && !o.pile) continue; // your own workers have their own chip (below)
         const x = ux(P[o.p].x - 30), z = uz(P[o.p].y + 64), q = project([x, hAt(x, z) + 0.02, z]); if (!q || q[0] < -40 || q[0] > vw + 40 || q[1] < -20 || q[1] > vh + 20) continue;
         const txt = (o.n ? '👷' + o.n : '') + (o.cargo ? ' 🧺' + o.cargo : '') + (o.pile ? ' 📦' + o.pile : ''); ctx.font = `700 ${11 * k}px sans-serif`; const w = ctx.measureText(txt).width + 10 * k;
         rr(q[0] - w / 2, q[1] - 9 * k, w, 18 * k, 5 * k); ctx.fillStyle = 'rgba(28,18,10,.82)'; ctx.fill(); ctx.strokeStyle = '#c9a24a'; ctx.lineWidth = 1; ctx.stroke();
         ctx.textAlign = 'center'; ctx.fillStyle = '#f6e3a8'; ctx.fillText(txt, q[0], q[1] + 0.5); placed.push([q[0] - w / 2, q[1] - 9 * k, q[0] + w / 2, q[1] + 9 * k]);
+      }
+      // your workers (Dec 12): a chip you can tap for their orders, 36 px tall, with "idle" when one has nothing to do
+      for (const w of ui.hands || []) {
+        const x = ux(P[w.p].x - 52), z = uz(P[w.p].y + 58), q = project([x, hAt(x, z) + 0.02, z]); if (!q || q[0] < -40 || q[0] > vw + 40 || q[1] < -20 || q[1] > vh + 20) continue;
+        const col = COL(vis.players[w.pid].color), txt = '👷 ' + w.n, fs = 15, hh = 36; ctx.font = `800 ${fs}px ${FONT}`; const tw = ctx.measureText(txt).width, iw = w.idle ? ctx.measureText('idle').width + 12 : 0, wd = Math.max(48, tw + 18 + iw);
+        let x0 = q[0] - wd / 2, y0 = q[1] - hh / 2; const pulse = 0.5 + 0.5 * Math.sin(t * 4);
+        for (const [dx, dy] of [[0, 0], [0, hh * 0.7], [-wd * 0.6, hh * 0.5], [wd * 0.6, hh * 0.5], [0, hh * 1.3], [-wd * 0.8, 0]]) { if (!overlaps([x0 + dx, y0 + dy, x0 + dx + wd, y0 + dy + hh], 2)) { x0 += dx; y0 += dy; break; } } // never over a name or a banner
+        q[0] = x0 + wd / 2; q[1] = y0 + hh / 2;
+        ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2; rr(x0, y0, wd, hh, 9); ctx.fillStyle = 'rgba(28,18,10,.92)'; ctx.fill(); ctx.restore();
+        ctx.lineWidth = 2.4; ctx.strokeStyle = w.idle ? `rgba(255,200,80,${0.65 + 0.35 * pulse})` : col; rr(x0, y0, wd, hh, 9); ctx.stroke();
+        ctx.textAlign = 'left'; ctx.fillStyle = '#f6e3a8'; ctx.fillText(txt, x0 + 9, q[1] + 1);
+        if (w.idle) { const ix = x0 + 9 + tw + 6; rr(ix - 3, q[1] - 10, iw - 4, 20, 6); ctx.fillStyle = '#e0a52a'; ctx.fill(); ctx.fillStyle = '#2a1a08'; ctx.font = `800 13px ${BODY}`; ctx.fillText('idle', ix + 1, q[1] + 1); }
+        ctx.textAlign = 'center';
+        placed.push([x0, y0, x0 + wd, y0 + hh]); hits.push({ kind: 'hand', id: w.p, pid: w.pid, x0: x0 - 4, x1: x0 + wd + 4, y0: y0 - 4, y1: y0 + hh + 4, d: q[3] - 0.05 });
       }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     }
@@ -923,8 +994,11 @@
     const lose = (p, pid, h) => { const a = army(p, pid); a.i = Math.max(0, a.i - h.i); a.c = Math.max(0, a.c - h.c); a.k = Math.max(0, a.k - h.k); };
     function playSim(f) {
       const k = f.kind;
-      if (k === 'phase') { if (f.step === 'sorders' || f.step === 'sdiplo') boughtSummary(); step(0.6, () => { hooks.sim && hooks.sim(f); }); return true; }
-      if (k === 'ready' || k === 'sround' || k === 'offers' || k === 'choice') { step(0.05, () => {}); return true; }
+      if (k === 'phase') { if (f.step === 'sorders' || f.step === 'sdiplo') boughtSummary(); if (!busy()) { hooks.sim && hooks.sim(f); return true; } step(0.6, () => { hooks.sim && hooks.sim(f); }); return true; } // a lone phase banner holds nothing up
+      // a secret "done", offers delivered, a secret choice: nothing changes on the board, so no beat at all (Andy, Dec 12,
+      // 2026: "the shaking comes with internal orders that aren't actually showing me anything"; each of these used to
+      // make the board busy for a moment, and the dock swapped your orders out and back for every bot that finished)
+      if (k === 'ready' || k === 'sround' || k === 'offers' || k === 'choice') return true;
       if (k === 'token' || k === 'timeout' || k === 'nowhere') { step(k === 'nowhere' ? 1.2 : 0.6, () => { hooks.sim && hooks.sim(f); if (k === 'nowhere' && f.at != null) label('Nowhere to run!', provPt(f.at), '#ff8a7a', 1.4, true); }); return true; }
       if (k === 'bids') { step(0.8, () => { hooks.sim && hooks.sim(f); }); return true; }
       if (k === 'promote') { step(0.9, () => { const Pt = provPt(f.at); bringIntoView(Pt); label(f.free ? '⭐ Veterans: a new general!' : '⭐ General!', Pt, COL(vis.players[f.pid].color), 1.4, true); sparks(Pt, 14); snd('build'); lose(f.at, f.pid, { i: 1, c: 0, k: 0 }); hooks.sim && hooks.sim(f); }, null, () => { const l = st.leaders[f.leader]; if (l && !vis.leaders[f.leader]) vis.leaders[f.leader] = clone(l); }); return true; }
@@ -979,7 +1053,7 @@
     function boom(Pt, k) {
       part([Pt[0], Pt[1] + 0.05, Pt[2]], [0, 0, 0], 0.4, 'flash', 0.2 * k); part([Pt[0], Pt[1] + 0.06, Pt[2]], [0, 0.15, 0], 0.7, 'fire', 0.1 * k);
       sparks(Pt, Math.round(10 * k)); for (let i = 0; i < 5 * k; i++) part([Pt[0] + (Math.random() - 0.5) * 0.1, Pt[1] + 0.06, Pt[2] + (Math.random() - 0.5) * 0.1], [(Math.random() - 0.5) * 0.25, 0.15 + Math.random() * 0.25, (Math.random() - 0.5) * 0.25], 1.6, 'smoke', 0.07 + Math.random() * 0.05);
-      cam.shake = Math.max(cam.shake, 5 * k);
+      if (onScreen(Pt)) cam.shake = Math.max(cam.shake, 5 * k); // only for a blast you can see (never for something off the screen)
     }
 
     // ---------- the frame ----------
@@ -994,7 +1068,7 @@
       for (let i = parts.length - 1; i >= 0; i--) { const q = parts[i]; q.life += dt; q.P[0] += q.V[0] * dt; q.P[1] += q.V[1] * dt; q.P[2] += q.V[2] * dt; if (q.kind === 'drop' || q.kind === 'spark' || q.kind === 'coin' || q.kind === 'rock') q.V[1] -= 2.4 * dt; else { q.V[0] *= 0.985; q.V[2] *= 0.985; } if (q.life > q.max) parts.splice(i, 1); }
       updateCam(dt);
       if (vis && !lost && (roadKey === null || roadKey !== vis.roads.map(r => r.a + '-' + r.b).join(','))) buildRoads();
-      if (!lost) { updatePal(); if (AR && AR.on) { if (BJ) BJ.rawBegin(); AR.render(dt); if (BJ) BJ.rawEnd(); } else { render3D(); render2D(); } }
+      if (!lost && !(root.LROly && root.LROly.covering())) { updatePal(); if (AR && AR.on) { if (BJ) BJ.rawBegin(); AR.render(dt); if (BJ) BJ.rawEnd(); } else { render3D(); render2D(); } }
       if (!stats.frames++) stats.first = performance.now();
       root.requestAnimationFrame(frame);
     }
@@ -1020,9 +1094,16 @@
       if (U.uDetail) gl.uniform1f(U.uDetail, clamp(1.5 - cam.dist / 16, 0.2, 1)); if (U.uPx) gl.uniform1f(U.uPx, uPx);
     }
     const SHADOW = h => { const l = LIGHT, a = l[0] / l[1], c = l[2] / l[1]; return [1, 0, 0, 0, -a, 0, -c, 0, 0, 0, 1, 0, a * h, h, c * h, 1]; };
-    // miniatures in the world: a little bigger when the camera is far out, so they still read
-    const UK = () => 0.22 * clamp(Math.pow(cam.dist / (cam.fitDist * 0.25), 0.55), 0.85, 1.65);
-    const CITY_S = 0.25;
+    // miniatures in the world. Andy, Dec 12, 2026: "the troops and generals are really small on the map, even when I zoom
+    // in ... all the pieces are swallowed up by the board". They used to shrink in the world as you zoomed in (18 px on a
+    // phone's start view, 26 px fully zoomed in), and cities were a fixed 0.25 (7 px). Now a camp is sized on the screen:
+    // never under MIN_CAMP px across, about 2.7 times bigger in the world than before when you zoom in (so it keeps growing
+    // with the zoom), and capped when zoomed far out, where the bold banners (render2D) carry the armies.
+    const MIN_CAMP = 44, MIN_CITY = 48, ppuNow = () => 1 / Math.max(1e-6, uPx);
+    const UK = () => clamp(MIN_CAMP / (2.7 * ppuNow()), 0.5, 0.95);
+    const CITY_S = 0.42;
+    // a city by its size: the capital biggest, a walled city a little bigger; at least MIN_CITY px across until far out
+    const cityScale = p => clamp(MIN_CITY / (2.1 * ppuNow()), CITY_S, 1.0) * (P[p].home ? 1.3 : vis && vis.fort && vis.fort[p] ? 1.12 : 1), citySize = p => 1.05 * cityScale(p);
     const groupsAt = p => { const pids = new Set(); for (const k in vis.army[p]) { const a = vis.army[p][k]; if (a.i + a.c + a.k > 0) pids.add(+k); } for (const l of vis.leaders) if (l.alive && l.loc === p) pids.add(l.pid); return [...pids].sort((a, b) => a - b); };
     const campCache = {}; const campPos = (p, i) => { const k = p + ':' + i; if (!campCache[k]) { const c = campXZ(p, i); campCache[k] = [c[0], hAt(c[0], c[1]), c[1]]; } return campCache[k]; };
     const poolOf = (p, pid) => { const a = vis.army[p][pid] || { i: 0, c: 0, k: 0 }; let n = a.i + a.c + a.k; for (const l of vis.leaders) if (l.alive && l.loc === p && l.pid === pid && l.u) n -= l.u.i + l.u.c + l.u.k; return Math.max(0, n); };
@@ -1066,7 +1147,7 @@
       // cities, rising when just built, under their owner's flag
       for (let p = 0; p < P.length; p++) if (vis.city[p]) {
         const c = cityXZ[p], y = hAt(c[0], c[1]) - 0.01, b = built.find(x => x.p === p && x.ring == null), grow = b ? easeOut(Math.min(1, (t - b.t0) / 0.7)) : 1, fort = !!vis.fort[p], wood = fort && !!vis.res && vis.fort[p] === 1;
-        const m = M.mul(M.T(c[0], y, c[1]), M.mul(M.Ry((p * 1.7) % TAU), M.S(CITY_S, CITY_S * Math.max(0.03, grow), CITY_S)));
+        const CS = cityScale(p), m = M.mul(M.T(c[0], y, c[1]), M.mul(M.Ry((p * 1.7) % TAU), M.S(CS, CS * Math.max(0.03, grow), CS)));
         const cm = model('city' + (p % 3), () => cityModel(false, 7 + p % 3, false)); items.push({ mesh: cm, M: m }); shadowed.push({ mesh: cm, M: m, g: y + 0.012 });
         // its walls, one ring each (LR.wallLayers: innermost first), more broken as they take hits; a new one rises, a
         // battered one that falls sinks into the ground (the batter beat)
@@ -1074,10 +1155,10 @@
           const lvl = Math.min(2, Math.round(3 * (1 - LR.wallLeft(l) / LR.WALL_HP[l.m]))), // how battered: read from WALL_HP and wallLeft, never hard-coded
           wb = built.find(x => x.p === p && x.ring === i), wg = wb ? easeOut(Math.min(1, (t - wb.t0) / 0.7)) : grow;
           const fall = falling && falling.p === p && falling.ring === i ? clamp((t - falling.t0) / 0.8, 0, 1) : 0, R0 = 1.2 + i * 0.34;
-          const rm = model('wall' + l.m + i + lvl + (p % 3), () => wallRingModel(R0, l.m, lvl, 31 + (p % 3) * 7 + i)), wm = M.mul(M.T(c[0], y - fall * 0.09, c[1]), M.mul(M.Ry((p * 1.7) % TAU), M.S(CITY_S, CITY_S * Math.max(0.03, wg * (1 - fall * 0.85)), CITY_S)));
+          const rm = model('wall' + l.m + i + lvl + (p % 3), () => wallRingModel(R0, l.m, lvl, 31 + (p % 3) * 7 + i)), wm = M.mul(M.T(c[0], y - fall * 0.09, c[1]), M.mul(M.Ry((p * 1.7) % TAU), M.S(CS, CS * Math.max(0.03, wg * (1 - fall * 0.85)), CS)));
           items.push({ mesh: rm, M: wm }); shadowed.push({ mesh: rm, M: wm, g: y + 0.012 });
         });
-        const o = vis.own[p]; if (o >= 0 && vis.players[o]) { const fp = [c[0] + 0.12, y, c[1] + 0.05], hgt = 0.34 * grow; items.push({ mesh: model('fpole', () => flagPole(0.34)), M: M.mul(M.T(fp[0], fp[1], fp[2]), M.S(1, grow, 1)) }); items.push({ mesh: model('cflag' + vis.players[o].color, () => flagModel(vis.players[o].color, 0.14, 0.09)), M: M.T(fp[0], fp[1] + hgt - 0.09, fp[2]), opt: { flag: 1 + p * 0.37 } }); }
+        const o = vis.own[p]; if (o >= 0 && vis.players[o]) { const fk = CS / 0.25, fp = [c[0] + 0.12 * fk, y, c[1] + 0.05 * fk], hgt = 0.34 * grow * fk; items.push({ mesh: model('fpole', () => flagPole(0.34)), M: M.mul(M.T(fp[0], fp[1], fp[2]), M.S(fk, grow * fk, fk)) }); items.push({ mesh: model('cflag' + vis.players[o].color, () => flagModel(vis.players[o].color, 0.14, 0.09)), M: M.mul(M.T(fp[0], fp[1] + hgt - 0.09 * fk, fp[2]), M.S(fk)), opt: { flag: 1 + p * 0.37 } }); }
       }
       // banners planted on conquered land
       for (let i = flags.length - 1; i >= 0; i--) { const f = flags[i], a = (t - f.t0) / 1.6; if (a > 1) { flags.splice(i, 1); continue; } const Pt = provPt(f.p), drop = easeOut(Math.min(1, a * 3)), sc = a > 0.85 ? (1 - a) / 0.15 : 1, x = Pt[0] - 0.1, z = Pt[2] - 0.2, y = hAt(x, z) + (1 - drop) * 0.9; items.push({ mesh: model('fpole.5', () => flagPole(0.5)), M: M.mul(M.T(x, y, z), M.S(1, sc, 1)) }); items.push({ mesh: model('bflag' + f.pid, () => flagModel(f.pid, 0.24, 0.15)), M: M.mul(M.T(x, y + 0.5 * sc - 0.15, z), M.S(sc)), opt: { flag: 3 + i } }); }
@@ -1175,14 +1256,15 @@
     }
 
     // ---------- the 2D layer: names, unit plates, signposts, weather and effects ----------
-    let vignette = null; const hits = [];
+    let vignette = null, lastPlates = []; const hits = [];
     const FONT = '"Cinzel", Georgia, "Times New Roman", serif', BODY = '"Alegreya Sans", system-ui, sans-serif';
     function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
     const placed = []; const overlaps = (r, pad) => placed.some(q => r[0] < q[2] + pad && r[2] > q[0] - pad && r[1] < q[3] + pad && r[3] > q[1] - pad);
     const SPR = {}; const sprite = (k, r, g, b, soft) => SPR[k] || (SPR[k] = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, `rgba(${r},${g},${b},1)`); gr.addColorStop(soft, `rgba(${r},${g},${b},.5)`); gr.addColorStop(1, `rgba(${r},${g},${b},0)`); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return c; })());
     const ICO = {}; const ico = (kind, color) => { const k = kind + color; if (ICO[k]) return ICO[k]; const s = ART.sprite(kind, COL(color), kind === 'standard' ? 'c' : ''), c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d'), sc = 48 / 60; g.drawImage(s.cv, 24 - s.ax * sc, 48 * 0.9 - s.ay * sc, s.w * sc, s.h * sc); return (ICO[k] = c); };
     const storm = (() => { const c = document.createElement('canvas'); c.width = 260; c.height = 140; const g = c.getContext('2d'); for (let i = 0; i < 18; i++) { const x = 40 + ART.hash(i, 31) * 180, y = 40 + ART.hash(i, 32) * 60, r = 24 + ART.hash(i, 33) * 30; const gr = g.createRadialGradient(x, y - r * 0.3, 0, x, y, r); gr.addColorStop(0, 'rgba(120,128,142,.85)'); gr.addColorStop(0.6, 'rgba(62,68,82,.7)'); gr.addColorStop(1, 'rgba(40,44,56,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); } return c; })();
-    const PNAME = P.map(p => p.name.toUpperCase());
+    const PNAME = P.map(p => (p.short || p.name).toUpperCase());
+    let LABEL_ORDER = null; // a merged province shows its short name (the card has the whole one)
     function render2D() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); hits.length = 0; placed.length = 0;
       if (!vignette) { vignette = ctx.createRadialGradient(vw / 2, vh * 0.5, Math.min(vw, vh) * 0.42, vw / 2, vh * 0.5, Math.hypot(vw, vh) * 0.62); vignette.addColorStop(0, 'rgba(12,6,2,0)'); vignette.addColorStop(1, 'rgba(12,6,2,0.5)'); }
@@ -1199,12 +1281,12 @@
         if (foot[0] < -60 || foot[0] > vw + 60 || foot[1] < -60 || foot[1] > vh + 80) continue;
         const mine = d.pid === viewer, col = vis.players[d.pid].color, caesar = d.ls.some(l => l.kind === 'caesar'), gens = d.ls.filter(l => l.kind === 'general').length;
         const items = []; if (caesar) items.push(['caesar', 1]); if (gens) items.push(['general', gens]); for (const k of ['i', 'c', 'k']) if (d.a[k]) items.push([k, d.a[k]]);
-        const fs = clamp(ppu * 0.2, 11, 14), ic = fs * 1.55, h = fs * 1.7;
+        const fs = clamp(ppu * 0.22, 15, 18), ic = fs * 1.6, h = Math.max(32, fs * 2); // (Dec 12) at least 32 px tall
         ctx.font = `800 ${fs}px ${FONT}`;
         let w;
         const tot = (d.a.i || 0) + (d.a.c || 0) + (d.a.k || 0);
         if (full) { w = 8; for (const [k, n] of items) w += ic * 0.82 + (n > 1 || 'ick'.includes(k) ? ctx.measureText(String(n)).width + 4 : 0); w += mine ? fs * 0.9 : 0; }
-        else w = (tot ? Math.max(h, ctx.measureText(String(tot)).width + fs * 1.1) : ic * 0.9 + 6) + (caesar && tot ? fs * 0.9 : 0) + (mine ? fs * 0.7 : 0);
+        else { ctx.font = `900 ${fs * 1.1}px ${FONT}`; w = Math.max(44, 12 + ic * 0.86 + (tot ? ctx.measureText(String(tot)).width + 6 : 0) + (mine ? fs * 0.8 : 0)); ctx.font = `800 ${fs}px ${FONT}`; } // a bold banner: the leader, the strength
         let bx = top[0], by = top[1] - h * 0.55, box = [bx - w / 2, by - h / 2, bx + w / 2, by + h / 2];
         if (overlaps(box, 1)) { for (const [dx, dy] of [[w * 0.6, 0], [-w * 0.6, 0], [0, -h - 2], [w * 0.7, -h * 0.8], [-w * 0.7, -h * 0.8]]) { const b2 = [box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy]; if (!overlaps(b2, 1)) { box = b2; bx += dx; by += dy; break; } } }
         placed.push(box, [foot[0] - d.cp.r * ppu * 0.9, top[1], foot[0] + d.cp.r * ppu * 0.9, foot[1] + d.cp.r * ppu * 0.4]); plates.push({ d, bx, by, w, h, fs, ic, items, mine, col, caesar, tot, foot, moved: bx !== top[0] });
@@ -1213,34 +1295,56 @@
         if (mine) { const free = poolOf(d.p, d.pid); if (free) { const rgt = [Math.cos(cam.yaw), 0, -Math.sin(cam.yaw)], sp = [d.P[0] + rgt[0] * d.cp.r * 1.35, d.P[1], d.P[2] + rgt[2] * d.cp.r * 1.35], s2 = project(sp); if (s2) d.sign = { s2, free, sp }; } }
       }
       // 3. names: provinces (with their tribute coin), then seas
-      const nameAt = (Pt, txt, fs, color, coin, home, wx) => {
+      const nameAt = (Pt, txt, fs, color, coin, home, wx, plate) => {
         const p = project(Pt); if (!p || p[0] < -80 || p[0] > vw + 80 || p[1] < -20 || p[1] > vh + 20) return;
         ctx.font = `700 ${fs}px ${FONT}`; const tw = ctx.measureText(txt).width, w = tw + (coin ? fs * 1.5 : 0) + (wx ? fs * 1.4 : 0), y = p[1];
         let box = [p[0] - w / 2 - 2, y - fs * 0.62, p[0] + w / 2 + 2, y + fs * 0.62];
         if (overlaps(box, 1)) { let found = null; for (const dy of [1.3, 2.6, -1.3, 3.9]) { const b2 = [box[0], box[1] + fs * dy, box[2], box[3] + fs * dy]; if (!overlaps(b2, 1)) { found = b2; break; } } if (!found) return; box = found; }
         placed.push(box); const cy = (box[1] + box[3]) / 2, x0 = box[0] + 2 + (wx ? fs * 1.4 : 0), tx = x0 + tw / 2;
+        if (plate) { rr(box[0] - 5, box[1] - 2, box[2] - box[0] + 10, box[3] - box[1] + 4, 6); ctx.fillStyle = 'rgba(28,18,10,.86)'; ctx.fill(); ctx.lineWidth = 2.4; ctx.strokeStyle = plate; ctx.stroke(); } // a city's name on a banner in its owner's colour (Dec 12)
         ctx.lineWidth = Math.max(2.6, fs * 0.3); ctx.strokeStyle = 'rgba(30,18,10,.85)'; ctx.strokeText(txt, tx, cy + 0.5); ctx.fillStyle = color; ctx.fillText(txt, tx, cy + 0.5);
         if (coin) { const cx = x0 + tw + fs * 0.85, r = fs * 0.62; ctx.beginPath(); ctx.arc(cx, cy, r, 0, TAU); ctx.fillStyle = home ? '#b8262e' : '#2a2016'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = '#d8b04a'; ctx.stroke(); ctx.fillStyle = '#f6e3a8'; ctx.font = `800 ${fs * 0.72}px ${FONT}`; ctx.fillText(coin, cx, cy + 0.5); }
         if (wx) { ctx.font = `${fs * 1.05}px sans-serif`; ctx.fillText(wx, box[0] + 2 + fs * 0.6, cy + 0.5); }
       };
-      const showNames = !(portrait() && ppu < 24);
-      if (showNames) for (let p = 0; p < P.length; p++) { const x = ux(P[p].x), z = uz(P[p].y + 36), fs = clamp(ppu * 0.2, 10.5, 14); const w = vis.weather && vis.weather.land[p]; nameAt([x, hAt(x, z) + 0.02, z], PNAME[p], fs, P[p].home ? '#ffd2c0' : '#f8efd8', String(P[p].value), P[p].home, w ? (w === 'snow' ? '❄️' : w === 'mud' ? '🌧️' : '🌪️') : null); }
+      // (Dec 7, 2026) the bigger maps: a phone held upright sees the whole empire smaller, so names show from a lower zoom;
+      // homes first, then the biggest provinces, and a name that would overlap another is left out
+      const showNames = !(portrait() && ppu < 15);
+      if (!LABEL_ORDER || LABEL_ORDER.length !== P.length) LABEL_ORDER = P.map((q, i) => i).sort((a, b) => (P[b].home - P[a].home) || (P[b].cells - P[a].cells) || a - b);
+      if (showNames) for (const p of LABEL_ORDER) { const x = ux(P[p].x), z = uz(P[p].y + 36), cityHere = !!vis.city[p] && vis.own[p] >= 0, fs = clamp(ppu * 0.2, cityHere ? 12.5 : 10.5, cityHere ? 16 : 14); const w = vis.weather && vis.weather.land[p]; nameAt([x, hAt(x, z) + 0.02, z], PNAME[p], fs, P[p].home ? '#ffd2c0' : '#f8efd8', String(P[p].value), P[p].home, w ? (w === 'snow' ? '❄️' : w === 'mud' ? '🌧️' : '🌪️') : null, cityHere ? COL(vis.players[vis.own[p]].color) : null); }
       drawRes(ppu); // resources: a log or a stone block on resource land, the mine, its pile and its workers
       if (ppu > 26) for (const s of SEA) { const p = project([ux(s.x), 0, uz(s.y + 40)]); if (!p) continue; const fs = clamp(ppu * 0.18, 10, 14); ctx.font = `italic 600 ${fs}px ${FONT}`; const txt = s.name + (vis.weather && vis.weather.sea[s.id] ? ' ⛈️' : ''), w = ctx.measureText(txt).width; const box = [p[0] - w / 2, p[1] - fs / 2, p[0] + w / 2, p[1] + fs / 2]; if (overlaps(box, 4)) continue; placed.push(box); ctx.fillStyle = 'rgba(214,236,250,.72)'; ctx.fillText(txt, p[0], p[1]); }
       // 4. the plates themselves
+      lastPlates = plates.map(b => ({ p: b.d.p, pid: b.d.pid, w: Math.round(b.w), h: Math.round(b.h), banner: !full }));
+      const badgeList = LR.badgesOf ? LR.badgesOf(vis) : [];
       for (const b of plates) {
         const x0 = b.bx - b.w / 2, y0 = b.by - b.h / 2, isSel = ui.sel === b.d.p && b.d.pid === st.turn;
         if (b.moved) { ctx.strokeStyle = 'rgba(20,12,6,.6)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b.bx, b.by + b.h / 2); ctx.lineTo(b.foot[0], b.foot[1] - 4); ctx.stroke(); }
         if (isSel) { ctx.shadowColor = 'rgba(255,220,120,.95)'; ctx.shadowBlur = 10 + pulse * 6; }
+        if (!full) { // zoomed out (Dec 12): a bold banner in the owner's colour with a tail pointing down at the army
+          ctx.beginPath(); ctx.moveTo(b.bx - 7, y0 + b.h - 1); ctx.lineTo(b.bx, y0 + b.h + 8); ctx.lineTo(b.bx + 7, y0 + b.h - 1); ctx.closePath(); ctx.fillStyle = COL(b.col); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#1c120a'; ctx.stroke();
+          rr(x0, y0, b.w, b.h, 7); ctx.fillStyle = COL(b.col); ctx.fill(); ctx.shadowBlur = 0;
+          const gr = ctx.createLinearGradient(0, y0, 0, y0 + b.h); gr.addColorStop(0, 'rgba(255,255,255,.28)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.3)'); rr(x0, y0, b.w, b.h, 7); ctx.fillStyle = gr; ctx.fill();
+          ctx.lineWidth = 2.4; ctx.strokeStyle = '#1c120a'; rr(x0, y0, b.w, b.h, 7); ctx.stroke();
+          if (b.mine || isSel) { ctx.lineWidth = 2; ctx.strokeStyle = isSel ? '#fff6d8' : '#ffd75e'; rr(x0 + 2.5, y0 + 2.5, b.w - 5, b.h - 5, 5); ctx.stroke(); }
+        } else {
         rr(x0, y0, b.w, b.h, 6); ctx.fillStyle = 'rgba(32,20,12,.9)'; ctx.fill(); ctx.shadowBlur = 0;
-        ctx.save(); rr(x0, y0, b.w, b.h, 6); ctx.clip(); ctx.fillStyle = COL(b.col); ctx.fillRect(x0, y0, 5, b.h); ctx.restore();
-        ctx.lineWidth = b.mine || isSel ? 2.2 : 1.4; ctx.strokeStyle = isSel ? '#fff6d8' : b.mine ? '#ffd75e' : COL(b.col); rr(x0, y0, b.w, b.h, 6); ctx.stroke();
+        ctx.save(); rr(x0, y0, b.w, b.h, 6); ctx.clip(); ctx.fillStyle = COL(b.col); ctx.fillRect(x0, y0, 6, b.h); ctx.restore();
+        ctx.lineWidth = b.mine || isSel ? 2.4 : 2; ctx.strokeStyle = isSel ? '#fff6d8' : b.mine ? '#ffd75e' : COL(b.col); rr(x0, y0, b.w, b.h, 6); ctx.stroke();
+        }
         let x = x0 + 7; ctx.textAlign = 'left'; ctx.fillStyle = '#f6e3a8'; ctx.font = `800 ${b.fs}px ${FONT}`;
         if (b.mine) { ctx.fillStyle = '#ffd75e'; ctx.font = `900 ${b.fs * 0.9}px sans-serif`; ctx.fillText('★', x, b.by + 0.5); x += b.fs * 0.9; ctx.font = `800 ${b.fs}px ${FONT}`; ctx.fillStyle = '#f6e3a8'; }
         if (full) for (const [k, n] of b.items) { ctx.drawImage(ico(k, b.col), x - b.ic * 0.12, b.by - b.ic * 0.62, b.ic, b.ic); x += b.ic * 0.82; if (n > 1 || 'ick'.includes(k)) { ctx.fillText(String(n), x, b.by + 1); x += ctx.measureText(String(n)).width + 4; } }
-        else if (!b.tot) ctx.drawImage(ico(b.caesar ? 'caesar' : 'general', b.col), x - b.ic * 0.1, b.by - b.ic * 0.62, b.ic, b.ic);
-        else { if (b.caesar) { ctx.fillStyle = '#f2c850'; ctx.font = `900 ${b.fs * 0.95}px sans-serif`; ctx.fillText('♛', x, b.by + 0.5); x += b.fs * 0.9; ctx.fillStyle = '#f6e3a8'; ctx.font = `800 ${b.fs}px ${FONT}`; } ctx.fillText(String(b.tot), x, b.by + 1); }
+        else { // the banner: the leader's portrait (Caesar, a general, or a soldier for troops with no leader), then the strength
+          if (b.mine) x -= b.fs * 0.2;
+          ctx.drawImage(ico(b.caesar ? 'caesar' : b.d.ls.length ? 'general' : 'i', b.col), x - b.ic * 0.12, b.by - b.ic * 0.6, b.ic, b.ic); x += b.ic * 0.8;
+          if (b.tot) { ctx.font = `900 ${b.fs * 1.1}px ${FONT}`; ctx.lineWidth = 3.5; ctx.strokeStyle = '#1c120a'; ctx.strokeText(String(b.tot), x, b.by + 1); ctx.fillStyle = '#fffaf0'; ctx.fillText(String(b.tot), x, b.by + 1); }
+        }
         ctx.textAlign = 'center';
+        // Dec 7, 2026: the best general's level over the plate (★n; 🦸 a hero), and 🚶 turns away / 🍞 short rations beside it
+        const lv = b.d.ls.reduce((m, l) => Math.max(m, l.kind === 'general' ? LR.lvOf(l) : 1), 1), tags = [];
+        if (lv > 1) tags.push([lv >= LR.LV_MAX ? '🦸★5' : '★' + lv, '#f2c850']);
+        for (const g of badgeList.filter(g => g.p === b.d.p && g.pid === b.d.pid)) tags.push([g.text, g.kind === 'rations' ? '#ff8a5a' : '#c9a0ff']);
+        let tx = b.bx + b.w / 2 + 3; for (const [txt, c] of tags) { ctx.font = `800 ${b.fs * 0.85}px ${FONT}`; const tw = ctx.measureText(txt).width + 8; rr(tx, b.by - b.h * 0.42, tw, b.h * 0.84, 5); ctx.fillStyle = 'rgba(32,20,12,.92)'; ctx.fill(); ctx.lineWidth = 1.3; ctx.strokeStyle = c; ctx.stroke(); ctx.fillStyle = c; ctx.textAlign = 'left'; ctx.fillText(txt, tx + 4, b.by + 0.5); ctx.textAlign = 'center'; tx += tw + 2; }
       }
       // signposts: "N free"
       for (const d of drawn) if (d.sign) {
@@ -1254,6 +1358,7 @@
         ctx.fillStyle = '#3a220c'; ctx.font = `700 11px ${FONT}`; ctx.fillText(free + ' free', 14, -20.5); ctx.restore();
         hits.push({ kind: 'sign', id: d.p, pid: d.pid, x0: x - 10 * k, x1: x + 40 * k, y0: y - 34 * k, y1: y + 6 * k, d: s2[3] - 0.01 });
       }
+      drawRival();
       // galley badges and hit areas
       for (const g of drawnGal) { const p = project([g.P[0], 0.12, g.P[2]]); if (!p) continue; const r = Math.max(16, UK() * 1.6 * ppu); if (g.n > 1) { ctx.font = `800 12px ${FONT}`; rr(p[0] + r * 0.4, p[1] - r * 0.9, 20, 16, 5); ctx.fillStyle = 'rgba(28,20,12,.9)'; ctx.fill(); ctx.strokeStyle = COL(vis.players[g.pid].color); ctx.lineWidth = 1.5; ctx.stroke(); ctx.fillStyle = '#f6e3a8'; ctx.fillText(String(g.n), p[0] + r * 0.4 + 10, p[1] - r * 0.9 + 8.5); } hits.push({ kind: 'sea', id: g.z, pid: g.pid, x0: p[0] - r, x1: p[0] + r, y0: p[1] - r * 1.4, y1: p[1] + r * 0.5, d: p[3] }); }
       // 5. pins over the places a legion can go
@@ -1433,11 +1538,17 @@
       pan: (dx, dy) => panBy(dx, dy), // screen pixels, as if dragging the map
       rotate: d => { cam.home = false; cam.user = 1; cam.ty.yaw += d; },
       tilt: () => { cam.home = false; cam.user = 1; const i = TILTS.findIndex(x => x > cam.ty.pitch + 0.05); cam.ty.pitch = TILTS[i < 0 ? 0 : i]; return cam.ty.pitch; },
+      empire: p => empireView(p),
+      // back to your empire after the others' moves, unless you are moving the map yourself
+      goHome: p => { if (cam.user > 0 || (AR && AR.on)) return false; empireView(p); return true; },
+      isOverview: () => cam.home || cam.ty.dist > cam.fitDist * 0.75,
       overview: () => { if (AR && AR.on) return AR.reset(); cam.home = true; cam.user = 0; const f = cam.fit; Object.assign(cam.ty, f); },
       arena: () => !!(AR && AR.on), arenaOff: () => { if (AR && AR.on && !busy()) AR.abort(); }, _arena: () => AR,
       proj: (wx, wy) => { const x = ux(wx), z = uz(wy), p = project([x, hAt(x, z), z]); return p ? [p[0], p[1]] : [-1e4, -1e4]; },
       hitAt: hit,
-      _debug: { seek: k => { if (cur) { curT = cur.dur * k; cur.tick(Math.min(1, k)); } }, freeze: on => { frozen = !!on; }, project, pick, provPt, seaPt, campPos, hit, ground: (x, z) => hAt(x, z), build: root.__lrBuild, stats, bab: () => BJ && BJ.info(), visLeader: id => !!(vis && vis.leaders[id]), wallsDrawn: p => (vis && vis.city[p] && vis.fort[p] ? LR.wallLayers(vis, p).map(l => l.m) : []), falling: () => !!falling, bj: () => BJ, view: (yaw, pitch, distK, x, z) => { cam.home = false; cam.user = 1e9; Object.assign(cam.ty, { yaw, pitch, dist: cam.fitDist * distK }); if (x != null) { cam.ty.tx = x; cam.ty.tz = z; } }, snap: () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); render3D(); render2D(); } }
+      // on-screen sizes in CSS pixels: each camp (its footprint across) and each city (the model across), for the size tests
+      sizes: () => { const out = { camps: [], cities: [] }; if (!vis) return out; for (const d of drawn) { if (d.tok) continue; const a = project(d.P), b = project([d.P[0] + d.cp.r, d.P[1], d.P[2]]); if (a && b && a[0] > 0 && a[0] < vw && a[1] > 0 && a[1] < vh) out.camps.push({ p: d.p, pid: d.pid, px: Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2), x: Math.round(a[0]), y: Math.round(a[1]) }); } for (let p = 0; p < P.length; p++) if (vis.city[p]) { const c = cityXZ[p], y = hAt(c[0], c[1]), a = project([c[0], y, c[1]]), cs = citySize(p), b = project([c[0] + cs, y, c[1]]); if (a && b && a[0] > 0 && a[0] < vw && a[1] > 0 && a[1] < vh) out.cities.push({ p, own: vis.own[p], px: Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) }); } out.plates = lastPlates.slice(); out.rival = rivalPtr && Object.assign({}, rivalPtr); out.hands = hits.filter(h => h.kind === 'hand').map(h => ({ p: h.id, x: Math.round((h.x0 + h.x1) / 2), y: Math.round((h.y0 + h.y1) / 2), w: Math.round(h.x1 - h.x0), h: Math.round(h.y1 - h.y0) })); return out; },
+      _debug: { queue: () => ({ n: queue.length, dur: cur ? cur.dur : null, t: curT, held: !!(hooks.paused && hooks.paused()) }), seek: k => { if (cur) { curT = cur.dur * k; cur.tick(Math.min(1, k)); } }, freeze: on => { frozen = !!on; }, project, pick, provPt, seaPt, campPos, hit, ground: (x, z) => hAt(x, z), build: root.__lrBuild, stats, bab: () => BJ && BJ.info(), visLeader: id => !!(vis && vis.leaders[id]), wallsDrawn: p => (vis && vis.city[p] && vis.fort[p] ? LR.wallLayers(vis, p).map(l => l.m) : []), falling: () => !!falling, bj: () => BJ, view: (yaw, pitch, distK, x, z) => { cam.home = false; cam.user = 1e9; Object.assign(cam.ty, { yaw, pitch, dist: cam.fitDist * distK }); if (x != null) { cam.ty.tx = x; cam.ty.tz = z; } }, snap: () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); render3D(); render2D(); } }
     };
   }
   // the model kit, shared with the battle arena (arena3d.js)
