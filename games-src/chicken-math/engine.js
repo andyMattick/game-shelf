@@ -228,7 +228,9 @@ var CM = (function () {
       F.lot[key(1, 3)] = { k: 'run', own: key(1, 2), net: 0 };
       F.lot[key(2, 2)] = { k: 'run', own: key(1, 2), net: 0 };
       F.lot[key(1, 1)] = { k: 'run', own: key(1, 2), net: 0 };
-      for (let h = 0; h < 6; h++) newBird(st, F, { b: 'red', s: 'h', a: 4 + (h % 3), h: key(1, 2), from: 'came with the farm' });
+      // a mixed starting flock of different breeds and ages, so the hens look different and retire one at a time
+      const START = [['red', 2], ['red', 5], ['red', 8], ['barred', 3], ['barred', 6], ['silkie', 4]];
+      for (const [br, ag] of START) newBird(st, F, { b: br, s: 'h', a: ag, h: key(1, 2), from: 'came with the farm' });
       newBird(st, F, { b: 'red', s: 'r', a: 5, h: key(1, 2), from: 'came with the farm' });
       st.farms.push(F);
     }

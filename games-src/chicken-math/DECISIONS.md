@@ -86,3 +86,7 @@ of `engine.js`, so each can be changed in one place.
 - Every starting hen retires in year 2. The keep, sell or process choice is good once and repetitive six times running. Staggering the starting ages would help.
 - Flock size against knowing every bird: by year 3 a flock is about 16 birds and most of the red hens look alike. I knew 5 or 6 by name. A smaller cap or stronger looks may be needed.
 - Petting 3 birds a season through their cards is busywork once the bonds are built.
+
+
+## Starting flock (Dec 21, 2026)
+The six starting hens are a mix of breeds (3 Red, 2 Barred Rock, 1 Silkie) and ages (2 to 8 seasons). Before, all six were Red hens of nearly the same age: they looked alike and all stopped laying in the same year, so the keep, sell or process choice came six times in a row. Now each hen is easier to tell apart, and retirements arrive one at a time. Sims: careful farms going broke rose from about 1% to about 2%, still rare.
