@@ -323,6 +323,13 @@ var Draw = (function () {
         <rect x="${x + 10}" y="${y + 26}" width="10" height="8" fill="#9bc3db" stroke="#6b4a28"/>`;
       if (T.lock) s += `<rect x="${x + 33}" y="${y + 44}" width="6" height="5" rx="1" fill="#d4af37" stroke="#6b5414"/><path d="M${x + 34} ${y + 44} v-2 a2 2 0 0 1 4 0 v2" stroke="#6b5414" fill="none"/>`;
       s += `<circle cx="${x + 50}" cy="${y + 28}" r="8" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${x + 50}" y="${y + 32}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${T.L}</text>`;
+      // how clean it is: grime on the walls and old straw out the door when dirty, a shine when spotless
+      const cl = CM.cleanOf ? CM.cleanOf(F, k) : null;
+      if (cl && cl.lvl < CM.CLEAN.clean) {
+        const d = cl.dirty ? 0.85 : 0.4;
+        s += `<g class="grimy" opacity="${d}"><path d="M${x + 7} ${y + 57} q6 -7 12 -2 q5 -6 9 1 M${x + 40} ${y + 57} q5 -6 10 -1 q4 -4 7 1" stroke="#6b5226" stroke-width="3" fill="#7d6230"/><ellipse cx="${x + 14}" cy="${y + 46}" rx="4" ry="3" fill="#6b5226" opacity=".7"/><ellipse cx="${x + 50}" cy="${y + 50}" rx="3.5" ry="2.5" fill="#6b5226" opacity=".7"/>`
+          + (cl.dirty ? `<path d="M${x + 24} ${y + 59} l-4 4 M${x + 30} ${y + 59} l1 5 M${x + 36} ${y + 59} l4 4" stroke="#9a8040" stroke-width="2"/>` : '') + '</g>';
+      } else if (cl && cl.lvl >= CM.CLEAN.max) s += `<g class="shine" fill="#fff" opacity=".9"><path d="M${x + 16} ${y + 21} l1.2 3 l3 1.2 l-3 1.2 l-1.2 3 l-1.2 -3 l-3 -1.2 l3 -1.2z"/><path d="M${x + 44} ${y + 42} l1 2.4 l2.4 1 l-2.4 1 l-1 2.4 l-1 -2.4 l-2.4 -1 l2.4 -1z"/></g>`;
       for (let i = 0; i < Math.min(T.rb || 0, 4); i++) s += `<g transform="translate(${x + 8 + i * 7} ${y + 6})"><path d="M0 4 l-2 6 l2 -1 l1 2 l1 -7z" fill="#2a6fd6"/><circle cx="1" cy="3" r="3" fill="#2a6fd6" stroke="#fff" stroke-width=".7"/></g>`;
     } else if (T.k === 'run') {
       const col = homeColor((F.lot[T.own] || {}).L || 'A');
@@ -394,12 +401,21 @@ var Draw = (function () {
   const HELPER_PROP = {
     strawhat: `<path d="M-8 -1 h16 l-3 -4 h-10 z" fill="#d9b45a"/><path d="M9 4 v26" stroke="#8a6a3a" stroke-width="1.6"/><path d="M6 2 l3 2 l3 -2" stroke="#8a6a3a" stroke-width="1.4" fill="none"/>`,
     lantern: `<path d="M-6 -1 q6 -7 12 0 z" fill="#26324f"/><path d="M6 12 l4 4" stroke="#333" stroke-width="1.2"/><rect x="8" y="15" width="6" height="8" rx="1.5" fill="#ffd85a" stroke="#8a6a00"/>`,
-    hair: `<path d="M-5.5 1 q5.5 -9 11 0" fill="#7a4a22"/>` };
+    hair: `<path d="M-5.5 1 q5.5 -9 11 0" fill="#7a4a22"/>`,
+    basket: `<path d="M-5.5 1 q5.5 -9 11 0" fill="#c98a3a"/><path d="M5 16 h10 l-2 7 h-6 z" fill="#c98a3a" stroke="#7a5428" stroke-width="1"/><path d="M6 16 q4 -6 8 0" stroke="#7a5428" fill="none" stroke-width="1.2"/><ellipse cx="8.5" cy="15.5" rx="1.8" ry="2.2" fill="#fbf4e4"/><ellipse cx="11.5" cy="15.8" rx="1.8" ry="2.2" fill="#d29a62"/>`,
+    broom: `<path d="M-5.5 1 q5.5 -9 11 0" fill="#3a3a3a"/><path d="M9 6 l3 22" stroke="#8a6a3a" stroke-width="1.6"/><path d="M8 27 l8 0 l-1 6 l-6 0 z" fill="#d9b45a" stroke="#8a6a3a" stroke-width=".8"/>` };
   function helperFig(x, X, Y) {
     const H = CM.HELP[x.k] || CM.HELP.hand, [shirt, legs, sc, prop] = H.look;
     let f = `<rect x="-6" y="8" width="12" height="14" rx="4" fill="${shirt}"/><rect x="-5" y="21" width="4" height="10" fill="${legs}"/><rect x="1" y="21" width="4" height="10" fill="${legs}"/><circle cx="0" cy="3" r="5.5" fill="#f0c8a0"/>`;
     f += HELPER_PROP[prop] || HELPER_PROP.hair;
     return `<g class="helper" data-a="helper" data-k="${x.k}" role="button" tabindex="0" aria-label="${x.nm}, your hired help" transform="translate(${X} ${Y})"><rect x="-20" y="-6" width="40" height="40" fill="transparent"/><g transform="scale(${sc}) translate(0 ${sc < 1 ? 6 : 0})">${f}</g><text x="0" y="38" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">${x.nm}</text></g>`;
+  }
+  // a basket of eggs over a coop, with how many wait: a 46 x 34 tap target
+  function eggBadge(k, x, y, n) {
+    return `<g class="eggbadge" data-a="eggs" data-k="${k}" role="button" tabindex="0" aria-label="${n} eggs waiting: collect them" transform="translate(${x} ${y})"><rect x="0" y="0" width="46" height="34" rx="10" fill="#fffbe9" stroke="#c98a3a" stroke-width="2"/>
+      <path d="M6 15 h20 l-3 12 h-14 z" fill="#c98a3a" stroke="#7a5428" stroke-width="1.2"/><path d="M8 15 q8 -10 16 0" stroke="#7a5428" fill="none" stroke-width="1.6"/>
+      <ellipse cx="12" cy="14" rx="3.6" ry="4.4" fill="#fbf4e4" stroke="#b89462" stroke-width=".7"/><ellipse cx="19" cy="13.5" rx="3.6" ry="4.4" fill="#d29a62" stroke="#a8743e" stroke-width=".7"/>
+      <text x="36" y="22" text-anchor="middle" font-size="12" font-weight="800" fill="#7a3b12">${n}</text><animateTransform attributeName="transform" type="translate" values="${x} ${y};${x} ${y - 2};${x} ${y}" dur="1.6s" repeatCount="indefinite"/></g>`;
   }
   function lot(F, o) {
     o = o || {};
@@ -433,6 +449,14 @@ var Draw = (function () {
         s += `<g class="bird${o.sel === p.b.id ? ' sel' : ''}" ${tag}>${p.b.br ? nest(t.x + p.dx, t.y + p.dy + 1, 0.5) : ''}${lookBird(p.b, t.x + p.dx, t.y + p.dy, p.b.s === 'r' ? 0.8 : 0.72, { left: hashN(p.b.id + 3) < 0.5, heart: p.b.c >= 4, sick: p.b.sick, rosette: p.b.rb && p.b.rb.length, bow: p.b.pet })}${p.b.fs && !o.mini ? saleTag(t.x + p.dx, t.y + p.dy - 22) : ''}</g>`;
       }
       chicks.forEach((b, i) => { const mom = grown.find(m => m.id === b.m); const t = tileXY(F, H.key); const bx = t.x + 10 + (i % 5) * 9, by = t.y + 60 - Math.floor(i / 5) * 6; s += `<g class="bird" ${o.mini ? '' : `data-a="bird" data-id="${b.id}" role="button" aria-label="${b.nm}"`}>${chickLook(b, bx, by, 0.6)}${b.fs && !o.mini ? saleTag(bx, by - 12) : ''}</g>`; void mom; });
+    }
+    // the night's eggs waiting in a home's nest boxes: a basket to tap (opens the egg game)
+    if (!o.mini && !o.night && CM.nestN) for (const H of homes) { const n = CM.nestN(F, H.key); if (!n) continue; const t = tileXY(F, H.key); s += eggBadge(H.key, t.x + 2, t.y - 4, n); }
+    // flies buzz over a dirty coop (below 2): tap the coop to clean it
+    if (!o.night && !o.mini && CM.cleanOf) for (const k of CM.tilesOf(F, 'coop')) {
+      if (!CM.cleanOf(F, k).dirty) continue;
+      const t = tileXY(F, k), cx = t.x + 32, cy = t.y + 10;
+      s += `<g class="flies" aria-hidden="true"><path d="M${cx - 18} ${cy + 4} q3 -5 0 -10 M${cx + 14} ${cy + 2} q-3 -5 0 -10" stroke="#7a6a2a" stroke-width="1.6" fill="none" opacity=".7"/>${[[0, 0, 0], [10, 5, 0.4], [-8, 7, 0.8], [4, -8, 0.2]].map(([dx, dy, b]) => `<g><ellipse cx="${cx + dx - 2}" cy="${cy + dy - 2.6}" rx="2.6" ry="1.6" fill="#e3f1f8" stroke="#555" stroke-width=".4"/><ellipse cx="${cx + dx + 2}" cy="${cy + dy - 2.6}" rx="2.6" ry="1.6" fill="#e3f1f8" stroke="#555" stroke-width=".4"/><circle cx="${cx + dx}" cy="${cy + dy}" r="2.6" fill="#1d1d1d"/><animateTransform attributeName="transform" type="translate" values="0 0;3 -3;-2 -5;-4 1;0 0" dur="1.3s" begin="${b}s" repeatCount="indefinite"/></g>`).join('')}</g>`;
     }
     // hired help stand by the road
     if (!o.mini) (F.help || []).forEach((x, i) => { s += helperFig(x, w - 34 - i * 46, h - ROAD + 4); });
