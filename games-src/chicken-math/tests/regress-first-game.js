@@ -5,7 +5,7 @@
 // The rules this test holds the game to:
 //   1. Spring of year 1 in a first game shows at most WORDS words and DO distinct things to do (data-a actions) on the
 //      Lot and Market screens, counting the first morning card, the tour and the guide notes. Before this change it
-//      was 563 words and 15 things (measured with this same count).
+//      was 536 to 563 words (the forecast's words vary) and 15 things, measured with this same count.
 //   2. Guide notes come one at a time (never two on screen), each with "Got it".
 //   3. Later features are pointed out when they matter: the fair in Summer of year 1, chick school when there are
 //      chicks, hired help (its button shows from Summer of year 1), the price board on a later market visit.
