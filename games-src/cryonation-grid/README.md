@@ -21,11 +21,17 @@ cd games-src && python3 -m http.server 8822
 
 Plays at 1280×800 and on a phone (390×844). The first game explains each step once. Saves after every move.
 
+Each leader wakes with five colonists drawn for that game (always a farmer, an engineer and a miner, then two more).
+Their loyalties are known, and each track's standing starts at 2, +1 for each of them loyal to it, so every colony
+starts with a lean and the round-1 vote differs from game to game. The opening sheet says who woke and why your
+standing is what it is. Names are shuffled from a pool of 150 each game.
+
 ## A round
 
 1. **Wake.** The AI wakes colonists: more for leaders it likes. A fear card is drawn from the band the colony's
    Trust–Doubt marker sits in. In rounds 1, 5 and 9 there is an election. The AI sends the Systems Admin a private
-   order: obey, change it, defy it, or expose it.
+   order: obey, change it, defy it, or expose it. A tied vote goes to a runoff on how many leaders lean each way,
+   then the AI's vote for Zenith, then lots; the election sheet says which decided.
 2. **Work.** Send each colonist to a building on your grid (it runs only when staffed) or to a mission on the planet.
    Each worker fires their faction's line on the building's chart and earns you +1 on that faction's track.
 3. **Results.** Missions roll on the planet map; staffed buildings pay out on their tiles into the shared pot.
@@ -51,6 +57,7 @@ goods in or out of your stash (shown in the top bar beside the shared pot), Czar
   never read what they cannot see. Browser tests (need Playwright and the server above on port 8731, or `CG_URL`):
   `tests/smoke.js` whole games by clicking at 1280×800 and 390×844; `tests/save-test.js` pause, save and quit,
   Continue and `?resume=1`; `tests/explain.js` the tour, advice line, cards and checklists; `tests/pacing-test.js`
-  rivals shown one beat at a time, Skip ahead, Fast bots; `tests/regress-tell-why.js` a whole game checking that every
+  rivals shown one beat at a time, Skip ahead, Fast bots; `tests/regress-varied-start.js` the drawn starting crew, standing, names and the round-1 vote over 200 games, and
+  the opening's explanation in the browser (`--engine` for the engine part only); `tests/regress-tell-why.js` a whole game checking that every
   change to your standing, stash and Czar seats, and every wake-up, is shown with its reason, plus Scrap, Replace and
   the placement preview.

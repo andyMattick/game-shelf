@@ -1087,10 +1087,11 @@
   }
   function electionModal(e) {
     const st = U.st, mx = Math.max(...TR.map(k => e.sums[k]));
-    modal({ html: `<h2>Election</h2><p>Every leader's standing on the four tracks is added up. The faction with the most power rules, and its strongest leader becomes President.</p>
+    modal({ html: `<h2>Election</h2><p>Every leader's standing on the four tracks is added up. The faction with the most power rules, and its strongest leader becomes President. A tie goes to a runoff on how many leaders lean each way; if still tied, HALCYON votes for Zenith if it is in it, or lots are drawn.</p>
       <div class="bars">${TR.map(k => `<div class="b"><span>${trI(k)}</span><i style="width:${Math.max(4, 100 * e.sums[k] / mx)}%;background:${X.tracks[k].color}"></i><b>${e.sums[k]}</b></div>`).join('')}</div>
+      ${e.tie ? `<p class="small"><b>A tie.</b> ${esc(e.tie.text)}.</p>` : ''}
       <p><b style="color:${X.tracks[e.fac].color}">${esc(X.tracks[e.fac].name)}</b> rules. <b style="color:${seatCol(e.s)}">${esc(nm(e.s))}</b> ${e.s === me() ? 'are' : 'is'} President and will pass one of its laws.</p>
-      ${U.presWhy && U.presWhy.s === e.s ? `<p class="small">${esc(nm(e.s))} ${e.s === me() ? 'are' : 'is'} President${U.presWhy.from && U.presWhy.from !== e.s ? ` (was ${esc(nm(U.presWhy.from))})` : ''}: ${esc(U.presWhy.why)}. The President: ${esc(X.czars.president.does)}</p>` : ''}
+      ${U.presWhy && U.presWhy.s === e.s ? `<p class="small">${esc(nm(e.s))} ${e.s === me() ? 'are' : 'is'} President${U.presWhy.from && U.presWhy.from !== e.s ? ` (was ${esc(nm(U.presWhy.from))})` : ''}: ${esc(e.tie ? U.presWhy.why.replace('; ' + e.tie.text, '') : U.presWhy.why)}. The President: ${esc(X.czars.president.does)}</p>` : ''}
       <p class="small muted">Next election: ${X.game.elections.find(r => r > st.round) ? 'round ' + X.game.elections.find(r => r > st.round) : 'none; this one holds to the end'}.</p>` });
   }
   function truthSheet(id, fresh) {
@@ -1222,6 +1223,7 @@
       <p><b>Where you build matters.</b> A building beside a Power Relay pays 1 less power upkeep; one beside a Waste Vault is shielded from quakes; the planet aims its strikes at your dirtiest corner, and passes over a corner under 3 Aether. Pick a building and point at a plot: the outline says what that spot will do. To make room, scrap or replace an old building from the Build step (half its metal back).</p>
       <p><b>Your goal.</b> Climb all four tracks: ${trI('zenith')} (the AI), ${trI('dusk')} (black market), ${trI('verdant')} (the planet), ${trI('forge')} (industry). Your score is the sum, changed by how the story ends.</p>
       <p><b>Each round:</b> 1 the AI wakes colonists and a fear card is drawn; 2 send your people to work your buildings or go on missions; 3 missions roll on the planet map and staffed buildings pay out on their tiles; 4 build the next thing in your tech lines, then the colony breathes, eats and burns power from the shared pot.</p>
+      <p><b>Your start.</b> Five colonists wake with you, a different crew each game. You know their loyalties, and your standing on each track starts at 2, +1 for each of them loyal to it. The first election is in round 1, so who woke decides it; a tie goes to a runoff on how many leaders lean each way, then the AI's vote for Zenith, then lots.</p>
       <p><b>Loyalty.</b> Every colonist is secretly loyal to one faction. When they work a building, they fire that faction's line on the building's chart and earn +1 on that track for you.</p>
       <p><b>The AI.</b> HALCYON likes heavy industry and obedience, and wakes more people for those it likes. Your AI meter shows where you stand. The colony's mood swings between Trust and Doubt: at full Doubt comes the Reckoning; at full Trust, the AI takes its harvest.</p>
       <p><b>The planet</b> strikes the dirtiest corners. The threats board shows what is coming, where, when, and what stops it.</p>` , ok: 'Close' });
@@ -1268,8 +1270,13 @@
     setMap(false);
     requestAnimationFrame(() => { render(); aiSay('round'); });
     if (opts.fresh) {
-      const rv = SEATS.filter(s => s !== me()).map(s => `<li><b style="color:${seatCol(s)}">${esc(P(s).name)}</b>, ${esc(lead(s).title)}: ${esc(lead(s).blurb)}</li>`).join('');
+      const rv = SEATS.filter(s => s !== me()).map(s => { const ln = CG.leanOf(st, s); return `<li><b style="color:${seatCol(s)}">${esc(P(s).name)}</b>, ${esc(lead(s).title)}: ${esc(lead(s).blurb)}${ln ? ` Their crew leans ${trI(ln)} (${P(s).tr[ln]}).` : ' Their crew is split, with no single lean.'}</li>`; }).join('');
+      const sw = CG.startWhy(st, me()), and = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+      const crew = sw.crew.map(c => `<b>${esc(c.name)}</b> ${X.specs[c.spec].icon} ${esc(X.specs[c.spec].name.toLowerCase())}, ${esc(X.tracks[c.loyal].name)}-loyal`).join(' · ');
+      const why = sw.tracks.map(t => `<div>${trI(t.k)} ${t.n}: ${t.names.length ? `${esc(and(t.names))} ${t.names.length > 1 ? 'are' : 'is'} ${esc(X.tracks[t.k].name)}-loyal` : 'none of your crew'}</div>`).join('');
       modal({ cls: 'ai', html: `<h2>Good morning.</h2><p style="font-family:var(--serif);font-style:italic;font-size:16px">“I am HALCYON, the ship's mind. The voyage is over. You are home. I have woken you and four others to start your colony. Build, work, and listen to me, and everyone will be safe.”</p>
+        <p><b>Who woke with you:</b> <span class="small">${crew}</span></p>
+        <p class="small">You woke together, so you know where these five stand; the ones the AI wakes later keep their loyalty to themselves. Your standing on each track starts at ${sw.base}, +1 for each of your crew loyal to it:</p><div class="small" style="margin:-2px 0 6px 10px">${why}</div>
         <p>You lead one of four colonies on the ice. Your rivals:</p><ul class="small">${rv}</ul>
         <p class="small">Twelve rounds. Climb all four tracks, keep your grid clean enough that the planet leaves you be, and decide how far you trust the AI.${U.guide ? ' This first time, a note explains each step as it comes.' : ''}</p>`, ok: 'Wake up', on: { ok: () => { let toured = false; try { toured = !!localStorage.getItem('cg:toured'); } catch (e) { /* blocked */ } if (!toured && !TEST) setTimeout(startTour, 300); } } });
     }

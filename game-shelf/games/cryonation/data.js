@@ -38,6 +38,9 @@
     memory:  { name: 'Old Memory', w: 8, text: 'Feels they have been here before. +1 on surface missions.' }
   };
   X.choke = 12; // a corner holding this much Aether is choked: its buildings make nothing (they still clean)
+  // the five who wake with each leader (engine startCrew): standing starts at base + 1 for each of them loyal to a track.
+  // A bot's lean multiplies the weight of its faction's loyalty (tiltLoyal) and specialist (tiltSpec); no spec more than maxSpec times.
+  X.start = { base: 2, sure: ['farmer', 'engineer', 'miner'], tiltSpec: 1.6, tiltLoyal: 1.6, maxSpec: 3, leanSpec: { zenith: 'engineer', dusk: 'soldier', verdant: 'farmer', forge: 'miner' } };
   X.loyalMiss = 1 / 6; // about 1 in 6 turn out loyal to a faction you didn't expect
 
   // ---------- buildings (CHARTS.md) ----------
@@ -342,9 +345,19 @@
     smug:    { name: 'Jax Oduya', title: 'the smuggler', lean: 'dusk', blurb: 'Keeps finds, sells, sabotages. Trusts nobody.' }
   };
   X.LEADERS = Object.keys(X.leaders);
-  X.names = ['Ada', 'Bram', 'Cass', 'Dov', 'Esme', 'Finn', 'Gia', 'Hal', 'Ines', 'Jun', 'Kai', 'Lio', 'Mae', 'Nils', 'Oona', 'Pax', 'Quin', 'Rhea', 'Sol', 'Tam', 'Uma', 'Vik', 'Wren', 'Xan', 'Yara', 'Zed',
-    'Abel', 'Bea', 'Cyr', 'Dana', 'Eli', 'Fen', 'Greer', 'Hugo', 'Isla', 'Jory', 'Kit', 'Lark', 'Milo', 'Nadia', 'Otto', 'Pia', 'Ravi', 'Sage', 'Theo', 'Ula', 'Vera', 'Wes', 'Yuri', 'Zoe',
-    'Arlo', 'Bly', 'Coll', 'Deva', 'Emeric', 'Faye', 'Gus', 'Hester', 'Ivo', 'Juno', 'Kes', 'Lux', 'Moss', 'Nell', 'Orin', 'Pell', 'Rook', 'Shay', 'Tova', 'Ves', 'Wim', 'Yael'];
+  // colonists' names: shuffled with the game's seed at the start, so each game has its own cast and none repeats
+  X.names = ['Ada', 'Bram', 'Cass', 'Dov', 'Esme', 'Finn', 'Gia', 'Hal', 'Ines', 'Jun', 'Kai', 'Lio', 'Mae', 'Nils',
+    'Oona', 'Pax', 'Quin', 'Rhea', 'Sol', 'Tam', 'Uma', 'Vik', 'Wren', 'Yara', 'Zed', 'Abel', 'Bea', 'Dana',
+    'Eli', 'Fen', 'Greer', 'Hugo', 'Isla', 'Jory', 'Kit', 'Lark', 'Milo', 'Nadia', 'Otto', 'Pia', 'Ravi', 'Sage',
+    'Theo', 'Vera', 'Wes', 'Yuri', 'Zoe', 'Arlo', 'Deva', 'Faye', 'Gus', 'Ivo', 'Juno', 'Kes', 'Moss', 'Nell',
+    'Orin', 'Rook', 'Shay', 'Tova', 'Wim', 'Yael', 'Amara', 'Bao', 'Chidi', 'Dalia', 'Emeka', 'Farah', 'Goran',
+    'Hana', 'Idris', 'Jaya', 'Kenji', 'Leila', 'Mateo', 'Nkechi', 'Omar', 'Priya', 'Rafael', 'Saoirse', 'Tomas',
+    'Uzma', 'Vikram', 'Wanjiru', 'Ximena', 'Yusuf', 'Zara', 'Anouk', 'Bjorn', 'Carmen', 'Diego', 'Elif', 'Femi',
+    'Gwen', 'Hamid', 'Ingrid', 'Jonas', 'Kaito', 'Lucia', 'Malik', 'Noor', 'Olek', 'Paulo', 'Rosa', 'Sven',
+    'Tariq', 'Ulla', 'Valentin', 'Wei', 'Yasmin', 'Zuri', 'Aiko', 'Bilal', 'Chen', 'Dmitri', 'Eshe', 'Frida',
+    'Hiro', 'Ilse', 'Jamal', 'Kofi', 'Lena', 'Mira', 'Nikos', 'Oskar', 'Pilar', 'Rania', 'Sami', 'Tunde', 'Amir',
+    'Vesna', 'Asha', 'Bruno', 'Cyrus', 'Dorit', 'Enzo', 'Fatima', 'Gael', 'Hedda', 'Iker', 'Jin', 'Kamal',
+    'Lowen', 'Marisol', 'Nuno', 'Odile', 'Soren', 'Talia', 'Yoshi', 'Zainab'];
 
   // ---------- the AI: HALCYON, the ship's mind ----------
   // Lines by warmth: 0 caring, 1 brisk, 2 cold, 3 bare. The warmth falls with the rounds and with the colony's Doubt.
@@ -379,7 +392,7 @@
     wake: 'Each round HALCYON, the ship\'s AI, wakes colonists from the pods. It wakes more for leaders it likes. Your AI meter (left of the tracks) shows where you stand with it.',
     order: 'The AI sends the Systems Admin a private order. Only you see it. Obey, change it, defy it, or expose it to the colony. Each pulls your AI meter one way or the other.',
     president: 'The President recommends one mission. Join it and gain on its track if it succeeds; skip it and you lose a point.',
-    law: 'An election. The faction with the most combined standing rules, and its strongest leader becomes President and passes one of its laws. It holds for 4 rounds.',
+    law: 'An election. The faction with the most combined standing rules, and its strongest leader becomes President and passes one of its laws. It holds for 4 rounds. A tie goes to a runoff on how many leaders lean each way, then the AI\'s vote for Zenith, then lots.',
     pitboss: 'The Pit Boss picks which missions run this round.',
     assign: 'Your turn: who works where. Tap a colonist, then tap a building on your grid (it runs when staffed) or a mission. Each worker fires the line of the faction they are loyal to, and earns +1 on that track.',
     results: 'Results: missions roll, buildings pay out. Watch the numbers on your tiles.',
