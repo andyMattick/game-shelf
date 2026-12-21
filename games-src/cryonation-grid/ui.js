@@ -934,9 +934,10 @@
   function floatAt(iid, text, color, delay, dy, small) {
     const st = U.st, b = st.B[iid]; if (!b || b.owner !== me()) return;
     setTimeout(() => {
-      const c = cellPx(), el = document.createElement('div'); el.className = 'float' + (small ? ' sm' : ''); el.textContent = text; el.style.color = color || '#fff';
+      const c = cellPx(), el = document.createElement('div'); el.className = 'float' + (small ? ' sm' : '');
+      if (Array.isArray(text)) { el.classList.add('stack'); el.style.maxWidth = Math.max(56, b.w * c - 4) + 'px'; if (b.w * c < 120) el.classList.add('narrow'); for (const [t, col, sm] of text) { const d = document.createElement('div'); d.textContent = t; d.style.color = col; if (sm) d.className = 'sm'; el.appendChild(d); } } else { el.textContent = text; el.style.color = color || '#fff'; }
       el.style.left = (b.x * c + b.w * c / 2) + 'px'; el.style.top = (b.y * c + b.h * c / 2 - 12 + (dy || 0)) + 'px';
-      $('gfx').appendChild(el); setTimeout(() => el.remove(), 1700);
+      $('gfx').appendChild(el); setTimeout(() => el.remove(), Array.isArray(text) ? 2300 : 1700);
     }, (delay || 0) * 1000 / U.speed);
   }
   function flashRival(s) { const el = document.querySelector(`.rv[data-s="${s}"]`); if (el) { el.animate([{ boxShadow: '0 0 0 3px #f6dc96' }, { boxShadow: '0 0 0 0 transparent' }], { duration: 700 }); } }
@@ -972,11 +973,12 @@
           if (e.pay && e.pay.tithe) parts.push(`(${e.pay.tithe} to pot)`);
           if (e.pay && e.pay.clean) parts.push(`−${e.pay.clean}Æ`);
           if (e.aeth) parts.push(`+${e.aeth}Æ`);
-          floatAt(e.iid, parts.join(' ') || '✓', '#f6efd0', i * 0.14);
-          // standing earned by the crew here, and what the neighbours did
-          const tk = tt[e.iid]; if (tk) floatAt(e.iid, Object.keys(tk).map(k => `${sgn(tk[k])} ${X.tracks[k].name}`).join(' '), '#f0dfb0', i * 0.14 + 0.25, 20, 1);
-          const adj = []; if (e.pay && e.pay.adj) adj.push(`+${e.pay.adj}${X.res.food.icon} next to ${e.pay.adj}`); if (e.relayUp) adj.push(`upkeep −${e.relayUp}: Relay beside`);
-          if (adj.length) floatAt(e.iid, adj.join(' · '), '#a6e0a0', i * 0.14 + 0.5, -20, 1);
+          // one card per building: what it made, standing the crew earned here, and what the neighbours did
+          const lines = [[parts.join(' ') || '✓', '#f6efd0']];
+          const tk = tt[e.iid]; if (tk) lines.push([Object.keys(tk).map(k => `${sgn(tk[k])} ${X.tracks[k].name}`).join(' '), '#f0dfb0', 1]);
+          const adj = []; if (e.pay && e.pay.adj) adj.push(`+${e.pay.adj}${X.res.food.icon} from neighbours`); if (e.relayUp) adj.push(`upkeep −${e.relayUp}: Relay beside`);
+          if (adj.length) lines.push([adj.join(' · '), '#a6e0a0', 1]);
+          floatAt(e.iid, lines, null, i * 0.14, -8 * (lines.length - 1));
           i++; setTimeout(() => Snd.play('coin', i), i * 140 / U.speed);
         }
         if (U.guide && !U.guide.seen.results) guideModal('results');
