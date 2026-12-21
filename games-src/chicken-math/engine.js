@@ -241,7 +241,7 @@ var CM = (function () {
     hunt: { n: 'Egg hunt for the broody hen', cls: 'hen', icon: '🥚', d: 'Find the eggs she hid around the fair pen before time runs out.', w: 'the egg hunt' },
     seek: { n: 'Chicken hide and seek', cls: 'young', icon: '🙈', d: 'A young bird hides among the bales and crates: find it in few taps.', w: 'hide and seek' } };
   const FAIRG_KEYS = Object.keys(FAIR_GAMES), FAIRG_MAX = 2;
-  const FAIRG_BOT = { showman: [0.05, 0.35, 0.6], guard: [0.3, 0.5, 0.2], grower: [0.35, 0.5, 0.15], careless: [0.7, 0.3, 0] };
+  const FAIRG_BOT = { showman: [0.15, 0.45, 0.4], guard: [0.25, 0.5, 0.25], grower: [0.3, 0.5, 0.2], careless: [0.7, 0.3, 0] };
   const PRIZE = [20, 8], BIS = 10, MAX_ACTS = 90;
 
   // ---------- the generator (in the state, so saves and replays are exact) ----------
@@ -1309,7 +1309,13 @@ var CM = (function () {
   function botFairGames(st, F) {
     const p = FAIRG_BOT[F.style] || FAIRG_BOT.grower;
     F.fg = F.fg || {};
-    for (const g of FAIRG_KEYS) if (F.fg[g] == null) { const r = rnd(st); F.fg[g] = r < p[0] ? 0 : r < p[0] + p[1] ? 1 : 2; }
+    FAIRG_KEYS.forEach((g, i) => {
+      if (F.fg[g] != null) return;
+      // a hash of the seed, the season, the farm and the game, so the game's own dice are untouched
+      let h = (st.seed | 0) ^ Math.imul(st.t + 11, 0x9e3779b1) ^ Math.imul(F.id + 7, 0x85ebca6b) ^ Math.imul(i + 3, 0xc2b2ae35);
+      h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); h ^= h >>> 16;
+      const r = (h >>> 0) / 4294967296; F.fg[g] = r < p[0] ? 0 : r < p[0] + p[1] ? 1 : 2;
+    });
   }
   // a farm's points from the game for a class: [points, skipped]
   function fairGameFor(F, c) {

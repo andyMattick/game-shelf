@@ -34,6 +34,16 @@ once and lose about 1 in 10 to cracks; a hired collector does it at dawn. Eggs l
 fall ill less; dirty ones draw flies. Clean it out yourself (sweep, scrub, wash, fresh straw: your score sets the new
 level) or pay the crew $3 for a Clean (4), and give every coop its yearly clean-out by the end of Fall.
 
+At the **county fair** (every Summer) your best hen, rooster and young bird each walk the ring: breed + hearts + extras
++ the judge's die. The Fair tab breaks each likely entry into those parts, says what would raise it ("+1 ❤️ time with
+her: 2 visits left") and sets it beside the rivals' likely entries, from what you can see. On fair day three short
+games each add 0 to 2 to one entry: **Guess the rooster** (his weight), **Egg hunt for the broody hen** and **Chicken
+hide and seek**. Skip one and its points are lost; the other farms play too. After the judging each placing says why,
+in numbers.
+
+A **first game** brings things in over its first two seasons: one short guide note at a time, when each thing matters,
+with a few buttons (hired help, the back strip, the price board) waiting until then. The menu turns the guide off.
+
 Every design call, with its reason, is in `DECISIONS.md`.
 
 - Open `index.html` from any static server. No build step, no libraries, no image files: every picture is SVG drawn in
@@ -56,6 +66,8 @@ Every design call, with its reason, is in `DECISIONS.md`.
 | `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or which of the two forecast columns a predator will really take. |
 | `api.js` | The standard engine API for the pipeline checks and a Unity/C# port. |
 | `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, tracks and dens at the edges with tonight's path, memorial markers, dice, ribbons. |
+| `fair-games.js`, `fair.css` | The county fair's tips (`CMFair`: each likely entry's score parts, what would raise it, the rivals' likely entries from what anyone can see, the reasons for each placing) and its three fair-day games, which send one `fairgame` action when they end. |
+| `guide.js` | The first-game guide (`CMGuide`): one note at a time when a thing matters, and which buttons wait until it is pointed out. |
 | `chores.js` | The chores as mini games (`Chores`): collecting the eggs and cleaning out a coop. Each only reads the state and sends one action when it ends (`collect` or `clean`), like any other tap. |
 | `sound.js` | Sound (`CMSound`): synthesised cues and the yard's ambience. It only listens: `ui.js` hands it each new state and each news line it shows, and it hears taps on birds itself. Each cue has a minimum gap and at most 4 sound at once. `CMSound.count[cue]` counts cue calls for the tests; `CMSound.render(cue)` renders one offline. |
 | `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
@@ -90,6 +102,9 @@ node tests/regress-prices.js URL         # prices move with supply and demand; h
 node tests/regress-market-hover.js URL   # hover or tap a bird at market for its card (needs the browser)
 node tests/regress-egg-collect.js URL    # eggs wait in the nest boxes; by hand, all at once, the collector, bots; old saves (red first, Dec 21)
 node tests/regress-coop-clean.js URL     # cleanliness, its effects, the yearly clean-out, the cleaning game, the crew, bots (red first, Dec 21)
+node tests/regress-fair-tips.js URL     # the score's parts add up, what would raise it, rivals without peeking, placing reasons (red first, Dec 21)
+node tests/regress-fair-games.js URL    # three fair games, capped bonus, skip forfeits, bots by style, the judge's line (red first, Dec 21)
+node tests/regress-first-game.js URL    # Spring of year 1 shows at most 420 words and 13 things; notes one at a time; guide off (red first, Dec 21)
 node tests/regress-sound.js       # Sound toggle and volume kept, first-tap audio, cues in a short game, no AudioContext (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
@@ -114,3 +129,6 @@ average $411 (was $390 on the same test), careful farms broke 2 of 900 (was 5), 
 
 After Motherly hens and the bots' new habits (ducklings, rare-egg boxes, chick days): $394 (10th $242, 90th $541),
 broke 5 of 900, wins showman 20%, guard 34%, grower 48%.
+
+After the fair's tips and games (Dec 21, 2026): $366 (10th $222, 90th $518), broke 4 of 900, wins showman 27%, guard 27%,
+grower 47% (before: $366, broke 4, showman 26%, guard 27%, grower 48%).
