@@ -108,6 +108,9 @@ async function play(b, w, h, seed, tag) {
         }
       }
     }
+    // a step that came up since it was read is measured before anything is clicked (a rival's quick move can hand the
+    // turn over between the read and the click, and a one-click step such as wake would otherwise never be measured)
+    { const k3 = await pg.evaluate(KIND), I3 = await H.info(pg); if (k3 && I3 && !seenKey[I3.r + ':' + k3]) continue; }
     await H.move(pg, mobile); await pg.waitForTimeout(40);
   }
   await pg.close();

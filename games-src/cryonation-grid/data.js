@@ -408,14 +408,15 @@
   // ---------- the guided first round ----------
   X.guide = {
     place: 'This is your grid: your colony on the ice. Place your two starting buildings. Tap one in the list, then tap a lit plot. The preview shows what it makes and the Aether it adds to that corner.',
-    wake: 'Each round HALCYON, the ship\'s AI, wakes colonists from the pods. It wakes more for leaders it likes. Your AI meter (left of the tracks) shows where you stand with it.',
+    wake: 'Each round the pods open: pick who wakes from a short line-up. HALCYON wakes more for leaders it likes, and adds its own pick when its mission went out short-handed. A ? on loyalty is a guess.',
+    award: 'A mission\'s haul is split by the Czar for its area (else the President). Split fair, favour one, keep it, or stiff one: each chip shows the cost. ♥ and ☠ are favours and grudges: they tip tied seats and votes.',
     order: 'The AI sends the Systems Admin a private order. Only you see it. Obey, change it, defy it, or expose it to the colony. Each pulls your AI meter one way or the other.',
     president: 'The President recommends one mission. Join it and gain on its track if it succeeds; skip it and you lose a point.',
     law: 'An election. The faction with the most combined standing rules, and its strongest leader becomes President and passes one of its laws. It holds for 4 rounds. A tie goes to a runoff on how many leaders lean each way, then the AI\'s vote for Zenith, then lots.',
     pitboss: 'The Pit Boss picks which missions run this round.',
-    assign: 'Your turn: who works where. Tap a colonist, then tap a building on your grid (it runs when staffed) or a mission. Each worker fires the line of the faction they are loyal to, and earns +1 on that track.',
+    assign: 'Tap a colonist, then a building or a mission. Chips show what each does: ⚄ is the odds, ◉ the AI, ⚖ who splits the haul. The Seats box shows who sits where next round with your plan.',
     results: 'Results: missions roll, buildings pay out. Watch the numbers on your tiles.',
-    build: 'Build. Spend metal on the next building in your tech lines. The panel shows your next unlock and what it needs. Hover or tap a plot to preview: the outline says what that spot does. Where you build matters: beside a Relay a building pays less power, beside a Vault it is safe from quakes, and the planet strikes your dirtiest corner. Short of room? Scrap or replace an old building, under the tree.',
+    build: 'Spend metal on a building. Each shows what it makes, its ϟ upkeep and cost; the four dots are its faction lines (bright: you have a worker for it). Point at a plot to preview the spot.',
     burn: 'The colony breathes, eats and burns power from the shared pot. If the pot runs short, a Czar punishes the lowest producer or the biggest consumer.',
     threats: 'Planet threats: what is coming, where it will hit, how many rounds away, and what stops it. Plan your grid around them.',
     end: 'That was a round. Your goal every round: get the next building in your tech lines up and running, keep your zones clean enough, and climb all four tracks.'

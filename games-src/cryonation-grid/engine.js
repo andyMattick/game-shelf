@@ -164,7 +164,7 @@
   // ---------- a new game ----------
   CG.newGame = function (seed, opts) {
     opts = opts || {};
-    const st = { game: 'cryonation-grid', v: 1, seed: seed >>> 0, rng: (seed >>> 0) ^ 0x9e3779b9, round: 0, step: null, over: false, cands: {}, spare: [], rel: {},
+    const st = { game: 'cryonation-grid', v: 1, seed: seed >>> 0, rng: (seed >>> 0) ^ 0x9e3779b9, round: 0, step: null, over: false, cands: {}, spare: [], sleep: [], rel: {},
       player: opts.noPlayer ? null : 's0', P: {}, zA: {}, B: {}, nB: 0, col: {}, nC: 0, pods: X.game.pods,
       pot: { o2: 16, food: 16, energy: 14, metal: 8, rare: 0, art: 0 }, cz: {}, czWhy: {}, noHold: {}, crisis: {}, law: null, ruling: null,
       board: [], run: [], recAI: null, recPres: null, plan: {}, mods: {}, order: null, doubt: X.doubt.start, fear: null, threats: [], nT: 0,
@@ -219,7 +219,7 @@
     const ids = specs.map(sp => { const c = newColonist(st, s, sp, true, wpick(st, lw), true); c.lk = true; c.guess = c.loyal; return c.id; });
     const mid = aiFirstMission(st), m = mdef(mid), aspec = m.specs[Math.floor(rand(st) * m.specs.length)];
     const ac = newColonist(st, s, aspec, true, rand(st) < S.aiZenith ? 'zenith' : pick(st, TR.filter(k => k !== 'zenith'))); ac.lk = true; ac.guess = ac.loyal; ac.aiPick = 1; st.P[s].tr[ac.loyal]++;
-    const ai = { cid: ac.id, mid, why: `wants a ${X.specs[aspec].name} for ${m.name}` };
+    const ai = { cid: ac.id, mid, why: `wants ${/^[AEIOU]/.test(X.specs[aspec].name) ? 'an' : 'a'} ${X.specs[aspec].name} for ${m.name}` };
     st.P[s].lineup = { open: 1, n: S.pick, ids, ai, cur: [] };
     setPicks(st, s, autoPicks(st, s, ids, S.pick, lean));
     if (s !== st.player) dropLineup(st, s);
@@ -243,7 +243,7 @@
   }
   function dropLineup(st, s) {
     const L = st.P[s].lineup; if (!L) return;
-    for (const id of L.ids) { if (!st.col[id] && st.cands[id]) (st.spare = st.spare || []).push(st.cands[id].name); delete st.cands[id]; }
+    for (const id of L.ids) { if (!st.col[id] && st.cands[id]) (st.sleep = st.sleep || []).push(st.cands[id]); delete st.cands[id]; }
     st.P[s].lineup = null;
   }
   CG.cand = (st, cid) => (st.cands && st.cands[cid]) || st.col[cid] || null;
@@ -339,17 +339,17 @@
   // the same rule in words, for the screen: why s wakes as many as they do this round
   function wakeWhy(st, s) {
     const p = st.P[s], out = [];
-    if (p.podsShut >= st.round) return 'your pods stay shut after the blackout you were blamed for';
+    if (p.podsShut >= st.round) return 'pods shut: you were blamed for the blackout';
     if (st.reckoned) { out.push(st.round % 2 ? 'after the Reckoning the pods open every other round' : 'after the Reckoning the pods open every other round, and not this one'); if (st.core && st.core.pods === s) out.push('+1: you hold the cryo pods'); return out.join('; '); }
     const z = aiZone(st, s), r = st.round;
-    out.push({ rebel: 'the AI keeps your pods shut: you are a Rebel',
-      doubted: r % 3 === 0 ? 'you are Doubted: the AI wakes one every third round' : 'the AI keeps your pods shut: you are Doubted (one every third round)',
-      neutral: r % 2 ? 'you are Neutral: the AI wakes one every other round' : 'you are Neutral: the AI wakes one every other round, and not this one',
-      favoured: 'you are Favoured: the AI wakes one a round',
-      devoted: r % 3 === 0 ? 'you are Devoted: one a round, and a second every third round' : 'you are Devoted: the AI wakes one a round (two every third round)' }[z]);
+    out.push({ rebel: 'Rebel: the AI keeps your pods shut',
+      doubted: r % 3 === 0 ? 'Doubted: one every third round' : 'Doubted: one every third round, not this one',
+      neutral: r % 2 ? 'Neutral: one every other round' : 'Neutral: one every other round, not this one',
+      favoured: 'Favoured: one a round',
+      devoted: r % 3 === 0 ? 'Devoted: one a round, two every third' : 'Devoted: one a round (two every third round)' }[z]);
     if (st.fear && st.fear.id === 'podsfast') out.push('+1: pods open faster (fear card)');
-    if (st.fear && st.fear.id === 'podsjam') out.push('the pods jam (fear card): nobody wakes');
-    if (p.truths.indexOf('manifest') >= 0 && !(st.fear && st.fear.id === 'podsjam')) out.push('+1: your Pod bay manifests truth card');
+    if (st.fear && st.fear.id === 'podsjam') out.push('pods jam (fear card): nobody wakes');
+    if (p.truths.indexOf('manifest') >= 0 && !(st.fear && st.fear.id === 'podsjam')) out.push('+1: Pod bay manifests');
     return out.join('; ');
   }
   CG.wakeWhy = wakeWhy;
@@ -392,18 +392,28 @@
       const want = wakeCount(st, s), n = Math.min(want, st.pods);
       if (!n) { ev(st, { t: 'wakes', s, n: 0, cids: [], why: wakeWhy(st, s) + (want ? '; the pods are empty' : '') }); if (!st.reckoned && aiZone(st, s) === 'rebel') log(st, `${p.name}'s pods stay shut. The AI is punishing them.`, { s }); return null; }
       const extra = Math.min(X.wakeLine.extra, st.pods - n), ids = [];
-      for (let i = 0; i < n + extra; i++) ids.push(newColonist(st, s, null, false, null, true).id);
+      for (let i = 0; i < n + extra; i++) ids.push((sleeper(st, s) || newColonist(st, s, null, false, null, true)).id);
       let ai = null;
       if (st.aiPick && st.aiPick.s === s && st.pods - n >= 1) {
         const m = mdef(st.aiPick.mid), sp = m.specs[Math.floor(rand(st) * m.specs.length)];
         const c = newColonist(st, s, sp, false, rand(st) < X.start.aiZenith ? 'zenith' : pick(st, TR.filter(k => k !== 'zenith')), true);
-        ai = { cid: c.id, mid: m.id, why: `wants a ${X.specs[sp].name}: ${m.name} went out short-handed` };
+        ai = { cid: c.id, mid: m.id, why: `wants ${/^[AEIOU]/.test(X.specs[sp].name) ? 'an' : 'a'} ${X.specs[sp].name}: ${m.name} went out short-handed` };
       }
       p.lineup = { n, want, ids, ai, r: st.round };
     }
     const L = p.lineup;
     return { k: 'wake', who: s, n: L.n, opts: L.ids.slice(), ai: L.ai };
   };
+  // one passed over in an earlier line-up goes back to sleep and turns up in a later one: the same person, the same
+  // job and loyalty (shown again as a guess to whoever sees them next)
+  function sleeper(st, s) {
+    if (!st.sleep || !st.sleep.length) return null;
+    const c = st.sleep.shift();
+    c.owner = s; c.woke = st.round; c.lk = perk(st, s, 'reader') || !!st.reckoned;
+    c.guess = rand(st) < X.loyalMiss ? pick(st, TR.filter(t => t !== c.loyal)) : c.loyal;
+    if (!st.reckoned && c.trait !== 'none') c.tk = false;
+    st.cands[c.id] = c; return c;
+  }
   function doWake(st, s, ids) {
     const p = st.P[s], L = p.lineup, w = wakeCost(st, s), cids = [];
     const join = (id, why) => {
@@ -415,7 +425,7 @@
     ev(st, { t: 'wakes', s, n: cids.length, cids, why: wakeWhy(st, s) + (cids.length < L.want ? (st.pods ? '; the pods ran low' : '; the pods are empty') : '') });
     log(st, `The AI wakes ${cids.length} for ${p.name}.`, { s });
     if (L.ai && st.pods > 0) { const c = join(L.ai.cid, `HALCYON's pick: it ${L.ai.why}`); log(st, `HALCYON adds ${c.name} to ${p.name}'s crew.`, { s }); }
-    if (L.ai && st.cands[L.ai.cid]) { (st.spare = st.spare || []).push(st.cands[L.ai.cid].name); delete st.cands[L.ai.cid]; }
+    if (L.ai && st.cands[L.ai.cid]) { (st.sleep = st.sleep || []).push(st.cands[L.ai.cid]); delete st.cands[L.ai.cid]; }
     dropLineup(st, s);
   }
   function wakeCost(st, s) {
@@ -735,7 +745,7 @@
       const cost = missionCost(st, s, mid), p = st.P[s];
       for (const k of RES3) p.use[k] += cost[k] || 0;
       if (cost.metal) { const own = Math.min(p.stash.metal, cost.metal); stash(st, s, 'metal', -own, 'paid for ' + m.name); st.pot.metal = Math.max(0, st.pot.metal - (cost.metal - own)); }
-      if (st.mods[s].mfood && cost.energy) stash(st, s, 'food', st.mods[s].mfood, 'a worker\'s chart line pays food back on ' + m.name);
+      if (st.mods[s].mfood && cost.energy) stash(st, s, 'food', st.mods[s].mfood, 'chart line: food back on ' + m.name);
     }
     if (m.fac === 'hole') st.holeVein = Object.keys(X.veins)[(st.round + st.seed) % 3];
     // dice
@@ -872,7 +882,7 @@
     if (a.choice === 'keep') { for (const s of step.seats) to[s] = who; giveShares(st, m, step.seats, step.share, to); for (const s of others) rel(st, s, who, W.keep.rel, 'kept all of ' + nm); doubt(st, W.keep.doubt, who, 'a leader kept a crew\'s haul'); for (const k of Object.keys(W.keep.tr)) track(st, who, k, W.keep.tr[k], 'kept the haul'); }
     if (a.choice === 'stiff') { to[a.x] = 'pot'; giveShares(st, m, step.seats, step.share, to); rel(st, a.x, who, W.stiff.rel, 'stiffed them on ' + nm); for (const k of Object.keys(W.stiff.tr)) track(st, who, k, W.stiff.tr[k], 'stiffed ' + fname(st, a.x)); }
     delete st.awards[step.mid];
-    ev(st, { t: 'award', s: who, mid: step.mid, choice: a.choice, x: a.x || null, cz: step.cz });
+    ev(st, { t: 'award', s: who, mid: step.mid, choice: a.choice, x: a.x || null, cz: step.cz, seats: step.seats.slice() });
     const xn = a.x ? fname(st, a.x) : '';
     log(st, `${fname(st, who)} ${{ fair: 'splits ' + nm + ' fairly', favour: 'gives ' + xn + ' all of ' + nm, keep: 'keeps all of ' + nm, stiff: 'stiffs ' + xn + ' on ' + nm }[a.choice]}.`, { s: who, big: 1 });
   }
@@ -905,11 +915,11 @@
   function doFind(st, s, step, choice) {
     const f = X.finds[step.tier].find(x => x.id === step.id), p = st.P[s];
     const item = f.item, extra = !st.reckoned && aiZone(st, s) === 'doubted' ? 1 : 0;
-    const give = () => { if (item === 'bp') stash(st, s, 'bps', 1, 'kept a find quiet'); else stash(st, s, item, 1, 'kept a find quiet'); if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet gives you a rare metal with a find'); };
+    const give = () => { if (item === 'bp') stash(st, s, 'bps', 1, 'kept a find quiet'); else stash(st, s, item, 1, 'kept a find quiet'); if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet adds a rare metal'); };
     if (choice === 'keep') { give(); p.rec.kept++; meter(st, s, 1, 'buried the evidence'); doubt(st, -1, null, 'a find buried'); if (item !== 'bp') track(st, s, 'dusk', 1, 'kept a find'); log(st, `${p.name} keeps a find quiet.`, { s }); ev(st, { t: 'buried', s }); }
-    if (choice === 'sell') { if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet gives you a rare metal with a find'); p.rec.sold++; track(st, s, 'dusk', 2, 'sold a find'); const take = Math.min(3, st.pot.metal); st.pot.metal -= take; stash(st, s, 'metal', take, 'sold a find on the black market'); stash(st, s, 'goods', 1, 'sold a find on the black market'); log(st, `${p.name} sells a find on the black market.`, { s }); }
+    if (choice === 'sell') { if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet adds a rare metal'); p.rec.sold++; track(st, s, 'dusk', 2, 'sold a find'); const take = Math.min(3, st.pot.metal); st.pot.metal -= take; stash(st, s, 'metal', take, 'sold a find on the black market'); stash(st, s, 'goods', 1, 'sold a find on the black market'); log(st, `${p.name} sells a find on the black market.`, { s }); }
     if (choice === 'share') {
-      if (item === 'bp') { for (const o of SEATS) stash(st, o, 'bps', 1, o === s ? 'shared a blueprint find with everyone' : fname(st, s) + ' shared a blueprint find'); } else { st.pot[item] = (st.pot[item] || 0) + 1; if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet gives you a rare metal with a find'); }
+      if (item === 'bp') { for (const o of SEATS) stash(st, o, 'bps', 1, o === s ? 'shared a blueprint find with everyone' : fname(st, s) + ' shared a blueprint find'); } else { st.pot[item] = (st.pot[item] || 0) + 1; if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet adds a rare metal'); }
       p.rec.shared++; st.stats.shared++; track(st, s, 'verdant', 1, 'shared a find'); meter(st, s, -1, 'shared a find');
       doubt(st, step.tier === 'deep' ? 2 : 1, s, 'a find shared');
       log(st, `${p.name} shows the colony what they found: ${f.name}. ${f.text}`, { s, big: 1 });
@@ -1385,7 +1395,7 @@
       if (st.crisis[cz]) {
         (st.noHold[h] = st.noHold[h] || {})[cz] = R + 1;
         if (cz !== 'president') { st.cz[cz] = null; const why = `a crisis on this seat's watch (${typeof st.crisis[cz] === 'string' ? st.crisis[cz] : 'a crisis'}), so that leader is barred from it next round`; ev(st, { t: 'czar', cz, s: null, from: h, how: 'crisis', why }); czWhy(st, cz, null, why, 'crisis'); } // no log line here: the bots' coins read the log's length
-      } else if (cz !== 'president') stash(st, h, 'metal', 1, `the colony's thanks: a round as ${X.czars[cz].name} with no crisis`);
+      } else if (cz !== 'president') stash(st, h, 'metal', 1, `thanks: a clean round as ${X.czars[cz].name}`);
     }
     // healing
     for (const c of Object.values(st.col)) if (c.state === 'awake' && c.health === 1 && c.healAt <= R) { c.health = 2; ev(st, { t: 'healed', s: c.owner, cid: c.id }); }
