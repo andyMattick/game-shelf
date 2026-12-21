@@ -53,6 +53,12 @@ games each add 0 to 2 to one entry: **Guess the rooster** (his weight), **Egg hu
 hide and seek**. Skip one and its points are lost; the other farms play too. After the judging each placing says why,
 in numbers.
 
+**Contracts**: each Spring a board of 3 (4 with 4 farms) goes up on the Rivals tab, the same for every farm: a school
+trip, a petting zoo, wedding photos, a corn maze, a film crew, a restaurant, a market stand, a wildlife survey. Each card shows what it
+needs as chips, its deadline season and its money (🏆 prize · fee). Sign up for up to 2 a year (free); at the deadline
+the signed farm with the most points that meets every minimum wins the prize, any other that meets it gets the fee, and
+the morning shows every farm's points. You see the rivals' numbers, except their hearts.
+
 A **first game** brings things in over its first two seasons: one short guide note at a time, when each thing matters,
 with a few buttons (hired help, the back strip, the price board) waiting until then. The menu turns the guide off.
 
@@ -74,7 +80,7 @@ Every design call, with its reason, is in `DECISIONS.md`.
 
 | File | What it is |
 |---|---|
-| `engine.js` | The rules (`CM`): pure and deterministic, plain JSON state with its own seeded dice (`st.rng`), `apply(st, pid, action)` returns a new state, `check` says why an action is not allowed. Every number is in the tables at the top. `threats` lists what is coming and how soon; `wouldMeet` says what a predator would reach on one way in from a side; `bills` lists the season's bills and who pays for skipping each. |
+| `engine.js` | The rules (`CM`): pure and deterministic, plain JSON state with its own seeded dice (`st.rng`), `apply(st, pid, action)` returns a new state, `check` says why an action is not allowed. Every number is in the tables at the top. `threats` lists what is coming and how soon; `wouldMeet` says what a predator would reach on one way in from a side; `bills` lists the season's bills and who pays for skipping each. `CONTRACTS`, `ctrScore` and `ctrSeen` are the contract board and its scores (all of them, or what a rival can see). |
 | `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or which way in from its side a predator will really take. |
 | `api.js` | The standard engine API for the pipeline checks and a Unity/C# port. |
 | `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, the cat and dog, the four sides with tonight's ways in (red where it would get in, green where something stops it), broken defences and rats, memorial markers, dice, ribbons. |
@@ -82,7 +88,7 @@ Every design call, with its reason, is in `DECISIONS.md`.
 | `guide.js` | The first-game guide (`CMGuide`): one note at a time when a thing matters, and which buttons wait until it is pointed out. |
 | `chores.js` | The chores as mini games (`Chores`): collecting the eggs and cleaning out a coop. Each only reads the state and sends one action when it ends (`collect` or `clean`), like any other tap. |
 | `sound.js` | Sound (`CMSound`): synthesised cues and the yard's ambience. It only listens: `ui.js` hands it each new state and each news line it shows, and it hears taps on birds itself. Each cue has a minimum gap and at most 4 sound at once. `CMSound.count[cue]` counts cue calls for the tests; `CMSound.render(cue)` renders one offline. |
-| `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
+| `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair and Rivals tabs (the contract board on top); bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
 | `save.js`, `net.js`, `lobby.js`, `config.js` | The arcade kit, unchanged (there is no online play). |
 
 ## Tests
@@ -91,7 +97,7 @@ Node for the first two; the rest need Playwright and a static server at the repo
 with `NODE_PATH=$(npm root -g)`.
 
 ```bash
-node tests/sim.js 300 3         # all-bot games: rule errors, stalls, money, flock sizes, lot use, losses, wins by style
+node tests/sim.js 300 3         # all-bot games: rule errors, stalls, money (prizes, contracts), flock sizes, lot use, losses, wins by style
 node tests/nopeek.js 60         # bots choose the same with the dice to come, rivals' styles and tonight's real way in changed
 node tests/regress-fertile-eggs.js   # crosses, the real mother and the foster mother, hatching-egg prices (red first, Dec 21)
 node tests/regress-rooster-words.js  # no rooster called she/her or given eggs, no hen called he, in news, stories and every card (needs the browser)
@@ -121,6 +127,7 @@ node tests/regress-pred-animals.js URL  # the barn cat, the farm dog and the chi
 node tests/regress-fair-tips.js URL     # the score's parts add up, what would raise it, rivals without peeking, placing reasons (red first, Dec 21)
 node tests/regress-fair-games.js URL    # three fair games, capped bonus, skip forfeits, bots by style, the judge's line (red first, Dec 21)
 node tests/regress-first-game.js URL    # Spring of year 1 shows at most 420 words and 13 things; notes one at a time; guide off (red first, Dec 21)
+node tests/regress-contracts.js URL     # the contract board, signing, open scoring, judging, to-do, bots by style, old saves, the screen (red first, Dec 21)
 node tests/regress-sound.js       # Sound toggle and volume kept, first-tap audio, cues in a short game, no AudioContext (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
@@ -154,3 +161,6 @@ chicken tractor (Dec 21, 2026): $319 (10th $172, 90th $462; was $366 on the same
 18 of 900 (was 4), birds lost to predators 1.6 a farm (was 0.9), wins showman 27%, guard 27%, grower 47%.
 With the fair and the predators together: $316 (10th $177, 90th $453), careful farms broke 21 of 900, birds lost
 1.7 a farm, wins showman 26%, guard 30%, grower 45%.
+
+After contracts (Dec 21, 2026): $370 (10th $207, 90th $532), contract money $42 a farm a game, careful farms broke 20 of
+900, birds lost 1.7 a farm, wins showman 28%, guard 32%, grower 41%.

@@ -94,7 +94,7 @@ tryIt('scoring and judging', () => {
     while (!st.over && n++ < 12000) {
       const B = st.ctr, due = B && B.cs.filter(c => c.due === st.t && !c.res);
       // just before the night of a deadline: what each farm scores now is what the judge sees
-      if (due && due.length && st.turn === st.order.length - 1) {
+      if (due && due.length && st.turn === st.order.length - 1 && Bot.act(st, CM.actor(st)).t === 'end') {
         const pre = {}, cash = st.farms.map(F => (F.books.contracts || 0));
         for (const c of due) pre[c.k] = st.farms.map(F => CM.ctrScore(st, F, c));
         for (const c of due) for (const F of st.farms) {

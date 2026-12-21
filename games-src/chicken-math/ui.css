@@ -511,3 +511,32 @@ details.worth summary b::after { content: ' ⓘ'; color: var(--muted); font-weig
 .repair { background: #fdeceb; border-radius: 10px; padding: 6px 10px; margin: 6px 0; }
 .card.animals .brow { cursor: default; }
 .card.animals .btns { display: block; margin-top: 4px; }
+
+/* ---------- contracts: the year's board (Rivals tab), the lot's button, the morning's results ---------- */
+.ctrboard h3 small { font-weight: 400; margin-left: 6px; }
+.ctrboard.past summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.ctr { border: 2px solid var(--line); border-radius: 12px; background: #fff; padding: 8px; margin: 8px 0; }
+.ctr.ctrdone { background: #f7f2e4; }
+.ctrhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ctrhead .ci { font-size: 22px; }
+.ctrhead .chip { font-size: 13px; padding: 2px 8px; border-radius: 999px; background: #f3e2b3; white-space: nowrap; }
+.ctrhead .chip.prize { background: #e5f2d5; color: var(--grass2); font-weight: 700; }
+.ctrreqs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.ctrreq { font-size: 13px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--line); background: #fffdf6; white-space: nowrap; }
+.ctrrow { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.6fr) auto auto; align-items: center; gap: 6px; padding: 3px 4px; border-top: 1px dashed var(--line); font-size: 14px; color: var(--muted); }
+.ctrrow.signed { color: var(--ink); }
+.ctrrow.me { font-weight: 700; }
+.ctrrow .fn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ctrrow .vs { display: flex; flex-wrap: wrap; gap: 4px; }
+.ctrrow .v { padding: 0 5px; border-radius: 6px; background: #f1ead6; white-space: nowrap; }
+.ctrrow .v.ok { background: #e5f2d5; color: var(--grass2); }
+.ctrrow .v.no { background: #fde6df; color: var(--bad); }
+.ctrrow .pts { white-space: nowrap; }
+.ctrrow .pay { min-width: 34px; text-align: right; color: var(--muted); }
+.ctrrow .pay.ok { color: var(--grass2); }
+.ctrwin { margin: 4px 0; font-weight: 700; color: var(--grass2); }
+.ctr .row { margin-top: 6px; }
+.mctr h3 { margin: 4px 0; }
+.mctr p { margin: 4px 0; }
+.ctrmini { display: flex; flex-direction: column; gap: 2px; font-size: 14px; margin-bottom: 6px; }
+.ctrmini .me { font-weight: 700; }
