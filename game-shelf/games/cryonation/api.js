@@ -1,15 +1,15 @@
-/* @load data.js engine.js bots.js secrets.js ruins.js */
-// CryoNation (next): the engine's one surface for a port or a test. State and actions are plain JSON.
+/* @load data.js engine.js bots.js */
+// CryoNation: the engine's one surface for a port or a test. State and actions are plain JSON.
 (function (G) {
-  const CX = G.CX;
+  const CG = G.CG;
   G.GAME_API = {
-    id: 'cryonation', engine: 'CX', hidden: true,
-    newGame: (seed, opts) => CX.newGame(seed, opts),
+    id: 'cryonation', engine: 'CG', hidden: true,
+    newGame: (seed, opts) => CG.newGame(seed, opts),
     actor: st => (st.step && st.step.who) || null,
-    botAction: (st, seat) => CX.botAction(st, seat),
-    apply: (st, seat, a) => CX.apply(st, seat, a),
+    botAction: (st, seat) => CG.botAction(st, seat),
+    apply: (st, seat, a) => CG.apply(st, seat, a),
     isOver: st => !!st.over,
-    choices: st => CX.choices(st),
-    content: () => G.CX_DATA
+    choices: st => CG.choices(st),
+    content: () => G.CG_DATA
   };
 })(globalThis);
