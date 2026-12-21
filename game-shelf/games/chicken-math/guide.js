@@ -18,7 +18,7 @@ var CMGuide = (function () {
   const on = () => LS.get('cm.guide', true) !== false;
   const active = () => { const s = S(); return !!(s && s.first && on() && !s.st.over); };
   // what waits until it is pointed out, and from which season (st.t) it shows anyway
-  const HOLD = { helpers: 1, recent: 1, fert: 1, stall: 1, prices: 1, land: 2, contracts: 1 };
+  const HOLD = { helpers: 1, recent: 1, fert: 1, stall: 1, prices: 1, land: 2, contracts: 1, milestones: 1 };
   function held(k) { if (!active()) return false; const t = S().st.t; return HOLD[k] != null && t < HOLD[k]; }
   // the notes, in order of importance. when(st, F, tab): due now; go: where a tap on it takes you
   const NOTES = [
