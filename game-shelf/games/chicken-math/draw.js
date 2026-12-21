@@ -174,7 +174,51 @@ var Draw = (function () {
   const SEASON_GROUND = ['#a9cf78', '#8fc35a', '#b8b464', '#eef2f4'];
   const HOME_COL = ['#c0612b', '#2f7fb8', '#8b5bb5', '#2f9a6a', '#c79a1d', '#c23e6a', '#5b6f8a', '#8a6a3a'];
   const homeColor = L => HOME_COL[('ABCDEFGHIJKLMNOP'.indexOf(L) + 16) % HOME_COL.length];
-  function lotSize(F) { return { w: SIDE * 2 + TS * 6, h: FIELD + TS * F.H + ROAD }; }
+  // the graveyard: a strip beyond the field, under an old apple tree, that appears with the first bird we lose.
+  // Up to 14 headstones a row, up to 3 rows; past that the oldest share one stone ("+N") and all are in the list.
+  const escA = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const GY_ROW = 14, GY_ROWS = 3, GY_PITCH = 22, GY_X = 72;
+  const gyRows = F => { const n = (F.graves || []).length; return n ? Math.min(GY_ROWS, Math.ceil(n / GY_ROW)) : 0; };
+  const gyH = F => gyRows(F) ? 38 + gyRows(F) * 24 : 0;
+  function lotSize(F) { return { w: SIDE * 2 + TS * 6, h: FIELD + TS * F.H + ROAD + gyH(F) }; }
+  // one headstone; the newest has fresh flowers
+  function headstone(g, x, y, fresh) {
+    const ini = String(g.nm || '?').charAt(0).toUpperCase();
+    return `<path d="M${x - 7} ${y} v-13 a7 7 0 0 1 14 0 v13 z" fill="${fresh ? '#e2ddd3' : '#cfc8bb'}" stroke="#7d7466" stroke-width="1"/>
+      <text x="${x}" y="${y - 5}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#6d6457" font-family="Georgia, serif">${escA(ini)}</text>
+      <rect x="${x - 9}" y="${y - 1}" width="18" height="3" rx="1.5" fill="#8a7f6c" opacity=".5"/>
+      ${fresh ? `<circle cx="${x - 5}" cy="${y + 1}" r="2" fill="#e0679b"/><circle cx="${x - 2}" cy="${y + 2}" r="1.8" fill="#f2c94c"/><circle cx="${x + 5}" cy="${y + 1}" r="2" fill="#e0679b"/>` : `<circle cx="${x + 5}" cy="${y + 1}" r="1.6" fill="${g.s === 'r' ? '#d9782b' : '#e0679b'}" opacity=".8"/>`}`;
+  }
+  function graveyard(F, o, w, season) {
+    const graves = F.graves || [], H = gyH(F); if (!H) return '';
+    const snow = season === 3;
+    let s = `<g class="graveyard"><rect x="0" y="0" width="${w}" height="${H}" fill="${snow ? '#e9eef0' : ['#9cc06a', '#93b95a', '#b9b56a'][season]}"/>`;
+    // the old apple tree (blossom in spring, apples in autumn, bare in winter), with the way into the list of graves
+    const tx = 32, ty = H - 6;
+    s += `<g ${o.mini ? '' : 'data-a="graveyard" role="button" aria-label="The old apple tree: everyone we lost"'}><rect x="0" y="0" width="${GY_X - 8}" height="${H}" fill="transparent"/>
+      <path d="M${tx - 3} ${ty} q2 -14 0 -26 h6 q-2 12 0 26 z" fill="#7a5636"/>`;
+    if (!snow) s += `<circle cx="${tx - 12}" cy="${ty - 30}" r="12" fill="${season === 2 ? '#c99a3a' : '#5e9a35'}"/><circle cx="${tx + 11}" cy="${ty - 31}" r="13" fill="${season === 2 ? '#d58a2e' : '#6aa83c'}"/><circle cx="${tx}" cy="${ty - 41}" r="13" fill="${season === 2 ? '#c99a3a' : '#5e9a35'}"/>`;
+    else s += `<path d="M${tx} ${ty - 24} l-12 -12 M${tx} ${ty - 24} l12 -14 M${tx} ${ty - 26} v-14" stroke="#7a5636" stroke-width="2.5" stroke-linecap="round"/><path d="M${tx - 14} ${ty - 37} l4 1 M${tx + 10} ${ty - 39} l4 0" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>`;
+    if (season === 0) for (const [dx, dy] of [[-14, -34], [-6, -44], [6, -36], [14, -28], [2, -50], [-18, -26]]) s += `<circle cx="${tx + dx}" cy="${ty + dy}" r="2" fill="#f7c6d9"/>`;
+    if (season === 1 || season === 2) for (const [dx, dy] of [[-10, -28], [9, -38], [16, -26]]) s += `<circle cx="${tx + dx}" cy="${ty + dy}" r="2.4" fill="#c0392b"/>`;
+    s += `</g>`;
+    // a low picket fence round the plot
+    const fx0 = GY_X - 12, fx1 = w - 4;
+    s += `<g stroke="#a89a80" stroke-width="1.5"><path d="M${fx0} ${H - 9} H${fx1} M${fx0} ${H - 4} H${fx1}"/></g>`;
+    for (let x = fx0; x <= fx1; x += 12) s += `<path d="M${x - 2} ${H - 1} v-11 l2 -3 l2 3 v11 z" fill="${snow ? '#fbfbf8' : '#f3eee2'}" stroke="#a89a80" stroke-width=".8"/>`;
+    if (!o.mini) s += `<text x="${w - 8}" y="12" text-anchor="end" font-size="10" font-weight="700" fill="#4d5a35" opacity=".75">IN MEMORY</text>`;
+    // the stones, oldest first; when there are more than fit, the oldest share the first stone
+    const room = GY_ROW * gyRows(F), extra = Math.max(0, graves.length - room), shown = extra ? room - 1 : graves.length;
+    const list = graves.map((g, i) => ({ g, i })).slice(graves.length - shown);
+    const slots = (extra ? [null] : []).concat(list);
+    slots.forEach((it, j) => {
+      const r = Math.floor(j / GY_ROW), c = j % GY_ROW, x = GY_X + c * GY_PITCH + (r % 2) * 6, y = 34 + r * 24;
+      if (!it) { s += `<g ${o.mini ? '' : 'data-a="graveyard" role="button" aria-label="Everyone we lost"'}><rect x="${x - 10}" y="${y - 22}" width="20" height="26" fill="transparent"/><path d="M${x - 7} ${y} v-13 a7 7 0 0 1 14 0 v13 z" fill="#cfc8bb" stroke="#7d7466"/><text x="${x}" y="${y - 4}" text-anchor="middle" font-size="7.5" font-weight="800" fill="#6d6457">+${extra + 1}</text></g>`; return; }
+      const fresh = it.i === graves.length - 1;
+      s += `<g class="stone" ${o.mini ? '' : `data-a="grave" data-i="${it.i}" data-id="${it.g.id}" role="button" tabindex="0" aria-label="${escA(it.g.nm)}'s headstone"`}><rect x="${x - 10}" y="${y - 22}" width="20" height="26" fill="transparent"/>${headstone(it.g, x, y, fresh)}</g>`;
+    });
+    return s + `</g>`;
+  }
   function tileXY(F, k) { const [r, c] = k.split(',').map(Number); return { x: SIDE + c * TS, y: FIELD + (F.H - 1 - r) * TS }; }
   function hashN(n) { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
   function ground(x, y, season, k) {
@@ -248,8 +292,11 @@ var Draw = (function () {
   // the whole lot as SVG. o: { season, threats, mini, sel, night, graves }
   function lot(F, o) {
     o = o || {};
-    const { w, h } = lotSize(F), season = o.season || 0, snow = season === 3;
-    let s = `<svg viewBox="0 0 ${w} ${h}" class="lotsvg${o.mini ? ' mini' : ''}" role="img" aria-label="${o.mini ? F.name + "'s lot" : 'Your lot'}" xmlns="http://www.w3.org/2000/svg">`;
+    const { w } = lotSize(F), gy = gyH(F), h = FIELD + TS * F.H + ROAD, season = o.season || 0, snow = season === 3;
+    let s = `<svg viewBox="0 0 ${w} ${h + gy}" class="lotsvg${o.mini ? ' mini' : ''}" role="img" aria-label="${o.mini ? F.name + "'s lot" : 'Your lot'}" xmlns="http://www.w3.org/2000/svg">`;
+    // the graveyard sits beyond the field; everything else moves down to make room for it
+    const yard = graveyard(F, o, w, season);
+    s += yard + (gy ? `<g transform="translate(0 ${gy})">` : '');
     // the field along the top, the road along the bottom
     s += `<rect x="0" y="0" width="${w}" height="${FIELD}" fill="${snow ? '#f2f5f7' : season === 2 ? '#d7b863' : season === 1 ? '#cdb75a' : '#a8c56a'}"/>`;
     for (let i = 0; i < 26; i++) { const xx = (i * 37) % w, yy = 8 + (i * 13) % (FIELD - 18); s += snow ? `<path d="M${xx} ${yy + 6} q3 -5 6 0" stroke="#c7d1d6" fill="none"/>` : `<path d="M${xx} ${yy + 10} l2 -9 l2 9" stroke="${season === 2 ? '#a98a3a' : season === 1 ? '#a58f3a' : '#6f9e45'}" fill="none"/>`; }
@@ -265,8 +312,6 @@ var Draw = (function () {
     // homes: crowded ones get a red outline
     const homes = CM.homes(F);
     for (const H of homes) if (H.crowded) for (const k of [H.key].concat(H.runs)) { const { x, y } = tileXY(F, k); s += `<rect x="${x + 2}" y="${y + 2}" width="${TS - 4}" height="${TS - 4}" fill="none" stroke="#d12b2b" stroke-width="2.5" stroke-dasharray="6 4"/>`; }
-    // markers for birds we lost
-    (F.graves || []).forEach((g, i) => { if (!F.lot[g.at] && !/^\d+,\d+$/.test(g.at)) return; const p = tileXY(F, g.at); if (p.y < FIELD) return; s += `<g ${o.mini ? '' : `data-a="grave" data-i="${i}" role="button" aria-label="In memory of ${g.nm}"`} transform="translate(${p.x + 4 + (i % 3) * 7} ${p.y + TS - 6})"><path d="M0 0 v-9 a4 4 0 0 1 8 0 v9 z" fill="#cfc8bb" stroke="#7d7466" stroke-width=".8"/><circle cx="4" cy="-11" r="1.6" fill="#e0679b"/></g>`; });
     // birds
     for (const H of homes) {
       const tiles = [H.key].concat(H.runs);
@@ -315,8 +360,8 @@ var Draw = (function () {
     s = s.replace('<!--taps-->', '');
     const birdStart = s.indexOf('<g class="bird');
     if (birdStart > 0) s = s.slice(0, birdStart) + taps + s.slice(birdStart); else s += taps;
-    if (o.night) s += `<rect width="${w}" height="${h}" fill="#0b1636" opacity=".38" pointer-events="none"/>`;
-    s += `<g id="fx"></g></svg>`;
+    if (o.night) s += `<rect y="${-gy}" width="${w}" height="${h + gy}" fill="#0b1636" opacity=".38" pointer-events="none"/>`;
+    s += `<g id="fx"></g>` + (gy ? '</g>' : '') + `</svg>`;
     return s;
   }
   function predSvg(type, w) { return `<svg viewBox="0 0 64 50" width="${w}" height="${Math.round(w * 50 / 64)}">${PRED[type] || ''}</svg>`; }

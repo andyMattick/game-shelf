@@ -224,7 +224,7 @@
     }
     const F = me(), g = F.graves || [];
     let h = `<div class="morning">`;
-    if (lost.length) h += `<div class="mloss"><h3>We lost</h3>${lost.map(x => { const gr = g.slice().reverse().find(z => z.nm === x.n); return `<div class="mrow">${gr ? Draw.portrait(Object.assign({ c: 0, q: [], rb: [] }, gr), 44) : ''}<div><b>${esc(x.n)}</b><small>${esc(x.how)}${gr && gr.eg && gr.s === 'h' ? `, ${gr.eg} eggs in her life` : ''}</small></div></div>`; }).join('')}</div>`;
+    if (lost.length) h += `<div class="mloss"><h3>We lost</h3>${lost.map(x => { const gr = g.slice().reverse().find(z => z.nm === x.n); return gr ? `<button class="mrow" data-a="bird" data-id="${gr.id}" type="button">${Draw.portrait(ghost(gr), 44)}<div><b>${esc(x.n)}</b><small>${esc(cap(howWords(gr)))}${gr.eg && gr.s === 'h' ? `, ${gr.eg} eggs in her life` : ''}</small><small class="ep">${esc(epitaph(gr))}</small></div></button>` : `<div class="mrow"><div><b>${esc(x.n)}</b><small>${esc(x.how)}</small></div></div>`; }).join('')}<p class="hint">${lost.length > 1 ? 'They rest' : 'A headstone stands'} under the old apple tree at the top of your lot. Tap ${lost.length > 1 ? 'a name' : 'the name'} to read ${lost.length > 1 ? 'their stories' : 'the story'}.</p></div>`;
     if (lost.length) { const pine = {}; for (const b of F.birds) if (b.miss && b.mt === st().t - 1) { const L = CM.homeLetter(F, b.h); (pine[L] = pine[L] || new Set()).add(b.miss); } const lines = Object.keys(pine).map(L => `The hens of coop ${L} are quiet today: they miss ${andList([...pine[L]])} (a heart each).`); if (lines.length) h += `<div class="mmood">${lines.map(x => `<p>🕯️ ${esc(x)}</p>`).join('')}</div>`; }
     if (good.length) h += `<div class="mgood">${good.map(x => `<p>✓ ${esc(x)}</p>`).join('')}</div>`;
     if (born.length) h += born.map(x => `<div class="mborn"><div><p>🐣 ${esc(x.txt)}</p>${(x.who || []).length ? `<div class="birdgrid">${x.who.map(n => F.birds.find(b => b.nm === n)).filter(Boolean).map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 40)}<small>${esc(b.nm)}</small></button>`).join('')}</div>` : ''}</div></div>`).join('');
@@ -393,7 +393,7 @@
     let h = `<div class="pad"><h2>Your flock</h2><p class="hint">${F.birds.length} birds. Tap one to see her story.</p>`;
     for (const H of CM.homes(F)) h += `<section class="card"><h3><span class="hl" style="background:${Draw.homeColor(H.letter)}">${H.letter}</span> Coop ${H.letter} <small>${H.units} of ${H.room}${H.crowded ? ', crowded' : ''}</small></h3>${H.birds.map(birdRow).join('') || '<p class="hint">Empty.</p>'}</section>`;
     for (const bk of CM.tilesOf(F, 'brooder')) { const bs = CM.birdsIn(F, bk); h += `<section class="card"><h3>Brooder <small>${bs.length} of ${CM.BROOD_MAX}</small></h3>${bs.map(birdRow).join('') || '<p class="hint">Empty.</p>'}</section>`; }
-    if (F.graves.length) h += `<section class="card memorial"><h3>In memory</h3>${F.graves.slice().reverse().map(g => `<div class="brow">${Draw.portrait(Object.assign({ c: 0, q: [], rb: [] }, g), 40)}<span class="bi"><b>${esc(g.nm)}</b><small>${esc(g.how)}, ${esc(CM.when(g.t))}${g.eg ? ` · ${g.eg} eggs` : ''}${g.rb ? ` · ${g.rb} ribbon${g.rb > 1 ? 's' : ''}` : ''}</small></span></div>`).join('')}</section>`;
+    if (F.graves.length) h += `<section class="card memorial"><h3>In memory <small>under the old apple tree, at the top of your lot</small></h3>${F.graves.map((g, i) => [g, i]).reverse().map(([g, i]) => graveRow(g, i)).join('')}</section>`;
     return h + '</div>';
   }
 
@@ -402,13 +402,12 @@
     U.sel = id;
     openSheet(() => {
       const b = birdById(id);
-      if (!b) { const g = me().graves.find(x => x.id === id); return `${closeBtn}<p>${g ? esc(g.nm) + ' is gone.' : 'That bird is gone.'}</p>`; }
+      if (!b) { const g = (me().graves || []).find(x => x.id === id); return g ? storyHtml(g) : `${closeBtn}<p>That bird has left the farm.</p>`; }
       const F = me(), s = st(), stage = CM.stageOf(b);
       const fam = b.fam, roo = b.s === 'r', his = roo ? 'his' : b.s === 'c' ? 'its' : 'her', him = roo ? 'him' : b.s === 'c' ? 'it' : 'her';
-      const par = (sym, nm, br) => `<span>${sym} ${esc(nm || '?')}${br ? `<small>${esc(bn(br))}</small>` : ''}</span>`;
-      const tree = fam && (fam.mo || fam.fa) ? `<div class="tree"><div class="gen"><span>${esc(fam.mm || '?')}</span><span>${esc(fam.mf || '?')}</span><span>${esc(fam.fm || '?')}</span><span>${esc(fam.ff || '?')}</span></div><div class="gen two">${par('♀', fam.mo, fam.mb)}${par('♂', fam.fa, fam.fb)}</div><div class="gen one"><span><b>${esc(b.nm)}</b><small>${esc(bn(b.b))}</small></span></div></div>${fam.fo ? `<p class="hint">🪺 Raised by ${esc(fam.fo)}, who hatched ${him} from ${esc(fam.mo)}'s egg.</p>` : ''}` : `<p class="hint">${b.log.some(l => /came with the farm/.test(l[1])) ? 'Came with the farm' : 'Came from the market'}: ${his} family is a mystery. Chicks hatched here get a family tree.</p>`;
-      const kids = F.birds.filter(x => x.fam && (x.fam.mo === b.nm || x.fam.fa === b.nm)).map(x => x.nm);
-      const fostered = F.birds.filter(x => x.fam && x.fam.fo === b.nm).map(x => x.nm);
+      const par = (sym, nm, br) => `<span>${sym} ${famLink(nm)}${br ? `<small>${esc(bn(br))}</small>` : ''}</span>`;
+      const tree = fam && (fam.mo || fam.fa) ? `<div class="tree"><div class="gen"><span>${esc(fam.mm || '?')}</span><span>${esc(fam.mf || '?')}</span><span>${esc(fam.fm || '?')}</span><span>${esc(fam.ff || '?')}</span></div><div class="gen two">${par('♀', fam.mo, fam.mb)}${par('♂', fam.fa, fam.fb)}</div><div class="gen one"><span><b>${esc(b.nm)}</b><small>${esc(bn(b.b))}</small></span></div></div>${fam.fo ? `<p class="hint">🪺 Raised by ${famLink(fam.fo)}, who hatched ${him} from ${esc(fam.mo)}'s egg.</p>` : ''}` : `<p class="hint">${b.log.some(l => /came with the farm/.test(l[1])) ? 'Came with the farm' : 'Came from the market'}: ${his} family is a mystery. Chicks hatched here get a family tree.</p>`;
+      const kin = kinOf(b), kids = kin.kids, fostered = kin.raised;
       const home = CM.homeAt(F, b.h);
       const coops = CM.homes(F).filter(H => H.key !== b.h);
       let acts = '';
@@ -451,7 +450,7 @@
         <div class="kvs">${facts}</div>
         ${b.rb.length ? `<div class="ribrow">${b.rb.map(r => `<span title="${esc(r[1] === 'bis' ? 'Best in Show' : CM.CLASSES[r[1]].n)}, ${esc(CM.when(r[2]))}">${Draw.ribbon(r[0], 30)}</span>`).join('')}</div>` : ''}
         <div class="actions">${acts}</div>
-        <h3>Family</h3>${tree}${kids.length ? `<p class="hint">${roo ? 'His' : 'Her'} chicks: ${esc(kids.join(', '))}</p>` : ''}${fostered.length ? `<p class="hint">Raised for other hens: ${esc(fostered.join(', '))}</p>` : ''}
+        <h3>Family</h3>${tree}${kids.length ? `<p class="hint">${roo ? 'His' : 'Her'} chicks: ${famLinks(kids)}</p>` : ''}${fostered.length ? `<p class="hint">Raised for other hens: ${famLinks(fostered)}</p>` : ''}
         <h3>${roo ? 'His' : b.s === 'c' ? 'Its' : 'Her'} story</h3><ul class="life">${b.log.map(([t, x]) => `<li><small>${esc(cap(CM.when(t)))}</small> ${esc(x)}</li>`).join('')}</ul></div>`;
     });
   }
@@ -689,9 +688,104 @@
     const P = CM.PRED[x.k], plan = intents(me(), x);
     openSheet(() => `${closeBtn}<div class="center">${P ? Draw.predator(x.k, 110) : `<div class="bigicon">${{ cold: '❄️', sick: '🤒', hunger: '🌾' }[x.k] || '!'}</div>`}</div><h2>${esc(x.txt)}</h2><p><b>When:</b> ${esc(x.when)}</p>${plan.length ? `<div class="kvs">${plan.map(p => `<div class="kv ${p.bad ? 'bad' : ''}"><span>If it comes down column ${p.c + 1}</span><b>${esc(p.txt)}</b></div>`).join('')}</div>` : ''}<p><b>What stops it:</b> ${esc(x.stop)}.</p>${P ? `<p class="hint">${esc(P.d)}</p>` : ''}${P && P.ground ? '<p class="hint">Ground predators walk in from their edge down one column. On the way, a fence (or a set trap) stops them; otherwise they go for the first thing they can eat in that column or the one either side.</p>' : ''}`);
   }
-  function graveCard(i) {
-    const g = me().graves[i]; if (!g) return;
-    openSheet(() => `${closeBtn}<div class="center">${Draw.portrait(Object.assign({ c: 0, q: [], rb: [] }, g), 100)}</div><h2>In memory of ${esc(g.nm)}</h2><p>${esc(cap(g.how))}, ${esc(CM.when(g.t))}.</p><p>${g.eg ? `${g.eg} eggs in ${g.s === 'r' ? 'his' : 'her'} life. ` : ''}${g.rb ? `${g.rb} ribbon${g.rb > 1 ? 's' : ''}. ` : ''}${g.a} seasons on the farm.</p>`);
+  // ---------- the graveyard: every bird we lost, and her story ----------
+  function graveCard(i) { const g = me().graves[i]; if (!g) return; U.sel = null; openSheet(() => storyHtml(g)); }
+  function graveyardSheet() {
+    openSheet(() => {
+      const G = me().graves || [];
+      return `${closeBtn}<h2>Under the old apple tree</h2><p class="hint">${G.length ? `${G.length} bird${G.length > 1 ? 's' : ''} rest${G.length > 1 ? '' : 's'} here. Tap one to remember ${G.length > 1 ? 'them' : G[0].s === 'r' ? 'him' : 'her'}.` : 'Nobody rests here yet.'}</p>
+        <div class="graves">${G.map((g, i) => [g, i]).reverse().map(([g, i]) => graveRow(g, i)).join('')}</div>`;
+    });
+  }
+  function graveRow(g, i) {
+    return `<button class="brow grave" data-a="grave" data-i="${i}" type="button">${Draw.portrait(ghost(g), 40)}<span class="bi"><b>${esc(g.nm)}</b><small>${esc(cap(howWords(g)))}, ${esc(CM.when(g.t))}</small><small class="ep">${esc(epitaph(g))}</small></span></button>`;
+  }
+  // a lost bird drawn as she was, without the hearts or ribbons of the living
+  const ghost = g => Object.assign({ c: 0, q: [], rb: [] }, g, { c: 0, rb: [], sick: 0, br: 0 });
+  // how she died, said gently: "was taken by a fox", "went hungry when the feed ran out"
+  function howWords(g) {
+    const h = String(g.how || 'died');
+    if (h === 'starved') return 'went hungry when the feed ran out';
+    if (h === 'died of illness') return 'died of an illness';
+    if (h === 'lost in the crush') return 'was lost in a crowded coop';
+    if (h === 'died in the cold snap') return 'slipped away in the cold snap';
+    if (/^(taken|lost)\b/.test(h)) return 'was ' + h;
+    return h;
+  }
+  function graveWhere(g) { const F = me(), hk = g.at && CM.homeAt(F, g.at); return hk ? ` in coop ${CM.homeLetter(F, hk)}` : ''; }
+  // her chicks and the chicks she raised, from the grave and from whoever is on the farm now
+  function kinOf(g) {
+    const F = me(), all = F.birds.concat(F.graves || []);
+    const arr = x => Array.isArray(x) ? x : [];   // a living bird's kids and raised are counts, a grave's are names
+    const kids = new Set(arr(g.kids)), raised = new Set(arr(g.raised));
+    for (const x of all) if (x.fam && x.id !== g.id) { if (x.fam.mo === g.nm || x.fam.fa === g.nm) kids.add(x.nm); if (x.fam.fo === g.nm) raised.add(x.nm); }
+    for (const n of raised) kids.delete(n);
+    return { kids: [...kids], raised: [...raised] };
+  }
+  const someNames = (a, n) => a.length <= n ? andList(a) : a.slice(0, n).join(', ') + ` and ${a.length - n} more`;
+  // a few true lines about her, from her own record: the line on her headstone
+  function epitaph(g) {
+    const roo = g.s === 'r', chick = g.s === 'c', She = roo ? 'He' : 'She', her = roo ? 'his' : 'her';
+    const log = (g.log || []).map(l => l[1]), has = re => log.filter(x => re.test(x)), out = [];
+    const rbs = g.rbs || [], bis = rbs.some(r => r[1] === 'bis') || has(/Best in Show/).length, firsts = rbs.filter(r => r[0] === 0 && r[1] !== 'bis').length, nrb = Math.max(rbs.length, g.rb || 0);
+    if (bis) out.push('Best in Show at the county fair.');
+    else if (nrb) out.push(firsts ? `Took ${firsts > 1 ? firsts + ' firsts' : '1st'} at the county fair.` : `Won ${nrb > 1 ? nrb + ' ribbons' : 'a ribbon'} at the county fair.`);
+    if (g.s === 'h' && g.eg) out.push(`Laid ${g.eg} egg${g.eg > 1 ? 's' : ''}.`);
+    const k = kinOf(g);
+    if (k.kids.length) out.push(`${roo ? 'Father' : 'Mother'} of ${someNames(k.kids, 2)}.`);
+    else if (roo && g.nk) out.push(`Father of ${g.nk} chick${g.nk > 1 ? 's' : ''}.`);
+    if (k.raised.length) out.push(`Raised ${someNames(k.raised, 2)} as ${her} own.`);
+    const fought = has(/^fought off/).map(x => x.replace(/^fought off (an? )?/, ''));
+    if (fought.length) out.push(`Stood up to ${fought.length > 1 ? fought.length + ' predators' : 'a ' + fought[0]} to save the coop.`);
+    if (has(/became your friend/).length || g.c >= 4) out.push(`${She} adored you.`);
+    if (g.pet || has(/retired as a pet/).length) out.push(`Kept the coop calm in ${her} old age.`);
+    if (has(/^survived/).length) out.push(`Came through ${has(/^survived/).length > 1 ? 'more than one' : 'a'} night with a predator at the door.`);
+    if (has(/pulled through/).length) out.push('Pulled through an illness once.');
+    const QL = { bossy: 'Bossy to the end.', showoff: 'Loved a crowd.', timid: 'Shy, and gentle with it.', early: roo ? 'Crowed before every dawn.' : 'Always up before the sun.', broody: roo ? 'A family man.' : 'A born mother.', escape: 'Never could stay in a run.' };
+    if (out.length < 3) for (const q of g.q || []) if (QL[q] && out.length < 3) out.push(QL[q]);
+    if (out.length < 2) {
+      const f = g.fam;
+      if (chick) out.push(f && f.mo ? `Hatched here to ${f.mo}${f.fa ? ' and ' + f.fa : ''}, and loved for one short season.` : 'Here for one short season, and loved.');
+      else if (log.some(x => /came with the farm/.test(x))) out.push('Came with the farm.');
+      else if (f && f.mo) out.push(`Hatched here to ${f.mo}${f.fa ? ' and ' + f.fa : ''}.`);
+      else out.push('Came to us from the market, and made a home here.');
+    }
+    return out.slice(0, 3).join(' ');
+  }
+  // a name in a story: a link to that bird, living or lost, when we know her
+  function famLink(nm) {
+    if (!nm) return '?';
+    const F = me(), b = F.birds.find(x => x.nm === nm), g = !b && (F.graves || []).slice().reverse().find(x => x.nm === nm);
+    const x = b || g;
+    return x ? `<button class="namelink${g ? ' gone' : ''}" data-a="bird" data-id="${x.id}" type="button">${esc(nm)}${g ? ' <small>🕯️</small>' : ''}</button>` : `<span class="namelink plain">${esc(nm)}</span>`;
+  }
+  const famLinks = list => list.map(famLink).join(', ');
+  function storyHtml(g) {
+    const F = me(), roo = g.s === 'r', chick = g.s === 'c', her = roo ? 'his' : chick ? 'their' : 'her', Her = cap(her), him = roo ? 'him' : chick ? 'them' : 'her';
+    const B = CM.BREED[g.b] || { full: g.b, n: g.b }, log = g.log || [], f = g.fam, k = kinOf(g);
+    const sex = roo ? 'rooster' : chick ? 'chick' : 'hen', from = log[0];
+    const kv = (a, b) => `<div class="kv"><span>${a}</span><b>${b}</b></div>`;
+    let facts = '';
+    if (!roo && !chick && g.eg) facts += kv('Eggs laid', g.eg);
+    if ((g.rbs || []).length) facts += kv('Ribbons', (g.rbs || []).map(r => `<span title="${esc(r[1] === 'bis' ? 'Best in Show' : (CM.CLASSES[r[1]] || {}).n || '')}, ${esc(CM.when(r[2]))}">${Draw.ribbon(r[1] === 'bis' ? 0 : r[0], 22)}</span>`).join(''));
+    else if (g.rb) facts += kv('Ribbons', g.rb);
+    if (g.c != null) facts += kv('Hearts at the end', hearts(g.c));
+    const fam = [];
+    if (f && f.mo) fam.push(kv('Mother', famLink(f.mo)));
+    if (f && f.fa) fam.push(kv('Father', famLink(f.fa)));
+    if (f && f.fo) fam.push(kv('Raised by', famLink(f.fo)));
+    if (k.kids.length) fam.push(kv(roo ? 'Father of' : 'Mother of', famLinks(k.kids)));
+    if (k.raised.length) fam.push(kv(`Raised as ${her} own`, famLinks(k.raised)));
+    const missed = (g.miss || []).length ? `<p class="missed">🕯️ ${esc(someNames(g.miss, 4))} missed ${him}.</p>` : g.calm ? `<p class="missed">🕯️ ${esc(g.calm)}, the old pet of the coop, kept the flock calm.</p>` : '';
+    return `${closeBtn}<div class="story"><div class="shead">${Draw.portrait(ghost(g), 100)}<div><h2>In memory of ${esc(g.nm)}</h2>
+        <p>${esc(B.full)} ${sex}, ${g.a} season${g.a === 1 ? '' : 's'} old${from ? `. ${esc(cap(from[1]))}, ${esc(CM.when(from[0]))}` : ''}.</p>
+        ${(g.q || []).length ? `<p>${g.q.filter(q => CM.QUIRKS[q]).map(q => `<span class="quirk" title="${esc(CM.quirkOf(q, g).d)}">${esc(CM.quirkOf(q, g).n)}</span>`).join(' ')}</p>` : ''}</div></div>
+      <p class="epitaph">${esc(epitaph(g))}</p>
+      <p class="howdied">In ${esc(CM.when(g.t))}, ${esc(g.nm)} ${esc(howWords(g))}${g.how === 'starved' ? '' : esc(graveWhere(g))}.</p>${missed}
+      ${facts ? `<div class="kvs">${facts}</div>` : ''}
+      ${fam.length ? `<h3>Family</h3><div class="kvs fam">${fam.join('')}</div>` : ''}
+      <h3>${Her} story</h3>${log.length ? `<ul class="life">${log.map(([t, x]) => `<li><small>${esc(cap(CM.when(t)))}</small> ${esc(x)}</li>`).join('')}</ul>${g.cut ? `<p class="hint">(${g.cut} older line${g.cut > 1 ? 's' : ''} faded.)</p>` : ''}` : `<p class="hint">${Her} story from before was not written down.</p>`}
+      <div class="row"><button class="btn" data-a="graveyard" type="button">🌳 Everyone under the apple tree</button></div></div>`;
   }
   function billsSheet() {
     U.skipBills = U.skipBills || [];
@@ -724,6 +818,7 @@
     <p><b>Your acre.</b> A lot 6 squares wide by the road, with an open field behind it. Everything you build takes a square, and every bird has to live somewhere: room is the main limit, alongside money. You can buy the back strip of the field once (2 more rows, $${CM.STRIP_P}).</p>
     <p><b>Goal:</b> after the last season, the farm worth the most wins: cash, plus your birds at market price, plus half what your buildings cost, less anything owed on the land. Fair ribbons pay prize money.</p>
     <h3>Your birds</h3><p>Every bird has a name (tap ✎ to rename), a look, quirks, hearts and a story. A fed coop with room brings a bird up to 3 hearts; above that takes your time: spend time with up to ${CM.PETS} birds a season. Hearts mean more eggs and a better showing at the fair. Crowding, hunger, skipped bedding and losing a flock-mate cost hearts.</p>
+    <p>Birds you lose rest under the old apple tree at the top of your lot: tap a headstone to read her story, her family and who missed her.</p>
     <p>Hens lay from their 2nd season (Red layers most, Silkies least; Winter about half). At ${CM.OLD} seasons a hen stops laying: keep her as a pet (she keeps her coop calm), sell her or process her. Chicks take their looks and a quirk from their mother and father, and the chicks of a blue-ribbon bird are show stock.</p>
     <h3>Fertile eggs and crosses</h3><p>A coop with a grown rooster lays fertile eggs: he is their father, the hen who laid each one its mother. Two parents of one breed hatch that breed. A Red and a Barred make a <b>Sex-link</b> (the best layer, ${CM.BREED.sexlink.lay} eggs a season); a Silkie with a Red or Barred makes a fluffy <b>Silkie cross</b>; a cross with anything makes a <b>Barnyard mix</b>. Crosses are only bred, never sold at market. Give a broody hen a lot of fertile eggs from her card, or set them in an incubator: you see the chicks they will be first. A hen who hatches another hen's eggs raises the chicks as their foster mother.</p>
     <p>At market, fertile eggs also sell as <b>hatching eggs</b>, a dozen of one kind at a time: ${Object.keys(CM.HATCH_P).map(k => `${CM.BREED[k].n} $${CM.HATCH_P[k]}`).join(', ')} a dozen, ${CM.HATCH_DZ} dozen a season; after that they sell as eating eggs.</p>
@@ -773,7 +868,7 @@
       <div class="card endlot">${Draw.lot(F, { mini: true, season: (s.end - 1) % 4 })}</div>
       ${star ? `<div class="card"><h3>The star of the farm</h3><div class="brow">${Draw.portrait(star, 60)}<span class="bi"><b>${esc(star.nm)}</b><small>${star.eg ? `${star.eg} eggs` : ''}${star.eg && star.rb.length ? ', ' : ''}${star.rb.length ? `${star.rb.length} ribbon${star.rb.length > 1 ? 's' : ''}` : ''}. ${esc(cap(star.log[0] ? star.log[0][1] : ''))}.</small></span></div></div>` : ''}
       <div class="card"><h3>Your flock at the end</h3>${F.birds.length ? `<div class="birdgrid">${F.birds.map(b => `<div class="bchip">${Draw.portrait(b, 44)}<small>${esc(b.nm)}${b.rb.length ? ' 🎀' : ''}</small></div>`).join('')}</div>` : '<p>Nobody is left.</p>'}</div>
-      ${F.graves.length ? `<div class="card memorial"><h3>In memory</h3>${F.graves.map(g => `<p><b>${esc(g.nm)}</b> <small>${esc(g.how)}, ${esc(CM.when(g.t))}</small></p>`).join('')}</div>` : ''}
+      ${F.graves.length ? `<div class="card memorial"><h3>In memory</h3>${F.graves.map((g, i) => graveRow(g, i)).join('')}</div>` : ''}
       <div class="card"><h3>Your books</h3>${books.map(([k, v]) => `<div class="fin"><span>${esc(BOOK[k] || k)}</span><b class="${v < 0 ? 'neg' : ''}">${v < 0 ? '−' : '+'}$${Math.abs(v)}</b></div>`).join('')}
         <p class="hint">${F.stats.eggs} eggs laid, ${F.stats.hatched} chicks hatched, ${F.stats.lost} birds lost, ${F.stats.stopped} predators stopped and ${F.stats.caught} caught.</p></div>
       <div class="row"><button class="btn go" data-a="setup" type="button">New game</button><button class="btn" data-a="title" type="button">Title</button>${onShelf ? '<a class="btn" href="../../index.html">Back to the shelf</a>' : ''}</div></div>`;
@@ -846,7 +941,8 @@
       case 'payEnd': { const skip = U.skipBills.filter(id => CM.bills(st(), me()).some(x => x.id === id)); closeSheet(); act({ t: 'end', skip }); break; }
       case 'tile': if (S && !U.night) tileSheet(d.k); break;
       case 'bird': if (S && !U.night) birdSheet(num(d.id)); break;
-      case 'grave': graveCard(num(d.i)); break;
+      case 'grave': if (d.i != null) graveCard(num(d.i)); else birdSheet(num(d.id)); break;
+      case 'graveyard': graveyardSheet(); break;
       case 'threat': { const i = CM.threats(st(), me()).findIndex(x => x.k === d.k); if (i >= 0) threatCard(i); break; }
       case 'threatI': threatCard(num(d.i)); break;
       case 'build': { const x = { t: 'build', k: d.k, at: d.at }; if (d.own) x.own = d.own; if (act(x)) pulseTile(d.at, 'good'); break; }

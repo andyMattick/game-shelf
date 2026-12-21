@@ -41,6 +41,7 @@ node tests/sim.js 300 3         # all-bot games: rule errors, stalls, money, flo
 node tests/nopeek.js 60         # bots choose the same with the dice to come, rivals' styles and tonight's real column changed
 node tests/regress-fertile-eggs.js   # crosses, the real mother and the foster mother, hatching-egg prices (red first, Dec 21)
 node tests/regress-rooster-words.js  # no rooster called she/her or given eggs, no hen called he, in news, stories and every card (needs the browser)
+node tests/regress-graveyard.js     # every lost bird kept with her story, family and who missed her; headstones on the lot open it (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
 node tests/pacing-test.js       # rival turns shown step by step at about a second a beat; Skip; Fast bots

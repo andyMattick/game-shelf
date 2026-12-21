@@ -260,16 +260,26 @@ var CM = (function () {
     F.birds.push(b);
     return b;
   }
-  // a bird dies: a marker on the lot where it happened, and her flock-mates miss her (unless an old pet hen keeps them calm)
+  // a bird dies: she gets a headstone in the graveyard on the lot, with her story, and her flock-mates miss her (unless
+  // an old pet hen keeps them calm). The grave is only ever read by the screen: nothing in play depends on it.
+  const GRAVE_STORIES = 40;   // past this many graves on a farm, the oldest keep the first and last lines of their story
   function killBird(st, F, b, how, at) {
     const i = F.birds.indexOf(b); if (i < 0) return;
     F.birds.splice(i, 1); F.stats.lost++;
     if (b.s === 'c' && !b.nm) return;
-    F.graves.push({ id: b.id, nm: b.nm, b: b.b, s: b.s, lk: b.lk, t: st.t, how, at: at || b.h, eg: b.eg, rb: b.rb.length, a: b.a });
-    if (F.graves.length > 12) F.graves.shift();
+    const kin = F.birds.concat(F.graves).filter(x => x.fam);
+    const g = { id: b.id, nm: b.nm, b: b.b, s: b.s, lk: b.lk, t: st.t, how, at: at || b.h, eg: b.eg, rb: b.rb.length, a: b.a,
+      q: (b.q || []).slice(), c: b.c, rbs: (b.rb || []).map(r => r.slice()), fam: b.fam ? Object.assign({}, b.fam) : null, log: (b.log || []).map(l => l.slice()),
+      kids: kin.filter(x => x.fam.mo === b.nm || x.fam.fa === b.nm).map(x => x.nm), raised: kin.filter(x => x.fam.fo === b.nm).map(x => x.nm), miss: [] };
+    if (b.pet) g.pet = 1;
+    if (b.kids) g.nk = b.kids;
+    F.graves.push(g);
+    const old = F.graves.length - GRAVE_STORIES;
+    for (let j = 0; j < old; j++) { const o = F.graves[j]; if (o.log && o.log.length > 3) { o.cut = (o.cut || 0) + o.log.length - 3; o.log = [o.log[0]].concat(o.log.slice(-2)); } }
     if (b.s !== 'c') {
-      const mates = F.birds.filter(x => x.h === b.h && x.s !== 'c');
-      if (!mates.some(x => x.pet)) for (const x of mates) { x.c = Math.max(0, x.c - 1); x.miss = x.mt === st.t && x.miss ? x.miss + ' and ' + b.nm : b.nm; x.mt = st.t; }
+      const mates = F.birds.filter(x => x.h === b.h && x.s !== 'c'), pet = mates.find(x => x.pet);
+      if (pet) g.calm = pet.nm;
+      else for (const x of mates) { x.c = Math.max(0, x.c - 1); x.miss = x.mt === st.t && x.miss ? x.miss + ' and ' + b.nm : b.nm; x.mt = st.t; g.miss.push(x.nm); }
     }
   }
   function markAll(list) { return list.map(b => b.nm); }
