@@ -17,10 +17,12 @@
   const { K, KINDS } = E;
   const isLand = E.isLand, isAir = E.isAir, isSea = E.isSea, fights = E.fights;
 
+  // need: the odds an attack must reach; full: the odds at which a bot stops adding units (see planCombat). The Anvil's
+  // full is 0.86, not 0.97: stacking to 97% made its attacks nearly free and it won 60-73% of Eastern wars (Dec 20, 2026)
   const PERSONAS = {
     // the Axis
     blitz: { team: 'axis', th: ['eastern', 'pacific'], name: 'the Blitz', blurb: 'Buys tanks and planes and attacks everywhere at fair odds.', need: 0.6, w: { inf: 1, art: 0.8, tank: 1.6, ftr: 0.9, bmb: 0.4 }, navy: 0.8, deep: 1.3 },
-    anvil: { team: 'axis', th: ['eastern'], name: 'the Anvil', blurb: 'Masses infantry and artillery and only strikes with crushing odds.', need: 0.8, w: { inf: 2, art: 1.4, tank: 0.7, ftr: 0.5, bmb: 0.2 }, navy: 0.5, deep: 0.9 },
+    anvil: { team: 'axis', th: ['eastern'], name: 'the Anvil', blurb: 'Masses infantry and artillery and only strikes with crushing odds.', need: 0.8, full: 0.86, w: { inf: 2, art: 1.4, tank: 0.7, ftr: 0.5, bmb: 0.2 }, navy: 0.5, deep: 0.9 },
     hawk: { team: 'axis', th: ['eastern', 'pacific'], name: 'the Air Marshal', blurb: 'Builds an air force and hits from far away.', need: 0.68, w: { inf: 1.2, art: 0.7, tank: 0.8, ftr: 1.6, bmb: 0.9 }, navy: 0.9, deep: 1.1 },
     island: { team: 'axis', th: ['pacific'], name: 'the Island Hopper', blurb: 'Fills the sea with transports and takes island after island.', need: 0.66, w: { inf: 1.6, art: 0.8, tank: 0.6, ftr: 0.9, bmb: 0.3 }, navy: 1.2, tpt: 1.6, deep: 1.2 },
     // the Allies
@@ -262,7 +264,8 @@
       const trySim = () => simBattle(kindsOf(chosen.filter(u => !(N[x].sea ? isLand(u.k) : isSea(u.k)))), def, { aa, sea: N[x].sea }, hash(st.gid, st.round, x, chosen.length), 36);
       sim = chosen.length ? trySim() : { win: 0, aLoss: 0, dLoss: 0 };
       for (const u of cand) {
-        if (sim.win >= Math.min(0.97, per.need + 0.18)) break;
+        // stop adding attackers once the odds reach the personality's "full" (default: its need + 0.18, at most 0.97)
+        if (sim.win >= Math.min(0.97, per.full || per.need + 0.18)) break;
         if (st.step === 'combat' && isAir(u.k) && !E.canLandWithin(st, pw, x, u.k, E.mvLeft(u) - c.b.DA[u.at][x])) continue;
         if (spare(st, c, u) > 0.85 && u.at === c.capital) continue;
         if (isLand(u.k) && lastGuard(st, c, u.at, chosen)) continue;

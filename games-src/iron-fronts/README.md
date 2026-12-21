@@ -200,7 +200,7 @@ functions over one power's view (`IFE.fog`), so it reads only what that seat may
 ## Bots
 Every bot gets a secret personality at random and a neutral name ("Gen. Hartmann", "Adm. Kurita"); the results screen
 reveals "Who you fought". Axis: **the Blitz** (tanks and planes, attacks at fair odds), **the Anvil** (masses infantry
-and artillery, only crushing odds; Eastern), **the Air Marshal** (an air force), **the Island Hopper** (transports and
+and artillery, only crushing odds, and stops adding units at 86% odds; Eastern; see DECISIONS.md), **the Air Marshal** (an air force), **the Island Hopper** (transports and
 landings; Pacific). Allies: **the Wall** (infantry, only sure counterattacks), **the Hammer** (tanks, retakes what it
 can), **the Arsenal** (planes, carriers, a stream of reinforcements).
 - **How they think:** they buy infantry where a factory or capital could fall, transports and warships where the sea
@@ -333,6 +333,9 @@ will be a theater like any other: its file can draw its coasts from the same out
 all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI need no change.
 
 ## Tests
+- `node tests/regress-eastern-balance.js [game-dir]` (in `games-src/iron-fronts/tests/`; default: the live shelf copy):
+  600 seeded all-bot Eastern wars; fails if the Axis is outside 40-55% or the Anvil is more than 10 points above the
+  other Axis commanders (about 3-5 minutes on 4 cores).
 - `node tests/sim.js eastern 1000` and `node tests/sim.js pacific 1000`: all-bot wars with mixed options (one in five
   to the finish, bombing and aid on and off, 2 and 3 seats in the Pacific). After every action the rules are checked
   (unit ids unique, every unit on the map and of the right kind for land or sea, cargo aboard a transport in the same
@@ -371,6 +374,14 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - Results are in "Test results" below.
 
 ## Test results
+- **Eastern balance: the Anvil (Dec 20, 2026).** The weekly report had the Eastern Axis at 62% (the Anvil 66%). The
+  Anvil kept adding attackers until a battle was 97% won; it now stops at 86% (`full` in `bots.js`; see DECISIONS.md).
+  `tests/sim.js eastern`, Axis before → after: the report's seeds (offset 1000 × 200) 62.0% → 55.0%, offset 7000 × 400
+  59.8% → 49.5%; fresh seeds (offset 50000 × 400) 50.8%. Over 1,000 wars after: Axis 51.1%; the Anvil 50%, the Blitz
+  54%, the Air Marshal 50% (before, over the first 600: the Anvil 71%, the Blitz 54%, the Air Marshal 56%). Pacific
+  unchanged: Japan 42.0% (report's seeds), 45.3% (offset 7000 × 400). 0 rule errors, 0 peeks. Simultaneous rounds, 80
+  wars: Axis 50% before and after. `tests/regress-eastern-balance.js`: red before the fix (Axis 60.5%, Anvil 71.3%
+  against 55.0%), green after (Axis 51.3%, Anvil 44.1%). Golden replays unchanged (none has the Anvil).
 - **The game explains itself (Dec 2, 2026).** `tests/explain.js`: 46 of 46 pass. The advice line in staged states
   (buy with Berlin threatened: "Berlin is outnumbered 4 to 1: infantry holds it cheapest. 8 infantry ($24) placed there
   should hold it.", where 8 is the fewest that bring the bots' danger measure under 30%; spending; over capacity; the
