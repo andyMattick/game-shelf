@@ -372,7 +372,7 @@ On the seats: "After the czars/president rule, the colonists/people who return v
 
 - **Three tiers.** Buildings stay as they were. Colonists either staff your buildings or go out on the missions your
   cards name. The Build step is unchanged.
-- **Four colours, four jobs** (`X.jobs`): ⛏ Mining (orange), ⚙ Energy (blue), ❀ Food (green), ⛨ Soldiers (violet).
+- **Four colours, four jobs** (`X.jobs`; recoloured below, "Your people first, and the tower's bag"): ⛏ Mining (orange), ⚙ Energy (blue), ❀ Food (green), ⛨ Soldiers (violet).
   The colours are the factions' own (Forge, Zenith, Verdant, Dusk), so a colour reads the same on the map, the cards
   and the tracks. A card always shows its job icon too, for colour-blind play.
 - **Eight places, two per job** (`X.locs`): Ice Caves and the Hole (Mining), the Spire and Mirror Field (Energy), Farm
@@ -404,7 +404,7 @@ On the seats: "After the czars/president rule, the colonists/people who return v
 - **A seat you lose to someone else** now also says who took it and why, beside your own loss.
 - **The Pit Boss no longer picks the runs** (every place runs); the seat keeps who is hurt and the Soldiers' hauls.
   Old saves mid-round finish that round on the old board, then draft from the next.
-- **The World Tower** holds every card played this round. At round end the AI answers by one simple table
+- *(Superseded below by Andy's bag rule: the next four bullets describe the first tower.)* **The World Tower** holds every card played this round. At round end the AI answers by one simple table
   (`X.tower`): the colour with most cards (a tie at the top: "even") × the seesaw band → a card from that band's deck.
   Strength: 5 or more of the leading colour is strong, 7 or more overwhelming (`X.towerSev`).
 - **The planet's level** is how close the colony's Aether stands to the next strike line, the same count the threats
@@ -432,3 +432,78 @@ On the seats: "After the czars/president rule, the colonists/people who return v
   plays still face down (`tests/nopeek.js`, `tests/regress-draft.js`).
 - **Kept as it was**: the AI's recommended mission (now one of its faction's two places) and the President's; the
   penalty for skipping them; the Admin's orders; elections and laws.
+
+## Your people first, and the tower's bag (2026-12-21)
+
+Andy: "the point of playing the cards is to benefit MY people first, then the colony second...the AI v planet
+repercussions are a distant 3rd". Then, on the tower: "i didn't ask you to mitigate the tower effects. ... at the end
+of each round, 2 colors are drawn, the remaining stay in the tower for future rounds ... come up with a name for each
+of these and AI effects/planet effects for each one. The planet/AI determines the punishment, the czars/president dole
+them out."
+
+**Your people first.**
+- **A guaranteed share.** Every leader who sent people on a successful mission gets 1 of each thing it pays for every
+  2 of their people who went (`X.haul.per`, rounded up), straight into their own stash, before anyone splits anything
+  ("crew's share of ..."). Twice under Sealed stashes. It is paid even when the shares add up to more than the
+  haul. So the share grows with the crew: 1 for 1-2 people, 2 for 3-4.
+- **Standing from your own crew.** A mission's track gain is 1 for each of your people who went, up to the mission's
+  number (it was the full number for anyone who sent one).
+- **The colony second.** The rest of the haul goes to the pot. Goods and rare metal left over join the bonus.
+- **The bonus is all a Czar splits.** A full success, laws, perks, chart lines and leftover goods and rare metal make
+  the bonus. The Czar (else the President) splits only that: fair (round the crews, biggest first), to one, kept, or
+  one stiffed (their part to the pot). The regard, standing and doubt effects of each choice are as before; "Keep the
+  bonus" and "Bonus to one" can no longer leave a crew with nothing. No bonus, or nobody else in the crew: no split.
+- **Cards in that order.** Your share (1 per 2 people) and standing come first in bold chips, then land, a clean-up, a
+  find; then the colony's part (dashed, the pot); then the AI, danger, who splits and seats; the cube the card drops
+  in the tower last. The dice box ends with "You +x · Pot +y · Bonus z", and the Latest lines list your stash before
+  your standing. The Send step shows the share for the crew you have planned.
+- **Pot metal.** With crews taking their share first, pot metal at rounds 4-10 fell to 1.65 (the harvest-pot check
+  wants 2). The Hole pays 1 more metal at each level (3/3/4) and the Ice Caves 5 (was 4); the tower was not touched.
+
+**The tower's bag** (it replaces "the colour with most cards picks the mood card"; the mood card is dealt from the
+mood's own deck again, as before the draft).
+- Every card played drops a cube of its colour in the tower (`st.bag`). At each round's end 2 come out
+  (`X.bag.draw`); the rest stay for later rounds, so the tower builds up (about 12 in, 2 out a round). The pair names
+  one of 10 events (`X.events`), each with an AI effect and a Planet effect.
+- **Colours**, in Andy's words red, green, blue and brown: ⛨ Soldiers red, ❀ Food green, ⚙ Energy blue, ⛏ Mining
+  brown. Soldiers are no longer violet nor Mining orange. The job icon always sits on the colour, so a job colour never
+  reads as the faction colour beside it.
+- **Which column fires** ("the planet/AI determines the punishment"): HALCYON's when the seesaw stands level or leans
+  to doubt (mild in Uneasy, restless in Doubt, angry in Deep doubt); the planet's when it is restless or angry (the
+  Aether-gap levels the threats use); both if both; neither, HALCYON's at mild. After the Reckoning HALCYON is gone:
+  the planet's only (mild when calm). Strength scales the numbers: mild ×1, restless ×1.5 rounded, angry ×2.
+- **Who doles it out**: a double is that colour's Czar's (⛨ Pit Boss, ❀ Food Czar, ⚙ Energy Czar, ⛏ Resource Czar),
+  a mixed pair the President's (also when that Czar's seat is empty or out for the round). They pick the leader(s) to
+  take it, never themselves, and each one picked holds a grudge (−1 regard). Bots pick by personality and regard: the
+  loyalist hands it to whoever HALCYON trusts least, the baron to the richest, the green to the dirtiest grid, the
+  smuggler to whoever it likes least. With no President yet, the planet picks (the dirtiest grids).
+- **Effects that last "next round"** are kept in `st.hits` and bite in the next round only.
+
+| Draw | Name | AI effect | Planet effect |
+|---|---|---|---|
+| ⛨+⛨ red+red | Iron Curfew | Curfew: 2 chosen leaders each have 1 colonist confined next round | Hunting Season: 2 chosen leaders each have 1 colonist hurt |
+| ❀+❀ green+green | Overgrowth | Ration Audit: pot −3 food; 1 chosen leader −2 food from their stash | Blight: every food building −1 next round; the chosen leader's food buildings make nothing |
+| ⚙+⚙ blue+blue | Grid Lock | Power Grab: pot −3 energy; 1 of the chosen leader's buildings dark next round | Magnetic Storm: every energy building −1 next round; the chosen leader −2 energy |
+| ⛏+⛏ brown+brown | Deep Rumble | Quota Hike: Mining missions +2 harder next round; the chosen leader pays 2 metal, or (without it) the colony's doubt rises 1 on their name | Cave-in: the chosen leader's dirtiest corner +2 Aether; the Hole is closed next round |
+| ⛨+❀ red+green | Requisition | Commandeered stores: the chosen leader gives 2 food and 1 metal to the pot | Stampede: the chosen leader's food building out next round, −3 food |
+| ⛨+⚙ red+blue | Lockdown Drill | Lockdown: the chosen leader cannot send Soldiers on missions next round | Lightning Strike: 1 of the chosen leader's buildings out next round |
+| ⛨+⛏ red+brown | Conscription | 1 of the chosen leader's colonists works the AI's mission next round | Collapse: every leader with a crew at a Mining place has 1 hurt; the chosen leader 2 |
+| ❀+⚙ green+blue | Brownout | Climate throttled: pot −2 oxygen; the chosen leader −1 oxygen −1 food | Frost: the chosen leader's food and energy buildings −1 next round |
+| ❀+⛏ green+brown | Spoiled Ground | Soil Survey: HALCYON claims 1 of the chosen leader's open plots (an empty one; else one not yet opened) | Poison Seep: +1 Aether in every grid's dirtiest corner, +2 more on the chosen leader's |
+| ⚙+⛏ blue+brown | Overload | Smelter Tax: pot −3 metal; the chosen leader's metal building idles next round | Tremor: +1 Aether in every grid's dirtiest corner; the chosen leader's energy building out next round |
+
+Numbers are at mild. Calls made on the gaps: Deep Rumble's "doubt +1 or pays 2 metal (their choice)" pays the metal
+when the leader has it and otherwise moves the colony's seesaw 1 toward doubt on their name (no extra step); "the Hole
+is closed" means no Hole cards are dealt and no Hole mission runs that round (HALCYON's Hole pick moves to its other
+place); "confined" keeps the colonist from any work that round; a hurt picks a healthy colonist (the least skilled) and spares
+the already wounded, so an event never kills outright; Conscription's colonist goes even if the AI's mission
+is not one of your cards.
+- **On screen.** The tower box shows every cube by colour (this round's edged in white), the count on hover, and the 2
+  likeliest pairs with their odds (named on a desk; cubes and % on a phone, to stay within the word caps). Tap it for all ten events with
+  their odds and which column would fire now. The draw is captioned; the event card shows the 2 cubes, the event,
+  the column(s) that fired at their strength and why (the seesaw, the planet), who chose and who takes it.
+- **Tests.** `tests/regress-mine-first.js` (the share, standing, pot, bonus-only splits, chip order);
+  `tests/regress-tower-bag.js` (the bag, the draw, the table, the column, the chooser, the effects, the card on screen).
+  `tests/regress-draft.js` drops its checks of the old answer table (6-7) and no longer sends Soldiers that a
+  Lockdown keeps home; `tests/regress-draft-ui.js` checks the mood card names the card in play rather than a tower
+  cause.

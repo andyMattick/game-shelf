@@ -13,7 +13,7 @@
 //   5. the chooser: a double is that colour's Czar's (Mining: Resource, Energy: Energy, Food: Food, Soldiers: Pit Boss),
 //      else the President; a mixed pair, the President
 //   6. the chosen leader takes it: every target named by the chooser gets at least one effect ('hitfx'), Hunting
-//      Season hurts each target's people, Ration Audit takes food from the target's stash, Power Grab and Lightning
+//      Season hurts each target's people (one already wounded is spared: if all are, nobody is hurt), Ration Audit takes food from the target's stash, Power Grab and Lightning
 //      Strike put a target's building out next round, Curfew keeps a target's colonist home next round
 //   7. bots choose: no bot leader picks itself, and more than one leader gets picked across games
 // Browser (skip with --engine): at 1280x800 and 390x844, after a draw the event card (.tevent) shows the two cubes
@@ -94,7 +94,7 @@ for (let g = 1; g <= 30; g++) {
           const fx = evs.filter(x => x.t === 'hitfx' && x.s === s);
           if (!fx.length) b6.push(`g${g} r${before.round} ${e.id}: ${s} chosen, no effect`);
           const k = e.id + ':' + (e.cols.ai ? 'ai' : '') + (e.cols.planet ? 'planet' : '');
-          if (e.cols.planet && e.id === 'curfew') { spec.hunt = (spec.hunt || 0) + 1; if (!evs.some(x => (x.t === 'hurt' || x.t === 'dead') && x.s === s)) b6.push(`g${g} ${k}: ${s} not hurt`); }
+          if (e.cols.planet && e.id === 'curfew') { spec.hunt = (spec.hunt || 0) + 1; if (!evs.some(x => (x.t === 'hurt' || x.t === 'dead') && x.s === s) && CG.awake(before, s).some(c => c.health === 2)) b6.push(`g${g} ${k}: ${s} not hurt`); }
           if (e.cols.ai && e.id === 'overgrowth') { spec.audit = (spec.audit || 0) + 1; if (!fx.some(x => x.what === 'food')) b6.push(`g${g} ${k}: ${s} lost no food`); }
           if ((e.cols.ai && e.id === 'gridlock') || (e.cols.planet && e.id === 'lockdown')) { spec.dark = (spec.dark || 0) + 1; const ds = fx.filter(x => x.what === 'dark' && x.iid); if (ds.length && !ds.every(x => n1.B[x.iid] && n1.B[x.iid].dark >= before.round + 1)) b6.push(`g${g} ${k}: ${s}'s building not out next round`); if (!ds.length && Object.values(before.B).some(b => b.owner === s)) b6.push(`g${g} ${k}: ${s} has buildings, none put out`); }
           if (e.cols.ai && e.id === 'curfew') { spec.curfew = (spec.curfew || 0) + 1; const cs = fx.filter(x => x.what === 'confined' && x.cid); if (cs.length && !cs.every(x => n1.col[x.cid].rest >= before.round + 1)) b6.push(`g${g} ${k}: ${s}'s colonist not kept home`); }
@@ -125,16 +125,16 @@ async function browser() {
     await pg.click('#tNew'); await pg.waitForTimeout(600);
     let card = null, box = null;
     for (let i = 0; i < 5000 && !card; i++) {
-      const I = await H.info(pg); if (!I || I.over || I.r > 4) break;
-      if (!box && !I.modal && !I.busy && I.r >= 2) box = await pg.evaluate(() => { const el = document.getElementById('tower'); if (!el) return null; const r = el.getBoundingClientRect(); return { on: r.width > 20 && r.bottom > 0 && r.top < innerHeight, stacks: [...el.querySelectorAll('.tw[data-job]')].length, cubes: el.querySelectorAll('.tc').length, bag: (window.__cg.st.bag || []).length, odds: [...el.querySelectorAll('.odds')].map(x => x.textContent.trim()) }; });
+      const I = await H.info(pg); if (!I || I.over || I.r > 6) break;
+      if (!box && !I.modal && !I.busy && I.r >= 1) box = await pg.evaluate(() => { const el = document.getElementById('tower'); if (!el || (window.__cg.st.bag || []).length < 2) return null; const r = el.getBoundingClientRect(); return { on: r.width > 20 && r.bottom > 0 && r.top < innerHeight, stacks: [...el.querySelectorAll('.tw[data-job]')].length, cubes: el.querySelectorAll('.tc').length, bag: (window.__cg.st.bag || []).length, odds: [...el.querySelectorAll('.odds')].map(x => x.textContent.trim()) }; });
       card = await pg.evaluate(() => {
-        const el = document.querySelector('#mbox .tevent'); if (!el) return null;
+        const el = document.querySelector('#modal.on #mbox .tevent'); if (!el) return null; // an open card, not one left in a closed box
         const t = sel => { const x = el.querySelector(sel); return x ? x.textContent.trim() : ''; };
         const vis = x => { const r = x.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1; };
         const parts = ['.ename', '.ecol', '.ewhy', '.echooser', '.etarget'].map(s => el.querySelector(s)).filter(Boolean);
         return { cubes: [...el.querySelectorAll('.cube[data-job]')].map(x => x.dataset.job), name: t('.ename'), col: t('.ecol'), why: t('.ewhy'), chooser: t('.echooser'), target: t('.etarget'), parts: parts.length, allVis: parts.every(vis) };
       });
-      if (card) { await pg.screenshot({ path: `${OUT}/${tag}-event.png` }); break; }
+      if (card) { await pg.waitForTimeout(700); await pg.screenshot({ path: `${OUT}/${tag}-event.png` }); break; }
       await H.move(pg, mobile); await pg.waitForTimeout(40);
     }
     ok(box && box.on && box.stacks === 4 && box.cubes === box.bag && box.odds.length >= 1, `${tag}: the tower box shows its ${box ? box.bag : '?'} cubes by colour and the odds of the likely pairs (${JSON.stringify(box)})`);

@@ -3,7 +3,7 @@
 // effects": the tower keeps its full weight; only the order on the cards and the guaranteed share are checked here.)
 // Holds, over seeded all-bot games:
 //   1. every successful mission pays each leader who sent people a guaranteed share into their own stash, before any
-//      split: ceil(their crew / X.haul.per) of each thing the mission brings (twice under the Sealed stashes law), as stash events "your crew's share of
+//      split: ceil(their crew / X.haul.per) of each thing the mission brings (twice under the Sealed stashes law), as stash events "crew's share of
 //      <mission>"; the reward event says who sent how many (crew), the shares (own), the pot and the bonus
 //   2. the share grows with crew size: leaders who sent 3 or 4 get more on average than those who sent 1 or 2
 //   3. standing from a mission comes from your own crew: its track moves by min(your crew, the mission's tr)

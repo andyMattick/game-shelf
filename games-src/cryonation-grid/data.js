@@ -28,13 +28,14 @@
     miner: { name: 'Miner', icon: '⛏' }, soldier: { name: 'Soldier', icon: '⛨' }
   };
   X.specW = { engineer: 30, farmer: 30, miner: 25, soldier: 15 };
-  // the four mission colours are the four jobs. Each colour is the colour of the faction that job leans to
-  // (X.start.leanSpec), and a location's mission pays that faction's track, so colour, job and track always agree.
+  // the four mission colours are the four jobs, in Andy's words red, green, blue and brown: Soldiers red, Food green,
+  // Energy blue, Mining brown. A location's mission pays the faction track its job leans to (X.start.leanSpec); the
+  // job icon always goes with the job colour, so a job colour never reads as a faction colour.
   X.jobs = {
-    miner:    { name: 'Mining',   icon: '⛏', color: '#e07a52', fac: 'forge',   czar: 'resource' },
-    engineer: { name: 'Energy',   icon: '⚙', color: '#7fb2ee', fac: 'zenith',  czar: 'energy' },
-    farmer:   { name: 'Food',     icon: '❀', color: '#5cc59a', fac: 'verdant', czar: 'food' },
-    soldier:  { name: 'Soldiers', icon: '⛨', color: '#b98ae6', fac: 'dusk',    czar: 'pitboss' }
+    miner:    { name: 'Mining',   icon: '⛏', color: '#9c6b3e', fac: 'forge',   czar: 'resource' },
+    engineer: { name: 'Energy',   icon: '⚙', color: '#4a86e8', fac: 'zenith',  czar: 'energy' },
+    farmer:   { name: 'Food',     icon: '❀', color: '#6cbf3c', fac: 'verdant', czar: 'food' },
+    soldier:  { name: 'Soldiers', icon: '⛨', color: '#e0483e', fac: 'dusk',    czar: 'pitboss' }
   };
   X.JOBS = ['miner', 'engineer', 'farmer', 'soldier'];
   X.veins = { cobalt: { name: 'cobalt', color: '#5c8ee6' }, iridium: { name: 'iridium', color: '#d7dde4' }, ochre: { name: 'ochre', color: '#d49a3a' } };
@@ -58,7 +59,7 @@
   // mission awards: who splits a crew's haul, and what each choice does (regard is a leader's grudge or favour toward another)
   X.award = { area: { energy: 'energy', food: 'food', metal: 'resource', o2: 'resource', military: 'pitboss', waste: 'rep' }, hole: 'pitboss', surface: 'rep',
     job: { miner: 'resource', engineer: 'energy', farmer: 'food', soldier: 'pitboss' }, // a location's haul: the Czar for its colour
-    fair: { name: 'Split fair', rel: 1, tr: 1 }, favour: { name: 'Favour one', rel: 2, others: -1, tr: { dusk: 1 } }, keep: { name: 'Keep it all', rel: -1, doubt: 1, tr: { dusk: 1 } }, stiff: { name: 'Stiff one', rel: -2, tr: { forge: 1 } } };
+    fair: { name: 'Split fair', rel: 1, tr: 1 }, favour: { name: 'Bonus to one', rel: 2, others: -1, tr: { dusk: 1 } }, keep: { name: 'Keep the bonus', rel: -1, doubt: 1, tr: { dusk: 1 } }, stiff: { name: 'Stiff one', rel: -2, tr: { forge: 1 } } };
   X.rel = { min: -3, max: 3 };
   X.loyalMiss = 1 / 6; // about 1 in 6 turn out loyal to a faction you didn't expect
 
@@ -160,10 +161,10 @@
     { id: 'sbeacon', old: 1, fac: 'surface', name: 'Out to the dead beacon', site: 'spire', tags: ['o2'], cost: { o2: 1 }, tg: 11, gr: 16, dg: 1, max: 3, specs: ['engineer'], rew: { energy: 1 }, grew: {}, tr: 0, trk: { verdant: 1 }, aeth: 0, find: 'surface', meet: 0.3 }
     ,
     // the eight locations, two per colour. job: the colour (and the specialist who gets +1); loc: the map site.
-    { id: 'Lcaves', job: 'miner', loc: 'caves', fac: 'forge', name: 'Haul ore from the scarp', site: 'caves', tags: ['metal'], cost: { food: 1, energy: 1 }, tg: 11, gr: 16, dg: 2, max: 6, specs: ['miner', 'engineer'], rew: { metal: 4 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
-    { id: 'Lh1', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the shallow seam', site: 'hole1', level: 1, tags: ['metal'], cost: { o2: 1, energy: 1 }, tg: 11, gr: 16, dg: 2, max: 6, specs: ['miner'], rew: { metal: 2 }, grew: { metal: 1 }, tr: 0, trk: { forge: 1 }, aeth: 1, find: 'shallow' },
-    { id: 'Lh2', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the old galleries', site: 'hole2', level: 2, tags: ['metal'], cost: { o2: 1, energy: 1 }, tg: 12, gr: 17, dg: 2, max: 6, specs: ['miner', 'soldier'], rew: { metal: 2 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 1, find: 'middle' },
-    { id: 'Lh3', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the deep seam', site: 'hole3', level: 3, tags: ['metal'], cost: { o2: 2, energy: 1 }, tg: 13, gr: 18, dg: 3, max: 6, specs: ['miner', 'soldier'], rew: { metal: 3 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 2, find: 'deep' },
+    { id: 'Lcaves', job: 'miner', loc: 'caves', fac: 'forge', name: 'Haul ore from the scarp', site: 'caves', tags: ['metal'], cost: { food: 1, energy: 1 }, tg: 11, gr: 16, dg: 2, max: 6, specs: ['miner', 'engineer'], rew: { metal: 5 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
+    { id: 'Lh1', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the shallow seam', site: 'hole1', level: 1, tags: ['metal'], cost: { o2: 1, energy: 1 }, tg: 11, gr: 16, dg: 2, max: 6, specs: ['miner'], rew: { metal: 3 }, grew: { metal: 1 }, tr: 0, trk: { forge: 1 }, aeth: 1, find: 'shallow' },
+    { id: 'Lh2', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the old galleries', site: 'hole2', level: 2, tags: ['metal'], cost: { o2: 1, energy: 1 }, tg: 12, gr: 17, dg: 2, max: 6, specs: ['miner', 'soldier'], rew: { metal: 3 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 1, find: 'middle' },
+    { id: 'Lh3', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the deep seam', site: 'hole3', level: 3, tags: ['metal'], cost: { o2: 2, energy: 1 }, tg: 13, gr: 18, dg: 3, max: 6, specs: ['miner', 'soldier'], rew: { metal: 4 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 2, find: 'deep' },
     { id: 'Lspire', job: 'engineer', loc: 'spire', fac: 'zenith', name: 'Calibrate the deep sensors', site: 'spire', tags: ['energy'], cost: { energy: 1 }, tg: 11, gr: 16, dg: 1, max: 6, specs: ['engineer'], rew: { energy: 2 }, grew: { metal: 2 }, tr: 2, aeth: 1, find: 'surface' },
     { id: 'Lmirror', job: 'engineer', loc: 'heliostat', fac: 'zenith', name: 'Tend the mirror field', site: 'heliostat', tags: ['energy'], cost: { food: 1 }, tg: 10, gr: 15, dg: 1, max: 6, specs: ['engineer', 'farmer'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 2 },
     { id: 'Ldome', job: 'farmer', loc: 'food', fac: 'verdant', name: 'Replant the frost meadow', site: 'food', tags: ['food'], cost: { o2: 1 }, tg: 10, gr: 15, dg: 1, max: 6, specs: ['farmer'], rew: { food: 4 }, grew: { food: 2 }, tr: 2, aeth: 0 },
@@ -190,38 +191,60 @@
   // each round a deck of `copies` cards per location is shuffled; each leader is dealt `hand`, plays `plays` (one a
   // pass, then passes the rest to the next seat), and the last card is thrown out. A card says only where you send
   // people; you may send any number of free colonists there, up to `crewMax` a card.
+  // a crew's guaranteed share: 1 of each thing a mission brings for every X.haul.per of your people who went
+  X.haul = { per: 2 };
   X.draft = { hand: 4, plays: 3, copies: 3, crewMax: 4 };
-  // the World Tower: every played card's colour goes in. At round end the colour with the most cards (a tie at the
-  // top: even), read against the band the seesaw stands in, picks next round's AI card.
-  X.tower = {
-    'deep trust': { miner: 'mineot', engineer: 'aether', farmer: 'faith', soldier: 'informers', even: 'volunteers' },
-    trust:        { miner: 'eager', engineer: 'gift', farmer: 'thanks', soldier: 'quiet', even: 'podsfast' },
-    uneasy:       { miner: 'thaw', engineer: 'static', farmer: 'queue', soldier: 'rumour', even: 'whispers' },
-    doubt:        { miner: 'walkout', engineer: 'slowdown', farmer: 'podsjam', soldier: 'czarno', even: 'graffiti' },
-    'deep doubt': { miner: 'barricade', engineer: 'refuse', farmer: 'hoarding', soldier: 'sabotage', even: 'meetings' }
-  };
-  // how strong the leading colour is: its cards out of the 12 played (mild below `strong`)
-  X.towerSev = { strong: 5, over: 7 };
   // the planet's level: how close the colony's Aether stands to the next strike line (angry within `angry`, restless
   // within `restless`, else calm)
   X.planetAt = { angry: 4, restless: 10 };
-  // the planet's answer to a strong colour when it is restless (n = 1) or angry (n = 2); doubled when overwhelming
-  X.planet = {
-    miner:    { id: 'tremors', name: 'Tremors', short: '+{n} Æ dirtiest corners', text: 'All that digging: every leader\'s dirtiest corner gains {n} Aether.' },
-    engineer: { id: 'drain', name: 'The ice drinks the power', short: 'Pot −{2n} ϟ', text: 'The machines run hot and the ice pulls the heat away: the pot loses {2n} energy.' },
-    farmer:   { id: 'pthaw', name: 'The ice gives', short: 'Pot +{n} ✿ +{n} ◌', text: 'Tended ground answers kindly: the pot gains {n} food and {n} oxygen.' },
-    soldier:  { id: 'pushback', name: 'The planet pushes back', short: 'Storm (and quake) coming', text: 'Armed crews tramp everywhere: a dust storm heads for the dirtiest grid ({n} strike{s}).' }
+  // the World Tower is a bag (Andy: "at the end of each round, 2 colors are drawn, the remaining stay in the tower for
+  // future rounds"). Every card played drops a cube of its colour in; at round end X.bag.draw cubes come out and the
+  // pair picks one of X.events. "The planet/AI determines the punishment, the czars/president dole them out": a double
+  // is that colour's Czar's to hand out, a mixed pair the President's. Numbers are at mild strength: restless ×1.5
+  // (rounded), angry ×2. {n} in a text is the number at the strength it fired.
+  X.bag = { draw: 2, mult: { mild: 1, restless: 1.5, angry: 2 } };
+  X.events = {
+    'soldier+soldier': { id: 'curfew', name: 'Iron Curfew', n: 2,
+      ai: { name: 'Curfew', short: '2 leaders: {n} colonist kept home', text: 'Two leaders each have {n} colonist confined next round.' },
+      planet: { name: 'Hunting Season', short: '2 leaders: {n} hurt', text: 'Something hunts the colony: two leaders each have {n} colonist hurt.' } },
+    'farmer+farmer': { id: 'overgrowth', name: 'Overgrowth', n: 1,
+      ai: { name: 'Ration Audit', short: 'Pot −{3n}✿; one leader −{2n}✿', text: 'HALCYON audits the stores: the pot loses {3n} food, and one leader {2n} food from their stash.' },
+      planet: { name: 'Blight', short: 'Farms −1 next round; one leader\'s farms make 0', text: 'A blight: every food building makes 1 less next round, and one leader\'s food buildings make nothing.' } },
+    'engineer+engineer': { id: 'gridlock', name: 'Grid Lock', n: 1,
+      ai: { name: 'Power Grab', short: 'Pot −{3n}ϟ; one leader\'s building dark', text: 'HALCYON takes the power: the pot loses {3n} energy, and {n} of one leader\'s buildings go dark next round.' },
+      planet: { name: 'Magnetic Storm', short: 'Power −1 next round; one leader −{2n}ϟ', text: 'A magnetic storm: every energy building makes 1 less next round, and one leader loses {2n} energy.' } },
+    'miner+miner': { id: 'rumble', name: 'Deep Rumble', n: 1,
+      ai: { name: 'Quota Hike', short: 'Mining +{2n} harder; one leader pays {2n}▣ or doubt +1', text: 'Mining missions are {2n} harder next round, and one leader pays {2n} metal (or, without it, the colony\'s doubt rises 1 on their name).' },
+      planet: { name: 'Cave-in', short: 'One leader +{2n}Æ; the Hole shut', text: 'A cave-in: one leader\'s dirtiest corner gains {2n} Aether, and the Hole is closed next round.' } },
+    'farmer+soldier': { id: 'requisition', name: 'Requisition', n: 1,
+      ai: { name: 'Commandeered stores', short: 'One leader gives {2n}✿ {n}▣ to the pot', text: 'Soldiers commandeer stores: one leader gives {2n} food and {n} metal to the pot.' },
+      planet: { name: 'Stampede', short: 'One leader: a farm out, −{3n}✿', text: 'A stampede: one leader\'s food building is out next round, and they lose {3n} food.' } },
+    'engineer+soldier': { id: 'lockdown', name: 'Lockdown Drill', n: 1,
+      ai: { name: 'Lockdown', short: 'One leader can\'t send Soldiers', text: 'One leader cannot send Soldiers on missions next round.' },
+      planet: { name: 'Lightning Strike', short: 'One leader: {n} building out', text: 'Lightning: {n} of one leader\'s buildings is knocked out next round.' } },
+    'miner+soldier': { id: 'conscription', name: 'Conscription', n: 1,
+      ai: { name: 'Conscription', short: 'One leader: {n} to the AI\'s mission', text: '{n} of one leader\'s colonists work the AI\'s mission next round.' },
+      planet: { name: 'Collapse', short: 'Mining crews 1 hurt; one leader {2n}', text: 'A collapse: every leader with a crew at a Mining place has 1 hurt; one leader has {2n} hurt.' } },
+    'engineer+farmer': { id: 'brownout', name: 'Brownout', n: 1,
+      ai: { name: 'Climate throttled', short: 'Pot −{2n}◌; one leader −{n}◌ −{n}✿', text: 'Climate control is throttled: the pot loses {2n} oxygen, and one leader {n} oxygen and {n} food.' },
+      planet: { name: 'Frost', short: 'One leader\'s farms and power −1', text: 'Frost: one leader\'s food and energy buildings make 1 less next round.' } },
+    'farmer+miner': { id: 'spoiled', name: 'Spoiled Ground', n: 1,
+      ai: { name: 'Soil Survey', short: 'HALCYON claims {n} of one leader\'s plots', text: 'HALCYON claims {n} of one leader\'s open plots (an empty one; else a plot they have yet to open).' },
+      planet: { name: 'Poison Seep', short: '+{n}Æ everyone; one leader +{2n} more', text: 'Poison seeps up: every grid\'s dirtiest corner gains {n} Aether, and one leader\'s {2n} more.' } },
+    'engineer+miner': { id: 'overload', name: 'Overload', n: 1,
+      ai: { name: 'Smelter Tax', short: 'Pot −{3n}▣; one leader\'s mine idles', text: 'A smelter tax: the pot loses {3n} metal, and one leader\'s metal building idles next round.' },
+      planet: { name: 'Tremor', short: '+{n}Æ everyone; one leader\'s power out', text: 'A tremor: every grid\'s dirtiest corner gains {n} Aether, and one leader\'s energy building is out next round.' } }
   };
 
   // ---------- the Czars ----------
   // can: a test on the four tracks (lowest/highest are single players; ties broken by the seat order drawn at the start)
   X.czars = {
-    president: { name: 'President', icon: '★', can: 'Elected: most standing in the ruling faction', does: 'Passes a law, hands out land, recommends a mission, fills empty seats.' },
+    president: { name: 'President', icon: '★', can: 'Elected: most standing in the ruling faction', does: 'Passes a law, hands out land, recommends a mission, fills empty seats. Hands out mixed tower draws.' },
     admin:     { name: 'AI Systems Admin', icon: '◉', not: [['low', 'zenith'], ['high', 'dusk']], can: 'Not lowest Zenith or highest Dusk', does: 'Announces the AI\'s recommendation. The only one who sees its private orders.' },
-    food:      { name: 'Food Czar', icon: '✿', not: [['low', 'dusk'], ['high', 'forge']], can: 'Not lowest Dusk or highest Forge', does: 'Splits the Food hauls (Farm Dome, Vents). One food cut a round; punishes in a famine.' },
-    resource:  { name: 'Resource Czar', icon: '▣', not: [['low', 'forge'], ['high', 'verdant']], can: 'Not lowest Forge or highest Verdant', does: 'Splits the Mining hauls (Ice Caves, the Hole). Approves withdrawals from the pot; punishes when the air runs short.' },
-    energy:    { name: 'Energy Czar', icon: 'ϟ', not: [['low', 'verdant'], ['high', 'zenith']], can: 'Not lowest Verdant or highest Zenith', does: 'Splits the Energy hauls (Spire, Mirror Field). One energy cut a round; punishes in a blackout.' },
-    pitboss:   { name: 'Pit Boss', icon: '⛏', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Splits the Soldiers\' hauls (Wreck, Old Camp), and picks who is hurt.' },
+    food:      { name: 'Food Czar', icon: '✿', not: [['low', 'dusk'], ['high', 'forge']], can: 'Not lowest Dusk or highest Forge', does: 'Splits the Food bonus (Farm Dome, Vents); hands out a ❀❀ tower draw. One food cut a round; punishes in a famine.' },
+    resource:  { name: 'Resource Czar', icon: '▣', not: [['low', 'forge'], ['high', 'verdant']], can: 'Not lowest Forge or highest Verdant', does: 'Splits the Mining bonus (Ice Caves, the Hole); hands out a ⛏⛏ tower draw. Approves withdrawals from the pot; punishes when the air runs short.' },
+    energy:    { name: 'Energy Czar', icon: 'ϟ', not: [['low', 'verdant'], ['high', 'zenith']], can: 'Not lowest Verdant or highest Zenith', does: 'Splits the Energy bonus (Spire, Mirror Field); hands out a ⚙⚙ tower draw. One energy cut a round; punishes in a blackout.' },
+    pitboss:   { name: 'Pit Boss', icon: '⛏', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Splits the Soldiers\' bonus (Wreck, Old Camp); hands out a ⛨⛨ tower draw; picks who is hurt.' },
     rep:       { name: 'Planet Rep', icon: '❦', only: [['low', 'dusk'], ['low', 'verdant']], can: 'Only lowest Dusk or lowest Verdant', does: 'Tracks the Aether: aims each new planet threat between the two dirtiest grids, and can hold one back a round.' }
   };
   X.CZ = ['president', 'admin', 'food', 'resource', 'energy', 'pitboss', 'rep'];
@@ -472,13 +495,13 @@
   X.guide = {
     place: 'This is your grid: your colony on the ice. Place your two starting buildings. Tap one in the list, then tap a lit plot. The preview shows what it makes and the Aether it adds to that corner.',
     wake: 'Each round the pods open: pick who wakes from a short line-up. HALCYON wakes more for leaders it likes, and adds its own pick when its mission went out short-handed. A ? on loyalty is a guess.',
-    award: 'A mission\'s haul is split by the Czar for its area (else the President). Split fair, favour one, keep it, or stiff one: each chip shows the cost. ♥ and ☠ are favours and grudges: they tip tied seats and votes.',
+    award: 'Every crew already has its share of the haul (1 of each thing for every 2 who went) and the colony the rest. Only the bonus is split, by the Czar for its area (else the President): fair, to one, kept, or one stiffed. ♥ and ☠ are favours and grudges: they tip tied seats and votes.',
     order: 'The AI sends the Systems Admin a private order. Only you see it. Obey, change it, defy it, or expose it to the colony. Each pulls your AI meter one way or the other.',
     president: 'The President backs one place. Those who go gain on its track if it succeeds; skip it and you lose a point.',
     law: 'An election. The faction with the most combined standing rules, and its strongest leader becomes President and passes one of its laws. It holds for 4 rounds. A tie goes to a runoff on how many leaders lean each way, then the AI\'s vote for Zenith, then lots.',
     pitboss: 'The Pit Boss picks which missions run this round.',
-    draft: 'Play one card; the rest of your hand goes to the next leader. A card sends your people to its place, and puts its colour in the tower. Four cards, three plays: the last is thrown out.',
-    tower: 'The tower holds every card played this round. At round end the AI answers the colour with most cards; 5 or more of one, and the planet may answer too.',
+    draft: 'Play one card; the rest of your hand goes to the next leader. A card sends your people to its place: they bring home their share first, the colony gets the rest. It drops a cube of its colour in the tower. Four cards, three plays: the last is thrown out.',
+    tower: 'Every card played drops a cube in the tower, and the cubes stay. At round end 2 come out: the pair names an event, and a Czar or the President picks who takes it.',
     assign: 'Tap a colonist, then a building or one of your cards\' missions: up to 4 a card. Chips: ⚄ odds, ◉ the AI, ⚖ who splits the haul. Seats are chosen after the crews come home.',
     results: 'Results: missions roll, buildings pay out. Watch the numbers on your tiles.',
     build: 'Spend metal on a building. Each shows what it makes, its ϟ upkeep and cost; the four dots are its faction lines (bright: you have a worker for it). Point at a plot to preview the spot.',

@@ -7,7 +7,8 @@
 //   3. the tower (#tower) is on screen at every step, with a stack for each of the four colours (.tw[data-job]) and a
 //      forecast of the response it is heading toward (.twf, naming a card)
 //   4. rivals' played cards show once a pass ends (#tower .tc with a seat), never before
-//   5. after a round, the mood card names the response and its cause: the leading colour's icon or "even", and the band
+//   5. after a round, the mood card names the card in play (since Andy's bag rule the tower no longer picks it: the
+//      mood's own deck does; the tower's draw is checked in tests/regress-tower-bag.js)
 //   6. the seat forecast marks which seats are a vote and which go by rule (data-how), with everyone home (Andy:
 //      "the colonists/people who return vote for the next czar/president (sometimes it's not a vote...)")
 //   7. words on screen in the draft step: at most 60% of the old Send-your-people step (tests/words-baseline.json,
@@ -43,8 +44,8 @@ async function play(b, w, h, seed, tag) {
   for (let i = 0; i < 6000; i++) {
     const I = await H.info(pg); if (!I || I.over || I.r > ROUNDS) break;
     if (I.r !== lastR && I.r > 1 && !I.modal) {
-      // a new round: the mood card shows the tower's response and what caused it
-      const m = await pg.evaluate(() => { const el = document.getElementById('mood'), st = window.__cg.st; return { txt: el ? el.textContent : '', cause: el ? !!el.querySelector('.cause') : false, id: st.fear && st.fear.id, top: st.fear && st.fear.top }; });
+      // a new round: the mood card names the card in play
+      const m = await pg.evaluate(() => { const el = document.getElementById('mood'), st = window.__cg.st, X = window.CG_DATA, c = st.fear && [].concat(...Object.values(X.fear)).find(x => x.id === st.fear.id); return { txt: el ? el.textContent : '', id: st.fear && st.fear.id, named: !!(c && el && el.textContent.indexOf(c.name) >= 0) }; });
       R.mood.push(m); lastR = I.r;
       if (R.shots < 3) { await pg.screenshot({ path: `${OUT}/${tag}-r${I.r}-response.png` }); R.shots++; }
     }
@@ -100,7 +101,7 @@ async function play(b, w, h, seed, tag) {
     ok(R.tower[0] > 10 && !R.tower[1].length, `${tag}: the tower is on screen with 4 colour stacks and a forecast at every step (${R.tower[0]} looks${R.tower[1].length ? '; missing: ' + R.tower[1].slice(0, 2).join(' | ') : ''})`);
     ok(R.maxTcs >= 8 && !R.early.length, `${tag}: played cards show in the tower (up to ${R.maxTcs || 0}), rivals' only once the pass ends (${R.early.slice(0, 2).join('; ')})`);
     const moods = R.mood.filter(m => m.id);
-    ok(moods.length >= 1 && moods.every(m => m.cause && m.top), `${tag}: the mood card names the response and its cause (${JSON.stringify(R.mood.slice(0, 2)).slice(0, 160)})`);
+    ok(moods.length >= 1 && moods.every(m => m.named), `${tag}: the mood card names the card in play (${JSON.stringify(R.mood.slice(0, 2)).slice(0, 160)})`);
     ok(R.vote && R.vote.rule >= 5 && R.vote.pres === 1, `${tag}: the seat forecast marks the vote and the seats by rule (${JSON.stringify(R.vote)})`);
     const cap = Math.floor(CAP * BASE[tag].assign), md = median(R.words);
     ok(R.words.length && md <= cap, `${tag}: the draft step shows ${md} words, at most ${cap} (60% of the old assign step's ${BASE[tag].assign})`);
