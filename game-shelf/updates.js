@@ -29,6 +29,10 @@ window.ARCADE_UPDATES = {
  "cryonation": [
   {
    "date": "2026-12-21",
+   "text": "CryoNation: full Trust can now be reached. Heavy buildings and the AI's missions pull the colony toward Trust, and the seesaw is shorter (Trust +6 to Doubt −6). Pot metal has a job: with 3 or more in the pot, the colony braces and a planet strike comes to nothing. Mines put 1 metal a round into the pot, and the bots leave some there"
+  },
+  {
+   "date": "2026-12-21",
    "text": "CryoNation rebuilt as a building game: a 6 by 6 colony grid, a five-line tech tree of 21 buildings, colonist loyalty that decides who gets each building's bonus, a planet threats board with countdowns, a Trust and Doubt seesaw that changes what the fear cards do, laws set by the strongest faction with elections every four rounds, and bots with their own leans"
   },
   {
@@ -456,4 +460,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":2,"unconventional-thief":1,"dead-reckoning":2,"cryonation":5,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":2,"unconventional-thief":1,"dead-reckoning":2,"cryonation":6,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

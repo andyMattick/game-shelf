@@ -189,14 +189,14 @@
   ];
 
   // ---------- the colony's mood: one shared track from Trust to Doubt, and the fear deck ----------
-  // stored as Doubt 0..16 (shown as Trust +8 .. Doubt −8: shown = 8 − doubt); starts at 0 on the shown track
-  X.doubt = { max: 16, start: 8, swing: 3,
+  // stored as Doubt 0..12 (shown as Trust +6 .. Doubt −6: shown = 6 − doubt); starts at 0 on the shown track
+  X.doubt = { max: 12, start: 6, swing: 7,
     bands: [
-      { id: 'devotion', name: 'Deep trust', min: 0, max: 2, side: 'deep trust' },
-      { id: 'trust', name: 'Trust', min: 3, max: 5, side: 'trust' },
-      { id: 'unease', name: 'Uneasy', min: 6, max: 10, side: 'uneasy' },
-      { id: 'doubt', name: 'Doubt', min: 11, max: 13, side: 'doubt' },
-      { id: 'dread', name: 'Deep doubt', min: 14, max: 16, side: 'deep doubt' }
+      { id: 'devotion', name: 'Deep trust', min: 0, max: 1, side: 'deep trust' },
+      { id: 'trust', name: 'Trust', min: 2, max: 3, side: 'trust' },
+      { id: 'unease', name: 'Uneasy', min: 4, max: 8, side: 'uneasy' },
+      { id: 'doubt', name: 'Doubt', min: 9, max: 10, side: 'doubt' },
+      { id: 'dread', name: 'Deep doubt', min: 11, max: 12, side: 'deep doubt' }
     ] };
   X.fear = {
     'deep trust': [
@@ -225,18 +225,19 @@
       { id: 'refuse', name: 'The Admin refuses', text: 'The Admin will not carry out this round\'s order, whatever the AI wants.' }
     ]
   };
-  X.harvest = 'Full Trust. The AI takes what it has been waiting for: one colonist from every leader is frozen back into the pods or lost below, for its war.';
+  X.harvest = 'Full Trust. The AI takes what it has been waiting for: one colonist from every leader is frozen back into the pods, and the leader it trusts least loses theirs below for good, for its war.';
 
   // ---------- the planet's threats ----------
   // Every threat is aimed at a player's zone and lands some rounds later. Any zone holding under 3 Aether when it
   // lands is passed over. Buildings beside a running Waste Vault are shielded.
   X.threats = {
-    storm:  { name: 'Dust storm', icon: '≋', eta: 3, text: 'Every building in the zone makes 1 less next round; Solar Arrays there make half.', stop: ['A Filtration Station in the zone stops it', 'A Verdant law in force softens it (only solar is hit)', 'A zone under 3 Aether is passed over'] },
-    quake:  { name: 'Quake', icon: '⌇', eta: 2, text: 'The biggest unshielded building in the zone is damaged: wrecked if the zone holds 6+ Aether, otherwise dark a round.', stop: ['A Waste Storage Vault beside a building shields it', 'Forge mission "Raise the windbreak" stops it', 'A zone under 3 Aether is passed over'] },
-    geyser: { name: 'Toxic geyser', icon: '♨', eta: 2, text: '+3 Aether in the zone.', stop: ['A Biosphere or Incineration Plant in the zone stops it'] },
-    cold:   { name: 'Cold snap', icon: '❄', eta: 3, all: true, text: 'Everyone: +2 energy upkeep next round.', stop: ['A Power Relay Node or Fusion Reactor on your grid spares you'] },
-    surge:  { name: 'Aether surge', icon: '✸', eta: 1, most: true, text: 'Hits whoever holds the most Aether when it lands: +2 Aether in each of their zones.', stop: ['A Recycling Plant spares you', 'Joining a Verdant (planet) mission that round spares you'] }
+    storm:  { name: 'Dust storm', icon: '≋', eta: 3, text: 'Every building in the zone makes 1 less next round; Solar Arrays there make half.', stop: ['A Filtration Station in the zone stops it', 'A Verdant law in force softens it (only solar is hit)', 'A zone under 3 Aether is passed over', '3 metal in the pot braces against it'] },
+    quake:  { name: 'Quake', icon: '⌇', eta: 2, text: 'The biggest unshielded building in the zone is damaged: wrecked if the zone holds 6+ Aether, otherwise dark a round.', stop: ['A Waste Storage Vault beside a building shields it', 'Forge mission "Raise the windbreak" stops it', 'A zone under 3 Aether is passed over', '3 metal in the pot braces against it'] },
+    geyser: { name: 'Toxic geyser', icon: '♨', eta: 2, text: '+3 Aether in the zone.', stop: ['A Biosphere or Incineration Plant in the zone stops it', '3 metal in the pot braces against it'] },
+    cold:   { name: 'Cold snap', icon: '❄', eta: 3, all: true, text: 'Everyone: +2 energy upkeep next round.', stop: ['A Power Relay Node or Fusion Reactor on your grid spares you', '3 metal in the pot braces against it'] },
+    surge:  { name: 'Aether surge', icon: '✸', eta: 1, most: true, text: 'Hits whoever holds the most Aether when it lands: +2 Aether in each of their zones.', stop: ['A Recycling Plant spares you', 'Joining a Verdant (planet) mission that round spares you', '3 metal in the pot braces against it'] }
   };
+  X.brace = 3; // metal from the shared pot that braces the colony against one strike
   X.anger = { first: 16, step: 14, mood: 4 }; // a new threat each time the colony's standing Aether (all grids) passes a line: 16, 30, 44...; a cold snap every 4 rounds
 
   // ---------- finds, survivors and the truth ----------

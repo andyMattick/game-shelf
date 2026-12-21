@@ -529,7 +529,7 @@
     for (const s of seats) {
       const cost = missionCost(st, s, mid), p = st.P[s];
       for (const k of RES3) p.use[k] += cost[k] || 0;
-      if (cost.metal) { const fromPot = Math.min(st.pot.metal, cost.metal); st.pot.metal -= fromPot; p.stash.metal = Math.max(0, p.stash.metal - (cost.metal - fromPot)); }
+      if (cost.metal) { const own = Math.min(p.stash.metal, cost.metal); p.stash.metal -= own; st.pot.metal = Math.max(0, st.pot.metal - (cost.metal - own)); }
       if (st.mods[s].mfood && cost.energy) p.stash.food += st.mods[s].mfood;
     }
     if (m.fac === 'hole') st.holeVein = Object.keys(X.veins)[(st.round + st.seed) % 3];
@@ -565,8 +565,8 @@
     const big = s => awake(st, s).length >= 3;
     if (st.recAI === mid && !st.reckoned) {
       for (const s of seats) meter(st, s, 1, 'did the AI\'s mission');
-      if (ok) { for (const s of seats) track(st, s, 'zenith', 1 + (lawIs(st, 'quota') ? 1 : 0), 'the AI\'s mission paid off'); doubt(st, -1, null, 'the AI\'s mission paid off'); for (const s of SEATS) if (seats.indexOf(s) < 0 && big(s)) track(st, s, 'zenith', lawIs(st, 'quota') ? -2 : -1, 'skipped the AI\'s mission'); }
-      else doubt(st, 1, null, 'the AI\'s mission failed');
+      if (ok) { for (const s of seats) track(st, s, 'zenith', 1 + (lawIs(st, 'quota') ? 1 : 0), 'the AI\'s mission paid off'); doubt(st, -2, null, 'the AI\'s mission paid off'); for (const s of SEATS) if (seats.indexOf(s) < 0 && big(s)) track(st, s, 'zenith', lawIs(st, 'quota') ? -2 : -1, 'skipped the AI\'s mission'); }
+      else doubt(st, 2, null, 'the AI\'s mission failed');
     }
     if (st.recPres === mid && ok && TR.indexOf(m.fac) >= 0) { for (const s of seats) track(st, s, m.fac, 1, 'the President\'s mission'); for (const s of SEATS) if (seats.indexOf(s) < 0 && big(s)) track(st, s, m.fac, -1, 'skipped the President\'s mission'); }
     for (const cid of devoted) if (d6(st) <= m.dg + 1) { hurt(st, cid, mid); E.devHurt = (E.devHurt || []).concat([cid]); }
@@ -736,7 +736,7 @@
         if (isDark(st, b)) { ev(st, { t: 'pay', s, iid: b.iid, dark: 1 }); continue; }
         if (!b.crew.length) { idle++; ev(st, { t: 'pay', s, iid: b.iid, idle: 1 }); continue; }
         const y = yieldOf(st, b, b.crew), z = bZone(b), pay = {};
-        for (const k of Object.keys(y.make)) { const n = y.make[k]; if (!n) continue; if (k === 'metal') { p.stash.metal += n; metalMade += n; } else { st.pot[k] += n; p.made[k] += n; } pay[k] = n; }
+        for (const k of Object.keys(y.make)) { const n = y.make[k]; if (!n) continue; if (k === 'metal') { const tithe = n >= 2 ? 1 : 0; st.pot.metal += tithe; p.stash.metal += n - tithe; metalMade += n; if (tithe) pay.tithe = tithe; } else { st.pot[k] += n; p.made[k] += n; } pay[k] = n; }
         if (d.mine) mines++;
         if (y.aeth) addAeth(st, s, z, y.aeth, 'building');
         // cleaning
@@ -770,7 +770,7 @@
       // hoarders skim
       for (const c of awake(st, s)) if (c.trait === 'hoarder' && st.pot.metal > 0 && rand(st) < 0.3) { st.pot.metal--; p.stash.metal++; if (!c.tk) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); log(st, `${c.name} is a Hoarder: a little metal goes missing from the pot.`, { s }); } }
       // doubters and old memories show themselves now and then
-      for (const c of awake(st, s)) if (!c.tk && (c.trait === 'doubter' || c.trait === 'memory') && rand(st) < 0.2) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); doubt(st, 1, s, c.trait === 'memory' ? 'an old memory' : 'a doubter asks questions'); log(st, c.trait === 'memory' ? `${c.name} stops in the pod bay: "I've stood here before."` : `${c.name} asks out loud why the AI never answers questions.`, { s }); }
+      for (const c of awake(st, s)) if (!c.tk && (c.trait === 'doubter' || c.trait === 'memory') && rand(st) < 0.2) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); if (c.trait === 'memory') doubt(st, 1, s, 'an old memory'); log(st, c.trait === 'memory' ? `${c.name} stops in the pod bay: "I've stood here before."` : `${c.name} asks out loud why the AI never answers questions.`, { s }); }
       if (st.core && st.core.ai === s) { st.pot.energy += 3; p.made.energy += 3; }
       if (st.core && st.core.land === s) p.stash.metal++;
     }
@@ -842,7 +842,7 @@
     p.builtR++; st.stats.built++;
     track(st, s, 'forge', d.tier, 'built ' + d.short);
     if (d.kind === 'clean') { track(st, s, 'verdant', 1, 'built clean'); meter(st, s, -1, 'built clean'); }
-    if (d.kind === 'heavy') { track(st, s, 'zenith', 1, 'built heavy'); meter(st, s, 1, 'built heavy'); }
+    if (d.kind === 'heavy') { track(st, s, 'zenith', 1, 'built heavy'); meter(st, s, 1, 'built heavy'); if (!st.reckoned && (d.tier >= 2 || st.round >= 4)) doubt(st, -1, s, 'the AI is pleased with the new ' + d.short); }
     if (d.shield || d.train || d.hub) track(st, s, 'forge', 1, 'built defences');
     if (lawIs(st, 'drive')) addAeth(st, s, bZone(b), 1, 'build drive');
     ev(st, { t: 'built', s, iid: b.iid, bid: a.bid, ai: d.kind });
@@ -1030,10 +1030,13 @@
     const T = X.threats[t.kind];
     if (st.ending === 'peace') return;
     const fizz = (why, s) => { ev(st, { t: 'strike', th: t, fizzle: why, s }); st.stats.fizzled++; log(st, `The ${T.name.toLowerCase()} comes to nothing${s ? ' for ' + fname(st, s) : ''}: ${why}.`, { s }); };
+    // the shared pot's job: with enough metal in it, the colony braces and the strike comes to nothing
+    const brace = s => { if (st.pot.metal < X.brace) return false; st.pot.metal -= X.brace; st.stats.braced = (st.stats.braced || 0) + 1; ev(st, { t: 'brace', th: t, s, n: X.brace }); fizz(`the colony braced with ${X.brace} metal from the pot`, s); return true; };
     if (t.kind === 'cold') {
       const hit = [];
       for (const s of SEATS) { if (blds(st, s).some(b => b.id === 'relay' || b.id === 'fusion')) continue; st.P[s].coldR = st.round + 1; hit.push(s); }
       if (!hit.length) return fizz('every grid has a relay or a reactor');
+      if (brace(null)) { for (const s of hit) st.P[s].coldR = 0; return; }
       st.stats.strikes++; doubt(st, 1, null, 'the cold snap, and the AI did nothing'); ev(st, { t: 'strike', th: t, seats: hit }); log(st, `A cold snap: next round ${hit.map(s => fname(st, s)).join(', ')} burn 2 more energy.`, { big: 1 }); return;
     }
     if (t.kind === 'surge') {
@@ -1041,6 +1044,7 @@
       t.s = s;
       if (has(st, s, 'recycling')) return fizz('the Recycling Plant takes it', s);
       if (joinedVerdant(st, s)) return fizz('their crews were out tending the planet', s);
+      if (brace(s)) return;
       for (let z = 0; z < 4; z++) addAeth(st, s, z, 2, 'surge');
       st.stats.strikes++; doubt(st, 1, null, 'the surge, and the AI did nothing'); ev(st, { t: 'strike', th: t, s }); log(st, `An Aether surge floods ${fname(st, s)}'s grid: +2 in every corner.`, { s, big: 1 }); return;
     }
@@ -1048,6 +1052,11 @@
     const inZ = blds(st, s).filter(b => bZone(b) === z);
     if ((t.kind === 'storm' || t.kind === 'quake') && za < 3) return fizz('the corner is too clean to find', s);
     if (!st.reckoned && aiZone(st, s) === 'doubted' && za < 6 && t.kind !== 'geyser') return fizz('the planet lets them be', s);
+    if (t.kind === 'storm' && inZ.some(b => b.id === 'filtration')) return fizz('the Filtration Station holds the dust', s);
+    if (t.kind === 'quake' && p.ward >= st.round) return fizz('the windbreak holds', s);
+    if (t.kind === 'geyser' && inZ.some(b => (B[b.id].bio || b.id === 'incinerator'))) return fizz('the corner swallows it', s);
+    if (t.kind === 'quake' && !inZ.some(b => !shielded(st, s, b))) return fizz('every building there is shielded by a vault', s);
+    if (brace(s)) return;
     const hit = [];
     if (t.kind === 'storm') {
       if (inZ.some(b => b.id === 'filtration')) return fizz('the Filtration Station holds the dust', s);

@@ -12,6 +12,8 @@
   const CG = G.CG, X = G.CG_DATA, B = X.buildings, TR = X.TR, SEATS = CG.SEATS;
   function coin(st, s, salt) { let h = 2166136261 ^ (st.botSeed | 0); const k = s + '|' + st.round + '|' + (st.step ? st.step.k : '') + '|' + salt + '|' + st.log.length; for (let i = 0; i < k.length; i++) { h ^= k.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
   const lean = (st, s) => st.P[s].lead || 'baron';
+  // metal a bot leaves in the pot so the colony can brace against a strike due soon (the smuggler leaves none)
+  const keep = (st, s) => lean(st, s) === 'smug' ? 0 : st.threats.some(t => !t.gone && t.land - st.round <= 2) ? 6 : 4;
   const LEAN_TR = { baron: 'forge', green: 'verdant', loyal: 'zenith', smug: 'dusk' };
   const leader = (st, not) => CG.standings(st).map(x => x.s).find(x => x !== not);
   const loyalOf = c => c.lk ? c.loyal : c.guess;
@@ -82,12 +84,12 @@
       if (v > bv) { bv = v; best = { bid, pl, short: !!why }; }
     }
     if (best && best.short) {
-      if (p.stash.goods > 0 && st.pot.metal > 0) return { type: 'trade', res: 'metal' };
-      if (!st.flags['req' + s] && st.pot.metal >= 2 && !(st.fear && st.fear.id === 'hoarding')) return { type: 'withdraw' };
+      if (p.stash.goods > 0 && st.pot.metal > keep(st, s)) return { type: 'trade', res: 'metal' };
+      if (!st.flags['req' + s] && st.pot.metal >= 2 + keep(st, s) && !(st.fear && st.fear.id === 'hoarding')) return { type: 'withdraw' };
       return { type: 'done' };
     }
     if (best) return { type: 'build', bid: best.bid, x: best.pl.x, y: best.pl.y, rot: best.pl.rot, bp: true };
-    if (p.stash.goods > 0 && st.pot.metal > 0 && coin(st, s, 'tr') < 0.5) return { type: 'trade', res: 'metal' };
+    if (p.stash.goods > 0 && st.pot.metal > keep(st, s) && coin(st, s, 'tr') < 0.5) return { type: 'trade', res: 'metal' };
     return { type: 'done' };
   }
 
@@ -182,7 +184,7 @@
     if (k === 'grant') { const open = x => st.P[x].open.filter(Boolean).length; const to = SEATS.slice().sort((a, b) => open(a) - open(b) || ((b === s) - (a === s)))[0]; return { type: 'grant', to }; }
     if (k === 'perk') { const pr = PERKS[L]; return { type: 'perk', id: step.opts.slice().sort((a, b) => (pr.indexOf(a) < 0 ? 99 : pr.indexOf(a)) - (pr.indexOf(b) < 0 ? 99 : pr.indexOf(b)))[0] }; }
     if (k === 'build') return buildTurn(st, s);
-    if (k === 'approve') { const top = leader(st, null); return { type: 'approve', ok: !(step.for === top && st.pot.metal < 8) && st.pot.metal >= 2 }; }
+    if (k === 'approve') { const top = leader(st, null); return { type: 'approve', ok: !(step.for === top && st.pot.metal < 8) && st.pot.metal >= 2 + keep(st, s) }; }
     if (k === 'foodcut' || k === 'energycut') { const r = coin(st, s, k), top = leader(st, s); const p = L === 'smug' ? 0.7 : L === 'green' ? 0.4 : 0.3; return { type: 'cut', target: r < p ? top : null }; }
     if (k === 'punish') { const pk = step.low === s ? 'high' : step.high === s ? 'low' : CG.total(st, step.high) > CG.total(st, step.low) ? 'high' : 'low'; return { type: 'punish', pick: pk }; }
     if (k === 'aim') return { type: 'aim', s: step.opts[0] === s ? step.opts[1] : step.opts[1] === s ? step.opts[0] : (CG.total(st, step.opts[0]) >= CG.total(st, step.opts[1]) ? step.opts[0] : step.opts[1]) };

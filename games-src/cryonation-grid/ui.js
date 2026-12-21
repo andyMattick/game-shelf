@@ -9,6 +9,7 @@
   const CG = G.CG, X = G.CG_DATA, B = X.buildings, TR = X.TR, CM = G.ColonyMap, Snd = G.CGSound, GS = G.GameSave;
   const N = X.game.grid, SEATS = CG.SEATS;
   const $ = id => document.getElementById(id);
+  const moodLabel = d => { const v = X.doubt.max / 2 - d; return v > 0 ? 'Trust +' + v : v < 0 ? 'Doubt −' + (-v) : 'the middle'; };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
   const qs = new URLSearchParams(location.search);
@@ -41,7 +42,7 @@
   function warmth() {
     const st = U.st; if (!st) return 0;
     if (st.reckoned) return 3;
-    return clamp((st.round >= 4 ? 1 : 0) + (st.round >= 8 ? 1 : 0) + (st.doubt >= 11 ? 1 : 0) + (st.doubt >= 14 ? 1 : 0) - (st.doubt <= 3 ? 1 : 0), 0, 3);
+    return clamp((st.round >= 4 ? 1 : 0) + (st.round >= 8 ? 1 : 0) + (st.doubt >= 9 ? 1 : 0) + (st.doubt >= 11 ? 1 : 0) - (st.doubt <= 2 ? 1 : 0), 0, 3);
   }
   function aiSay(kind, force) {
     const st = U.st; if (!st || (st.reckoned && !force)) return;
@@ -159,7 +160,7 @@
     let h = '';
     for (const k of RES4) {
       const v = st.pot[k], low = k !== 'metal' && v < need[k];
-      h += `<div class="rs${low ? ' low' : ''}" title="${X.res[k].name} in the shared pot${k !== 'metal' ? `; the colony needs about ${need[k]} a round` : ''}"><b data-pot="${k}">${resI(k)} ${U.disp[k] == null ? v : U.disp[k]}</b><small>${k === 'metal' ? 'pot metal' : 'need ~' + need[k]}</small></div>`;
+      h += `<div class="rs${low ? ' low' : ''}" title="${X.res[k].name} in the shared pot${k !== 'metal' ? `; the colony needs about ${need[k]} a round` : `. When a planet strike lands and the pot holds ${X.brace} or more, the colony spends ${X.brace} to brace and the strike comes to nothing. Mines put 1 of their metal in each round; withdrawals and trades take it out`}"><b data-pot="${k}">${resI(k)} ${U.disp[k] == null ? v : U.disp[k]}</b><small>${k === 'metal' ? (v >= X.brace ? 'pot metal · can brace' : 'pot metal · brace at ' + X.brace) : 'need ~' + need[k]}</small></div>`;
       U.potGoal = U.potGoal || {}; U.potGoal[k] = v;
     }
     h += `<div class="rs" title="Colonists still asleep in the pods"><b>❄ ${st.pods}</b><small>in pods</small></div>`;
@@ -844,7 +845,8 @@
           if (e.s !== s0) { flashRival(e.s); continue; }
           if (e.dark) { floatAt(e.iid, 'dark', '#ff8a6a', i * 0.12); continue; }
           if (e.idle) { floatAt(e.iid, 'idle −Forge', '#ffb39a', i * 0.12); continue; }
-          const parts = Object.keys(e.pay || {}).filter(k => k !== 'clean').map(k => `+${e.pay[k]}${X.res[k].icon}`);
+          const parts = Object.keys(e.pay || {}).filter(k => k !== 'clean' && k !== 'tithe').map(k => `+${e.pay[k]}${X.res[k].icon}`);
+          if (e.pay && e.pay.tithe) parts.push(`(${e.pay.tithe} to pot)`);
           if (e.pay && e.pay.clean) parts.push(`−${e.pay.clean}Æ`);
           if (e.aeth) parts.push(`+${e.aeth}Æ`);
           floatAt(e.iid, parts.join(' ') || '✓', '#f6efd0', i * 0.14); i++;
@@ -875,7 +877,7 @@
         case 'pay': pays.push(e); break;
         case 'track': (tracks[e.s] = tracks[e.s] || {})[e.k] = ((tracks[e.s] || {})[e.k] || 0) + e.n; break;
         case 'meter': if (e.s === s0) beat(0.5, () => caption(`AI meter ${e.n > 0 ? '+' : ''}${e.n} (${esc(e.why)}): now ${X.zones.find(z => e.to >= z.min && e.to <= z.max).name}.`)); break;
-        case 'doubt': beat(0.6, () => { caption(`${e.n > 0 ? 'Doubt' : 'Trust'} ${e.n > 0 ? '+' + e.n : '+' + (-e.n)}: ${esc(e.why)}.`); Snd.mood(clamp(e.to / 16, 0, 1)); if (e.to >= 11 && e.n > 0 && Math.random() < 0.5) aiSay('doubt'); if (e.to <= 4 && e.n < 0 && Math.random() < 0.5) aiSay('trust'); renderTop(); }); break;
+        case 'doubt': beat(0.6, () => { caption(`${e.n > 0 ? 'Doubt' : 'Trust'} ${e.n > 0 ? '+' + e.n : '+' + (-e.n)}: ${esc(e.why)}.`); Snd.mood(clamp(e.to / X.doubt.max, 0, 1)); if (e.to >= 9 && e.n > 0 && Math.random() < 0.5) aiSay('doubt'); if (e.to <= 3 && e.n < 0 && Math.random() < 0.5) aiSay('trust'); renderTop(); }); break;
         case 'built': flushPays(); beat(e.s === s0 ? 0.9 : 0.6, () => {
           U.fresh = { [e.iid]: 1 }; setTimeout(() => { U.fresh = null; }, 700); Snd.play('build');
           if (e.s !== s0) { flashRival(e.s); caption(`${esc(P(e.s).name)} builds a ${esc(B[e.bid].name)}.`); }
@@ -903,7 +905,7 @@
         case 'cut': if (e.s === s0) beat(0.7, () => caption(`The ${e.k === 'foodcut' ? 'Food' : 'Energy'} Czar (${esc(P(e.by).name)}) cuts you.`, 'bad')); break;
         case 'held': beat(0.6, () => caption(`The Planet Rep holds the ${esc(X.threats[e.th.kind].name.toLowerCase())} back a round.`)); break;
         case 'reckoning': flushPays(); flushTracks(); beat(0, () => reckoning(e)); break;
-        case 'harvest': beat(0, () => { aiSay('harvest', true); modal({ cls: 'ai', html: `<h2>Full Trust</h2><p>${esc(X.harvest)}</p><p class="small muted">The colony's mood falls back to Trust +5.</p>` }); }); break;
+        case 'harvest': beat(0, () => { aiSay('harvest', true); modal({ cls: 'ai', html: `<h2>Full Trust</h2><p>${esc(X.harvest)}</p><p class="small muted">The colony is shaken: its mood falls to ${moodLabel(X.doubt.swing)}.</p>` }); }); break;
         case 'over': flushPays(); flushTracks(); break;
       }
     }
@@ -1068,9 +1070,9 @@
   $('lawBox').onclick = () => { const st = U.st; if (!st || !st.law) return; const l = lawDef(st.law.id); modal({ dismiss: 1, html: `<h2>⚖ ${esc(l.name)}</h2><p>${esc(l.text)}</p><p class="small muted">Passed by ${esc(nm(st.law.by))} in round ${st.law.round}, for ${esc(X.tracks[l.fac].name)}. Next election: round ${X.game.elections.find(r => r > st.round) || 'none'}.</p>`, ok: 'Close' }); };
   $('seesaw').onclick = () => {
     const st = U.st; if (!st || st.reckoned) return;
-    modal({ dismiss: 1, html: `<h2>Trust and Doubt</h2><p>The whole colony's mood toward HALCYON, from Trust +8 to Doubt −8. Each round a fear card is drawn from the band the marker is in.</p>
-      <p class="small"><b>Toward Doubt:</b> a find shown to the colony, an order exposed, survivors brought home, the AI's mission failing or skipped, a shortage, a doubter's questions. <b>Toward Trust:</b> the AI's mission paying off, a find buried, an order obeyed, a round with no shortage.</p>
-      <p class="small"><b>Full Doubt:</b> the Reckoning (by round 4: Peace; by 8: the Uprising; later: Too Late). <b>Full Trust:</b> the AI's harvest, and the marker falls back to Trust +5. If neither comes, the game ends as the Next Ruin: only the leader highest on Zenith scores.</p>
+    modal({ dismiss: 1, html: `<h2>Trust and Doubt</h2><p>The whole colony's mood toward HALCYON, from Trust +${X.doubt.max / 2} to Doubt −${X.doubt.max / 2}. Each round a fear card is drawn from the band the marker is in.</p>
+      <p class="small"><b>Toward Doubt:</b> a find shown to the colony, an order exposed, survivors brought home, the AI's mission failing (2) or skipped, a shortage, a planet strike, an old memory. <b>Toward Trust:</b> the AI's mission paying off (2), a find buried, an order obeyed, an even round with no shortage, and every heavy building (any Tier 2 or 3, and Tier 1 from round 4).</p>
+      <p class="small"><b>Full Doubt:</b> the Reckoning (by round 4: Peace; by 8: the Uprising; later: Too Late). <b>Full Trust:</b> the AI's harvest: the leader it trusts least loses a colonist for good and everyone else's best goes back in the pods, then the colony is shaken to ${moodLabel(X.doubt.swing)}. If neither comes, the game ends as the Next Ruin: only the leader highest on Zenith scores.</p>
       ${X.doubt.bands.map(b => `<p class="small"><b>${esc(b.name)}:</b> ${X.fear[b.side].map(c => esc(c.name)).join(', ')}</p>`).join('')}`, ok: 'Close' });
   };
   $('tHow').onclick = howTo;
