@@ -302,3 +302,8 @@ button.mrow { width: 100%; text-align: left; font: inherit; color: inherit; back
 .school .btn.small { min-height: 44px; }
 .sexed { font-weight: 700; }
 .tag { display: inline-flex; align-items: center; padding: 6px 10px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 13px; }
+/* colour eggs */
+.eggrow { display: flex; gap: 10px; flex-wrap: wrap; margin: 4px 0; }
+.eggrow span { display: inline-flex; flex-direction: column; align-items: center; font-size: 12px; }
+.rainbow { display: inline-flex; gap: 1px; flex: 0 0 auto; }
+.eggw { display: inline-flex; align-items: center; gap: 4px; }

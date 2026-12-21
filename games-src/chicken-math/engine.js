@@ -20,25 +20,39 @@ var CM = (function () {
 
   // ---------- the numbers ----------
   const W = 6, H0 = 6, STRIP_ROWS = 2, STRIP_P = 50;
+  // egg: the colour of her eggs (blue, olive and chocolate sell at a premium; see COLOUR_P)
   const BREED = {
-    red: { n: 'Red', full: 'Red layer', lay: 12, show: 1, d: 'Lays the most eggs. Plain at the fair.' },
-    barred: { n: 'Barred', full: 'Barred Rock', lay: 10, show: 2, d: 'Good layer, handsome bird.' },
-    silkie: { n: 'Silkie', full: 'Silkie', lay: 5, show: 3, d: 'Few eggs, but the fair judges love them.' },
+    red: { n: 'Red', full: 'Red layer', lay: 12, show: 1, egg: 'brown', d: 'A great layer of brown eggs. Plain at the fair.' },
+    barred: { n: 'Barred', full: 'Barred Rock', lay: 10, show: 2, egg: 'brown', d: 'Good layer, handsome bird.' },
+    silkie: { n: 'Silkie', full: 'Silkie', lay: 5, show: 3, egg: 'cream', d: 'Few eggs, but the fair judges love them.' },
+    leghorn: { n: 'Leghorn', full: 'White Leghorn', lay: 14, show: 1, egg: 'white', flighty: true, d: 'The top layer of white eggs. Flighty: gets out of runs without netting now and then.' },
+    eeg: { n: 'Easter Egger', full: 'Easter Egger', lay: 10, show: 2, egg: 'blue', d: 'Lays blue eggs, which sell for more. Muffs and a beard.' },
+    marans: { n: 'Marans', full: 'Copper Marans', lay: 8, show: 2, egg: 'choc', d: 'Dark chocolate eggs, the dearest at market. Feathered legs.' },
+    orpington: { n: 'Orpington', full: 'Buff Orpington', lay: 9, show: 3, egg: 'brown', big: true, calm: true, broody: true, mother: true, d: 'Big and calm: eats for one and a half, shrugs off a bossy hen, goes broody often, and eggs under her hatch on a 2+.' },
     // crosses: hatched on the farm from two different breeds, never sold at market
     sexlink: { n: 'Sex-link', full: 'Sex-link', lay: 13, show: 1, cross: ['red', 'barred'], sexlink: true, d: 'A Red and Barred cross: the best layer of all, and its chicks show their sex at hatch (pullets red, cockerels pale). Plain at the fair.' },
     redsilkie: { n: 'Red Silkie cross', full: 'Red Silkie cross', lay: 8, show: 2, cross: ['red', 'silkie'], d: 'A Red and Silkie cross: fluffy, lays fair.' },
     barredsilkie: { n: 'Barred Silkie cross', full: 'Barred Silkie cross', lay: 7, show: 2, cross: ['barred', 'silkie'], d: 'A Barred and Silkie cross: fluffy and barred.' },
-    mix: { n: 'Barnyard mix', full: 'Barnyard mix', lay: 9, show: 0, cross: [], d: 'A bit of everything. Lays well enough; the judges shrug.' }
+    olive: { n: 'Olive Egger', full: 'Olive Egger', lay: 10, show: 1, egg: 'olive', cross: ['eeg', 'marans'], from: 'An Easter Egger and brown-egg cross', d: 'An Easter Egger crossed with a brown-egg breed: olive-green eggs that sell for more.' },
+    mix: { n: 'Barnyard mix', full: 'Barnyard mix', lay: 9, show: 0, egg: 'brown', cross: [], d: 'A bit of everything. Lays well enough; the judges shrug.' }
   };
-  const BREEDS = ['red', 'barred', 'silkie'];                  // the pure breeds: the only ones the market sells
-  const ALL_BREEDS = ['red', 'barred', 'silkie', 'sexlink', 'redsilkie', 'barredsilkie', 'mix'];
+  const BREEDS = ['red', 'barred', 'silkie', 'leghorn', 'eeg', 'orpington'];   // what the market stocks every season (Marans only from the travelling trader)
+  const PURE = ['red', 'barred', 'silkie', 'leghorn', 'eeg', 'marans', 'orpington'];
+  const ALL_BREEDS = PURE.concat(['sexlink', 'redsilkie', 'barredsilkie', 'olive', 'mix']);
+  // the crosses, either way round; any other two pure breeds make a Barnyard mix
+  const CROSS = { 'barred|red': 'sexlink', 'red|silkie': 'redsilkie', 'barred|silkie': 'barredsilkie',
+    'eeg|marans': 'olive', 'eeg|red': 'olive', 'barred|eeg': 'olive', 'eeg|orpington': 'olive' };
   // the chick of a hen of breed a and a rooster of breed b (either way round)
   function crossOf(a, b) {
     if (a === b) return BREED[a] && !BREED[a].cross ? a : 'mix';   // two pure parents of one breed breed true; crosses don't
     if (!BREED[a] || !BREED[b] || BREED[a].cross || BREED[b].cross) return 'mix';
-    for (const k of ALL_BREEDS) { const x = BREED[k].cross; if (x && x.length && x.indexOf(a) >= 0 && x.indexOf(b) >= 0) return k; }
-    return 'mix';
+    return CROSS[[a, b].sort().join('|')] || 'mix';
   }
+  // egg colours: a dozen of a premium colour sells for the eating price plus this; a rainbow dozen is 3 eggs each of 4 colours
+  const EGG_COL = { white: { n: 'white', c: '#f7f4ee' }, cream: { n: 'cream', c: '#f1e2c4' }, brown: { n: 'brown', c: '#d29a62' }, blue: { n: 'blue', c: '#a9d4dc' },
+    olive: { n: 'olive', c: '#9ba66a' }, choc: { n: 'chocolate', c: '#7a4a2e' } };
+  const COLOUR_P = { blue: 4, olive: 4, choc: 5, rainbow: 8 }, COLOUR_DZ = 2, RAINBOW = 4;
+  const eggCol = br => (BREED[br] && BREED[br].egg) || 'brown';
   const SEASON_LAY = [1, 1, 0.7, 0.4];
   // each quirk as it reads on a hen (n, d) and on a rooster or cockerel (r): the same rule, his own words
   const QUIRKS = {
@@ -83,18 +97,20 @@ var CM = (function () {
   const BEDDING = 1, VET = 4, LAND = 5, LATE = 2, PROCESS = 5, PROCESS_OLD = 4;
   const EGG_P = [6, 6, 7, 8], EGG_LOW = 2, DEMAND = 14;       // $ a dozen by season; dozens a farm the stall takes at full price
   // fertile eggs sold for hatching: $ a dozen by the chick they hatch into; 2 dozen a farm a season at that price, then as eating eggs
-  const HATCH_P = { red: 10, barred: 12, silkie: 18, sexlink: 11, redsilkie: 9, barredsilkie: 9 }, HATCH_DZ = 2;
+  const HATCH_P = { red: 10, barred: 12, silkie: 18, sexlink: 11, redsilkie: 9, barredsilkie: 9, leghorn: 9, eeg: 15, marans: 16, orpington: 14, olive: 13 }, HATCH_DZ = 2;
   const STOCK = {
-    chick: { red: [20, 10, 6, 0], barred: [10, 6, 4, 0], silkie: [6, 4, 2, 0] },
-    pullet: { red: [6, 6, 4, 2], barred: [4, 4, 3, 2], silkie: [2, 2, 2, 1] },
-    hen: { red: [4, 4, 4, 4], barred: [2, 2, 2, 2], silkie: [1, 1, 1, 1] },
-    rooster: { red: [1, 1, 1, 1], barred: [1, 1, 1, 1], silkie: [1, 1, 0, 0] }
+    chick: { red: [20, 10, 6, 0], barred: [10, 6, 4, 0], silkie: [6, 4, 2, 0], leghorn: [10, 6, 4, 0], eeg: [4, 3, 2, 0], orpington: [4, 3, 2, 0] },
+    pullet: { red: [6, 6, 4, 2], barred: [4, 4, 3, 2], silkie: [2, 2, 2, 1], leghorn: [4, 4, 3, 2], eeg: [2, 2, 1, 1], orpington: [2, 2, 2, 1] },
+    hen: { red: [4, 4, 4, 4], barred: [2, 2, 2, 2], silkie: [1, 1, 1, 1], leghorn: [2, 2, 2, 2], eeg: [1, 1, 1, 1], orpington: [1, 1, 1, 1] },
+    rooster: { red: [1, 1, 1, 1], barred: [1, 1, 1, 1], silkie: [1, 1, 0, 0], leghorn: [1, 1, 0, 0], eeg: [1, 0, 1, 0], orpington: [1, 1, 1, 0] }
   };
-  const BUY = { chick: { red: 2, barred: 3, silkie: 5 }, pullet: { red: 7, barred: 8, silkie: 12 }, hen: { red: 10, barred: 11, silkie: 15 }, rooster: { red: 8, barred: 9, silkie: 12 } };
+  const BUY = { chick: { red: 2, barred: 3, silkie: 5, leghorn: 2, eeg: 4, marans: 5, orpington: 4 }, pullet: { red: 7, barred: 8, silkie: 12, leghorn: 7, eeg: 10, marans: 12, orpington: 10 },
+    hen: { red: 10, barred: 11, silkie: 15, leghorn: 9, eeg: 13, marans: 15, orpington: 13 }, rooster: { red: 8, barred: 9, silkie: 12, leghorn: 7, eeg: 9, marans: 11, orpington: 10 } };
   // chick school: $ a chick for each lesson
   const SCHOOL = { sex: { n: 'Vent-sex', p: 1 }, vax: { n: 'Vaccinate', p: 1 }, train: { n: 'Lesson', p: 2 } };
-  const SELL = { hen: { red: 6, barred: 7, silkie: 10, sexlink: 7, redsilkie: 7, barredsilkie: 8, mix: 5 }, rooster: { red: 5, barred: 6, silkie: 8, sexlink: 4, redsilkie: 6, barredsilkie: 6, mix: 4 },
-    young: { red: 4, barred: 4, silkie: 7, sexlink: 4, redsilkie: 5, barredsilkie: 5, mix: 3 }, chick: 1, old: 3,
+  const SELL = { hen: { red: 6, barred: 7, silkie: 10, sexlink: 7, redsilkie: 7, barredsilkie: 8, mix: 5, leghorn: 6, eeg: 9, marans: 10, orpington: 9, olive: 8 },
+    rooster: { red: 5, barred: 6, silkie: 8, sexlink: 4, redsilkie: 6, barredsilkie: 6, mix: 4, leghorn: 4, eeg: 6, marans: 7, orpington: 7, olive: 5 },
+    young: { red: 4, barred: 4, silkie: 7, sexlink: 4, redsilkie: 5, barredsilkie: 5, mix: 3, leghorn: 4, eeg: 6, marans: 7, orpington: 6, olive: 5 }, chick: 1, old: 3,
     pulletChick: 3, cockChick: 2 };   // a chick known to be a pullet (sexed, or a Sex-link by colour) or a cockerel
   const PRED = {
     fox: { n: 'Fox', w: [3, 1, 2, 3], ground: true, fence: true, lock: true, stop: 'a trap in its column (sure), or a fence (it digs under on a 6)', d: 'Comes in from the field down one column and takes 1 to 3 birds from the first run or open coop it finds. Traps and locks stop it; a fence does too, unless it digs under (a 6).' },
@@ -147,6 +163,8 @@ var CM = (function () {
   function nextLetter(F) { const used = coops(F).map(k => F.lot[k].L); for (const L of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') if (used.indexOf(L) < 0) return L; return '?'; }
   const birdsIn = (F, k) => F.birds.filter(b => b.h === k);
   const units = list => list.reduce((s, b) => s + (b.s === 'c' ? 0.5 : 1), 0);
+  // what a home eats: a chick half a bird's share, a big bird (an Orpington) one and a half
+  const feedUnits = list => list.reduce((s, b) => s + (b.s === 'c' ? 0.5 : BREED[b.b] && BREED[b.b].big ? 1.5 : 1), 0);
   const roomOf = (F, ck) => COOP_ROOM + RUN_ROOM * Math.min(MAX_RUNS, runsOf(F, ck).length);
   function homeOf(F, ck) {
     const bs = birdsIn(F, ck), u = Math.ceil(units(bs)), room = roomOf(F, ck);
@@ -167,13 +185,38 @@ var CM = (function () {
   function feedNeed(F, t) {
     const g = gardenUnits(F, t);
     let u = 0;
-    for (const ck of coops(F)) u += Math.max(0, units(birdsIn(F, ck)) - (g[ck] || 0));
-    for (const bk of tilesOf(F, 'brooder')) u += units(birdsIn(F, bk));
+    for (const ck of coops(F)) u += Math.max(0, feedUnits(birdsIn(F, ck)) - (g[ck] || 0));
+    for (const bk of tilesOf(F, 'brooder')) u += feedUnits(birdsIn(F, bk));
     return Math.ceil(u / BAG_UNITS - 1e-9);
   }
   // fertile eggs are batches: { dam, damNm, damB, sire, sireNm, sireB, n, ck, g: [her mother, her father, his mother, his father] }
   const fertN = F => F.eggs.f.reduce((s, x) => s + x.n, 0);
-  const eggTotal = F => F.eggs.p + fertN(F);
+  // plain eggs: brown ones are a count (eggs.p), the other colours a count each (eggs.c); older saves have no eggs.c
+  const colN = F => { const c = F.eggs.c || {}; let n = 0; for (const k in c) n += c[k]; return n; };
+  const eggTotal = F => F.eggs.p + colN(F) + fertN(F);
+  // every egg on the farm by colour, plain and fertile
+  function eggColours(F) {
+    const out = { brown: F.eggs.p }, c = F.eggs.c || {};
+    for (const k in c) out[k] = (out[k] || 0) + c[k];
+    for (const x of F.eggs.f) { const k = eggCol(x.damB); out[k] = (out[k] || 0) + x.n; }
+    for (const k in out) if (!out[k]) delete out[k];
+    return out;
+  }
+  // take n eggs of one colour: plain first, then the fertile ones worth least for hatching
+  function takeColour(F, col, n) {
+    let k = n;
+    if (col === 'brown') { const a = Math.min(k, F.eggs.p); F.eggs.p -= a; k -= a; }
+    else { const c = F.eggs.c || (F.eggs.c = {}); const a = Math.min(k, c[col] || 0); c[col] = (c[col] || 0) - a; if (!c[col]) delete c[col]; k -= a; }
+    for (const x of F.eggs.f.filter(y => eggCol(y.damB) === col).sort(cheapFirst)) { if (k <= 0) break; const e = Math.min(k, x.n); x.n -= e; k -= e; }
+    dropEmpty(F);
+    return n - k;
+  }
+  // the colours a rainbow dozen would take: the cheapest RAINBOW colours that have 3 eggs each (null if too few)
+  function rainbowOf(F) {
+    const have = eggColours(F), order = ['white', 'cream', 'brown', 'olive', 'blue', 'choc'];
+    const cols = order.filter(k => (have[k] || 0) >= 12 / RAINBOW).slice(0, RAINBOW);
+    return cols.length === RAINBOW ? cols : null;
+  }
   const chickBreed = x => crossOf(x.damB, x.sireB);
   const lotKey = x => x.ck + '|' + x.sire + '|' + x.damB;
   // the rooster who fathers a coop's eggs: its best grown rooster (show score, then the oldest bird)
@@ -308,7 +351,7 @@ var CM = (function () {
       farms: [], market: null, ev: [], evN: 0, nid: 0, over: false, fairs: [] };
     for (let i = 0; i < nFarms; i++) {
       const F = { id: i, name: i === 0 && opt.name ? String(opt.name).slice(0, 24) : NAMES[i], bot: i !== 0 || !!opt.allBots, style: '',
-        cash: 70, H: H0, strip: false, lot: {}, birds: [], eggs: { p: 0, f: [] }, feed: 2, hdz: 0, trip: null, tripped: false, entries: [], pets: 0, owed: 0,
+        cash: 70, H: H0, strip: false, lot: {}, birds: [], eggs: { p: 0, f: [], c: {} }, feed: 2, hdz: 0, cdz: 0, trip: null, tripped: false, entries: [], pets: 0, owed: 0,
         dens: [], next: null, graves: [], ribbons: [], bill: null, stats: { lost: 0, eggs: 0, hatched: 0, sold: 0, bought: 0, stopped: 0, caught: 0, processed: 0 }, books: {} };
       F.lot[key(1, 2)] = { k: 'coop', lock: 0, L: 'A', rb: 0 };
       F.lot[key(1, 3)] = { k: 'run', own: key(1, 2), net: 0 };
@@ -349,7 +392,7 @@ var CM = (function () {
     for (const it in STOCK) { M.stock[it] = {}; for (const b of BREEDS) M.stock[it][b] = STOCK[it][b][s]; }
     M.demand = DEMAND * st.farms.length; M.sold = 0;
     for (const F of st.farms) {
-      F.trip = null; F.tripped = false; F.pets = 0; F.bill = null; F.hdz = 0;
+      F.trip = null; F.tripped = false; F.pets = 0; F.bill = null; F.hdz = 0; F.cdz = 0;
       // tonight's new visitor: its kind and which edge are known; tracks narrow the column to two
       const type = drawKind(st, s), P = PRED[type], n = { type };
       if (P.ground) {
@@ -481,11 +524,16 @@ var CM = (function () {
     }
     return { res: 'nothing', at: null };
   }
-  // eggs taken (eaten, or sold to eat): plain ones first, then the fertile eggs worth least for hatching
+  // eggs taken (eaten, or sold to eat): plain brown, white and cream first, then the fertile eggs worth least for
+  // hatching, and the premium colours last
   function takeEggs(F, n) {
     const a = Math.min(n, F.eggs.p); F.eggs.p -= a;
     let k = n - a;
+    const c = F.eggs.c || (F.eggs.c = {});
+    const plain = col => { const e = Math.min(k, c[col] || 0); c[col] = (c[col] || 0) - e; if (!c[col]) delete c[col]; k -= e; };
+    plain('white'); plain('cream');
     for (const x of F.eggs.f.slice().sort(cheapFirst)) { if (k <= 0) break; const e = Math.min(k, x.n); x.n -= e; k -= e; }
+    for (const col of Object.keys(c).sort((p, q) => (COLOUR_P[p] || 0) - (COLOUR_P[q] || 0))) if (k > 0) plain(col);
     dropEmpty(F);
     return n - k;
   }
@@ -567,7 +615,7 @@ var CM = (function () {
     // last season's eggs spoil; then the hens lay
     const old = eggTotal(F);
     if (old) ev(st, 'spoil', F.id, `${old} unsold eggs went bad.`, { warn: F.id === 0 && old >= 12, quiet: F.id !== 0 || old < 12, n: old });
-    F.eggs = { p: 0, f: [] };
+    F.eggs = { p: 0, f: [], c: {} };
     const laid = {};
     let total = 0, best = null, bestN = 0;
     for (const H of homes(F)) {
@@ -575,7 +623,8 @@ var CM = (function () {
       const roo = sireOf(F, H.key);   // a coop with a grown rooster lays fertile eggs: he is their father, the hen who laid them their mother
       for (const b of H.birds) {
         const x = eggsOf(b, s, H.crowded, hungry, st.t); b.eg += x; e += x; if (x > bestN) { best = b; bestN = x; }
-        if (x && roo) F.eggs.f.push(eggBatch(F, b, roo, H.key, x)); else F.eggs.p += x;
+        if (x && roo) F.eggs.f.push(eggBatch(F, b, roo, H.key, x));
+        else if (x) { const col = eggCol(b.b); if (col === 'brown') F.eggs.p += x; else F.eggs.c[col] = (F.eggs.c[col] || 0) + x; }
       }
       if (!e) continue;
       laid[H.key] = e; total += e;
@@ -597,7 +646,7 @@ var CM = (function () {
         if (H.crowded || hungry || bare) b.c = Math.max(0, b.c - 1);
         else if (b.c < COMFORT && !(b.s === 'r' && roos.length > 1)) b.c++;
         if (b.c > COMFORT && st.t - b.pt >= 2) b.c--;
-        if (boss && b !== boss && b.s === 'h' && !H.pet) b.c = Math.max(0, b.c - 1);
+        if (boss && b !== boss && b.s === 'h' && !H.pet && !BREED[b.b].calm) b.c = Math.max(0, b.c - 1);   // an Orpington shrugs it off
       }
       if (roos.length > 1) for (const b of roos) b.c = Math.max(0, b.c - 1);
       if (boss && !H.pet && H.birds.some(b => b !== boss && b.s === 'h')) { blog(boss, st.t, 'bossed the other hens about'); ev(st, 'boss', F.id, `${boss.nm} bossed the hens of coop ${H.letter} about: they lost a heart. Time with ${boss.s === 'r' ? 'him (4 hearts makes him' : 'her (4 hearts makes her'} content) or an old pet hen keeps the peace.`, { at: H.key, who: [boss.nm], quiet: F.id !== 0 }); }
@@ -611,7 +660,7 @@ var CM = (function () {
       const live = H.birds.filter(b => F.birds.indexOf(b) >= 0 && !b.sick && b.s !== 'c' && !b.vx);   // vaccinated birds never fall ill
       if (live.length) { const r = d6(st), r2 = d6(st); if ((H.crowded || bare) ? r <= 2 : (r === 1 && r2 <= 2)) { const b = pickR(st, live); b.sick = 1; blog(b, st.t, 'fell ill'); ev(st, 'sick', F.id, `${b.nm} in coop ${H.letter} is off ${b.s === 'r' ? 'his feed. He needs' : 'her feed. She needs'} the vet (a bill at the end of next season).`, { warn: F.id === 0, at: H.key, who: [b.nm], quiet: F.id !== 0 }); } }
       // escape artists in runs without netting
-      if (!H.netted && H.runs.length) for (const b of H.birds) if (has(b, 'escape') && F.birds.indexOf(b) >= 0 && d6(st) === 1) {
+      if (!H.netted && H.runs.length) for (const b of H.birds) if ((has(b, 'escape') || (BREED[b.b].flighty && b.s !== 'c')) && F.birds.indexOf(b) >= 0 && d6(st) === 1) {
         const spots = Object.keys(F.lot).filter(k => F.lot[k].k === 'garden' || F.lot[k].k === 'shed');
         const where = spots.length ? (F.lot[spots[0]].k === 'garden' ? 'in the garden' : 'behind the feed shed') : 'by the road';
         b.c = Math.max(0, b.c - 1); blog(b, st.t, `escaped and was found ${where}`);
@@ -638,7 +687,7 @@ var CM = (function () {
     }
     for (const b of F.birds.slice()) if (b.br) {
       if (b.sit > 0) {
-        const good = hatchRolls(st, b.clutch || [], b.sit), ok = good.length;
+        const good = hatchRolls(st, b.clutch || [], b.sit, BREED[b.b].mother ? 2 : 3), ok = good.length;   // a good mother hatches on a 2+
         const born = good.map(egg => { const c = chickOf(st, F, egg, b.h, b); c.m = b.id; c.nb = 1; return c; });
         const layers = []; for (const x of b.clutch || []) if (x.dam !== b.id && layers.indexOf(x.damNm) < 0) layers.push(x.damNm);
         F.stats.hatched += ok;
@@ -677,7 +726,7 @@ var CM = (function () {
     if (s <= 1 && st.t + 1 < st.end) for (const H of homes(F)) {
       const hens = H.birds.filter(b => b.s === 'h' && b.a >= 2 && b.a < OLD && !b.sick);
       if (hens.length < 2 || hens.some(b => b.br)) continue;
-      const born = hens.filter(b => has(b, 'broody'));
+      const born = hens.filter(b => has(b, 'broody') || BREED[b.b].broody);
       if (d6(st) < (born.length ? 3 : 5)) continue;
       const b = born.length ? born[0] : pickR(st, hens);
       b.br = 1; b.sit = 0;
@@ -686,9 +735,9 @@ var CM = (function () {
     }
   }
   // one die for each egg (3 or more hatches); returns the eggs that hatched, each with its own mother and father
-  function hatchRolls(st, clutch, n) {
+  function hatchRolls(st, clutch, n, need) {
     const eggs = []; for (const x of clutch) for (let i = 0; i < x.n; i++) eggs.push(x);
-    const out = []; for (let i = 0; i < n; i++) if (d6(st) >= 3 && eggs[i]) out.push(eggs[i]);
+    const out = []; for (let i = 0; i < n; i++) if (d6(st) >= (need || 3) && eggs[i]) out.push(eggs[i]);
     return out;
   }
   // "Peep and Bean (Sex-link chicks of Clover and Rusty)"
@@ -789,7 +838,7 @@ var CM = (function () {
     const cash = c => F.cash >= c ? null : `You need $${c} (you have $${F.cash}).`;
     const posInt = (x, max) => Number.isInteger(x) && x > 0 && x <= max;
     const bird = id => F.birds.find(x => x.id === id);
-    const atMarket = ['buy', 'sellEggs', 'sellHatch', 'sellBirds', 'back'], anywhere = ['name'];
+    const atMarket = ['buy', 'sellEggs', 'sellHatch', 'sellColour', 'sellBirds', 'back'], anywhere = ['name'];
     // fertile eggs to hatch: from one lot (a.lot, see eggLots), or from all of them
     const fertIn = lot => lot == null ? fertN(F) : F.eggs.f.filter(x => lotKey(x) === lot).reduce((n, x) => n + x.n, 0);
     const noFert = lot => { const n = fertIn(lot); return lot != null && fertN(F) ? (n ? `That lot has ${n} eggs.` : 'Those eggs are gone.') : n ? `You have ${n} fertile eggs.` : 'No fertile eggs: they come from a coop with a grown rooster.'; };
@@ -925,6 +974,13 @@ var CM = (function () {
         if (!posInt(a.dz, 50)) return 'Pick how many dozen.';
         const n = F.eggs.f.filter(x => chickBreed(x) === a.kind).reduce((m, x) => m + x.n, 0);
         return n >= a.dz * 12 ? null : `You have ${n} ${BREED[a.kind].n} eggs: not a full ${a.dz > 1 ? a.dz + ' dozen' : 'dozen'}.`;
+      }
+      case 'sellColour': {
+        if (!COLOUR_P[a.kind]) return 'Pick which eggs.';
+        if (a.dz !== 1) return 'One dozen at a time.';
+        if (a.kind === 'rainbow') return rainbowOf(F) ? null : `A rainbow dozen is 3 eggs each of ${RAINBOW} colours.`;
+        const n = eggColours(F)[a.kind] || 0;
+        return n >= 12 ? null : `You have ${n} ${EGG_COL[a.kind].n} eggs: not a full dozen.`;
       }
       case 'sellBirds': {
         if (!Array.isArray(a.ids) || !a.ids.length) return 'Pick birds.';
@@ -1113,6 +1169,17 @@ var CM = (function () {
         ev(st, 'hatchsale', pid, `${me} sold ${a.dz} dozen ${BREED[a.kind].n} hatching eggs ($${pay})${full < a.dz ? `, ${rest} of them as eating eggs: the stall had all the hatching eggs it wanted` : ''}.`, { quiet: pid !== 0 });
         break;
       }
+      case 'sellColour': {
+        // up to COLOUR_DZ colour dozens a season at the eating price plus the colour's premium; past that, the eating price
+        const T = F.trip, full = (F.cdz || 0) < COLOUR_DZ, eat = eggPrice(st);
+        if (a.kind === 'rainbow') for (const col of rainbowOf(F)) takeColour(F, col, 12 / RAINBOW); else takeColour(F, a.kind, 12);
+        const pay = full ? eat + COLOUR_P[a.kind] : eatingSale(st, F, 1);
+        if (full) F.cdz = (F.cdz || 0) + 1;
+        const nm = a.kind === 'rainbow' ? 'rainbow' : EGG_COL[a.kind].n;
+        money(F, pay, 'eggs'); T.cashIn += pay; T.sold.push(`a dozen ${nm} eggs`);
+        ev(st, 'coloursale', pid, `${me} sold a dozen ${nm} eggs ($${pay}${full ? ` = $${eat} + $${COLOUR_P[a.kind]} for the colour` : ', the eating price: the stall had all the colour eggs it wanted'}).`, { quiet: pid !== 0 });
+        break;
+      }
       case 'sellBirds': {
         const T = F.trip; let pay = 0; const names = [];
         for (const id of a.ids) {
@@ -1136,6 +1203,7 @@ var CM = (function () {
 
   function result(st) { if (!st.final) return null; return { order: st.final, winner: st.final[0].f }; }
   return {
+    PURE, EGG_COL, COLOUR_P, COLOUR_DZ, RAINBOW, eggCol, eggColours, rainbowOf, feedUnits,
     SEASONS, W, H0, STRIP_P, STRIP_ROWS, BREED, BREEDS, ALL_BREEDS, HATCH_P, HATCH_DZ, crossOf, quirkOf, fertN, eggLots, hatchKinds, chickBreed, lotKey, sireOf, SEASON_LAY, QUIRKS, QUIRK_KEYS, BUILD, BUILD_KEYS, UP, MAX_RUNS, COOP_ROOM, RUN_ROOM, COOP_BAGS, SHED_BAGS,
     BAG_UNITS, BAG_P, NEIGHBOUR_BAG, BROOD_MAX, INC_MAX, SIT_MAX, TRUCK, EGG_P, EGG_LOW, DEMAND, STOCK, BUY, SELL, PRED, FOX_TAKES, CLASSES, PRIZE, BIS, OLD, GARDEN_UNITS,
     HEARTS, PETS, COMFORT, HEART_LAY, BEDDING, VET, LAND, LATE, PROCESS, PROCESS_OLD,

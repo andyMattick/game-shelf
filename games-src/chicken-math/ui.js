@@ -258,11 +258,15 @@
     if (r.q.indexOf('bossy') >= 0) lines.push(`Pecked the judge's pencil.`);
     if (r.gs >= 1) lines.push(`Good bloodline: you can see it in ${r.s === 'r' ? 'his' : 'her'} carriage.`);
     if (r.b === 'silkie') lines.push('Lovely fluff.');
+    if (r.b === 'orpington') lines.push('What a big, soft, golden bird.');
+    if (r.b === 'marans') lines.push('Those feathered legs, and that copper!');
+    if (r.b === 'eeg' || r.b === 'olive') lines.push('Look at those muffs.');
+    if (r.b === 'leghorn') lines.push(r.s === 'r' ? 'A comb you can see from the stands.' : 'Bright as a sheet on the line.');
     if (r.lk && r.lk.mark === 2) lines.push('Beautiful markings.');
     if (r.lk && r.lk.comb === 1) lines.push('A neat rose comb.');
     if (r.roll === 6) lines.push(`The judge can't look away from ${her}.`);
     if (r.roll === 1) lines.push('The judge barely looked up.');
-    if (!lines.length) lines.push(r.s === 'r' ? 'A fine, upstanding rooster.' : r.b === 'red' || r.b === 'sexlink' ? 'A sound, honest working hen.' : 'A tidy bird.');
+    if (!lines.length) lines.push(r.s === 'r' ? 'A fine, upstanding rooster.' : r.b === 'red' || r.b === 'sexlink' || r.b === 'leghorn' ? 'A sound, honest working hen.' : 'A tidy bird.');
     return lines.slice(0, 2).join(' ');
   }
   function fairResultHtml(i) {
@@ -437,6 +441,7 @@
           if (b.a < CM.OLD) facts += kv('Her eggs', sire ? `fertile, by ${esc(sire.nm)}: ${esc(bn(CM.crossOf(b.b, sire.b)))} chicks` : 'plain (no grown rooster in her coop)');
           if (b.kids || b.raised) facts += kv('Chicks', `${b.kids || 0} from her eggs${b.raised ? `, ${b.raised} raised for other hens` : ''}`);
         }
+        facts += kv('Egg colour', eggWord(CM.eggCol(b.b)));
         if (b.a < CM.OLD) facts += kv('Laying seasons left', b.a < 1 ? 'starts next season' : b.a < 2 ? 'starts next season' : CM.OLD - b.a + ' seasons');
       }
       facts += kv('Fair score', CM.fairClass(b) ? CM.showScore(b) + ' + the judge\'s die' : 'too young');
@@ -454,6 +459,11 @@
         <h3>Family</h3>${tree}${kids.length ? `<p class="hint">${roo ? 'His' : 'Her'} chicks: ${famLinks(kids)}</p>` : ''}${fostered.length ? `<p class="hint">Raised for other hens: ${famLinks(fostered)}</p>` : ''}
         <h3>${cap(his)} story</h3><ul class="life">${b.log.map(([t, x]) => `<li><small>${esc(cap(CM.when(t)))}</small> ${esc(x)}</li>`).join('')}</ul></div>`;
     });
+  }
+  // an egg colour with its picture, and what it is worth: "blue (a dozen sells for $4 more)"
+  function eggWord(col) {
+    const E = CM.EGG_COL[col] || { n: col };
+    return `<span class="eggw">${Draw.egg(14, col)} ${esc(E.n)}${CM.COLOUR_P[col] ? ` <small>(a dozen sells for $${CM.COLOUR_P[col]} more)</small>` : ''}</span>`;
   }
   // chick school, on a chick's card: what we know about this chick, and the three lessons
   function schoolDesk(F, b) {
@@ -474,7 +484,7 @@
   }
   // what a cross is, in words that fit the bird: a hen's lay, a rooster's daughters'
   function crossWords(b) {
-    const B = CM.BREED[b.b], from = B.cross.length ? `A ${B.cross.map(bn).join(' and ')} cross` : 'A cross of crosses';
+    const B = CM.BREED[b.b], from = B.from || (B.cross.length ? `A ${B.cross.map(bn).join(' and ')} cross` : 'A cross of crosses');
     return b.s === 'r' ? `${from}. His daughters lay about ${B.lay} eggs a season; fair score ${B.show} for the breed.` : b.s === 'c' ? `${from}: ${B.d.replace(/^A [^:]*: /, '')}` : `${from}: ${B.d.replace(/^A [^:]*: /, '')}`;
   }
   // a broody hen's nest: pick which fertile eggs she sits on, and see what they will hatch into
@@ -589,7 +599,7 @@
     const dz = Math.floor(CM.eggTotal(F) / 12), keep = keepFertile(F), sdz = sellableDz(F);
     U.q.dz = Math.min(U.q.dz == null ? sdz : U.q.dz, dz) || sdz || dz;
     const brood = F.birds.filter(b => b.br && !b.sit);
-    h += hatchSale(s, F);
+    h += hatchSale(s, F) + colourSale(s, F);
     h += `<section class="card"><h3>🥚 Sell eggs</h3><p>${CM.eggTotal(F)} eggs (${dz} dozen). The stall takes ${M.demand} more dozen at $${CM.eggPrice(s)}; after that $${CM.EGG_LOW}.${CM.fertN(F) ? ' Plain eggs go first, then the fertile eggs worth least for hatching.' : ''}</p>
       ${keep ? `<p class="hint">🪺 ${esc(brood.map(b => b.nm).join(' and '))} ${brood.length > 1 ? 'are' : 'is'} broody: "Sell" keeps ${keep} fertile eggs back for ${brood.length > 1 ? 'them' : 'her'} to sit on.</p>` : ''}
       ${dz ? `<div class="row">${stepper('dz', 1, dz)}<button class="btn go" data-a="sellEggs" type="button" ${dis({ t: 'sellEggs', dz: U.q.dz })}>Sell ${U.q.dz} dozen</button>${sdz && sdz !== U.q.dz ? `<button class="btn" data-a="sellAllEggs" type="button">${keep ? 'All but hers' : 'All'}: ${sdz}</button>` : ''}</div>` : '<p class="hint">Not a full dozen.</p>'}</section>`;
@@ -634,6 +644,21 @@
       const a = { t: 'sellHatch', kind: x.kind, dz: 1 }, dz = Math.floor(x.n / 12);
       h += `<div class="lotpick">${Draw.portrait(sampleOf(x.kind), 48)}<span><b>${esc(bn(x.kind))} chicks: ${x.n} eggs</b><small>${x.price ? `${dz ? dz + ' dozen' : 'not a full dozen'} · $${left ? x.price : eat} a dozen${left ? '' : ' (as eating eggs)'}` : 'Eating eggs only'}</small></span>${x.price && dz ? `<span class="btns"><button class="btn small go" data-a="sellHatch" data-kind="${x.kind}" type="button" ${dis(a)}>Sell a dozen</button></span>` : ''}</div>`;
     }
+    return h + '</section>';
+  }
+  // colour eggs: blue, olive and chocolate by the dozen, and a rainbow dozen, each shown as a sum
+  function colourSale(s, F) {
+    const have = CM.eggColours(F), eat = CM.eggPrice(s), left = Math.max(0, CM.COLOUR_DZ - (F.cdz || 0));
+    const sum = k => left ? `$${eat} + $${CM.COLOUR_P[k]} = $${eat + CM.COLOUR_P[k]}` : `$${eat} (the eating price)`;
+    let h = `<section class="card colour"><h3>🌈 Colour eggs</h3><p>Blue, olive and chocolate eggs sell by the dozen for the eating price plus a premium. A <b>rainbow dozen</b> is 3 eggs each of ${CM.RAINBOW} colours. ${left ? `The stall wants <b>${left} more colour dozen${left > 1 ? 's' : ''}</b> from you this season; after that, the eating price.` : '<b>The stall has all the colour eggs it wants from you this season.</b>'}</p>`;
+    h += `<div class="eggrow">${['white', 'cream', 'brown', 'olive', 'blue', 'choc'].map(k => `<span>${Draw.egg(18, k)}<small>${have[k] || 0}</small></span>`).join('')}</div>`;
+    for (const k of ['blue', 'olive', 'choc']) {
+      const n = have[k] || 0; if (!n) continue;
+      h += `<div class="lotpick">${Draw.egg(26, k)}<span><b>${esc(cap(CM.EGG_COL[k].n))}: ${n} eggs</b><small>A dozen: ${sum(k)}</small></span>${n >= 12 ? `<span class="btns"><button class="btn small go" data-a="sellColour" data-kind="${k}" type="button" ${dis({ t: 'sellColour', kind: k, dz: 1 })}>Sell a dozen</button></span>` : ''}</div>`;
+    }
+    const rb = CM.rainbowOf(F);
+    h += `<div class="lotpick"><span class="rainbow">${(rb || ['white', 'brown', 'blue', 'choc']).map(k => Draw.egg(18, k)).join('')}</span><span><b>Rainbow dozen</b><small>${rb ? rb.map(k => `${12 / CM.RAINBOW} ${CM.EGG_COL[k].n}`).join(' + ') + ': ' + sum('rainbow') : `Needs 3 eggs each of ${CM.RAINBOW} colours: ${sum('rainbow')}`}</small></span>${rb ? `<span class="btns"><button class="btn small go" data-a="sellColour" data-kind="rainbow" type="button" ${dis({ t: 'sellColour', kind: 'rainbow', dz: 1 })}>Sell a rainbow</button></span>` : ''}</div>`;
+    if (!['blue', 'olive', 'choc'].some(k => have[k])) h += `<p class="hint">Easter Eggers lay blue, Marans chocolate, an Olive Egger olive; Leghorns white and Silkies cream count toward a rainbow.</p>`;
     return h + '</section>';
   }
   function lastTrip() {
@@ -841,8 +866,9 @@
     <p><b>Goal:</b> after the last season, the farm worth the most wins: cash, plus your birds at market price, plus half what your buildings cost, less anything owed on the land. Fair ribbons pay prize money.</p>
     <h3>Your birds</h3><p>Every bird has a name (tap ✎ to rename), a look, quirks, hearts and a story. A fed coop with room brings a bird up to 3 hearts; above that takes your time: spend time with up to ${CM.PETS} birds a season. Hearts mean more eggs and a better showing at the fair. Crowding, hunger, skipped bedding and losing a flock-mate cost hearts.</p>
     <p>Birds you lose rest under the old apple tree at the top of your lot: tap a headstone to read her story, her family and who missed her.</p>
-    <p>Hens lay from their 2nd season (Red layers most, Silkies least; Winter about half). At ${CM.OLD} seasons a hen stops laying: keep her as a pet (she keeps her coop calm), sell her or process her. Chicks take their looks and a quirk from their mother and father, and the chicks of a blue-ribbon bird are show stock.</p>
-    <h3>Fertile eggs and crosses</h3><p>A coop with a grown rooster lays fertile eggs: he is their father, the hen who laid each one its mother. Two parents of one breed hatch that breed. A Red and a Barred make a <b>Sex-link</b> (the best layer, ${CM.BREED.sexlink.lay} eggs a season); a Silkie with a Red or Barred makes a fluffy <b>Silkie cross</b>; a cross with anything makes a <b>Barnyard mix</b>. Crosses are only bred, never sold at market. Give a broody hen a lot of fertile eggs from her card, or set them in an incubator: you see the chicks they will be first. A hen who hatches another hen's eggs raises the chicks as their foster mother.</p>
+    <h3>Breeds and egg colours</h3><p>${CM.PURE.map(k => `<b>${CM.BREED[k].n}</b>: ${CM.BREED[k].d}`).join(' ')} Marans come only from the travelling trader at market.</p><p>Brown, white and cream eggs sell as eating eggs. <b>Blue</b>, <b>olive</b> and <b>chocolate</b> eggs sell by the dozen for the eating price plus $${CM.COLOUR_P.blue} to $${CM.COLOUR_P.choc}, and a <b>rainbow dozen</b> (3 eggs each of ${CM.RAINBOW} colours) for the eating price plus $${CM.COLOUR_P.rainbow}: ${CM.COLOUR_DZ} colour dozens a season.</p>
+    <p>Hens lay from their 2nd season (Leghorns most, Silkies least; Winter about half). At ${CM.OLD} seasons a hen stops laying: keep her as a pet (she keeps her coop calm), sell her or process her. Chicks take their looks and a quirk from their mother and father, and the chicks of a blue-ribbon bird are show stock.</p>
+    <h3>Fertile eggs and crosses</h3><p>A coop with a grown rooster lays fertile eggs: he is their father, the hen who laid each one its mother. Two parents of one breed hatch that breed. A Red and a Barred make a <b>Sex-link</b> (${CM.BREED.sexlink.lay} eggs a season, and its chicks show their sex by colour); an Easter Egger with a Red, Barred, Marans or Orpington makes an <b>Olive Egger</b> (olive eggs); a Silkie with a Red or Barred makes a fluffy <b>Silkie cross</b>; a cross with anything makes a <b>Barnyard mix</b>. Crosses are only bred, never sold at market. Give a broody hen a lot of fertile eggs from her card, or set them in an incubator: you see the chicks they will be first. A hen who hatches another hen's eggs raises the chicks as their foster mother.</p>
     <p>At market, fertile eggs also sell as <b>hatching eggs</b>, a dozen of one kind at a time: ${Object.keys(CM.HATCH_P).map(k => `${CM.BREED[k].n} $${CM.HATCH_P[k]}`).join(', ')} a dozen, ${CM.HATCH_DZ} dozen a season; after that they sell as eating eggs.</p>
     <h3>Chick school</h3><p>Every chick is a pullet or a cockerel, about half and half, and you find out when it grows up unless you build a <b>chick school</b> ($${CM.BUILD.school.p}). There a chick can be vent-sexed ($${CM.SCHOOL.sex.p}: know now), vaccinated ($${CM.SCHOOL.vax.p}: never falls ill) and, once sexed, given a lesson ($${CM.SCHOOL.train.p}): a pullet learns to mother (Motherly), a cockerel to guard. A guard rooster stands off 2 birds of a fox or raccoon raid (a plain rooster 1) and lives at peace with another rooster. Sex-link chicks show their sex at hatch by colour. Sell cockerel chicks young at market ($${CM.SELL.cockChick}; a known pullet chick $${CM.SELL.pulletChick}), keep one as a guard, or raise them to sell.</p>
     <h3>Building</h3><p><b>Coop:</b> room for 2, plus 2 for each run joined to it (up to 4 runs). Two roosters in one coop squabble. <b>Brooder</b> for chicks, <b>incubator</b> for fertile eggs (from a coop with a grown rooster), <b>feed shed</b> (8 bags), <b>garden</b> (feeds 6 birds of the coop beside it), <b>fence</b>, <b>trap</b>. Locks go on coops, brooders and sheds; netting on runs.</p>
@@ -976,6 +1002,7 @@
       case 'sit': act({ t: 'sit', id: num(d.id), n: num(d.n), lot: d.lot }, true); break;
       case 'inc': act({ t: 'inc', at: d.at, n: num(d.n), lot: d.lot }, true); break;
       case 'sellHatch': act({ t: 'sellHatch', kind: d.kind, dz: 1 }); break;
+      case 'sellColour': act({ t: 'sellColour', kind: d.kind, dz: 1 }); break;
       case 'keep': act({ t: 'keep', id: num(d.id) }, true); break;
       case 'school': act({ t: 'school', what: d.what, ids: d.ids ? d.ids.split(',').map(Number) : [num(d.id)] }, true); break;
       case 'processAsk': processAsk(num(d.id)); break;

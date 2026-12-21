@@ -151,6 +151,12 @@ var CMBot = (function () {
       const kinds = C.hatchKinds(F).filter(k => k.price > C.eggPrice(st) && k.n >= 12).sort((x, y) => y.price - x.price || (x.kind < y.kind ? -1 : 1));
       if (kinds.length) return { t: 'sellHatch', kind: kinds[0].kind, dz: Math.min(Math.floor(kinds[0].n / 12), C.HATCH_DZ - F.hdz) };
     }
+    // colour eggs next: the dearest premium first (a rainbow, chocolate, then blue or olive), while the stall pays it
+    if ((F.cdz || 0) < C.COLOUR_DZ) {
+      const have = C.eggColours(F);
+      const kinds = (C.rainbowOf(F) ? ['rainbow'] : []).concat(['choc', 'blue', 'olive'].filter(k => (have[k] || 0) >= 12)).sort((x, y) => C.COLOUR_P[y] - C.COLOUR_P[x]);
+      if (kinds.length) return { t: 'sellColour', kind: kinds[0], dz: 1 };
+    }
     // sell every other dozen eggs (they spoil tonight)
     const dz = Math.floor(C.eggTotal(F) / 12);
     if (dz > 0) return { t: 'sellEggs', dz };
@@ -182,7 +188,9 @@ var CMBot = (function () {
     if (left > 2 && !T.boughtBirds) {
       const sitting = F.birds.reduce((x, b) => x + (b.sit || 0), 0);
       const room = C.freeRoom(F) - Math.ceil(sitting / 3);   // keep room for the chicks a broody hen is sitting on
-      const breeds = style === 'showman' ? ['silkie', 'barred', 'red'] : style === 'guard' ? ['barred', 'red'] : ['red', 'barred'];
+      // each style's breeds, the first choice turning over with the seasons so a flock gets a mix
+      const pref = style === 'showman' ? ['silkie', 'orpington', 'barred', 'eeg'] : style === 'guard' ? ['barred', 'eeg', 'orpington', 'red'] : careless ? ['red', 'barred'] : ['red', 'leghorn', 'eeg', 'barred'];
+      const breeds = pref.slice(st.t % pref.length).concat(pref.slice(0, st.t % pref.length));
       const after = n => F.cash - (needBags() + Math.ceil(n / C.BAG_UNITS) + (careless ? 0 : 1)) * C.BAG_P - (careless ? C.LAND : 6 + C.LAND + F.owed + C.homes(F).length * C.BEDDING);
       // chicks for the brooder in Spring and Summer
       const br = C.brooderRoom(F);
