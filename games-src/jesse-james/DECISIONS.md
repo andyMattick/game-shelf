@@ -17,3 +17,5 @@ the README under each dated section (marked *choice*); this file starts with the
 6.5% but under the 30% aimed for. It was already 19% before the getaway fund, and no fund amount (even none) lifts it
 past about 27%. Fewer posse horse tickets in the short chase (4 instead of 7) reached 29%, but that is a rule change
 for that mode, not a fund tuning, so it was left for Andy.
+
+- **One-gang mode stays hidden** (Andy, Dec 21, 2026: "Leave it hidden"). Setup offers rival gangs only. The one-gang mode is kept for old saves and the tests, so the weekly report should read its numbers as background, not as a problem players see.
