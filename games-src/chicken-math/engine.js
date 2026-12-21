@@ -1044,7 +1044,7 @@ var CM = (function () {
         if (slots > TRUCK) return `The truck is full (${TRUCK} spaces).`;
         if (chicks) { if (!tilesOf(F, 'brooder').length) return 'Chicks need a brooder at home.'; if (brooderRoom(F) < a.n) return `Your brooder has room for ${brooderRoom(F)} more chicks.`; }
         else if (BREED[a.breed].duck) { if (!ponds(F).length) return 'Ducks need a pond at home. Build one first.'; const fr = pondRoom(F); if (fr < a.n) return fr ? `Your pond has room for ${fr} more ducks.` : `Your pond is full (${POND_ROOM} ducks).`; }
-        else { const fr = freeRoom(F); if (fr < a.n) return fr ? `Your coops have room for ${fr} more birds.` : 'Your coops are full. Build a run or a coop first.'; }
+        else { const fr = freeRoom(F); if (fr < a.n) return fr ? `Your coops have room for ${fr} more bird${fr === 1 ? '' : 's'}.` : 'Your coops are full. Build a run or a coop first.'; }
         return cash(a.n * BUY[a.item][a.breed]);
       }
       case 'stall': {
