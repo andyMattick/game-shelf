@@ -492,7 +492,11 @@ var Draw = (function () {
     const keys = [];
     for (let r = F.H - 1; r >= 0; r--) for (let c = 0; c < 6; c++) keys.push(r + ',' + c);
     for (const k of keys) { const { x, y } = tileXY(F, k); s += ground(x, y, season, x * 7 + y * 13) + `<rect x="${x}" y="${y}" width="${TS}" height="${TS}" fill="none" stroke="#00000014"/>`; }
+    // a run-down farm: worn-out ground is bare brown earth, waterlogged ground has standing puddles
+    for (const k of F.bare || []) { const { x, y } = tileXY(F, k); s += `<g class="bare" data-k="${k}" pointer-events="none"><rect x="${x + 1}" y="${y + 1}" width="${TS - 2}" height="${TS - 2}" fill="#9a7650" opacity=".85"/><path d="M${x + 8} ${y + 14} l10 3 M${x + 30} ${y + 40} l12 -2 M${x + 14} ${y + 48} l8 2" stroke="#6d5034" stroke-width="2" stroke-linecap="round"/></g>`; }
     for (const k of keys) { const T = F.lot[k]; if (T) { const { x, y } = tileXY(F, k); s += building(F, k, T, season, x, y); } }
+    // (puddles on top: a coop standing in water shows it)
+    for (const k of F.wet || []) { const { x, y } = tileXY(F, k); s += `<g class="wet" data-k="${k}" pointer-events="none"><ellipse cx="${x + TS / 2 - 6}" cy="${y + TS / 2 + 8}" rx="${TS / 3}" ry="${TS / 6}" fill="#5f9fc6" opacity=".7"/><ellipse cx="${x + TS / 2 + 12}" cy="${y + 14}" rx="${TS / 6}" ry="${TS / 12}" fill="#5f9fc6" opacity=".6"/><path d="M${x + 12} ${y + TS / 2 + 6} q6 -3 12 0" stroke="#e6f3fb" fill="none" stroke-width="1.5"/></g>`; }
     // broken defences: a red wrench badge (tap the tile to repair); a bent latch gets an amber one
     if (CM.defence) for (const k of keys) {
       const d = F.lot[k] && CM.defence(F, k); if (!d || d.kind === 'trap' || !d.dm) continue;

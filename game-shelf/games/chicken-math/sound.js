@@ -411,6 +411,8 @@
       switch (e.k) {
         case 'season': S.play('crow', { vol: (e.t % 4) === 3 ? 0.14 : 0.22 }); break;
         case 'fairsoon': case 'land': S.play('bell'); break;
+        case 'milestone': case 'fixed': if (mine) S.play('fanfare'); break;   // a milestone, a run-down farm fixed
+        case 'buyfarm': if (mine) S.play('bell'); break;
         case 'fair': {
           S.play('applause');
           const st = ui && ui.S && ui.S.st, F = st && st.farms[0];
