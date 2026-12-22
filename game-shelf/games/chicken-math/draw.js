@@ -222,7 +222,7 @@ var Draw = (function () {
     const bg = b.s === 'c' ? '#fdf1d6' : '#e9f4dc';
     // a chick whose sex we know (chick school, or a Sex-link's colour) wears a little sign in the corner
     const sexed = b.s === 'c' && b.sx ? `<circle cx="24" cy="-40" r="7" fill="#fff" stroke="#8a6a3a"/><text x="24" y="-36.5" text-anchor="middle" font-size="10" font-weight="800" fill="${b.sx === 'h' ? '#b0386a' : '#2f6fa8'}">${b.sx === 'h' ? '♀' : '♂'}</text>` : '';
-    return `<svg viewBox="-34 -50 68 58" width="${s}" height="${Math.round(s * 58 / 68)}" class="portrait" aria-hidden="true"><rect x="-34" y="-50" width="68" height="58" rx="10" fill="${bg}"/><ellipse cx="0" cy="3" rx="22" ry="4" fill="#00000018"/>${b.br ? nest(0, 2, 1.1) : ''}${lookBird(b, 0, b.br ? -1 : 2, b.s === 'c' ? 2.4 : 1.25, { bow: b.pet })}${sexed}</svg>`;
+    return `<svg viewBox="-34 -50 68 58" width="${s}" height="${Math.round(s * 58 / 68)}" class="portrait" aria-hidden="true"><rect x="-34" y="-50" width="68" height="58" rx="10" fill="${bg}"/><ellipse cx="0" cy="3" rx="22" ry="4" fill="#00000018"/>${b.br ? nest(0, 2, 1.1) : ''}${lookBird(b, 0, b.br ? -1 : 2, b.s === 'c' ? 2.4 : b.a < 2 ? 0.95 : 1.25, { bow: b.pet })}${sexed}</svg>`;
   }
 
   // the picture on top of a market tab: the birds in stock in it, at home in a little scene.
@@ -334,6 +334,12 @@ var Draw = (function () {
         <circle cx="${x + 8}" cy="${y + 56}" r="4.5" fill="#5a4632" stroke="#2f241a" stroke-width="1.2"/><circle cx="${x + 56}" cy="${y + 56}" r="4.5" fill="#5a4632" stroke="#2f241a" stroke-width="1.2"/>
         <path d="M${x + 58} ${y + 50} l5 -6" stroke="#8a6a3a" stroke-width="2.4" stroke-linecap="round"/>
         <circle cx="${x + 50}" cy="${y + 10}" r="8" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${x + 50}" y="${y + 14}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${T.L}</text></g>`;
+    } else if (T.k === 'coop' && T.pen) {
+      // a brood pen: a low hutch in a little fenced yard, a nest at its door
+      const col = homeColor(T.L);
+      s += `<g data-pen="${k}"><rect x="${x + 4}" y="${y + 8}" width="56" height="52" rx="4" fill="${snow ? '#eef2f4' : '#e8d49a'}" stroke="#a88650" stroke-width="2.4" stroke-dasharray="7 3"/>
+        <rect x="${x + 9}" y="${y + 16}" width="28" height="18" rx="2" fill="#e0b56c" stroke="#6b4a28" stroke-width="1.6"/><path d="M${x + 6} ${y + 17} L${x + 23} ${y + 5} L${x + 40} ${y + 17} Z" fill="${snow ? '#f4f7f9' : '#5b8c8a'}" stroke="#36524f" stroke-width="1.6"/><path d="M${x + 18} ${y + 34} v-8 a5 5 0 0 1 10 0 v8 z" fill="${T.lock ? '#7a4b25' : '#3a2a1c'}"/>
+        <circle cx="${x + 50}" cy="${y + 16}" r="8" fill="${col}" stroke="#fff" stroke-width="1.5"/><text x="${x + 50}" y="${y + 20}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${T.L}</text></g>`;
     } else if (T.k === 'coop') {
       const col = homeColor(T.L);
       s += `<rect x="${x + 6}" y="${y + 18}" width="52" height="40" rx="3" fill="#d9a35b" stroke="#6b4a28" stroke-width="2"/>
@@ -517,7 +523,7 @@ var Draw = (function () {
       for (const p of placeBirds(F, grown, tiles)) {
         const t = tileXY(F, p.k);
         const tag = o.mini ? '' : `data-a="bird" data-id="${p.b.id}" role="button" aria-label="${p.b.nm}"`;
-        s += `<g class="bird${o.sel === p.b.id ? ' sel' : ''}" ${tag}>${p.b.br ? nest(t.x + p.dx, t.y + p.dy + 1, 0.5) : ''}${lookBird(p.b, t.x + p.dx, t.y + p.dy, p.b.s === 'r' ? 0.8 : 0.72, { left: hashN(p.b.id + 3) < 0.5, heart: p.b.c >= 4, sick: p.b.sick, rosette: p.b.rb && p.b.rb.length, bow: p.b.pet })}${p.b.fs && !o.mini ? saleTag(t.x + p.dx, t.y + p.dy - 22) : ''}</g>`;
+        s += `<g class="bird${o.sel === p.b.id ? ' sel' : ''}" ${tag}>${p.b.br ? nest(t.x + p.dx, t.y + p.dy + 1, 0.5) : ''}${lookBird(p.b, t.x + p.dx, t.y + p.dy, p.b.a < 2 ? 0.5 : p.b.s === 'r' ? 0.8 : 0.72, { left: hashN(p.b.id + 3) < 0.5, heart: p.b.c >= 4, sick: p.b.sick, rosette: p.b.rb && p.b.rb.length, bow: p.b.pet })}${p.b.fs && !o.mini ? saleTag(t.x + p.dx, t.y + p.dy - 22) : ''}</g>`;
       }
       chicks.forEach((b, i) => { const mom = grown.find(m => m.id === b.m); const t = tileXY(F, H.key); const bx = t.x + 10 + (i % 5) * 9, by = t.y + 60 - Math.floor(i / 5) * 6; s += `<g class="bird" ${o.mini ? '' : `data-a="bird" data-id="${b.id}" role="button" aria-label="${b.nm}"`}>${chickLook(b, bx, by, 0.6)}${b.fs && !o.mini ? saleTag(bx, by - 12) : ''}</g>`; void mom; });
     }
