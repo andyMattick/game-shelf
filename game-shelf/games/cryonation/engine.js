@@ -1936,6 +1936,7 @@
     const f = { _fc: 1, round: st.round, P: {}, cz: Object.assign({}, st.cz), noHold: clone(st.noHold || {}), prio: st.prio, rel: clone(st.rel || {}),
       log: [], ev: [], czWhy: {}, flags: {}, over: false, reckoned: st.reckoned };
     for (const s of SEATS) { const tr = Object.assign({}, st.P[s].tr), d = (proj.tr && proj.tr[s]) || {}; for (const k of Object.keys(d)) tr[k] += d[k]; f.P[s] = { name: st.P[s].name, tr }; }
+    for (const r of proj.rel || []) (f.rel[r.from] = f.rel[r.from] || {})[r.to] = (f.rel[r.from][r.to] || 0) + r.n; // a grudge or favour the choice would make can tip a tied seat
     const pending = st.todo.indexOf('seats') >= 0;
     let elect;
     if (!pending) {
@@ -1988,8 +1989,9 @@
   function seatChips(st, s, chips, base) {
     const tr = {}; let any = 0;
     for (const c of chips) if (c.t === 'tr' && c.n) { (tr[c.s] = tr[c.s] || {})[c.k] = (tr[c.s][c.k] || 0) + c.n; any = 1; }
+    const rel = chips.filter(c => c.t === 'rel' && c.n); if (rel.length) any = 1;
     if (!any) return [];
-    const f = CG.forecast(st, { tr }), out = [];
+    const f = CG.forecast(st, { tr, rel }), out = [];
     for (const cz of X.CZ) { const was = base.seats[cz] === s, now = f.seats[cz] === s; if (was !== now) out.push({ t: 'seat', cz, s, n: now ? 1 : -1 }); }
     return out;
   }

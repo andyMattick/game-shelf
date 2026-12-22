@@ -79,7 +79,7 @@ async function play(b, w, h, seed, tag) {
             ui.chips[0] += r.n; ui.chips[1].push(...r.bare.map(x => k + ': ' + x));
           }
           if (k === 'build') { const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#tree .tb')]; return { n: els.length, bare: els.filter(e => !(e.querySelector('.o') && e.querySelector('.u') && e.querySelector('.cost') && e.querySelectorAll('.fl i').length === 4)).map(e => e.textContent.trim().slice(0, 20)) }; }); ui.build[0] += r.n; ui.build[1].push(...r.bare); }
-          if (k === 'wake') { const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#pbody .wcard')]; return { n: els.length, bare: els.filter(e => !(!e.querySelector('.side, .loy') && e.querySelector('.pips') && e.querySelector('.cubet'))).length }; }); ui.wake[0] += r.n; if (r.bare) ui.wake[1].push(key); }
+          if (k === 'wake') { const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#pbody .wcard')], files = window.CG.perk(window.__cg.st, window.__cg.st.step.who, 'reader'); return { n: els.length, bare: els.filter(e => !((files || !e.querySelector('.side, .loy')) && e.querySelector('.pips') && e.querySelector('.cubet'))).length }; }); ui.wake[0] += r.n; if (r.bare) ui.wake[1].push(key); } // (with the Personnel files gift you may read sleepers)
           if (k === 'assign' && !ui.fc) {
             if (mobile) { await pg.tap('#tabs [data-t="seats"]').catch(() => {}); await pg.waitForTimeout(200); }
             const txt = async () => pg.evaluate(() => { const el = document.getElementById('forecast'); return el && el.getClientRects().length ? el.textContent.replace(/\s+/g, ' ').trim() : null; });
