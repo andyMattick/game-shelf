@@ -190,10 +190,20 @@
   function towerHtml() {
     const st = U.st; if (!st) return '';
     const bag = st.bag || [], ph = phone();
-    const cols = X.JOBS.map(j => { const cs = bag.filter(c => c.job === j); return `<div class="tw" data-job="${j}" style="--k:${X.jobs[j].color}" title="${esc(X.jobs[j].name)}: ${cs.length} in the Volcano"><span class="ji">${X.jobs[j].icon}</span><span class="stk">${cs.map(c => c.r === st.round && c.s ? `<i class="tc" data-s="${c.s}" style="border-color:${seatCol(c.s)}"></i>` : '<i class="tc"></i>').join('')}</span></div>`; }).join('');
     const od = CG.bagOdds(st).slice(0, 2);
-    const f = od.length ? od.map(o => `<span class="odds" title="${esc(o.name)}: ${pct(o.p)} at the next draw">${cubeH(o.a, 'oc')}${cubeH(o.b, 'oc')}${pct(o.p)}</span>`).join('') : '<span title="fills as cards are played">Empty</span>';
-    return `<div class="twrow"><div class="tws">${cols}</div><div class="twf" title="the likeliest pairs when 2 cubes come out at round end">${f}</div></div>${ctlHtml()}`;
+    const f = od.length ? `<small>next out:</small>` + od.map(o => `<span class="odds" title="${esc(o.name)}: ${pct(o.p)} at the next draw">${cubeH(o.a, 'oc')}${cubeH(o.b, 'oc')}${pct(o.p)}</span>`).join('') : '<small>Every card drops a cube in</small>';
+    const txt = `<div class="vtx"><b class="vn">Volcano</b> <span class="vc">${bag.length} cube${bag.length === 1 ? '' : 's'}</span><div class="twf" title="the likeliest pairs when 2 cubes come out at round end">${f}</div></div>`;
+    return ph ? `<div class="vrow">${volcSvg(bag)}<div class="vr">${txt}${ctlHtml()}</div></div>` : `<div class="vrow">${volcSvg(bag)}${txt}</div>${ctlHtml()}`;
+  }
+  // the Volcano itself: a mountain that fills with the cubes in the bag, layered by colour; a cube just dropped by a
+  // seat has that seat's edge. out = the 2 cubes flying out of the crater (the round-end event)
+  function volcSvg(bag, out) {
+    const st = U.st, base = 68, top = 24, half = y => 14 + (y - 12) * 0.75, spots = q => { const r = []; for (let y = base - q; y >= top; y -= q + 1) { const w = 2 * half(y) - 8, n = Math.floor((w + 1) / (q + 1)); for (let i = 0; i < n; i++) r.push([60 - (n * (q + 1) - 1) / 2 + i * (q + 1), y]); } return r; };
+    let q = 9, at = spots(q); while (at.length < bag.length && q > 3) at = spots(--q);
+    const by = j => bag.filter(c => c.job === j), order = X.JOBS.slice().sort((a, b) => by(b).length - by(a).length); let i = 0;
+    const g = order.map(j => `<g class="tw" data-job="${j}" fill="${X.jobs[j].color}"><title>${esc(X.jobs[j].name)}: ${by(j).length} in the Volcano</title>${by(j).map(c => { const p = at[i++]; return p ? `<rect class="tc"${c.r === st.round && c.s ? ` data-s="${c.s}" stroke="${seatCol(c.s)}"` : ''} x="${p[0].toFixed(1)}" y="${p[1].toFixed(1)}" width="${q}" height="${q}" rx="1.2"/>` : ''; }).join('')}</g>`).join('');
+    const fly = out ? `<path class="lava" d="M52 14 Q49 -8 34 -14 M68 14 Q71 -8 86 -14 M60 14 V-20"/>${out.map((j, k) => `<g class="fly" transform="translate(${k ? 80 : 22} -32)"><rect width="18" height="18" rx="4" fill="${X.jobs[j].color}"/><text x="9" y="13.5" text-anchor="middle" font-size="13" fill="#10161a">${X.jobs[j].icon}</text></g>`).join('')}` : bag.length ? '<path class="smoke" d="M56 9 q-5 -4 0 -8 M64 9 q5 -4 0 -8"/>' : '';
+    return `<svg class="volc${out ? ' erupt' : ''}" viewBox="0 ${out ? -36 : 0} 120 ${out ? 108 : 72}" role="img" aria-label="The Volcano holds ${bag.length} cubes"><path class="rock" d="M3 71 L46 12 Q60 19 74 12 L117 71 Z"/>${g}<ellipse class="crater${bag.length || out ? ' hot' : ''}" cx="60" cy="13" rx="14" ry="4"/>${fly}</svg>`;
   }
   // the control tally, always on screen: per colour the cubes in, out and left; who controls it (people of that
   // faction awake + buildings one of them runs); the colour with the fewest left pays nothing at the end
@@ -218,7 +228,7 @@
     const st = U.st, od = CG.bagOdds(st), c = CG.evCols(st), byKey = {}; for (const o of od) byKey[o.key] = o.p;
     const colsTxt = `if the planet is pleased the AI bites (${c.cols.ai}: ${esc(c.why.ai)}); if the AI is pleased the planet bites (${c.cols.planet}: ${esc(c.why.planet)})`;
     const rows = Object.keys(X.events).sort((a, b) => (byKey[b] || 0) - (byKey[a] || 0)).map(k => { const E = X.events[k], [a, b] = k.split('+'); return `<tr><td>${cubeH(a, 'oc')}${cubeH(b, 'oc')}</td><td><b>${esc(E.name)}</b>${byKey[k] ? ` ${pct(byKey[k])}` : ''}</td><td${c.cols.ai ? ' class="fire"' : ''}>${esc(E.ai.name)}: ${esc(evFill(E.ai.short, c.cols.ai || 'mild'))}</td><td${c.cols.planet ? ' class="fire"' : ''}>${esc(E.planet.name)}: ${esc(evFill(E.planet.short, c.cols.planet || 'mild'))}</td></tr>`; }).join('');
-    return `<h2>The Volcano</h2><p class="small">Every card played drops a cube of its colour in the Volcano. At each round's end 2 come out; the rest stay for later rounds. The pair names the event. The planet and HALCYON decide the punishment; a double is that colour's Czar's to hand out, a mixed pair the President's.</p><p class="small">${(st.bag || []).length} cubes now. Fires: ${colsTxt}.</p><table class="evt"><tr><th></th><th>Event</th><th>◉ AI</th><th>🌍 Planet</th></tr>${rows}</table>${ctlFull()}`;
+    return `<h2>The Volcano</h2>${volcSvg(st.bag || [])}<p class="small">Every card played drops a cube of its colour in the Volcano. At each round's end 2 come out; the rest stay for later rounds. The pair names the event. The planet and HALCYON decide the punishment; a double is that colour's Czar's to hand out, a mixed pair the President's.</p><p class="small">${(st.bag || []).length} cubes now. Fires: ${colsTxt}.</p><table class="evt"><tr><th></th><th>Event</th><th>◉ AI</th><th>🌍 Planet</th></tr>${rows}</table>${ctlFull()}`;
   }
   // the whole tally, for the Volcano sheet: per colour cubes in, out, left and every leader's control (people + buildings)
   function ctlFull() {
@@ -233,7 +243,7 @@
     const cols = ['ai', 'planet'].filter(k => e.cols[k]).map(k => `<div><b>${k === 'ai' ? '◉ AI' : '🌍 Planet'}: ${esc(E[k].name)}</b> <span class="tiny">${e.cols[k]}</span><div class="small">${esc(evFill(E[k].text, e.cols[k]))}</div></div>`).join('');
     const why = ['ai', 'planet'].filter(k => e.cols[k]).map(k => esc(e.why[k])).join('; ');
     const ch = e.chooser ? `${e.chooser === s0 ? 'You' : esc(P(e.chooser).name)} (${esc(X.czars[e.cz].name)}) chose` : 'Nobody held the seat: the planet chose';
-    return `<div class="tevent"><div class="ecubes">${cubeH(e.cubes[0])}${cubeH(e.cubes[1])}</div><h2 class="ename">${esc(E.name)}</h2><div class="ecol">${cols}</div><p class="ewhy small">Why: ${why}.</p><p class="echooser small">${ch}.</p><p class="etarget"><b>${e.to.map(x => x === s0 ? 'You' : esc(P(x).name)).join(' and ')}</b> ${e.to.length > 1 || e.to[0] === s0 ? 'get' : 'gets'} bitten.</p><div class="wrow"><span>${e.to.indexOf(s0) < 0 ? 'They did not pick you this time.' : 'That is you!'}</span>${CG.tell ? `<button class="whyb" data-a="why" data-t="bite">Why?</button>` : ''}</div></div>`;
+    return `<div class="tevent">${volcSvg(U.st.bag || [], e.cubes)}<h2 class="ename">${esc(E.name)}</h2><div class="ecol">${cols}</div><p class="ewhy small">Why: ${why}.</p><p class="echooser small">${ch}.</p><p class="etarget"><b>${e.to.map(x => x === s0 ? 'You' : esc(P(x).name)).join(' and ')}</b> ${e.to.length > 1 || e.to[0] === s0 ? 'get' : 'gets'} bitten.</p><div class="wrow"><span>${e.to.indexOf(s0) < 0 ? 'They did not pick you this time.' : 'That is you!'}</span>${CG.tell ? `<button class="whyb" data-a="why" data-t="bite">Why?</button>` : ''}</div></div>`;
   }
 
   // ---------- the AI's voice ----------

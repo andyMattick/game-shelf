@@ -103,7 +103,7 @@ and upkeep; tap one for its chart.
   rivals shown one beat at a time, Skip ahead, Fast bots; `tests/regress-varied-start.js` the drawn starting crew, standing, names and the round-1 vote over 200 games, and
   the opening's explanation in the browser (`--engine` for the engine part only); `tests/regress-tell-why.js` a whole game checking that every
   change to your standing, stash and Czar seats, and every wake-up, is shown with its reason, plus Scrap, Replace and
-  the placement preview; `tests/regress-clarity.js` gives, regard, the seat forecast, wake line-ups, chips (each
+  the placement preview; `tests/regress-volcano-look.js` checks the Volcano is drawn, named and filled on every screen; `tests/regress-clarity.js` gives, regard, the seat forecast, wake line-ups, chips (each
   checked against what applying the choice does) and mood cards; `tests/regress-tell-me.js` every Why? ends at how you win, what is told is what happens, nothing hidden leaks,
   and the screens say it (`--engine` for the first part);
   `tests/regress-clarity-ui.js` the same on screen at

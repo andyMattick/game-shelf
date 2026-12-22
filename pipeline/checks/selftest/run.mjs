@@ -52,6 +52,7 @@ const CASES = [
   { name: 'a single "intent" pacing beat is not a hover intent', edits: [sub('ui.js', 'return piece.intents;', 'return piece.intent;')], expect: { explain: ['WARN', 'no intents'] } },
   { name: 'a "Next Hive turn:" card line counts as intents', edits: [sub('ui.js', 'return piece.intents;', "return 'Next Hive turn: claws the wall';")], expect: { explain: 'PASS' } },
   { name: 'a feature named only in a comment does not count', edits: [put('ui.js', "GameSave.whoMoves = doc => [];\nSaves.mountContinue(document.body, {});\nSaves.pauseSheet({});\n// TODO: TOUR, advice 💡, intents, checklist\nconst settings = { 'Fast bots': false }; const skip = 'Skip';\n")], expect: { explain: ['WARN', 'no guided first-game tour'] } },
+  { name: 'no Why? on choices: WARN', edits: [sub('ui.js', 'Why?', 'Info')], expect: { explain: ['WARN', 'no Why?'] } },
   { name: 'no explain test: WARN', edits: [del('tests/explain.js')], expect: { explain: ['WARN', 'no explain-itself test'] } },
   // ---- e. pacing (warning only) ----
   { name: 'no pacing test or Fast bots: WARN', edits: [del('tests/pacing-test.js'), sub('ui.js', "'Fast bots'", "'quick'")], expect: { pacing: ['WARN', 'Fast bots'] } },

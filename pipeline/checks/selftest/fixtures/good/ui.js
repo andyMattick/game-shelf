@@ -7,3 +7,4 @@ function advice() { return '💡 Take enough to leave a multiple of four.'; }
 function showCard(piece) { return piece.intents; }      // hover a pile: its card and what the bot will do
 function baseChecklist() { return ['✓ your turn', '✗ 4 pebbles is too many']; }
 const settings = { 'Fast bots': false }; const skip = 'Skip';
+function why() { return 'Why?'; }                       // on every choice: keeps answering until how you win
