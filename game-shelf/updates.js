@@ -71,6 +71,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "cryonation": [
+    {"date": "2026-12-22", "text": "Play online with 2, 3 or 4 people, each on their own phone or computer. Create a room, share the code or the invite link, and bots take the empty seats. You can refresh or leave and come back, and if someone leaves for good a bot takes over. Playing alone against three bots works as before."},
     {"date": "2026-12-22", "text": "Missions are now a card draft: you are dealt 4 cards, play 3 to send people to 8 places, and everyone who goes to the same place works together. Your own crew always brings home its share; the Czars only split the bonus. Every card drops a coloured cube in the World Tower, and 2 are drawn each round for one of 10 events, from Iron Curfew to Overload. The AI and the planet decide how bad it is; a Czar or the President picks who takes it."},
   {
    "date": "2026-12-21",
@@ -521,4 +522,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":13,"unconventional-thief":1,"dead-reckoning":2,"cryonation":10,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":13,"unconventional-thief":1,"dead-reckoning":2,"cryonation":11,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

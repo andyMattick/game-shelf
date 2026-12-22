@@ -160,12 +160,29 @@
     }
   }
   CG.czarsOf = (st, s) => X.CZ.filter(c => st.cz[c] === s);
+  // the people at the table. A save from before online rooms has only st.player
+  const humans = st => st.humans || (st.player ? [st.player] : []);
+  const isHuman = (st, s) => humans(st).indexOf(s) >= 0;
+  CG.humans = humans; CG.isHuman = isHuman;
+  // the bots act first, then the people in seat order (one person: the same order as always)
+  const byBotsFirst = st => SEATS.filter(s => !isHuman(st, s)).concat(humans(st));
+  // a person leaves: a bot leader not at the table takes the seat (keeping its name, crew and standing)
+  CG.toBot = function (st, s) {
+    if (!isHuman(st, s)) return st;
+    st.humans = humans(st).filter(x => x !== s);
+    const used = SEATS.map(x => st.P[x].lead).filter(Boolean);
+    st.P[s].lead = X.LEADERS.find(l => used.indexOf(l) < 0) || X.LEADERS[0];
+    st.P[s].left = 1;
+    if (st.player === s) st.player = st.humans[0] || null;
+    ev(st, { t: 'tobot', s }); log(st, `${st.P[s].name} has left the colony: a bot takes the seat.`, { big: 1 });
+    return st;
+  };
 
   // ---------- a new game ----------
   CG.newGame = function (seed, opts) {
     opts = opts || {};
     const st = { game: 'cryonation-grid', v: 1, seed: seed >>> 0, rng: (seed >>> 0) ^ 0x9e3779b9, round: 0, step: null, over: false, cands: {}, spare: [], sleep: [], rel: {},
-      player: opts.noPlayer ? null : 's0', P: {}, zA: {}, B: {}, nB: 0, col: {}, nC: 0, pods: X.game.pods,
+      player: opts.noPlayer ? null : opts.humans && opts.humans.length ? opts.humans[0] : 's0', P: {}, zA: {}, B: {}, nB: 0, col: {}, nC: 0, pods: X.game.pods,
       pot: { o2: 16, food: 16, energy: 14, metal: 8, rare: 0, art: 0 }, cz: {}, czWhy: {}, noHold: {}, crisis: {}, law: null, ruling: null,
       board: [], run: [], draft: null, tower: [], bag: [], hits: [], hit: null, recAI: null, recPres: null, plan: {}, mods: {}, order: null, doubt: X.doubt.start, fear: null, threats: [], nT: 0,
       anger: 0, angerLine: X.anger.first, secret: null, truthDeck: [], reckoned: null, ending: null, core: null, drunk: 0, hole: 1,
@@ -175,10 +192,12 @@
     st.truthDeck = shuffle(st, Object.keys(X.truths));
     st.names = shuffle(st, X.names.slice()); // this game's colonists, in waking order: no repeats, a new cast each game
     const leaders = shuffle(st, X.LEADERS.slice());
+    // the people at the table (online rooms: 2 to 4; one person: s0, as always); bots take the other seats
+    st.humans = opts.noPlayer ? [] : opts.humans && opts.humans.length ? SEATS.filter(s => opts.humans.indexOf(s) >= 0) : ['s0'];
     SEATS.forEach((s, i) => {
-      const bot = st.player === s ? null : (opts.leaders && opts.leaders[i]) || leaders.pop();
+      const bot = st.humans.indexOf(s) >= 0 ? null : (opts.leaders && opts.leaders[i]) || leaders.pop();
       const L = bot ? X.leaders[bot] : null;
-      st.P[s] = { name: L ? L.name : (opts.name || 'You'), lead: bot, open: Array(N * N).fill(0), plots: 0, stash: { metal: 4, rare: 0, art: 0, goods: 0, o2: 0, food: 0, energy: 0 }, bps: 0, bpFor: {},
+      st.P[s] = { name: L ? L.name : ((opts.names && opts.names[s]) || opts.name || 'You'), lead: bot, open: Array(N * N).fill(0), plots: 0, stash: { metal: 4, rare: 0, art: 0, goods: 0, o2: 0, food: 0, energy: 0 }, bps: 0, bpFor: {},
         tr: { zenith: X.start.base, dusk: X.start.base, verdant: X.start.base, forge: X.start.base }, meter: 0, aethMade: 0, doubtBy: 0, perks: [], perkDone: {}, made: { o2: 0, food: 0, energy: 0 }, use: { o2: 0, food: 0, energy: 0 },
         cover: 1, freeBp: 0, truths: [], rec: { obey: 0, change: 0, defy: 0, expose: 0, shared: 0, sold: 0, kept: 0, home: 0 }, builtR: 0, cleanAcc: 0, collab: 0, ward: 0, podsShut: 0, cut: {} };
       const [a, b] = X.game.startOpen;
@@ -188,7 +207,7 @@
     });
     st.prio = shuffle(st, SEATS.slice());
     for (const a of SEATS) { st.rel[a] = {}; for (const b of SEATS) if (a !== b) st.rel[a][b] = 0; }
-    st.todo = (st.player ? ['open:' + st.player] : []).concat(SEATS.filter(s => s !== st.player).concat(st.player ? [st.player] : []).map(s => 'place:' + s)).concat(['round']);
+    st.todo = st.humans.map(s => 'open:' + s).concat(byBotsFirst(st).map(s => 'place:' + s)).concat(['round']);
     log(st, 'The pods open. Five of you wake on the ice, and a voice says good morning.');
     advance(st);
     return st;
@@ -221,7 +240,7 @@
     const ai = { cid: ac.id, mid, why: `wants ${/^[AEIOU]/.test(X.specs[aspec].name) ? 'an' : 'a'} ${X.specs[aspec].name} for ${m.name}` };
     st.P[s].lineup = { open: 1, n: S.pick, ids, ai, cur: [] };
     setPicks(st, s, autoPicks(st, s, ids, S.pick, lean));
-    if (s !== st.player) dropLineup(st, s);
+    if (!isHuman(st, s)) dropLineup(st, s);
   }
   // the default picks: an engineer and a miner if offered (the Extractor and metal), then the lean's loyal, then skill
   function autoPicks(st, s, ids, n, lean) {
@@ -312,7 +331,7 @@
     seq.push('seats');
     if (!st.reckoned) seq.push('order');
     seq.push('board', 'recommend', 'deal');
-    const order = SEATS.filter(s => s !== st.player).concat(st.player ? [st.player] : []);
+    const order = byBotsFirst(st);
     // the draft: each pass every leader plays one card (hidden until all have), then the hands pass on
     for (let p = 1; p <= X.draft.plays; p++) { for (const s of order) seq.push('draft:' + p + ',' + s); seq.push('pass:' + p); }
     for (const s of order) seq.push('assign:' + s);
@@ -370,7 +389,7 @@
       const ws = SEATS.filter(s => Math.min(wakeCount(st, s), st.pods) > 0).sort((a, b) => st.P[b].meter - st.P[a].meter || st.prio.indexOf(a) - st.prio.indexOf(b));
       if (ws.length) st.aiPick = { s: ws[0], mid: la.mid };
     }
-    const order = SEATS.filter(s => s !== st.player).concat(st.player ? [st.player] : []);
+    const order = byBotsFirst(st);
     push(st, ...order.map(s => 'pick:' + s));
     if (!st.reckoned) {
       // rebels: the AI switches off one building; planet-loyal people may come over
