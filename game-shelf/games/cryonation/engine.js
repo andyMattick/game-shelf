@@ -242,7 +242,7 @@
     }
     shuffle(st, specs);
     const sure = newColonist(st, s, S.first, true, wpick(st, lw)); sure.lk = true; sure.guess = sure.loyal; st.P[s].tr[sure.loyal]++;
-    const ids = specs.map(sp => { const c = newColonist(st, s, sp, true, wpick(st, lw), true); c.lk = true; c.guess = c.loyal; return c.id; });
+    const ids = specs.map(sp => { const c = newColonist(st, s, sp, true, wpick(st, lw), true); c.guess = c.loyal; return c.id; }); // asleep: nobody knows whose side they are on yet
     const mid = aiFirstMission(st), m = mdef(mid), aspec = m.specs[Math.floor(rand(st) * m.specs.length)];
     const ac = newColonist(st, s, aspec, true, rand(st) < S.aiZenith ? 'zenith' : pick(st, TR.filter(k => k !== 'zenith'))); ac.lk = true; ac.guess = ac.loyal; ac.aiPick = 1; st.P[s].tr[ac.loyal]++;
     const ai = { cid: ac.id, mid, why: `wants ${/^[AEIOU]/.test(X.specs[aspec].name) ? 'an' : 'a'} ${X.specs[aspec].name} for ${m.name}` };
@@ -253,7 +253,7 @@
   // the default picks: an engineer and a miner if offered (the Extractor and metal), then the lean's loyal, then skill
   function autoPicks(st, s, ids, n, lean) {
     const cs = ids.map(id => st.cands[id]), out = [];
-    const loy = c => c.lk ? c.loyal : c.guess;
+    const loy = c => c.lk ? c.loyal : null; // a sleeper's side is unknown
     for (const sp of ['engineer', 'miner']) { const c = cs.find(c => c.spec === sp && out.indexOf(c.id) < 0); if (c && out.length < n) out.push(c.id); }
     const rest = cs.filter(c => out.indexOf(c.id) < 0).sort((a, b) => ((loy(b) === lean) - (loy(a) === lean)) || b.skill - a.skill || (a.id < b.id ? -1 : 1));
     for (const c of rest) if (out.length < n) out.push(c.id);
@@ -269,9 +269,12 @@
   }
   function dropLineup(st, s) {
     const L = st.P[s].lineup; if (!L) return;
+    if (L.open) for (const id of L.cur) if (st.col[id]) st.col[id].lk = true; // the first crew know each other
     for (const id of L.ids) { if (!st.col[id] && st.cands[id]) (st.sleep = st.sleep || []).push(st.cands[id]); delete st.cands[id]; }
     st.P[s].lineup = null;
   }
+  // whose side someone is on: everybody knows (lk), or they are awake and theirs. Asleep: nobody but Personnel files
+  CG.knows = (st, c, s) => { if (!c) return false; if (c.lk) return true; const L = st.P[s] && st.P[s].lineup; return c.owner === s && !!st.col[c.id] && !(L && L.open && L.ids.indexOf(c.id) >= 0); };
   CG.cand = (st, cid) => (st.cands && st.cands[cid]) || st.col[cid] || null;
   // why a leader's standing starts where it does, for the opening: per track, the number and who is loyal to it
   CG.startWhy = function (st, s) {
@@ -815,7 +818,7 @@
   CG.cardDef = cardDef;
   PH.deal = st => {
     if (st.draft && st.draft.r === st.round) return null;
-    const deck = X.cards.filter(c => !(c.loc === 'hole' && hitOn(st, 'holeShut'))).map(c => ({ id: c.id, loc: c.loc, job: c.job }));
+    const deck = X.cards.filter(c => !(X.ends(c).indexOf('hole') >= 0 && hitOn(st, 'holeShut'))).map(c => ({ id: c.id, loc: c.loc, job: c.job }));
     shuffle(st, deck);
     const hands = {}, played = {}; for (const s of SEATS) { hands[s] = deck.splice(0, X.draft.hand); played[s] = []; }
     st.draft = { r: st.round, hands, pend: {}, played, disc: [], pass: 1 };
@@ -1831,7 +1834,10 @@
         if (t !== 'draft') return refuse('play one of your cards');
         const d = st.draft, c = d && (d.hands[who] || []).find(x => x.id === a.card);
         if (!c) return refuse('play a card from your hand');
-        d.pend[who] = c; ev(st, { t: 'drafted', s: who }); break;
+        // a mixed card: the end you play (a.loc) names the place and the cube
+        const ends = X.ends(cardDef(c.id) || c), loc = a.loc || c.loc;
+        if (ends.indexOf(loc) < 0) return refuse('pick one end of the card');
+        d.pend[who] = { id: c.id, loc, job: X.locs[loc].job }; ev(st, { t: 'drafted', s: who }); break;
       }
       case 'recommend': if (t !== 'recommend' || s.opts.indexOf(a.mid) < 0) return refuse('recommend one of the missions'); st.recPres = a.mid; log(st, `The President recommends ${mdef(a.mid).name}.`, { s: who }); break;
       case 'pitboss': {
@@ -2052,8 +2058,8 @@
       // a card, in Andy's order: your people first (your crew's share, 1 of each thing for every X.haul.per who go;
       // your standing; land; a clean-up; a find), then the colony (the rest of the haul, to the pot), then the danger
       // and who splits the bonus, and the cube it drops in the tower last
-      for (const c of st.draft.hands[s] || []) {
-        const mid = locMission(st, c.loc), m = mdef(mid), ch = [], cd = cardDef(c.id) || { fx: {} }, aw0 = awarderOf(st, mid);
+      for (const h of st.draft.hands[s] || []) for (const loc of X.ends(cardDef(h.id) || h)) {
+        const c = { id: h.id, loc, job: X.locs[loc].job }, mid = locMission(st, c.loc), m = mdef(mid), ch = [], cd = cardDef(c.id) || { fx: {} }, aw0 = awarderOf(st, mid);
         // the card's own extra (pooled with every card played here) and its push, first: they are what this card adds
         ch.push({ t: 'fx', text: cd.text, before: Object.keys(cd.fx).every(k => X.cardBefore.indexOf(k) >= 0) ? 1 : 0, cz: aw0 ? X.czars[aw0.cz].name : null });
         ch.push({ t: 'push', k: cd.push || null });
@@ -2067,7 +2073,7 @@
         { const dg = cd.fx.safe ? 0 : m.dg + (cd.fx.danger || 0); if (dg > 0) ch.push({ t: 'risk', n: dg }); } // the danger with this card's own effect counted
         const aw = awarderOf(st, mid); if (aw) ch.push({ t: 'awarder', s: aw.s, cz: aw.cz });
         ch.push({ t: 'tower', k: c.job, n: 1 });
-        put(c.id, { type: 'draft', card: c.id }, ch);
+        put(loc === h.loc ? c.id : c.id + '@' + loc, { type: 'draft', card: c.id, loc }, ch); // a mixed card's other end: id@place
       }
       return out;
     }
@@ -2126,9 +2132,8 @@
       const w = wakeCost(st, s);
       for (const id of sp.opts) {
         const c = CG.cand(st, id); if (!c) continue;
-        const ch = [{ t: 'spec', k: c.spec }, { t: 'skill', n: c.skill }, { t: 'loy', k: c.lk ? c.loyal : c.guess, sure: c.lk ? 1 : 0 }];
-        if (sp.open) ch.push({ t: 'tr', s, k: c.loyal, n: 1 });
-        else for (const k of Object.keys(w)) if (w[k]) ch.push({ t: 'res', s, k, n: -w[k], pot: 1 });
+        const ch = [{ t: 'spec', k: c.spec }, { t: 'skill', n: c.skill }]; if (c.lk) ch.push({ t: 'loy', k: c.loyal, sure: 1 });
+        if (!sp.open) for (const k of Object.keys(w)) if (w[k]) ch.push({ t: 'res', s, k, n: -w[k], pot: 1 });
         put(id, null, ch);
       }
       return out;

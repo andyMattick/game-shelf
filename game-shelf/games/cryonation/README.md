@@ -34,8 +34,8 @@ happening, every choice says in a sentence what it does to you and to them, and 
 is one small step and can be asked Why? again, down to how you win. There is no pop-up tutorial (a tour is in the menu). Saves after every move.
 
 Each leader wakes with five colonists: a farmer, one HALCYON adds for its first mission, and three the leader picks
-from a line-up of six (job, skill and loyalty on each card). Each track's standing starts at 2, +1 for each of them
-loyal to it, so the picks decide the round-1 vote; the opening sheet shows your standing and seats move as you pick.
+from a line-up of six (job and strength on each card; whose side they are on shows when they wake). Each track's
+standing starts at 2, +1 for each of them loyal to it, so the picks sway the round-1 vote without you knowing how yet.
 Names are shuffled from a pool of 150 each game.
 
 ## A round
@@ -45,7 +45,8 @@ Names are shuffled from a pool of 150 each game.
    sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 5 and 9 there is an election. The AI sends the Systems Admin a private
    order: obey, change it, defy it, or expose it. A tied vote goes to a runoff on how many leaders lean each way,
    then the AI's vote for Zenith, then lots; the election sheet says which decided.
-2. **Work.** Each leader is dealt 4 of 24 cards. Each card has a colour (a job: ⛏ Mining brown, ⚙ Energy blue,
+2. **Work.** Each leader is dealt 4 of 48 cards: 24 of one colour and 24 mixed (two places of different colours,
+   one card for every such pair; whoever plays it picks an end, which sets the place and the cube). Each card has a colour (a job: ⛏ Mining brown, ⚙ Energy blue,
    ❀ Food green, ⛨ Soldiers red), one of 8 places (two per colour), a push on the seesaw (toward the AI, the planet,
    or none) and an extra, in plain words ("+2 metal, more danger"). Play one face down; when all have played, the
    plays are shown, each pushes the seesaw and drops a cube of its colour in the Volcano, and each hand passes to the
@@ -103,7 +104,7 @@ and upkeep; tap one for its chart.
   rivals shown one beat at a time, Skip ahead, Fast bots; `tests/regress-varied-start.js` the drawn starting crew, standing, names and the round-1 vote over 200 games, and
   the opening's explanation in the browser (`--engine` for the engine part only); `tests/regress-tell-why.js` a whole game checking that every
   change to your standing, stash and Czar seats, and every wake-up, is shown with its reason, plus Scrap, Replace and
-  the placement preview; `tests/regress-volcano-look.js` checks the Volcano is drawn, named and filled on every screen; `tests/regress-clarity.js` gives, regard, the seat forecast, wake line-ups, chips (each
+  the placement preview; `tests/regress-people.js` checks that sleepers give nothing away, that everyone you can send is on screen, and drag and drop by finger and mouse; `tests/regress-volcano-look.js` checks the Volcano is drawn, named and filled on every screen; `tests/regress-clarity.js` gives, regard, the seat forecast, wake line-ups, chips (each
   checked against what applying the choice does) and mood cards; `tests/regress-tell-me.js` every Why? ends at how you win, what is told is what happens, nothing hidden leaks,
   and the screens say it (`--engine` for the first part);
   `tests/regress-clarity-ui.js` the same on screen at
@@ -115,7 +116,7 @@ and upkeep; tap one for its chart.
   peeking, who the game waits on, a refresh, a leaver, an open modal not holding anyone up, the setup and lobby on
   phones, and no screen showing another's secret goal or side) and that one person's game is unchanged (`--engine` for
   the engine part only). The Volcano update: `tests/regress-volcano-round.js` (10 rounds, 12 cubes, the lock, please,
-  strength, gift), `tests/regress-volcano-cards.js` (24 cards, pools, gives, base share), `tests/regress-volcano-win.js`
+  strength, gift), `tests/regress-mixed-cards.js` (the 24 mixed cards, and what a card looks like), `tests/regress-volcano-cards.js` (the 24 of one colour, pools, gives, base share), `tests/regress-volcano-win.js`
   (control, payout, last colour, goals, scoring, retired saves), `tests/regress-volcano-standing.js` (where standing
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
   `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots).
