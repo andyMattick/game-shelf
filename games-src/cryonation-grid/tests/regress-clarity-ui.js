@@ -18,6 +18,10 @@
 //   node tests/regress-clarity-ui.js --baseline  (measures the word counts only and writes tests/words-baseline.json)
 const H = require('./helpers'), fs = require('fs'), path = require('path');
 const BASE = path.join(__dirname, 'words-baseline.json'), MK = process.argv.includes('--baseline'), CAP = 0.6, ROUNDS = 5;
+// Andy, 2026-12-22: "let me tell you what's happening", "explaining the game to a 5 year old". The steps where you pick
+// between people or outcomes now say what each choice does in sentences instead of icon codes, so they may use about as
+// many words as the first screens did (110%); every other step keeps the 60% cap.
+const TOLD = ['order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = k => TOLD.indexOf(k) >= 0 ? 1.1 : CAP;
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 
 // words in the viewport: text nodes with a letter or digit, visible, not scrolled out of a panel, not under the modal
@@ -71,7 +75,7 @@ async function play(b, w, h, seed, tag) {
             if (!mobile) { const ln = await pg.evaluate(() => [...document.querySelectorAll('.notes .nl')].map(x => x.textContent.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length)); ui.latest.push(...ln); }
           }
           if (k === 'assign' || k === 'build' || k === 'wake' || k === 'order' || k === 'law' || k === 'find' || k === 'award' || k === 'punish' || k === 'meet' || k === 'grant' || k === 'approve' || k === 'foodcut' || k === 'energycut' || k === 'aim' || k === 'rep' || k === 'recommend' || k === 'hurt') {
-            const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#pbody .opt, #pbody .mcard, #pbody .wcard')]; return { n: els.length, bare: els.filter(e => !e.querySelector('.chip')).map(e => e.textContent.trim().slice(0, 30)) }; });
+            const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#pbody .opt, #pbody .mcard, #pbody .wcard')]; return { n: els.length, bare: els.filter(e => !e.querySelector('.chip, .tl')).map(e => e.textContent.trim().slice(0, 30)) }; });
             ui.chips[0] += r.n; ui.chips[1].push(...r.bare.map(x => k + ': ' + x));
           }
           if (k === 'build') { const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#tree .tb')]; return { n: els.length, bare: els.filter(e => !(e.querySelector('.o') && e.querySelector('.u') && e.querySelector('.cost') && e.querySelectorAll('.fl i').length === 4)).map(e => e.textContent.trim().slice(0, 20)) }; }); ui.build[0] += r.n; ui.build[1].push(...r.bare); }
@@ -134,7 +138,7 @@ async function play(b, w, h, seed, tag) {
   for (const t of Object.keys(base)) for (const k of Object.keys(Object.assign({}, base[t], med[t]))) console.log(`  ${t} ${k}: ${base[t][k] == null ? '-' : base[t][k]} -> ${med[t][k] == null ? '-' : med[t][k]}${base[t][k] && med[t][k] != null ? ` (${Math.round(100 * med[t][k] / base[t][k])}%)` : ''}`);
   for (const t of Object.keys(base)) {
     for (const k of ['opening', 'place', 'assign', 'build', 'wait']) ok(med[t][k] != null, `${t}: the ${k} step was measured`);
-    for (const k of Object.keys(base[t])) if (med[t][k] != null) ok(med[t][k] <= CAP * base[t][k], `${t} ${k}: ${med[t][k]} words, at most ${Math.floor(CAP * base[t][k])} (60% of ${base[t][k]})`);
+    for (const k of Object.keys(base[t])) if (med[t][k] != null) ok(med[t][k] <= capOf(k) * base[t][k], `${t} ${k}: ${med[t][k]} words, at most ${Math.floor(capOf(k) * base[t][k])} (${Math.round(100 * capOf(k))}% of ${base[t][k]})`);
   }
   for (const key of Object.keys(UI)) {
     const u = UI[key], phone = /phone/.test(key);
@@ -142,7 +146,7 @@ async function play(b, w, h, seed, tag) {
     ok(u.mood[0] > 5 && !u.mood[1].length, `${key}: the mood card is on screen at every step (${u.mood[0] - u.mood[1].length}/${u.mood[0]}${u.mood[1].length ? ', missing at ' + u.mood[1].slice(0, 4).join(' ') : ''})`);
     if (!phone) ok(u.fcSeen > 5 && !(u.fcMiss || []).length, `${key}: the seat forecast is on screen (${u.fcSeen} steps${(u.fcMiss || []).length ? ', missing at ' + u.fcMiss.slice(0, 4).join(' ') : ''})`);
     ok(u.fc && u.fc.t0 && (u.fc.t0 !== u.fc.t1 || u.fc.t1 !== u.fc.t2), `${key}: the forecast${phone ? ' (Seats tab)' : ''} changes with the plan: ${u.fc ? JSON.stringify([u.fc.t0, u.fc.t1, u.fc.t2].map(x => (x || '').slice(0, 60))) : 'no assign step'}`);
-    ok(u.chips[0] > 10 && !u.chips[1].length, `${key}: options carry chips (${u.chips[0]} options, ${u.chips[1].length} bare${u.chips[1].length ? ': ' + u.chips[1].slice(0, 3).join(' | ') : ''})`);
+    ok(u.chips[0] > 10 && !u.chips[1].length, `${key}: options carry chips or a sentence (${u.chips[0]} options, ${u.chips[1].length} bare${u.chips[1].length ? ': ' + u.chips[1].slice(0, 3).join(' | ') : ''})`);
     ok(u.build[0] > 10 && !u.build[1].length, `${key}: build-list entries show output, upkeep, cost and faction lines (${u.build[0]} entries, ${u.build[1].length} missing${u.build[1].length ? ': ' + u.build[1].slice(0, 3).join(' | ') : ''})`);
     ok(u.wake[0] > 0 && !u.wake[1].length, `${key}: wake candidates show loyalty, skill and chips (${u.wake[0]} cards)`);
     ok(u.tile && !u.tile.err && /[◌✿ϟ▣Æ]/.test(u.tile.out || '') && /ϟ/.test(u.tile.upk || '') && u.tile.chart >= 4, `${key}: a tile shows output and upkeep icons, and opens a chart with faction rows (${JSON.stringify(u.tile)})`);
