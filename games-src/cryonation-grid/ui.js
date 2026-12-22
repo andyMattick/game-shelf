@@ -1198,7 +1198,7 @@
     // a card, like a card: its colour and name on top, a picture of the place, then what it does. What matters most is on
     // it in words and chips (its extra and push, your share, the danger, who hands out the extras, the cube); the rest is
     // in the tooltip and behind Why?, or all of it with "Show everything". A mixed card has two ends: tap one to play it.
-    const key = x => x.t === 'risk' || x.t === 'awarder' || (x.t === 'res' && !x.pot), own = x => x.t === 'fx' || x.t === 'push';
+    const key = x => x.t === 'risk' || x.t === 'land' || x.t === 'awarder' || (x.t === 'res' && !x.pot), own = x => x.t === 'fx' || x.t === 'push';
     const cards = hand.map(c => {
       const cd = CG.cardDef(c.id) || {}, ends = X.ends(cd), J = l => X.jobs[X.locs[l].job], mix = ends.length > 1;
       const chs = l => cm[l === c.loc ? c.id : c.id + '@' + l] || [];
