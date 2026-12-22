@@ -4,7 +4,8 @@
 // state change (by wrapping CG.apply, which the screen calls for the player and the bots) and every piece of text that
 // appears on screen (a MutationObserver), and checks, for the player (s0):
 //   1. standing: every track change in a step shows on screen within 30 s, with the track's name and its reason
-//      (the event's `why`); the end screen explains "Your score" with the ending's scoring and the final number.
+//      (the event's `why`); the end screen explains "Your score" line by line (the colours' cubes and your
+//      secret goal; the Volcano update removed the endings) and the final number.
 //   2. Czars: every seat change involving the player comes with a `czar` event that has a reason, and the screen shows
 //      the seat's name and that reason.
 //   3. new people: each wake-up is shown with its count ("2 colonists woke"); a round with none says "No colonists woke".
@@ -95,9 +96,9 @@ async function checkStashShown(pg) {
         }
       }
       const fin = st.final ? st.final.find(x => x.s === 's0') : null;
-      return Object.assign(out, { over: st.over, ending: st.ending, final: fin && fin.score, base: fin && fin.base, scoreText: X.endings[st.ending || 'ruin'].score });
+      return Object.assign(out, { over: st.over, final: fin && fin.score, base: fin && window.CG.goalProgress(st, 's0').pts });
     });
-    console.log(`game A: ${R.applies} steps, over ${R.over}, ending ${R.ending}`);
+    console.log(`game A: ${R.applies} steps, over ${R.over}`);
     const rep = (name, [n, bad]) => { ok(n > 0 && !bad.length, `${name}: ${n - bad.length} of ${n} shown with their reason${bad.length ? '; missing e.g. ' + bad.slice(0, 4).join(' | ') : ''}`); };
     rep('standing changes', R.track);
     rep('Czar seat changes involving you', R.czar);
@@ -106,8 +107,8 @@ async function checkStashShown(pg) {
     ok(!R.stashSum.length, `every stash change has reasons that add up${R.stashSum.length ? ' (' + R.stashSum.length + ' do not, e.g. ' + R.stashSum.slice(0, 3).join(' | ') + ')' : ''}`);
     ok(!stashBad.length, `your stash metal is on screen and right at every turn${stashBad.length ? ': ' + stashBad.slice(0, 3).join(' | ') : ''}`);
     const et = (endTxt || '').replace(/\s+/g, ' ');
-    ok(R.over && /your score/i.test(et) && R.final != null && new RegExp('\\b' + R.final + '\\b').test(et.slice(et.search(/your score/i))) && new RegExp('\\b' + R.base + '\\b').test(et),
-      `the end screen explains your score (ending ${R.ending}, tracks ${R.base}, final ${R.final}): ${et.slice(Math.max(0, et.search(/your score/i)), Math.max(0, et.search(/your score/i)) + 140) || et.slice(0, 120)}`);
+    ok(R.over && /your score/i.test(et) && R.final != null && new RegExp('\\b' + R.final + '\\b').test(et.slice(et.search(/your score/i))) && /secret goal/i.test(et) && /cubes/i.test(et) && new RegExp('\\b' + R.base + '\\b').test(et),
+      `the end screen explains your score (colour lines and the secret goal, goal ${R.base}, final ${R.final}): ${et.slice(Math.max(0, et.search(/your score/i)), Math.max(0, et.search(/your score/i)) + 140) || et.slice(0, 120)}`);
   }
   // ---------- B: scrap, replace and the placement ghost ----------
   {

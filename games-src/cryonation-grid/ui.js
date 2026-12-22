@@ -59,7 +59,7 @@
       case 'upk': return `<i class="chip dn pot" title="upkeep: ${c.n} energy a round when staffed">ϟ−${c.n}</i>`;
       case 'meter': if (!c.n || (c.s && c.s !== s0)) return ''; return `<i class="${cls(up, 'ai')}" title="the AI's view of you ${sgn(c.n)}">AI${sgn(c.n)}</i>`;
       case 'doubt': if (!c.n) return ''; return `<i class="chip mood ${c.n > 0 ? 'pl' : 'ai'}" title="pushes the seesaw ${Math.abs(c.n)} toward ${c.n > 0 ? 'the planet' : 'the AI'} (it never scores: it sets how hard each side bites at round end)">${pushW(c.n)}</i>`;
-      case 'push': return c.k ? `<i class="chip mood push ${c.k === 'ai' ? 'ai' : 'pl'}" title="when played, pushes the seesaw 1 toward ${c.k === 'ai' ? 'the AI' : 'the planet'}">${c.k === 'ai' ? '◉ AI push' : '🌍 Planet push'}</i>` : '<i class="chip info push" title="no push on the seesaw">No push</i>';
+      case 'push': return c.k ? `<i class="chip mood push ${c.k === 'ai' ? 'ai' : 'pl'}" title="when played, pushes the seesaw 1 toward ${c.k === 'ai' ? 'the AI' : 'the planet'}">${c.k === 'ai' ? '◉ AI push' : '🌍 Planet push'}</i>` : '<i class="chip info push" title="no push on the seesaw">⊘ push</i>';
       case 'fx': return `<i class="chip fx ${c.before ? 'dn' : 'up'}" title="${c.before ? 'for everyone there, before the roll' : 'if it succeeds: the ' + esc(c.cz || 'Czar') + ' hands it to a leader who sent people, or keeps it'}">${esc(c.text)}</i>`;
       case 'goal': return c.n ? `<i class="chip up goal" title="your secret goal: ${esc(c.what)}">🎯+${c.n}</i>` : '';
       case 'rel': if (!c.n || c.to !== s0 && c.from !== s0) return ''; { const o = c.to === s0 ? c.from : c.to; return `<i class="${cls(up, 'rel')}" title="${c.to === s0 ? esc(P(o).name) + (up ? ' likes you more' : ' holds a grudge against you') : 'you think ' + (up ? 'better' : 'worse') + ' of ' + esc(P(o).name)} (${sgn(c.n)}): it tips tied seats and votes">${up ? '♥' : '☠'}${shortNm(o)}${sgn(c.n)}</i>`; }
@@ -142,7 +142,7 @@
     const bd = CG.band(st), c = st.fear ? fearDef(st.fear.id) : null;
     const push = (U.pushes || []).slice(-3).reverse().map(p => `<i class="chip ${p.n > 0 ? 'pl' : 'ai'}" title="${esc(p.why)}">${p.n > 0 ? '▶'.repeat(Math.min(3, p.n)) : '◀'.repeat(Math.min(3, -p.n))}</i>`).join('');
     const ph = phone();
-    return `<span class="face" title="${esc(bd.name)}">${FACE[bd.side] || '😐'}</span><div class="mtx">${ph && c ? '' : `<b>${esc(bd.name)}</b>`}${c ? `${ph ? '' : ' · '}<span class="card" title="${esc(c.text)}">${esc(c.name)}: ${esc(c.short)}</span>` : ''}${c && !ph ? `<div class="say">${esc(c.say)}</div>` : ''}${push && !ph ? `<div class="push">${push}</div>` : ''}</div>`;
+    return `<span class="face" title="${esc(bd.name)}">${FACE[bd.side] || '😐'}</span><div class="mtx">${ph && c ? '' : `<b>${esc(bd.name)}</b>`}${c ? `${ph ? '' : ' · '}<span class="card" title="${esc(c.text)} “${esc(c.say)}”">${esc(c.name)}: ${esc(c.short)}</span>` : ''}${push && !ph ? `<div class="push">${push}</div>` : ''}</div>`;
   }
 
   // ---------- the Volcano: a bag of cubes, one for every card played; 2 come out at each round's end ----------
@@ -154,7 +154,7 @@
     const bag = st.bag || [], ph = phone();
     const cols = X.JOBS.map(j => { const cs = bag.filter(c => c.job === j); return `<div class="tw" data-job="${j}" style="--k:${X.jobs[j].color}" title="${esc(X.jobs[j].name)}: ${cs.length} in the Volcano"><span class="ji">${X.jobs[j].icon}</span><span class="stk">${cs.map(c => c.r === st.round && c.s ? `<i class="tc" data-s="${c.s}" style="border-color:${seatCol(c.s)}"></i>` : '<i class="tc"></i>').join('')}</span></div>`; }).join('');
     const od = CG.bagOdds(st).slice(0, 2);
-    const f = od.length ? od.map(o => `<span class="odds" title="${esc(o.name)}: ${pct(o.p)} at the next draw">${cubeH(o.a, 'oc')}${cubeH(o.b, 'oc')}${pct(o.p)}${ph ? '' : ' ' + esc(o.name)}</span>`).join('') : 'Fills as cards are played';
+    const f = od.length ? od.map(o => `<span class="odds" title="${esc(o.name)}: ${pct(o.p)} at the next draw">${cubeH(o.a, 'oc')}${cubeH(o.b, 'oc')}${pct(o.p)}</span>`).join('') : '<span title="fills as cards are played">Empty</span>';
     return `<div class="twrow"><div class="tws">${cols}</div><div class="twf" title="the likeliest pairs when 2 cubes come out at round end">${f}</div></div>${ctlHtml()}`;
   }
   // the control tally, always on screen: per colour the cubes in, out and left; who controls it (people of that
@@ -164,16 +164,24 @@
     const order = SEATS.slice().sort((a, b) => (b === s0) - (a === s0));
     const rows = X.JOBS.map(j => {
       const last = C.noPay.indexOf(j) >= 0, J = X.jobs[j], rk = (C.rank[j] || []).find(x => x.s === s0);
-      const who = ph ? `<b style="color:${seatCol(s0)}" title="your control">you ${C.ctl[j][s0].n}</b>` : order.map(s => `<b style="color:${seatCol(s)}" title="${esc(nm(s))}: ${C.ctl[j][s].people} ${esc(X.tracks[J.fac].name)} people awake + ${C.ctl[j][s].runs} buildings they run">${C.ctl[j][s].n}</b>`).join(' ');
-      return `<div class="cr${last ? ' last' : ''}" data-job="${j}" style="--k:${J.color}" title="${esc(J.name)} (${J.word}): ${C.in[j]} in, ${C.out[j]} drawn out, ${C.left[j]} left${last ? ' — the fewest: pays nothing at the end' : ''}. Control: ${order.map(s => nm(s) + ' ' + C.ctl[j][s].n).join(', ')}">${cubeH(j, 'oc')}<span class="cl">${C.left[j]}${ph ? '' : `<small> ${C.in[j]}in·${C.out[j]}out</small>`}</span>${ph ? '<span class="muted">·</span>' : ''}<span class="cw">${who}</span>${last ? '<span class="x">✖0</span>' : rk ? `<span class="pl">${['1st', '2nd', '3rd'][rk.place - 1]}</span>` : ''}</div>`;
+      const who = ph ? '' : order.map(s => `<b style="color:${seatCol(s)}" title="${esc(nm(s))}: ${C.ctl[j][s].people} ${esc(X.tracks[J.fac].name)} people awake + ${C.ctl[j][s].runs} buildings they run">${C.ctl[j][s].n}</b>`).join(' ');
+      return `<div class="cr${last ? ' last' : ''}" data-job="${j}" style="--k:${J.color}" title="${esc(J.name)} (${J.word}): ${C.in[j]} in, ${C.out[j]} drawn out, ${C.left[j]} left${last ? ' — the fewest: pays nothing at the end' : ''}. Control: ${order.map(s => nm(s) + ' ' + C.ctl[j][s].n).join(', ')}">${cubeH(j, 'oc')}<span class="cl">${C.left[j]}${ph ? '' : `<small> ${C.in[j]}in·${C.out[j]}out</small>`}</span>${ph ? '' : `<span class="cw">${who}</span>`}${last ? '<span class="x">✖0</span>' : rk ? `<span class="pl" title="${['1st', '2nd', '3rd'][rk.place - 1]} in control">${'①②③'[rk.place - 1]}</span>` : ''}</div>`;
     }).join('');
-    return `<div id="ctl" title="Cubes left per colour and who controls it. At the end the 3 biggest colours pay their cubes 1/2, 1/3, 1/6 to the top 3 in control; the smallest pays nothing.">${ph ? '' : `<div class="ch"><span>Left</span><span>Control: ${order.map(s => `<b style="color:${seatCol(s)}">${esc(shortNm(s))}</b>`).join(' ')}</span></div>`}${rows}</div>`;
+    const tie = C.rule === 'drawn' ? ' Tied for fewest: the one with more drawn out is last.' : C.rule === 'tied' ? ' Tied for fewest: none of them would pay.' : '';
+    return `<div id="ctl" title="Cubes left per colour and who controls it. At the end the 3 biggest colours pay their cubes 1/2, 1/3, 1/6 to the top 3 in control; the smallest pays nothing.${tie}">${ph ? '' : `<div class="ch"><span title="cubes left in the Volcano (in · drawn out)">▲${C.noPay.length > 1 || C.rule === 'drawn' ? ` <b class="x" title="${tie.trim()}">tie for last</b>` : ''}</span><span title="control: ${order.map(s => esc(nm(s))).join(', ')}">${order.map(s => `<b style="color:${seatCol(s)}" title="${esc(nm(s))}">■</b>`).join(' ')}</span></div>`}${rows}</div>`;
   }
   function towerFull() {
     const st = U.st, od = CG.bagOdds(st), c = CG.evCols(st), byKey = {}; for (const o of od) byKey[o.key] = o.p;
     const colsTxt = `if the planet is pleased the AI bites (${c.cols.ai}: ${esc(c.why.ai)}); if the AI is pleased the planet bites (${c.cols.planet}: ${esc(c.why.planet)})`;
     const rows = Object.keys(X.events).sort((a, b) => (byKey[b] || 0) - (byKey[a] || 0)).map(k => { const E = X.events[k], [a, b] = k.split('+'); return `<tr><td>${cubeH(a, 'oc')}${cubeH(b, 'oc')}</td><td><b>${esc(E.name)}</b>${byKey[k] ? ` ${pct(byKey[k])}` : ''}</td><td${c.cols.ai ? ' class="fire"' : ''}>${esc(E.ai.name)}: ${esc(evFill(E.ai.short, c.cols.ai || 'mild'))}</td><td${c.cols.planet ? ' class="fire"' : ''}>${esc(E.planet.name)}: ${esc(evFill(E.planet.short, c.cols.planet || 'mild'))}</td></tr>`; }).join('');
-    return `<h2>The Volcano</h2><p class="small">Every card played drops a cube of its colour in the Volcano. At each round's end 2 come out; the rest stay for later rounds. The pair names the event. The planet and HALCYON decide the punishment; a double is that colour's Czar's to hand out, a mixed pair the President's.</p><p class="small">${(st.bag || []).length} cubes now. Fires: ${colsTxt}.</p><table class="evt"><tr><th></th><th>Event</th><th>◉ AI</th><th>🌍 Planet</th></tr>${rows}</table>`;
+    return `<h2>The Volcano</h2><p class="small">Every card played drops a cube of its colour in the Volcano. At each round's end 2 come out; the rest stay for later rounds. The pair names the event. The planet and HALCYON decide the punishment; a double is that colour's Czar's to hand out, a mixed pair the President's.</p><p class="small">${(st.bag || []).length} cubes now. Fires: ${colsTxt}.</p><table class="evt"><tr><th></th><th>Event</th><th>◉ AI</th><th>🌍 Planet</th></tr>${rows}</table>${ctlFull()}`;
+  }
+  // the whole tally, for the Volcano sheet: per colour cubes in, out, left and every leader's control (people + buildings)
+  function ctlFull() {
+    const st = U.st, C = CG.control(st, me());
+    const head = `<tr><th>Colour</th><th>In</th><th>Out</th><th>Left</th>${SEATS.map(s => `<th style="color:${seatCol(s)}">${esc(shortNm(s))}</th>`).join('')}</tr>`;
+    const rows = X.JOBS.map(j => `<tr${C.noPay.indexOf(j) >= 0 ? ' class="fire"' : ''}><td>${cubeH(j, 'oc')}${esc(X.jobs[j].name)}</td><td>${C.in[j]}</td><td>${C.out[j]}</td><td><b>${C.left[j]}</b>${C.noPay.indexOf(j) >= 0 ? ' ✖' : ''}</td>${SEATS.map(s => `<td title="${C.ctl[j][s].people} people + ${C.ctl[j][s].runs} buildings">${C.ctl[j][s].n}</td>`).join('')}</tr>`).join('');
+    return `<h3>Who controls each colour</h3><p class="small">Control = your people of that colour awake + the buildings one of them runs. At the end the 3 colours with the most cubes left pay 1/2, 1/3, 1/6 to the top 3 in control; ✖ pays nothing.</p><table class="evt">${head}${rows}</table>`;
   }
   // the event card: the 2 cubes, the event, the column(s) that fired and why, who chose and who got hit
   function teventHtml(e) {
@@ -350,7 +358,7 @@
     const locked = st.lock === st.round;
     $('seesaw').classList.toggle('locked', locked); $('doubt').classList.toggle('locked', locked);
     $('seesaw').title = `The seesaw: who the colony listens to and fears most (never scores). ${locked ? 'Locked for this round\'s draw.' : 'Cards, crews, buildings and finds push it; it locks before the draw.'}`;
-    $('doubt').innerHTML = `<div class="lab"><span>◉ ${phone() ? 'AI' : 'HALCYON'}</span><b>${locked ? '🔒 ' : ''}${moodLabel(st.doubt)}</b><span>Planet 🌍</span></div><div class="bar"><i style="left:${100 * st.doubt / X.doubt.max}%"></i></div>`;
+    $('doubt').innerHTML = `<div class="lab"><span>◉${phone() ? '' : ' HALCYON'}</span><b>${locked ? '🔒 ' : ''}${moodLabel(st.doubt)}</b><span>${phone() ? '' : 'Planet '}🌍</span></div><div class="bar"><i style="left:${100 * st.doubt / X.doubt.max}%"></i></div>`;
     $('lawBox').innerHTML = st.law ? `<b style="color:${X.tracks[st.law.fac].color}" title="${esc(lawDef(st.law.id).text)}">⚖ ${esc(lawDef(st.law.id).name)}</b><span title="${esc(X.tracks[st.law.fac].name)} rules">${X.tracks[st.law.fac].icon} · vote r${X.game.elections.find(r => r > st.round) || '—'}</span>` : '<b>⚖ No law</b>vote r1';
     // the mood card: on the left on a big screen, in the top bar on a phone
     const mood = $('mood'), host = phone() ? $('top') : $('left');
@@ -375,7 +383,7 @@
   function meHtml() {
     const st = U.st, p = P(me());
     const mx = Math.max(12, ...SEATS.map(s => Math.max(...TR.map(k => P(s).tr[k]))));
-    let h = goalHtml() + `<h3 title="Standing picks the Czars and the President, and breaks ties in control. It never scores.">Your standing <small>seats &amp; votes, not points</small></h3>`;
+    let h = goalHtml() + `<h3 title="Standing picks the Czars and the President, and breaks ties in control. It is not points.">Standing</h3>`;
     for (const k of TR) {
       const v = p.tr[k], d = U.trk[k] || 0;
       h += `<div class="trk${d ? ' pop' : ''}" title="${esc(X.tracks[k].what)}: ${esc(X.tracks[k].up)}"><span>${trI(k)}</span><span class="bar"><i style="width:${100 * clamp(v, 0, mx) / mx}%;background:${X.tracks[k].color}"></i></span><b>${v}${d ? `<small style="color:${d > 0 ? '#9be39b' : '#ff9a7a'};font-size:11px"> ${d > 0 ? '+' : ''}${d}</small>` : ''}</b></div>`;
@@ -395,9 +403,11 @@
   // your secret goal: only you see it (and a rival who tapped the line). Both sides until you pick one after round 3
   function goalHtml() {
     const st = U.st, s0 = me(), g = CG.goalProgress(st, s0), G = X.goals[g.goal];
-    const side = sd => { const S = G[sd], n = g.n[sd], st3 = g.step[sd]; return `<div class="gs${g.side === sd ? ' on' : ''}${g.side && g.side !== sd ? ' off' : ''}"><b>${sd === 'ai' ? '◉ AI side' : '🌍 Planet side'}</b> ${esc(S.text)}: <b>${n}</b> <span class="tiny">(${S.steps.map((t, i) => `<span class="${i < st3 ? 'ok' : ''}">${t}→${X.goalPts[i]}</span>`).join(' ')})</span></div>`; };
-    const peek = (P(s0).peek || []).map(o => `<div class="tiny muted">You tapped the line: ${esc(nm(o))}'s goal is ${esc(X.goals[P(o).goal].name)}</div>`).join('');
-    return `<div id="goal" data-goal="${g.goal}" title="Only you see this. It pays at the end: ${X.goalPts.join(', ')} points at its steps."><h3>🎯 Secret goal: ${esc(G.name)} <small>${g.side ? '+' + g.pts + ' so far' : 'pick a side after round ' + (X.goalSideAt - 1)}</small></h3>${side('ai')}${side('planet')}${peek}</div>`;
+    // one short line a side: what counts, how many now, and the next step (the full steps in the tooltip); once a
+    // side is picked only it shows
+    const side = sd => { const S = G[sd], n = g.n[sd], k = g.step[sd], nx = S.steps[k]; return `<div class="gs${g.side === sd ? ' on' : ''}" title="${esc(S.text)}: ${S.steps.map((t, i) => t + ' for ' + X.goalPts[i]).join(', ')} points"><b>${sd === 'ai' ? '◉' : '🌍'}</b> ${esc(S.text)}: <b>${n}</b>${nx != null ? `<span class="tiny">/${nx}→${X.goalPts[k]}</span>` : ' <span class="ok">✓</span>'}</div>`; };
+    const peek = (P(s0).peek || []).map(o => `<div class="tiny muted">${esc(nm(o))}: ${esc(X.goals[P(o).goal].name)} goal</div>`).join('');
+    return `<div id="goal" data-goal="${g.goal}" title="Your secret goal. Only you see it. It pays ${X.goalPts.join(', ')} points at its steps; the side is picked after round ${X.goalSideAt - 1}."><h3>🎯 ${esc(G.name)} <small>${g.side ? '+' + g.pts : ''}</small></h3>${g.side ? side(g.side) : side('ai') + side('planet')}${peek}</div>`;
   }
   // Latest: one short line per change, grouped by round; tap a line for the whole story
   function notesHtml(mx) {
@@ -844,7 +854,7 @@
     const st = U.st, P0 = CG.pool(st, loc); if (!P0.cards.length) return '';
     const give = P0.give.map(c => esc(c.text)).join(' · '), before = [P0.danger ? `danger ${P0.danger > 0 ? '+' : ''}${P0.danger}` : '', P0.safe ? 'nobody hurt' : '', P0.reroll ? 'reroll the lowest die' : ''].filter(Boolean).join(', ');
     const push = [P0.push.ai ? '◉' + P0.push.ai : '', P0.push.planet ? '🌍' + P0.push.planet : ''].filter(Boolean).join(' ');
-    return `<div class="pool" data-loc="${loc}" title="${P0.cards.map(c => esc(c.name) + ' (' + esc(nm(c.s)) + ')').join(', ')}"><b>Pool (${P0.cards.length}):</b> ${give ? 'if it succeeds ' + give : 'no extras'}${before ? '; before the roll: ' + before : ''}${push ? '; pushed ' + push : ''}${P0.czar ? `; ${X.czars[P0.czar.cz].icon} ${esc(nm(P0.czar.s))} hands out` : ''}</div>`;
+    return `<div class="pool" data-loc="${loc}" title="${P0.cards.map(c => esc(c.name) + ' (' + esc(nm(c.s)) + ')').join(', ')}"><b title="${P0.cards.length} card${P0.cards.length > 1 ? 's' : ''} played here, pooled">▤${P0.cards.length}</b> ${give ? `<span title="paid only if it succeeds, handed out by the Czar">✓ ${give}</span>` : 'no extras'}${before ? `; <span title="for everyone there, before the roll">${before}</span>` : ''}${push ? '; ' + push : ''}${P0.czar ? `; <span title="${esc(nm(P0.czar.s))} (${esc(X.czars[P0.czar.cz].name)}) hands out the extras">⚖${esc(shortNm(P0.czar.s))}</span>` : ''}</div>`;
   }
 
   // ---------- the side panel: what you can do now ----------
@@ -882,7 +892,9 @@
   function renderPanel() {
     const st = U.st, step = st.step, mine = step && step.who === me();
     const ph = phaseKey(st);
-    $('nowPh').innerHTML = `<b>${esc(PHNAME[step ? step.k : ph] || '')}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}…</span>` : mine ? ' <span style="color:var(--gilt)">your move</span>' : ''}`;
+    // a phone's draft: "Play 1/3", your move shown by the cards themselves
+    const dr = phone() && mine && step.k === 'draft';
+    $('nowPh').innerHTML = `<b>${dr ? `Play ${step.pass}/${step.of}` : esc(PHNAME[step ? step.k : ph] || '')}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}…</span>` : mine && !dr ? ' <span style="color:var(--gilt)">your move</span>' : ''}`;
     { const ad = advice(); $('nowGoal').innerHTML = ad ? `<span class="adv">💡 ${esc(ad)}</span>` : ''; }
     if (phone()) for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === U.tab);
     let h = '';
@@ -941,13 +953,13 @@
   // the round's end: the seesaw is locked, 2 cubes are out; please one side, and the other bites
   function pleaseHtml(step) {
     const st = U.st, E = X.events[step.key], A = step.angry;
-    const opt = sd => { const g = A[sd], col = g.col, txt = evFill(E[col].short, g.str); return optB('please', sd, `${sd === 'planet' ? '🌍 Please the planet' : '◉ Please the AI'}<span class="c">${col === 'ai' ? '◉ The AI' : '🌍 The planet'} bites, <b>${g.str}</b>: ${esc(E[col].name)} (${esc(txt)}). Gift: ${esc(CG.giftOf(sd))}</span>`, `data-v="${sd}"`); };
+    const opt = sd => { const g = A[sd], col = g.col, txt = evFill(E[col].short, g.str); return btn('please', `<span class="t">${sd === 'planet' ? '🌍 Please the planet' : '◉ Please the AI'}<span class="c">: ${col === 'ai' ? '◉ The AI' : '🌍 The planet'} bites, <b>${g.str}</b>: ${esc(E[col].name)} (${esc(txt)}). Gift: ${esc(CG.giftOf(sd))}.</span></span>`, `data-v="${sd}"`); };
     return `${guideBox('please')}<div class="sec"><h3>${cubeH(step.cubes[0], 'oc')}${cubeH(step.cubes[1], 'oc')} ${esc(E.name)}: who do you please?</h3><p class="small">🔒 The seesaw is locked at <b>${esc(moodLabel(step.bar))}</b>: the further it leans one way, the harder the other side bites. Then you pick who takes it.</p>${opt('planet')}${opt('ai')}</div>`;
   }
   // after round 3: your secret goal's side, hidden from everyone else
   function sideHtml(step) {
     const g = CG.goalProgress(U.st, me()), G = X.goals[step.goal];
-    const opt = sd => optB('side', sd, `${sd === 'ai' ? '◉ The AI\'s side' : '🌍 The planet\'s side'}<span class="c">${esc(G[sd].text)}: ${g.n[sd]} now; ${G[sd].steps.map((t, i) => t + ' for ' + X.goalPts[i]).join(', ')} points</span>`, `data-v="${sd}"`);
+    const opt = sd => btn('side', `<span class="t">${sd === 'ai' ? '◉ The AI\'s side' : '🌍 The planet\'s side'}<span class="c">: ${esc(G[sd].text)}: ${g.n[sd]} now; ${G[sd].steps.map((t, i) => t + ' for ' + X.goalPts[i]).join(', ')} points</span></span>`, `data-v="${sd}"`);
     return `${guideBox('side')}<div class="sec"><h3>🎯 Your secret goal: ${esc(G.name)}. Pick its side</h3><p class="small">Only you see this. It pays at the end, up to ${X.goalPts[2]} points.</p>${opt('ai')}${opt('planet')}</div>`;
   }
   // a card's extra, after a mission succeeded: hand it to a leader who sent people, or keep it
@@ -1025,7 +1037,7 @@
     }
     if (k === 'find') {
       const f = X.finds[step.tier].find(x => x.id === step.id);
-      h += `<div class="sec"><h3>A find: ${esc(f.name)}</h3><div class="box small" style="font-family:var(--serif)">${esc(clip(f.text, 18))}</div>
+      h += `<div class="sec"><h3>A find: ${esc(f.name)}</h3><div class="box small" style="font-family:var(--serif)">${esc(clip(f.text, phone() ? 10 : 18))}</div>
         ${optB('find', 'keep', 'Keep it quiet', 'data-c="keep"')}${optB('find', 'sell', 'Sell it', 'data-c="sell"')}${optB('find', 'share', 'Show the colony', 'data-c="share"')}</div>`;
       return h;
     }
@@ -1086,8 +1098,8 @@
       const key = x => x.t === 'fx' || x.t === 'push' || x.t === 'risk' || x.t === 'awarder' || (x.t === 'res' && !x.pot);
       const shown = U.dAll ? ch : ch.filter(key), rest = ch.filter(x => !key(x));
       const tip = rest.map(x => (chipsH([x], '').match(/title="([^"]*)"/) || [])[1]).filter(Boolean).join('; ');
-      return `<button class="dcard opt" data-a="draft" data-card="${c.id}" data-job="${c.job}" style="--k:${J.color}" title="${esc(cd.name || '')}: ${esc(J.name)} (${J.word}) at ${esc(L.name)}${tip ? '. Also: ' + tip : ''}"><span class="top">${cubeH(c.job, 'cube dc')}<span class="cn">${esc(cd.name || '')}</span></span><span class="loc">${esc(L.name)}</span>${chipsH(shown)}</button>`; }).join('');
-    return `${guideBox('draft') || guideBox('tower')}<div class="sec"><h3>Play ${step.pass}/${step.of}</h3><div class="dhand">${cards}</div><p class="small passto">Rest → ${whoS(step.to)} · <a href="#" data-a="dall">${U.dAll ? 'Show less' : 'Show everything'}</a></p></div>`;
+      return `<button class="dcard opt" data-a="draft" data-card="${c.id}" data-job="${c.job}" style="--k:${J.color}" title="${esc(cd.name || '')}: ${esc(J.name)} (${J.word}) at ${esc(L.name)}${tip ? '. Also: ' + tip : ''}"><span class="top">${cubeH(c.job, 'cube dc ji')}<span class="cn">${esc(cd.name || '')}</span></span><span class="loc">${esc(L.name)}</span>${chipsH(shown)}</button>`; }).join('');
+    return `${guideBox('draft') || guideBox('tower')}<div class="sec">${phone() ? '' : `<h3>Play ${step.pass}/${step.of}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">Rest → ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
   }
   function buildHtml(step) {
     const st = U.st, s0 = me(), p = P(s0);
@@ -1101,7 +1113,7 @@
     const wn = st.law && st.law.id === 'freetrade' ? 3 : 2, rc = st.cz.resource && st.cz.resource !== s0 && !(st.law && st.law.id === 'freetrade') ? st.cz.resource : null;
     h += `<div class="row">${btn('withdraw', `<span class="t">Ask the pot</span>${chipsH([{ t: 'res', s: s0, k: 'metal', n: Math.min(wn, st.pot.metal) }].concat(rc ? [{ t: 'awarder', s: rc, cz: 'resource' }] : []))}`, (wd || hoard || !st.pot.metal ? 'disabled ' : '') + `title="${wd ? 'asked already' : hoard ? 'Hoarding: no withdrawals' : rc ? 'the Resource Czar (' + esc(nm(rc)) + ') decides' : 'no approval needed'} · pot ${st.pot.metal}"`)}</div>`;
     const mineB = CG.blds(st, s0);
-    if (mineB.length && !U.replacing) h += `<div class="sec"><h3 style="font-size:14px">Scrap / replace</h3><div class="bchips">${mineB.map(b => `<button class="btn chip" data-a="bmenu" data-iid="${b.iid}" title="scrap: +${Math.floor(B[b.id].cost / 2)} metal back">${B[b.id].glyph}<small>▣+${Math.floor(B[b.id].cost / 2)}</small></button>`).join('')}</div></div>`;
+    if (mineB.length && !U.replacing) h += `<div class="sec"><h3 style="font-size:14px" title="Scrap a building (half its metal back) or replace it in its spot">Scrap</h3><div class="bchips">${mineB.map(b => `<button class="btn chip" data-a="bmenu" data-iid="${b.iid}" title="scrap: +${Math.floor(B[b.id].cost / 2)} metal back">${B[b.id].glyph}<small>▣+${Math.floor(B[b.id].cost / 2)}</small></button>`).join('')}</div></div>`;
     // the Metal goal's two actions (shown only to a leader holding it): 1 metal to the AI (every 2 push the seesaw toward it), or 1 to scrub 1 Aether
     if (p.goal === 'metal') { const z = CG.dirtiest(st, s0), noM = p.stash.metal <= 0; h += `<div class="row">${btn('feed', `<span class="t">▣→◉ Feed the AI</span>${chipsH([{ t: 'res', s: s0, k: 'metal', n: -1 }])}`, (noM ? 'disabled ' : '') + 'title="give the AI 1 of your metal: every 2 push the seesaw toward the AI (counts for the Metal goal\'s AI side)"')}${btn('scrub', `<span class="t">▣→Æ Scrub</span>${chipsH([{ t: 'res', s: s0, k: 'metal', n: -1 }, { t: 'clean', s: s0, n: 1 }])}`, (noM || !st.zA[s0][z] ? 'disabled ' : '') + 'title="spend 1 metal to clear 1 Aether in your dirtiest corner (counts for the Metal goal\'s planet side)"')}</div>`; }
     if (p.stash.goods > 0) h += `<div class="sec small" title="trade 1 goods">⚖${p.stash.goods} → ${RES4.map(r => `<button class="btn sm" data-a="trade" data-r="${r}">${X.res[r].icon}</button>`).join(' ')}</div>`;
@@ -1265,7 +1277,7 @@
         for (const e of list) {
           if (e.s !== s0) { flashRival(e.s); continue; }
           if (e.dark) { floatAt(e.iid, 'dark', '#ff8a6a', i * 0.12); continue; }
-          if (e.idle) { floatAt(e.iid, 'idle: −Forge', '#ffb39a', i * 0.12); continue; }
+          if (e.idle) { floatAt(e.iid, 'idle', '#ffb39a', i * 0.12); continue; }
           // one card per building: what it made, standing the crew earned here, and what the neighbours did
           // the tile already shows what it makes, so its float shows a tick and the standing earned there (what it
           // made goes into the pot's numbers, which move with it)
@@ -1629,7 +1641,7 @@
     const myT = (fin.find(x => x.s === me()) || {}).score;
     const sumH = s => { const T = fin.find(x => x.s === s).score; return `<div class="score endsum" data-s="${s}" data-total="${T}">${CG.scoreParts(st, s).map(x => `<div class="sl" data-n="${x.n}"${x.j ? ` data-job="${x.j}" style="border-left:3px solid ${X.jobs[x.j].color};padding-left:4px"` : ''}><span>${esc(s === me() ? x.t : x.t.replace(/your control/g, 'control'))}</span><b>${x.n > 0 ? '+' : x.n < 0 ? '−' : ''}${Math.abs(x.n)}</b></div>`).join('')}</div>`; };
     const rivals = fin.filter(x => x.s !== me()).map(x => `<details><summary><b style="color:${seatCol(x.s)}">${esc(nm(x.s))}</b>: ${x.score}</summary>${sumH(x.s)}</details>`).join('');
-    modal({ cls: st.winner === me() ? 'good' : '', html: `<h2>${head}</h2><p class="small">The Volcano settles. The 3 colours with the most cubes left paid their cubes out (1/2, 1/3, 1/6) to the leaders who control them; ${C.noPay.length ? C.noPay.map(j => esc(X.jobs[j].name)).join(' and ') + ' had the fewest and paid nothing' : 'every colour paid'}. Then each secret goal paid.</p>
+    modal({ cls: st.winner === me() ? 'good' : '', html: `<h2>${head}</h2><p class="small">The Volcano settles. The 3 colours with the most cubes left paid their cubes out (1/2, 1/3, 1/6) to the leaders who control them; ${C.noPay.length ? C.noPay.map(j => esc(X.jobs[j].name)).join(' and ') + (C.rule === 'drawn' ? ' tied for the fewest left but had more drawn out, so it is last and pays nothing' : C.rule === 'tied' ? ' tied for the fewest left (and drawn out), so none of them pays' : ' had the fewest and paid nothing') : 'every colour paid'}. Then each secret goal paid.</p>
       <div class="bars">${fin.map(x => `<div class="b"><span style="color:${seatCol(x.s)};font-weight:700">${esc(nm(x.s))}</span><i style="width:${Math.max(3, 100 * Math.max(0, x.score) / mx)}%;background:${seatCol(x.s)}"></i><b>${x.score}</b></div>`).join('')}</div>
       <h3>Your score: ${myT}</h3>${sumH(me())}
       <div class="small" style="margin-top:6px">How the others scored (their secret goals revealed):${rivals}</div>

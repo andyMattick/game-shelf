@@ -241,11 +241,11 @@
   X.standing = { sentMax: 4 };
   X.goalSideAt = 4; // the side is picked at the start of this round (after round 3)
   X.goals = {
-    metal:   { name: 'Metal', icon: '▣', ai: { text: 'Deliver metal to the AI', unit: 'metal delivered', steps: [5, 8, 12], grows: 1 }, planet: { text: 'Spend metal cleaning Aether', unit: 'Aether scrubbed with metal', steps: [5, 8, 12], grows: 1 } },
-    power:   { name: 'Power', icon: 'ϟ', ai: { text: 'Most powered buildings at the end', unit: 'buildings running', steps: [4, 6, 8] }, planet: { text: 'Clean buildings with no Aether around', unit: 'clean buildings in corners with 2 Aether or less', steps: [2, 3, 4] } },
-    harvest: { name: 'Harvest', icon: '✿', ai: { text: 'Fill the AI\'s food stores', unit: 'food made', steps: [25, 35, 45], grows: 1 }, planet: { text: 'Rounds your own farms feed your people', unit: 'rounds your farms made enough food for your people', steps: [7, 9, 10], grows: 1 } },
-    crew:    { name: 'Crew', icon: '☺', ai: { text: 'Send colonists on the AI\'s missions', unit: 'colonists sent on the AI\'s mission', steps: [14, 20, 26], grows: 1 }, planet: { text: 'Colonists alive and unhurt at the end', unit: 'colonists alive and unhurt', steps: [7, 9, 11] } },
-    land:    { name: 'Land', icon: '▦', ai: { text: 'Fill your grid with buildings', unit: 'plots built on', steps: [16, 19, 22] }, planet: { text: 'Plots clean and open at the end', unit: 'open, empty plots in corners with 2 Aether or less', steps: [2, 4, 7] } },
+    metal:   { name: 'Metal', icon: '▣', ai: { text: 'Metal fed to the AI', unit: 'metal delivered', steps: [5, 8, 12], grows: 1 }, planet: { text: 'Metal spent scrubbing Aether', unit: 'Aether scrubbed with metal', steps: [5, 8, 12], grows: 1 } },
+    power:   { name: 'Power', icon: 'ϟ', ai: { text: 'Buildings running', unit: 'buildings running', steps: [4, 6, 8] }, planet: { text: 'Clean buildings, low Aether', unit: 'clean buildings in corners with 2 Aether or less', steps: [2, 3, 4] } },
+    harvest: { name: 'Harvest', icon: '✿', ai: { text: 'Food made', unit: 'food made', steps: [25, 35, 45], grows: 1 }, planet: { text: 'Rounds your farms fed you', unit: 'rounds your farms made enough food for your people', steps: [7, 9, 10], grows: 1 } },
+    crew:    { name: 'Crew', icon: '☺', ai: { text: 'Sent on the AI\'s mission', unit: 'colonists sent on the AI\'s mission', steps: [14, 20, 26], grows: 1 }, planet: { text: 'Colonists alive and unhurt', unit: 'colonists alive and unhurt', steps: [7, 9, 11] } },
+    land:    { name: 'Land', icon: '▦', ai: { text: 'Plots built on', unit: 'plots built on', steps: [16, 19, 22] }, planet: { text: 'Clean, open, empty plots', unit: 'open, empty plots in corners with 2 Aether or less', steps: [2, 4, 7] } },
     secrets: { name: 'Secrets', icon: '✧', ai: { text: 'Finds buried', unit: 'finds buried', steps: [1, 2, 4], grows: 1 }, planet: { text: 'Finds revealed', unit: 'finds revealed', steps: [1, 2, 3], grows: 1 } }
   };
   X.GOALS = Object.keys(X.goals);

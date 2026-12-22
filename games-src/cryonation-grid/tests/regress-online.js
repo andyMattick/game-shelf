@@ -1,8 +1,8 @@
 // Regression (Andy, 2026-12-22): "make sure we can play with 2,3,4 humans as well". Online rooms only (no pass and
 // play): 2, 3 or 4 people in a room, bots in the empty seats, one person exactly as before.
 // Engine (always run):
-//   1. solo is unchanged: the same seed plays the same game (tests/fixtures/solo-fingerprint.json, recorded on the
-//      build before this change, with bots answering every seat)
+//   1. solo is unchanged: the same seed plays the same game (tests/fixtures/solo-fingerprint.json, with bots answering every seat;
+//      re-recorded for the Volcano update, whose rules change every game)
 //   2. a list of human seats: CG.newGame(seed, { humans: [...], names: {...} }) gives every person their own opening
 //      line-up (an 'open' step each) and placement, names them, and gives no bot leader to a human seat; with 4 people
 //      there are no bots; CG.humans(st) lists them, and an old save (st.player only) reads as [st.player]

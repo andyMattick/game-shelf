@@ -1342,7 +1342,7 @@
       }
       // +1 a round to the colour that runs the most of your buildings (every colour tied for most)
       { const runs = {}; for (const b of list) if (!isDark(st, b)) for (const k of uniq(b.crew.map(cid => st.col[cid] && st.col[cid].loyal).filter(Boolean))) runs[k] = (runs[k] || 0) + 1;
-        const mx = Math.max(0, ...Object.values(runs)); if (mx) for (const k of TR) if (runs[k] === mx) track(st, s, k, 1, `${X.tracks[k].name} runs the most of your buildings`); }
+        const mx = Math.max(0, ...Object.values(runs)); if (mx) for (const k of TR) if (runs[k] === mx) track(st, s, k, 1, `${X.tracks[k].name} runs most buildings`); }
       p.g.food += p.made.food;
       // hoarders skim
       for (const c of awake(st, s)) if (c.trait === 'hoarder' && st.pot.metal > 0 && rand(st) < 0.3) { st.pot.metal--; stash(st, s, 'metal', 1, `${c.name} skims the pot (a Hoarder)`); if (!c.tk) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); log(st, `${c.name} is a Hoarder: a little metal goes missing from the pot.`, { s }); } }
@@ -1779,7 +1779,7 @@
       const J = X.jobs[j], me = (C.rank[j] || []).find(x => x.s === s), c = C.ctl[j][s];
       if (C.noPay.indexOf(j) >= 0) { out.push({ t: `${J.name} (${J.word}): ${C.left[j]} cubes left, the fewest: pays nothing`, n: 0, j }); continue; }
       if (!me) { out.push({ t: `${J.name} (${J.word}): ${C.left[j]} cubes; your control ${c.n}: not in the top 3`, n: 0, j }); continue; }
-      out.push({ t: `${J.name} (${J.word}): ${C.left[j]} cubes; your control ${c.n} (${c.people} people, ${c.runs} buildings run): ${place[me.place - 1]}${me.tied ? ', shared' : ''}`, n: me.n, j });
+      out.push({ t: `${J.name} (${J.word}): ${C.left[j]} cubes; your control ${c.n} (${c.people} ${c.people === 1 ? 'person' : 'people'}, ${c.runs} building${c.runs === 1 ? '' : 's'} run): ${place[me.place - 1]}${me.tied ? ', shared' : ''}`, n: me.n, j });
     }
     const g = goalProgress(st, s), G = X.goals[g.goal], sd = g.side || 'ai';
     out.push({ t: `Secret goal: ${G.name}, ${g.side === 'planet' ? 'the planet\'s side' : 'the AI\'s side'}: ${G[sd].text} (${g.n[sd]}; steps ${G[sd].steps.join(', ')})`, n: g.pts, goal: 1 });
