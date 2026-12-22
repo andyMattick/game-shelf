@@ -64,7 +64,7 @@
     return out;
   }
   const rivals = (v, d, only) => d.who.filter(w => (only ? only.includes(w.pid) : true) && (w.out || w.from !== w.to)).slice(0, 2).map(w => (w.out ? L(`${nm(v, w.pid)} is out of the war.`, ['caesar'], 1) : L(`${nm(v, w.pid)}: ${score(v, w.from, w.to)}, ${place(w.p0, w.p1)}.`, ['rival', w.pid])));
-  const nothing = () => L('Nothing changes for you now.', ['place']);
+  const nothing = () => L('Nothing changes for you now.', null);
 
   // ---------- marching ----------
   const foes = (v, me, p) => LR.presentPids(v, p).filter(q => q !== me && !LR.atPeace(v, me, q) && count(LR.units(v, p, q)));
@@ -110,7 +110,7 @@
   function loseLine(v, me, m, p, by) {
     const n = count(LR.units(m, p, me)), r = lost(m, me, p, by); if (r.out) return L('Lose, and your Caesar is caught. You are out.', ['mycaesar'], -1);
     const g = LR.leadersAt(m, p, me).length, d = diff(v, r.s, me), x = years(v) && d.to !== d.from ? `: ${pts(Math.abs(d.to - d.from))} less` : '';
-    return L(`Lose, and ${n1(n, 'troop')}${g ? ` and ${n1(g, 'general')}` : ''} are gone${x}.`, g ? ['gens'] : ['troops'], -1);
+    return L(`Lose, and ${n1(n, 'troop')}${g ? ` and ${n1(g, 'general')}` : ''} are gone${x}.`, ['lose'], -1);
   }
   T.march = function (v, me, lid, u, o) {
     const a = { t: 'move', leader: lid, i: u.i | 0, c: u.c | 0, k: u.k | 0, to: o.to }; if (LR.check(v, me, a)) return null;
@@ -124,7 +124,7 @@
     else if (fight) out.head = `Attack ${name}${how}: ${mine} against ${nm(v, foe)}'s ${count(LR.units(v, to, foe))}`;
     else if (own === me) out.head = `Go to ${name}${how}: your land`;
     else out.head = `Take ${name}${how}: ${own >= 0 ? `${nm(v, own)}'s, no troops` : 'free land'}`;
-    if (own !== me && !fight && !n && breach == null) { out.head = `Go to ${name}${how}: ${own >= 0 ? `${nm(v, own)}'s land` : 'free land'}`; out.eff = 'he goes alone, so he can\'t take it'; out.lines.push(L('He goes alone. Only troops can take land.', ['lead'])); return out; }
+    if (own !== me && !fight && !n && breach == null) { out.head = `Go to ${name}${how}: ${own >= 0 ? `${nm(v, own)}'s land` : 'free land'}`; out.eff = 'he goes alone, so he can\'t take it'; out.lines.push(L('He goes alone. Only troops can take land.', ['alone'])); return out; }
     if (breach != null) out.lines.push(L(`${nm(v, breach)} gets all your ${v.players[me].gold} talents.`, ['oath', breach], -1));
     if (fight) {
       const word = /good odds/.test(o.text) ? 'You are much stronger.' : /even odds/.test(o.text) ? 'You are about as strong.' : 'They are stronger.';
@@ -134,7 +134,7 @@
     if (fight) eff.push(siege ? 'a siege' : c != null ? odds(c) : /good odds/.test(o.text) ? 'you are stronger' : /even odds/.test(o.text) ? 'evenly matched' : 'they are stronger');
     if (won) { eff.push('win the war'); out.lines.push(L('Win here and you win the war.', ['caesar'], 1)); }
     else if (d) {
-      const got = parts(v, d, ['money']); for (const x of got) if (x.why[0] === 'tribute' && breach == null) x.why = ['land', to];
+      const got = parts(v, d, ['money']); for (const x of got) if (x.why && x.why[0] === 'tribute' && breach == null) x.why = ['land', to];
       if (fight && got.length) got[0].t = `If you win: ${got[0].t}`; out.lines.push(...got);
       const pl = placeLine(v, d); if (pl) out.lines.push(pl);
       if (d.land && !fight) eff.push(`${sg(d.land)} talents a turn`);
@@ -150,7 +150,7 @@
     if (own === me && !fight) {
       const h0 = count(LR.units(v, to, me)), th = Help.threat(v, me, to);
       out.lines.push(L(n ? `${name} is guarded by ${h0} → ${n1(mine, 'troop')}.` : 'A leader moves, no troops.', th ? ['guard', to] : ['troops'], n && th ? 1 : 0));
-      eff.push(n ? `guards it: ${h0} → ${n1(mine, 'troop')}` : 'no troops with him'); if (!out.lines.some(x => x.why[0] === 'place')) eff.push('no points');
+      eff.push(n ? `guards it: ${h0} → ${n1(mine, 'troop')}` : 'no troops with him'); if (!out.lines.some(x => x.why && x.why[0] === 'place')) eff.push('no points');
       if (!years(v)) eff.pop();
     }
     if (fight) out.lines.push(loseLine(v, me, m, to, foe));
@@ -162,7 +162,7 @@
       if (!left && th) out.lines.push(L(`${pn(from)} is left empty. ${nm(v, th.pid)} has ${n1(th.n, 'troop')} close by.`, ['guard', from], -1));
       else if (left && LR.unled(m, from, me)) out.lines.push(L(`${n1(left, 'troop')} in ${pn(from)} ${left === 1 ? 'has' : 'have'} no leader.`, ['unled'], -1));
     }
-    if (LR.rough(v, to)) out.lines.push(L(`${LR.WEATHER[v.weather.land[to]]} in ${name} slows the next march.`, ['troops'], -1));
+    if (LR.rough(v, to)) out.lines.push(L(`${LR.WEATHER[v.weather.land[to]]} in ${name} slows the next march.`, null, -1));
     out.eff = eff.join(' · '); out.d = d; out.chance = c;
     return out;
   };
@@ -192,13 +192,13 @@
     else if (item === 'worker' || item === 'mine') { lines.push(L(ABOUT(v, me, item), [item])); bits.push(item === 'worker' ? 'digs and carries' : `more ${LR.RES && v.res.land[act.at] || 'goods'}`); }
     if (d.land) bits.push(`${sg(d.land)} talents a turn`);
     const gp = d.by.gold || 0, give = d.to - d.from - (years(v) ? gp : 0);
-    lines.push(...parts(v, d, ['gold', 'money']).map(x => (x.why[0] === 'gens' ? Object.assign(x, { why: [topicOf(item)] }) : x)));
+    lines.push(...parts(v, d, ['gold', 'money']).map(x => (x.why && x.why[0] === 'gens' ? Object.assign(x, { why: [topicOf(item)] }) : x)));
     if (years(v) && !troop && !give) lines.push(L('No points for this one.', [topicOf(item)]));
     if (cost) lines.push(L(poor ? `It costs ${cost} talents. You have ${v0.players[me].gold}.` : `You pay ${cost} of your ${v0.players[me].gold} talents${gp && years(v) ? `: ${pts(-gp)} less` : ''}.`, ['cost'], -1));
-    if (!poor) { const pl = placeLine(v, d); if (pl) lines.push(pl); else if (years(v)) lines.push(L(`You stay ${nth(d.p1)} with ${pts(d.to)}.`, ['place'])); }
+    if (!poor) { const pl = placeLine(v, d); if (pl) lines.push(pl); else if (years(v)) lines.push(L(`You stay ${nth(d.p1)} with ${pts(d.to)}.`, null)); }
     if (item === 'city') { const back = Math.ceil(cost / LR.CITY_TRIB), rl = v.opts.roundLimit ? v.opts.roundLimit - v.round : null; lines.push(rl != null && back > rl ? L(`${rl ? n1(rl, 'round') + ' left' : 'No rounds left'}: it pays back ${rl * LR.CITY_TRIB} of its ${cost}.`, ['cost']) : L(`It pays for itself in ${n1(back, 'turn')}.`, ['tribute'], 1)); }
     const net = years(v) ? (poor ? give : d.to - d.from) : 0, moves = !poor && d.p0 !== d.p1 ? `, ${nth(d.p1)}` : '';
-    if (net) bits.push(`${sg(net)} point${S(net)}${moves}`); else if (years(v) && !troop && give) bits.push(`points even out${moves}`); else if (moves) bits.push(moves.slice(2));
+    if (net) bits.push(`${sg(net)} point${S(net)}${moves}`); else if (years(v) && !troop && give) bits.push(`${sg(give)} point${S(give)}, but costs ${-gp}${moves}`); else if (moves) bits.push(moves.slice(2));
     if (!bits.length) bits.push(item === 'gen' || item === 'hero' ? '1 general more' : item === 'galley' ? 'sail your legions' : item === 'road' ? 'march further' : /^fort/.test(item) ? 'safer city' : '');
     if (!lines.length) lines.push(L(ABOUT(v, me, item), [topicOf(item)]));
     return { short: bits.slice(0, 2).join(', '), lines, d, act, poor, cost };
@@ -249,7 +249,7 @@
   T.peace = function (v, me, q, ys) {
     const last = v.opts.roundLimit || 0, until = v.round + ys * 4 - 1, end = last && until >= last, n = near(v, me, q), when = end ? 'the war ends' : `round ${until} ends`;
     return [n ? L(`${nm(v, q)}'s ${n1(n, 'troop')} next to you ${n === 1 ? 'stays' : 'stay'} out until ${when}.`, ['peace', q], 1) : L(`${nm(v, q)} can't attack you until ${when}.`, ['peace', q], 1),
-      L(`You can't take ${nm(v, q)}'s land until then.`, ['peaceme', q], -1), L('Your points stay the same today.', ['place'])];
+      L(`You can't take ${nm(v, q)}'s land until then.`, ['peaceme', q], -1), L('Your points stay the same today.', null)];
   };
   // o: an offer as the engine keeps it ({ from, to, kind, ... }); the lines for `me` if it is accepted
   T.deal = function (v, me, o) {
@@ -259,7 +259,7 @@
     lines.push(...parts(v, d, ['gold']));
     if (o.kind === 'terms') lines.push(o.to === me ? L(`Your siege of ${pn(o.at)} ends.`, ['siege'], -1) : L(`The siege of ${pn(o.at)} ends.`, ['guard', o.at], 1));
     if (o.kind === 'trade') for (const k of ['wood', 'stone']) { const x = (b.players[me][k] | 0) - (s.players[me][k] | 0); if (x) lines.push(L(`${sg(x)} ${k}.`, ['goods'], x)); }
-    const pl = placeLine(v, d); if (pl) lines.push(pl); else if (!o.kind) lines.push(L('Your points stay the same today.', ['place']));
+    const pl = placeLine(v, d); if (pl) lines.push(pl); else if (!o.kind) lines.push(L('Your points stay the same today.', null));
     lines.push(...rivals(v, d, [q])); return lines.length ? lines : [nothing()];
   };
   // an open offer on the table, if you take it
@@ -267,7 +267,7 @@
     if (o.kind === 'sellgen') return T.deal(v, me, { kind: 'buygen', from: me, to: o.from, leader: o.leader, gold: o.gold, round: v.round });
     return T.deal(v, me, o.kind === 'peace' ? { from: o.from, to: me, years: o.years, round: v.round } : Object.assign({}, o, { to: me }));
   };
-  T.refuse = (v, me, q) => (near(v, me, q) ? L(`Say no, and ${nm(v, q)}'s ${n1(near(v, me, q), 'troop')} can still attack you.`, ['peace', q]) : L('Say no, and nothing changes.', ['place']));
+  T.refuse = (v, me, q) => (near(v, me, q) ? L(`Say no, and ${nm(v, q)}'s ${n1(near(v, me, q), 'troop')} can still attack you.`, ['peace', q]) : L('Say no, and nothing changes.', null));
   T.betray = function (v, me, q) {
     const s = lite(v), g = s.players[me].gold; s.players[me].gold = 0; s.players[q].gold += g; s.oath[me] = s.round + LR.OATH_ROUNDS - 1;
     const d = diff(v, s, me), pay = Help.tributeLine(v, me).total, lines = [L(`${nm(v, q)} gets all your ${g} talents.`, ['oath', q], -1), L(`Your land pays ${pay} → ${Math.floor(pay / 2)} a turn for 2 years.`, ['tribute'], -1)];
@@ -292,7 +292,7 @@
 
   // simultaneous orders: a choice in the middle of the battles (w: the engine's question)
   T.sim = function (v, me, w) {
-    const mine = p => v.own[p] === me, win = L(`${years(v) ? `Win a fight: +${VP.win} points.` : 'Win a fight, and you catch their leaders.'}`, ['fight'], 1), risk = L('Lose it, and those troops are gone.', ['troops'], -1);
+    const mine = p => v.own[p] === me, win = L(`${years(v) ? `Win a fight: +${VP.win} points.` : 'Win a fight, and you catch their leaders.'}`, ['fight'], 1), risk = L('Lose it, and those troops are gone.', ['lose'], -1);
     if (w.kind === 'promote') return T.promote(v, me, w.at);
     if (w.kind === 'captive') return [L(`Recruit: you pay ${w.cost} of your ${v.players[me].gold} talents.`, ['cost'], -1), L('They dig and carry wood and stone for you.', ['worker'], 1)];
     if (w.kind === 'siege') return [T.worth(v, me, w.at, true), L('Dig in: you stay, and the city can\'t get help.', ['siege']), risk];
@@ -320,7 +320,7 @@
       for (const k of ['road', 'pris', 'home', 'gold', 'oath']) say(k);
     } else for (const f of took) lines.push(Object.assign(L(f.pid === me ? `You took ${pn(f.at)}: +${P[f.at].value} talents a turn.` : `${nm(v, f.pid)} took your ${pn(f.at)}.`, ['land', f.at], f.pid === me ? 1 : -1), { n: P[f.at].value }));
     for (const f of ev) { // news about you that carries no points of its own
-      if (f.kind === 'won' && f.loser === me) lines.push(Object.assign(L(`${nm(v, f.winner)} beat you ${f.sea ? 'at sea' : 'in ' + pn(f.at)}.`, ['fight'], -1), { n: 3 }));
+      if (f.kind === 'won' && f.loser === me) lines.push(Object.assign(L(`${nm(v, f.winner)} beat you ${f.sea ? 'at sea' : 'in ' + pn(f.at)}.`, ['fell'], -1), { n: 3 }));
       if (f.kind === 'treaty' && f.yes && (f.from === me || f.to === me)) lines.push(Object.assign(L(`You made peace with ${nm(v, f.from === me ? f.to : f.from)}.`, ['peace', f.from === me ? f.to : f.from], 1), { n: 1 }));
       if (f.kind === 'treachery' && f.victim === me) lines.push(Object.assign(L(`${nm(v, f.pid)} broke the peace and paid you ${f.gold} talents.`, ['oath', f.pid]), { n: 9 }));
       if (f.kind === 'inflation') lines.push(Object.assign(L(`Every price is now ×${f.level}.`, ['infl'], -1), { n: 1 }));
@@ -330,77 +330,87 @@
       lines.push(Object.assign(L(`${nm(v, r.pid)} passed you${g > 0 ? `: ${sg(g)} for ${CAT[k][0].replace('your ', '')}` : ''}.`, ['rival', r.pid], -1), { n: 5 })); }
     const next = [];
     for (const it of (its || []).filter((x, i, l) => x.kind === 'move' && x.foe === me && l.findIndex(y => y.kind === 'move' && y.foe === me && y.to === x.to) === i).slice(0, 2)) { const m = count(LR.units(v, it.to, me)); next.push(L(m ? `${nm(v, it.pid)} may attack ${pn(it.to)}: ${count(it.u)} against your ${m}.` : `${nm(v, it.pid)} may take ${pn(it.to)}. Nobody guards it.`, ['guard', it.to], -1)); }
-    const rl = LR.roundsLeft(v); if (rl != null && rl <= 4) next.push(L(rl === 1 ? 'This is the last round.' : `${rl} rounds are left.`, ['win']));
+    const rl = LR.roundsLeft(v); if (rl != null && rl <= 4) next.push(L(rl === 1 ? 'This is the last round.' : `${rl} rounds are left.`, null));
     for (const x of v.treaties) if (x.until === v.round && (x.a === me || x.b === me)) next.push(L(`Your peace with ${nm(v, x.a === me ? x.b : x.a)} ends after this round.`, ['peace', x.a === me ? x.b : x.a]));
     return { head, lines: lines.sort((x, y) => Math.abs(y.n) - Math.abs(x.n)), next, up: b.n - a.n || a.place - b.place };
   };
 
-  // ---------- why, why, why: each topic says one small thing and names the next one down ----------
-  const LASTLY = v => (years(v) ? ['win'] : ['caesar']);
+  // ---------- why, why, why ----------
+  // Each topic is one small answer, and `next` is [topic, arg, the question a person would ask after hearing it]. The
+  // question is written on the link, so an answer can only be followed by something it makes you ask. If no question comes
+  // naturally, go straight to how you win. `ask` is the first question, for whoever taps Why?.
+  const SO = 'So how do I win?', DOING = 'So how am I doing?', BUYS = 'What can I buy with that?', FORCE = 'What are more troops good for?';
+  const ends = (v, q) => (years(v) ? ['win', null, q || DOING] : ['win', null, q && q !== DOING ? q : SO]);
   const WHY = {
     win: (v, me) => {
-      if (!years(v)) { const n = tab(v, me).of - 1; return { t: `The last Caesar left wins. You have ${n1(n, 'rival')} to catch.` }; }
-      const t = tab(v, me), o = t.top; return { t: `The most points after round ${v.opts.roundLimit} wins. You have ${t.my ? t.my.n : 0}.${o ? ` ${nm(v, o.pid)} has ${o.n}.` : ''}` };
+      if (!years(v)) { const n = tab(v, me).of - 1; return { ask: 'How do I win?', t: `The last Caesar left wins. You have ${n1(n, 'rival')} to catch.` }; }
+      const t = tab(v, me), o = t.top; return { ask: 'How do I win?', t: `The most points after round ${v.opts.roundLimit} wins. You have ${t.my ? t.my.n : 0}.${o ? ` ${nm(v, o.pid)} has ${o.n}.` : ''}` };
     },
-    caesar: v => ({ t: years(v) ? `Each Caesar you catch is ${VP.caesar} points. Catch them all and you win at once.` : 'Catch a Caesar and all he owns is yours.', next: ['win'] }),
-    mycaesar: () => ({ t: 'Your Caesar is you. If he is caught, your war is over.', next: ['win'] }),
+    caesar: v => ({ ask: 'Why catch a Caesar?', t: years(v) ? `Each Caesar you catch is ${VP.caesar} points. Catch them all and you win at once.` : 'Catch a Caesar and all he owns is yours.', next: ends(v) }),
+    mycaesar: v => ({ ask: 'Why does he matter so much?', t: 'Your Caesar is you. If he is caught, your war is over.', next: ['win', null, 'And if I keep him safe?'] }),
     place: (v, me) => {
-      const a = tab(v, me).my; if (!years(v)) return { t: `Your place is how much your land pays. Yours pays ${a ? a.n : 0} a turn.`, next: ['tribute'] };
-      const k = Object.keys(CAT).filter(x => a.pts[x] > 0).sort((x, y) => a.pts[y] - a.pts[x]).slice(0, 2); return { t: `Your ${a.n} points: ${list(k.map(x => `${a.pts[x]} for ${CAT[x][0]}`))}${k.length > 1 ? ', and more' : ''}.`, next: ['win'] };
+      const a = tab(v, me).my; if (!years(v)) return { ask: 'How am I doing?', t: `Your place is how much your land pays. Yours pays ${a ? a.n : 0} a turn.`, next: ['spend', null, 'What is that good for?'] };
+      const k = Object.keys(CAT).filter(x => a.pts[x] > 0).sort((x, y) => a.pts[y] - a.pts[x]).slice(0, 2); return { ask: 'Where do my points come from?', t: `Your ${a.n} points: ${list(k.map(x => `${a.pts[x]} for ${CAT[x][0]}`))}${k.length > 1 ? ', and more' : ''}.`, next: ['win', null, 'Is that enough to win?'] };
     },
     rival: (v, me, q) => {
-      const a = tab(v, me).rows.find(r => r.pid === +q); if (!a) return { t: `${nm(v, q)} is out of the war.`, next: ['win'] };
-      if (!years(v)) return { t: `${nm(v, q)}'s land pays ${a.n} a turn. That buys more troops.`, next: ['caesar'] };
-      const k = Object.keys(CAT).filter(x => a.pts[x] > 0).sort((x, y) => a.pts[y] - a.pts[x]).slice(0, 2); return { t: `${nm(v, q)} has ${a.n} points: ${list(k.map(x => `${a.pts[x]} for ${CAT[x][0].replace('your ', '')}`))}${k.length > 1 ? ', and more' : ''}.`, next: ['win'] };
+      const a = tab(v, me).rows.find(r => r.pid === +q), ask = `How is ${nm(v, q)} doing?`; if (!a) return { ask, t: `${nm(v, q)} is out of the war.`, next: ['win', null, SO] };
+      if (!years(v)) return { ask, t: `${nm(v, q)}'s land pays ${a.n} a turn. That buys more troops.`, next: ['caesar', null, 'How do I stop him?'] };
+      const k = Object.keys(CAT).filter(x => a.pts[x] > 0).sort((x, y) => a.pts[y] - a.pts[x]).slice(0, 2); return { ask, t: `${nm(v, q)} has ${a.n} points: ${list(k.map(x => `${a.pts[x]} for ${CAT[x][0].replace('your ', '')}`))}${k.length > 1 ? ', and more' : ''}.`, next: ['win', null, 'Does he beat me?'] };
     },
-    land: (v, me, p) => ({ t: `${pn(p)} pays ${pays(v, p)} talents each turn.${years(v) ? ` The land is worth ${pts(landPts(p))}.` : ''}`, next: ['tribute'] }),
-    tribute: (v, me) => { const x = Help.tributeLine(v, me); return { t: !LR.ownsHome(v, me) ? 'Your home is lost, so your land pays you nothing.' : LR.oathbreaker(v, me) ? `You broke a promise, so your land pays half: ${x.paid} a turn.` : `All your land pays you every turn. That is ${x.paid} talents now.`, next: ['money'] }; },
-    money: () => ({ t: 'Talents are your money. They buy troops, cities and walls.', next: ['spend'] }),
-    spend: (v, me) => (years(v) ? { t: `A city is ${VP.city} points. A wall around it is ${VP.fort} more.`, next: ['win'] } : { t: 'More troops can beat bigger armies.', next: ['caesar'] }),
-    cost: (v, me) => (years(v) ? { t: `Every ${VP.gold} talents you keep is 1 point. You have ${v.players[me].gold}.`, next: ['spend'] } : { t: 'Talents you spend now can\'t buy something else later.', next: ['money'] }),
-    fight: (v, me) => ({ t: `${v.opts.bigBattles ? 'Every troop rolls a die.' : 'Both sides roll dice.'} 4 or more hits a foot soldier. Riders and catapults are harder.`, next: ['edge'] }),
-    edge: v => ({ t: `Your roll gets better with catapults, ${LR.deepOn(v) ? 'or when they have no leader.' : 'and theirs gets better behind walls.'}`, next: ['battle'] }),
-    battle: v => ({ t: years(v) ? `The last side standing wins. Each battle you win is ${VP.win} points.` : 'The last side standing wins, and catches the other side\'s leaders.', next: ['caesar'] }),
-    retreat: v => ({ t: 'If you go home, your troops and generals live to fight later.', next: ['gens'] }),
-    siege: v => ({ t: LR.deepOn(v) ? 'Only catapults break walls. Or stay, and the city gets hungry.' : 'A city shoots first. You must beat its troops to take it.', next: ['city'] }),
-    troops: () => ({ t: 'Troops take land and guard it. More troops win more fights.', next: ['battle'] }),
-    lead: () => ({ t: `Troops only march with a leader. One leader takes up to ${LR.LEGION}.`, next: ['troops'] }),
-    unled: () => ({ t: 'Without a leader they can\'t march. The enemy hits them more easily.', next: ['lead'] }),
-    gens: v => ({ t: `Generals lead your troops.${years(v) ? ` Each one is ${VP.gen} points while he is free.` : ' If his army falls, he is caught.'}`, next: ['lead'] }),
-    hero: v => ({ t: `A hero is the best general. Alone, he fights like ${LR.HERO_BODY} foot soldiers.`, next: ['gens'] }),
-    pris: v => ({ t: years(v) ? `Each general you hold prisoner is ${VP.pris} point. He can't fight you.` : 'A general you hold prisoner can\'t fight you.', next: ['battle'] }),
-    i: (v, me) => ({ t: `Foot soldiers are cheap: ${price(v, me, 'i')} talents each.`, next: ['troops'] }),
-    c: () => ({ t: 'Riders are harder to hit. Riders alone march 2 provinces, not 1.', next: ['troops'] }),
-    k: v => ({ t: `Each catapult makes your army's rolls 1 better.${LR.deepOn(v) ? ' Only catapults break walls.' : ''}`, next: ['troops'] }),
-    merc: () => ({ t: 'Hired troops come at once. They need one of your generals to march.', next: ['lead'] }),
-    city: v => ({ t: `${years(v) ? `A city is ${VP.city} points. It` : 'A city'} pays you ${LR.CITY_TRIB} talents every turn.`, next: ['tribute'] }),
-    wall: v => ({ t: LR.deepOn(v) ? `${years(v) ? `A walled city is ${VP.fort} points more. ` : ''}Only catapults can break a wall.` : `${years(v) ? `A walled city is ${VP.fort} points more. ` : ''}Troops behind a wall roll better.`, next: ['home'] }),
-    home: v => ({ t: `${years(v) ? `Your home is ${VP.home} points. ` : ''}Lose it and your land stops paying you.`, next: ['mycaesar'] }),
-    guard: (v, me, p) => { p = +p; const n = count(LR.units(v, p, me)), th = Help.threat(v, me, p), h = p === v.players[me].home; return { t: th ? `${nm(v, th.pid)} has ${n1(th.n, 'troop')} by ${pn(p)}. You have ${n} there.` : `You have ${n1(n, 'troop')} in ${pn(p)}. Empty land is easy to take.`, next: h ? ['home'] : v.own[p] === me ? ['land', p] : ['troops'] }; },
-    road: v => ({ t: `${years(v) ? `A road is ${pts(VP.road)}. ` : ''}Your legions march any distance along your roads.`, next: ['troops'] }),
-    galley: v => ({ t: `${years(v) ? `A galley is ${VP.galley} points. ` : ''}It carries a legion across the sea.`, next: ['troops'] }),
-    worker: () => ({ t: 'A worker digs wood or stone and carries it to your city.', next: ['goods'] }),
-    mine: () => ({ t: 'Workers dig wood or stone out of a mine.', next: ['goods'] }),
-    goods: () => ({ t: 'With wood and stone, cities, walls, galleys and catapults cost less.', next: ['spend'] }),
-    peace: (v, me, q) => { const n = near(v, me, +q), w = nm(v, q); return { t: LR.atPeace(v, me, +q) ? `${w} promised not to attack you. You promised too.` : n ? `${w} has ${n1(n, 'troop')} next to you. They could attack any turn.` : `${w} has no troops next to you yet.`, next: ['promise'] }; },
-    promise: () => ({ t: 'Break a promise and you pay all your talents. So most keep it.', next: ['safe'] }),
-    safe: () => ({ t: 'With one side quiet, your troops can go somewhere else.', next: ['troops'] }),
-    peaceme: (v, me, q) => ({ t: `Peace holds you too. Attack ${nm(v, q)} and you break your promise.`, next: ['oath', q] }),
-    oath: (v, me, q) => ({ t: 'Break the peace and they get all your talents.', next: ['oath2'] }),
-    oath2: v => ({ t: `For ${LR.OATH_ROUNDS / 4} years your land pays half, and enemies roll better.${years(v) ? ` It is also ${-VP.oath} points less.` : ''}`, next: ['win'] }),
-    vet: v => ({ t: `Win ${LR.VET_WINS} battles and one of your soldiers may become a general, free.`, next: ['gens'] }),
-    infl: v => ({ t: `When one Caesar's land pays ${LR.INFL_AT[0]} a turn, every price doubles.`, next: ['money'] }),
-    games: () => ({ t: 'The best at the Games win prizes. But nobody you send comes back.', next: ['prizes'] }),
-    prizes: () => ({ t: 'A prize can be a general, a city, troops or talents.', next: ['spend'] }),
-    turn: (v, me) => ({ t: `When you stop marching, battles start. Then your land pays you ${Help.tributeLine(v, me).paid}.`, next: ['tribute'] })
+    land: (v, me, p) => ({ ask: `What is ${pn(p)} worth?`, t: `It pays ${pays(v, p)} talents each turn.${years(v) ? ` The land is worth ${pts(landPts(p))}.` : ''}`, next: ['spend', null, BUYS] }),
+    tribute: (v, me) => { const x = Help.tributeLine(v, me); return { ask: 'What does my land pay?', t: !LR.ownsHome(v, me) ? 'Your home is lost, so your land pays you nothing.' : LR.oathbreaker(v, me) ? `You broke a promise, so your land pays half: ${x.paid} a turn.` : `All your land pays you every turn. That is ${x.paid} talents now.`, next: ['spend', null, LR.ownsHome(v, me) ? BUYS : 'What do I need talents for?'] }; },
+    money: v => ({ ask: 'What are talents for?', t: 'Talents are your money. They buy troops, cities and walls.', next: ['spend', null, 'Which should I buy?'] }),
+    spend: v => (years(v) ? { ask: 'What should I buy?', t: `A city is ${VP.city} points, and a wall around it ${VP.fort} more. Troops win you land.`, next: ends(v) } : { ask: 'What should I buy?', t: 'More troops. They can beat bigger armies.', next: ['caesar', null, 'And then?'] }),
+    cost: (v, me) => (years(v) ? { ask: 'Do I need the talents?', t: `At the end, every ${VP.gold} talents you still have is 1 point.`, next: ends(v) } : { ask: 'Do I need the talents?', t: 'Talents you spend now can\'t buy something else later.', next: ['spend', null, 'What else would I buy?'] }),
+    fight: (v, me) => ({ ask: 'How does a battle work?', t: `${v.opts.bigBattles ? 'Every troop rolls a die.' : 'Both sides roll dice.'} 4 or more hits a foot soldier. Riders and catapults are harder.`, next: ['edge', null, 'How can I roll better?'] }),
+    edge: v => ({ ask: 'How can I roll better?', t: `Bring catapults${LR.deepOn(v) ? ', or fight troops with no leader' : ''}. Troops behind walls roll better too.`, next: ['battle', null, 'What do I get if I win?'] }),
+    battle: v => ({ ask: 'What do I get if I win?', t: years(v) ? `Each battle you win is ${VP.win} points.` : 'You catch the other side\'s leaders.', next: ends(v) }),
+    fell: (v, me) => ({ ask: 'What did it cost me?', t: `The troops who fell are gone.${years(v) ? ` Winning a battle is ${VP.win} points, and those went to the other side.` : ''}`, next: ends(v) }),
+    retreat: v => ({ ask: 'Why would I go home?', t: 'Your troops and generals live to fight later.', next: ['battle', null, 'Why fight again?'] }),
+    siege: v => ({ ask: 'Why is a city hard to take?', t: LR.deepOn(v) ? 'It has a wall. Only catapults break it. Or stay, and the city gets hungry.' : 'It shoots first. You must beat its troops to take it.', next: ['city', null, 'Is it worth it?'] }),
+    troops: () => ({ ask: 'What are troops for?', t: 'Troops take land and guard it. More troops win more fights.', next: ['battle', null, 'What do I get for winning?'] }),
+    lead: () => ({ ask: 'What does a leader do?', t: `Troops only march with a leader. One leader takes up to ${LR.LEGION}.`, next: ['troops', null, 'What are troops for?'] }),
+    alone: () => ({ ask: 'Then why send him?', t: 'Troops only march with a leader. He can fetch some, or lead the ones already there.', next: ['troops', null, 'What are troops for?'] }),
+    fixlead: v => ({ ask: 'How do I get them a leader?', t: `March a general there, or hire one. He leads up to ${LR.LEGION} troops.`, next: ends(v) }),
+    unled: () => ({ ask: 'What if they have no leader?', t: 'They can\'t march, and the enemy hits them more easily.', next: ['fixlead', null, 'How do I fix that?'] }),
+    gens: v => ({ ask: 'What are generals for?', t: `They lead your troops.${years(v) ? ` Each one is ${VP.gen} points while he is free.` : ' If his army falls, he is caught.'}`, next: ['troops', null, 'Where do they lead them?'] }),
+    lose: v => ({ ask: 'What if I lose?', t: years(v) ? `The other side gets ${VP.win} points. A general who is caught stops counting for you.` : 'Your leaders there are caught, and you have fewer troops left.', next: ends(v) }),
+    hero: v => ({ ask: 'What can a hero do?', t: `A hero is the best general. Alone, he fights like ${LR.HERO_BODY} foot soldiers.`, next: ['gens', null, 'What do generals do?'] }),
+    pris: v => ({ ask: 'What good is a prisoner?', t: years(v) ? `Each general you hold is ${VP.pris} point, and he can't fight you.` : 'He can\'t fight you.', next: ends(v) }),
+    i: (v, me) => ({ ask: 'Why foot soldiers?', t: `They are cheap: ${price(v, me, 'i')} talents each.`, next: ['troops', null, FORCE] }),
+    c: () => ({ ask: 'Why riders?', t: 'They are harder to hit. Riders alone march 2 provinces, not 1.', next: ['troops', null, FORCE] }),
+    k: v => ({ ask: 'Why catapults?', t: `Each one makes your army's rolls 1 better.${LR.deepOn(v) ? ' Only catapults break walls.' : ''}`, next: ['battle', null, 'What do I get if I win?'] }),
+    merc: () => ({ ask: 'Why hire troops?', t: 'They come at once. They need one of your generals to march.', next: ['troops', null, FORCE] }),
+    city: v => ({ ask: 'Why a city?', t: `${years(v) ? `It is ${VP.city} points, and` : 'It'} pays you ${LR.CITY_TRIB} talents every turn.`, next: ends(v) }),
+    wall: v => ({ ask: 'Why a wall?', t: `${years(v) ? `A walled city is ${VP.fort} points more. ` : ''}${LR.deepOn(v) ? 'Only catapults can break a wall.' : 'Troops behind it roll better.'}`, next: ['home', null, 'Which city matters most?'] }),
+    home: v => ({ ask: 'Why guard my home?', t: `Your home is ${years(v) ? `${VP.home} points` : 'where your land pays its talents'}. If it falls, your land stops paying you.`, next: ends(v) }),
+    guard: (v, me, p) => { p = +p; const n = count(LR.units(v, p, me)), th = Help.threat(v, me, p), h = p === v.players[me].home; return { ask: `Is ${pn(p)} safe?`, t: th ? `${nm(v, th.pid)} has ${n1(th.n, 'troop')} next to it. You have ${n} there.` : `Nobody is next to it. You have ${n1(n, 'troop')} there.`, next: h ? ['home', null, 'What if I lose it?'] : v.own[p] === me ? ['land', p, 'What would I lose?'] : ['troops', null, 'Why send troops there?'] }; },
+    road: v => ({ ask: 'Why a road?', t: `${years(v) ? `It is ${pts(VP.road)}. ` : ''}Your legions march any distance along your roads.`, next: ['troops', null, 'Why march far?'] }),
+    galley: v => ({ ask: 'Why a galley?', t: `${years(v) ? `It is ${VP.galley} points. ` : ''}It carries a legion across the sea.`, next: ['troops', null, 'What do they do there?'] }),
+    worker: () => ({ ask: 'What does a worker do?', t: 'He digs wood or stone and carries it to your city.', next: ['goods', null, 'What are those for?'] }),
+    mine: () => ({ ask: 'What is a mine for?', t: 'Your workers dig wood or stone out of it.', next: ['goods', null, 'What are those for?'] }),
+    goods: () => ({ ask: 'What are wood and stone for?', t: 'With them, cities, walls, galleys and catapults cost less.', next: ['spend', null, 'Which should I buy?'] }),
+    peace: (v, me, q) => { const n = near(v, me, +q), w = nm(v, q); return { ask: 'Do I need peace?', t: LR.atPeace(v, me, +q) ? `You have it: ${w} promised not to attack you. You promised too.` : n ? `${w} has ${n1(n, 'troop')} next to you. They could attack any turn.` : `Not yet: ${w} has no troops next to you.`, next: ['promise', null, 'Can I trust a promise?'] }; },
+    promise: () => ({ ask: 'Will he keep his promise?', t: 'Mostly. Whoever breaks it pays all his talents to the other.', next: ['safe', null, 'What does peace get me?'] }),
+    safe: v => ({ ask: 'What does peace get me?', t: 'With one side quiet, your troops can go and take land on the other.', next: ends(v) }),
+    peaceme: (v, me, q) => ({ ask: 'Why can\'t I?', t: `Peace holds you too. Attack ${nm(v, q)} and you break your promise.`, next: ['oath', q, 'What if I break it?'] }),
+    oath: (v, me, q) => ({ ask: 'What if a promise is broken?', t: 'Whoever breaks the peace gives the other all his talents.', next: ['oath2', null, 'Is that all?'] }),
+    oath2: v => ({ ask: 'What else does it cost?', t: `For ${LR.OATH_ROUNDS / 4} years his land pays half, and enemies roll better.${years(v) ? ` It is also ${-VP.oath} points less.` : ''}`, next: ends(v) }),
+    vet: v => ({ ask: 'How do I get a free general?', t: `Win ${LR.VET_WINS} battles and one of your soldiers may become one.`, next: ['gens', null, 'What do generals do?'] }),
+    infl: v => ({ ask: 'Why did prices go up?', t: `When one Caesar's land pays ${LR.INFL_AT[0]} a turn, every price doubles.`, next: ['spend', null, 'What should I still buy?'] }),
+    games: () => ({ ask: 'What are the Games?', t: 'A contest. The best win prizes, but nobody you send comes back.', next: ['prizes', null, 'What are the prizes?'] }),
+    prizes: v => ({ ask: 'What can I win?', t: 'A prize can be a general, a city, troops or talents.', next: ends(v) }),
+    turn: (v, me) => ({ ask: 'What happens if I stop?', t: `Battles start. Then your land pays you ${Help.tributeLine(v, me).paid}.`, next: ['spend', null, BUYS] })
   };
   T.needsArg = { rival: 'pid', peace: 'pid', peaceme: 'pid', oath: 'pid', land: 'prov', guard: 'prov' };
   T.topics = Object.keys(WHY);
-  T.chain = function (v, me, topic, arg) {
-    const out = [], seen = {}; let q = [topic, arg];
-    while (q && WHY[q[0]] && !seen[q[0]] && out.length < 8) { seen[q[0]] = 1; const w = WHY[q[0]](v, me, q[1]); out.push(w.t); q = w.next; }
-    if (!seen.win) out.push(WHY.win(v, me).t); return out;
+  // the questions and answers behind one Why?: [{ q, t }], the last is always how you win
+  T.steps = function (v, me, topic, arg) {
+    const out = [], seen = {}; let q = [topic, arg, null];
+    while (q && WHY[q[0]] && !seen[q[0]] && out.length < 8) { seen[q[0]] = 1; const w = WHY[q[0]](v, me, q[1]); out.push({ q: q[2] || w.ask, t: w.t }); q = w.next; }
+    return out;
   };
+  T.chain = (v, me, topic, arg) => T.steps(v, me, topic, arg).map(x => x.t);
   // where the 💡 line's Why? starts
   T.adviceWhy = function (v, me, a) {
     const p = a.prov, t = a.target, home = v.players[me].home;

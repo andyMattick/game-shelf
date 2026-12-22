@@ -381,6 +381,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "legions-of-rome": [
+  {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you. A march shows the talents it pays and how your points and place change, and an attack adds your odds. So do battles, the shop, mercenaries, peace, deals and the Games. Each turn opens with what changed since your last one. Tap any Why? and keep asking until it reaches how you win. The tour no longer starts by itself: it is in the menu."},
   {
    "date": "2026-12-12",
@@ -535,4 +536,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":16,"treasure-chase":3,"frame-job":2,"state-of-the-onion":4,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":6,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":3,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":16,"treasure-chase":3,"frame-job":2,"state-of-the-onion":4,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":6,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":4,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

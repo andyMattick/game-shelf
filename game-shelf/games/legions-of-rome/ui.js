@@ -1542,18 +1542,18 @@
     return `<div class="tellRow"><span>${lines.slice(0, n || 2).map(l => `<i class="${l.good ? 'good' : l.bad ? 'bad' : ''}">${esc(l.t)}</i>`).join(' ')}</span><button class="whyb" data-tell="${id}">Why?</button></div>`;
   }
   // every line is one big button: tap it to ask why
-  const effList = lines => `<div class="effs">${(lines || []).map(l => `<button class="effL ${l.good ? 'good' : l.bad ? 'bad' : ''}" data-why="${esc(l.why[0])}" data-arg="${l.why[1] == null ? '' : l.why[1]}"><span>${esc(l.t)}</span><u>Why?</u></button>`).join('')}</div>`;
+  const effList = lines => `<div class="effs">${(lines || []).map(l => !l.why ? `<div class="effL ${l.good ? 'good' : l.bad ? 'bad' : ''}"><span>${esc(l.t)}</span></div>` : `<button class="effL ${l.good ? 'good' : l.bad ? 'bad' : ''}" data-why="${esc(l.why[0])}" data-arg="${l.why[1] == null ? '' : l.why[1]}"><span>${esc(l.t)}</span><u>Why?</u></button>`).join('')}</div>`;
   function tellSheet(title, lines, go, fn) {
     const o = overlay(`<div class="sheet whySheet"><h2>${esc(title)}</h2>${effList(lines)}<div class="ends"><button class="btn" data-close>Back</button>${fn ? `<button class="btn go" id="tellGo">${esc(go)}</button>` : ''}</div></div>`);
     if (fn) o.querySelector('#tellGo').onclick = () => { closeOverlay(o); fn(); }; return o;
   }
   function whySheet(topic, arg, extra) {
     const v = vw(); if (S.viewer == null || !Tell.topics.includes(topic)) return;
-    const list = Tell.chain(v, S.viewer, topic, arg), o = overlay(`<div class="sheet whySheet"><h2>Why?</h2><ol class="whys"></ol><div class="ends"></div></div>`); let n = 1; Snd.click();
+    const list = Tell.steps(v, S.viewer, topic, arg), o = overlay(`<div class="sheet whySheet"><ol class="whys"></ol><div class="ends"></div></div>`); let n = 1; Snd.click();
     const draw = () => {
-      o.querySelector('.whys').innerHTML = list.slice(0, n).map((t, i) => `<li class="${i === n - 1 ? 'now' : ''}">${esc(t)}</li>`).join('');
+      o.querySelector('.whys').innerHTML = list.slice(0, n).map((x, i) => `<li class="${i === n - 1 ? 'now' : ''}"><b>${esc(x.q)}</b>${esc(x.t)}</li>`).join('');
       const e = o.querySelector('.ends'); e.innerHTML = ''; if (extra) e.appendChild(btn(extra[0], 'small', () => { closeOverlay(o); extra[1](); }));
-      e.appendChild(btn(n < list.length ? 'Got it' : 'Back to the war', n < list.length ? '' : 'go', () => closeOverlay(o))); if (n < list.length) { const m = btn('But why?', 'go', () => { Snd.click(); n++; draw(); }); m.id = 'whyMore'; e.appendChild(m); }
+      e.appendChild(btn(n < list.length ? 'Got it' : 'Back to the war', n < list.length ? '' : 'go', () => closeOverlay(o))); if (n < list.length) { const m = btn(esc(list[n].q), 'go', () => { Snd.click(); n++; draw(); }); m.id = 'whyMore'; e.appendChild(m); }
     }; draw();
   }
   document.addEventListener('click', e => {
