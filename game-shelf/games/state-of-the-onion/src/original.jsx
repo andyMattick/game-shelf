@@ -511,27 +511,18 @@ function HandGrid({ ids }) {
   );
 }
 
-function EventBanner({ game }) {
-  const ev = game.event;
-  const mb = game.minorityBonuses || [];
-  const eligible = game.minorityColors || [];
+function EventBanner({ game, viewer }) {
+  const ev = game.event, help = viewer ? T.help(game, viewer) : null;
+  if (!ev) return null;
   return (
-    <div>
-      {ev && (
-        <div className="card-panel" style={{ background: "var(--navy)", color: "#fff" }}>
-          <div style={{ fontSize: 10, opacity: 0.6, letterSpacing: "0.08em" }}>EVENT DECK</div>
-          <h3 style={{ margin: 0 }}>Round {game.round} — {ev.name}</h3>
-          <p style={{ fontSize: 13, marginTop: 8, opacity: 0.9 }}>{ev.desc}{ev.targetRegion ? ` (${ev.targetRegion})` : ""}</p>
-        </div>
-      )}
-      {eligible.length > 0 && (
-        <div className="card-panel" style={{ background: "var(--gold)", color: "var(--ink)" }}>
-          <div style={{ fontSize: 10, opacity: 0.6, letterSpacing: "0.08em" }}>MINORITY CATCH-UP (every non-coalition faction, escalates every round, lasts the whole game)</div>
-          <p style={{ margin: 0, fontSize: 13 }}>
-            {eligible.map((c) => <ColorBadge key={c} color={c} />)} {eligible.length > 1 ? "are" : "is"} this round's minorit{eligible.length > 1 ? "ies" : "y"} — <b>{mb.length ? `+${mb[0].bonus}v` : "no vote bonus yet"}</b> on every issue won.
-          </p>
-        </div>
-      )}
+    <div className="card-panel event">
+      <div className="why-row">
+        <h3 style={{ margin: 0 }}>{ev.name}</h3>
+        {viewer && <Why a={{ topic: "event" }} label={ev.name} />}
+      </div>
+      <p>{ev.desc}{ev.targetRegion ? ` (${ev.targetRegion})` : ""}</p>
+      {viewer && <p className="for-you"><b>You:</b> {T.event(game, viewer)}</p>}
+      {help && <div className="why-row help"><p className="for-you">★ {help}</p><Why a={{ topic: "help" }} label="the extra help" /></div>}
     </div>
   );
 }
@@ -564,7 +555,7 @@ function StateIssueList({ state, editableIdx, onPick, carryover, myColor, event,
           )}
           {assignedCard && <span className="badge" style={{ background: "#2f7d4f", color: "#fff" }}>✓ {assignedCard.color} card assigned</span>}
         </div>
-        <div style={{ fontSize: 11, opacity: 0.75, marginBottom: 6 }}>Tie order: {hierarchy.join(" > ")}</div>
+        {myRank < 0 && <div style={{ fontSize: 11, opacity: 0.75, marginBottom: 6 }}>Tie order: {hierarchy.join(" > ")}</div>}
         {myRank >= 0 && (() => {
           const { beats, losesTo } = wheelTiebreakInfo(myColor, state);
           return (
@@ -573,8 +564,7 @@ function StateIssueList({ state, editableIdx, onPick, carryover, myColor, event,
               background: myRank === 0 ? "var(--gold)" : myRank === hierarchy.length - 1 ? "#f6d9d5" : "#eee",
               color: "var(--ink)",
             }}>
-              <div style={{ marginBottom: 2 }}>{myRank === 0 ? "⚡" : myRank === hierarchy.length - 1 ? "⚠" : "•"} Tiebreaker 1 — Candidate Color</div>
-              <div style={{ fontWeight: 400, fontSize: 11 }}>You beat: {colorList(beats)}. You lose to: {colorList(losesTo)}.</div>
+              {myRank === 0 ? "⚡ You win every tie here." : myRank === hierarchy.length - 1 ? "⚠ You lose every tie here." : <>Ties: you beat {colorList(beats)}, lose to {colorList(losesTo)}.</>}
             </div>
           );
         })()}
@@ -661,184 +651,58 @@ function RegionSpace({ game, region, children }) {
 function DebatePanel({ game, myId, act }) {
   const me = game.players.find((p) => p.id === myId);
   const def = DEBATE_MAP[game.debateActionId];
-  const order = debateOrder(game);
-  const turnPlayer = order[game.debateTurnIdx];
+  const turnPlayer = debateOrder(game)[game.debateTurnIdx];
   const isMyTurn = !game.debateResolved && turnPlayer?.id === myId;
   const ballotCard = game.debateBallotCard;
-  // shelf port: the Cold Snap's frozen region can't be targeted (the event card says so)
-  const eligible = eligibleStates(game).filter((s) => !O.frozen(game, s));
-  const eligibleIdx = eligible.map((s) => game.states.indexOf(s));
-  const targetable = game.states.map((s, i) => i).filter((i) => !O.frozen(game, game.states[i]));
-
-  const [stateIdx, setStateIdx] = useState(eligibleIdx[0] ?? targetable[0] ?? 0);
-  const [otherStateIdx, setOtherStateIdx] = useState(eligibleIdx[1] ?? eligibleIdx[0] ?? 0);
-  const [color, setColor] = useState("");
-  const drawnReplacement = game.redraw && game.redraw.playerId === myId ? game.redraw.card : null;
-
-  const availableLockoutColors = COLORS.filter((c) => !(game.lockedOutColors || []).includes(c));
-  const noValidTargets = def?.needsEligible && eligible.length === 0;
-  const noValidSwapPair = def?.needsTwoStates && eligible.length < 2;
-  const noValidColors = def?.needsColor && availableLockoutColors.length === 0;
-
-  const primaryState = def?.needsTwoStates || def?.needsEligible ? game.states[stateIdx] : (def?.needsState ? game.states[stateIdx] : null);
-  const swapPartner = def?.needsTwoStates ? game.states[otherStateIdx] : null;
-  const cost = !me ? 0
-    : def?.needsTwoStates ? Math.max(O.debateCost(game, me, primaryState), O.debateCost(game, me, swapPartner))
-    : O.debateCost(game, me, primaryState);
-
-  const draw = () => act({ t: "redrawDraw", stateIdx });
-  const finalizeRedraw = (swapIn) => act({ t: "redrawDecide", swap: swapIn });
-  const useIt = () => act({ t: "debateAct", stateIdx, otherStateIdx, color });
-  const pass = () => act({ t: "debatePass" });
-
-  if (game.event?.type === "noDebate") {
-    return (
-      <div className="card-panel">
-        <h3>Debate Phase</h3>
-        <div style={{ background: "#f6d9d5", border: "3px solid #a6362c", borderRadius: 6, padding: 14, textAlign: "center" }}>
-          <p style={{ fontSize: 18, fontWeight: 700, color: "#a6362c", margin: 0 }}>🤐 Gag Order</p>
-          <p style={{ fontSize: 13, margin: "4px 0 0" }}>No Debate actions may be used this round — skip straight to Card Play using the button below.</p>
-        </div>
-      </div>
-    );
-  }
+  const [all, setAll] = useState(false);
+  const [lockState, setLockState] = useState(null);
+  if (game.event?.type === "noDebate") return null; // the event above already says so
   if (!def) return null;
-
+  const d = me ? T.debate(game, myId) : null;
+  const locks = def.id === "lockout" && d ? [...new Set(d.list.map((o) => o.si))].sort((a, b) => a - b) : [];
+  const li = lockState != null && locks.includes(lockState) ? lockState : d && d.list[0] ? d.list[0].si : 0;
+  const shown = !d ? [] : def.id === "lockout" ? d.list.filter((o) => o.si === li) : all ? d.list : d.list.slice(0, 4);
   return (
     <div className="card-panel">
-      <MyStatusBar game={game} myId={myId} />
-      <h3>Debate Phase</h3>
-      {ballotCard && (
-        <>
-          <p style={{ fontSize: 12, opacity: 0.75, marginBottom: 4 }}>This round's shared Ballot card — a State is only a legal target if it has at least one matching issue:</p>
-          <div className="hand-card" style={{ "--card-color": `var(--${ballotCard.color})`, marginBottom: 10 }}>
-            <div className="card-window">
-              <span className="pip tl">{ballotCard.color[0]}</span>
-              <span className="pip br">{ballotCard.color[0]}</span>
-              <div className="card-watermark">{ballotCard.color[0]}</div>
-              <div className="card-title">{ballotCard.color}</div>
-              <div className="card-rule" />
-              {ballotCard.issues.map((it, i) => <div key={i} className="issue-row" style={zoneBlockStyle(it.stance)}><ZoneTag stance={it.stance} /> {ISSUES[it.issue]} <span className="mono" style={{ opacity: 0.7 }}>· {it.stance}</span></div>)}
-            </div>
-          </div>
-          <p style={{ fontSize: 11, opacity: 0.7, marginTop: -6, marginBottom: 10 }}>Eligible States right now: {eligible.length > 0 ? eligible.map((s) => s.region).join(", ") : "none"}.</p>
-        </>
-      )}
-      <div style={{ background: "#f4ecd8", border: "2px solid var(--ink)", borderRadius: 4, padding: "8px 10px", marginBottom: 10 }}>
-        <b>This round's Debate action: {def.name}</b>
-        <span className="badge" style={{ marginLeft: 8, background: def.category === "exclusive" ? "var(--gold)" : "#fff", border: "1.5px solid var(--ink)" }}>
-          {def.category === "exclusive" ? "One player only — lowest votes go first" : "Everyone gets a turn — highest votes go first"}
-        </span>
-        <p style={{ fontSize: 12, margin: "4px 0 0" }}>{def.desc}</p>
-      </div>
-
+      <div className="why-row"><h3 style={{ margin: 0 }}>Debate: {def.name}</h3>{me && !game.debateResolved && <Why a={{ topic: "debate" }} label={def.name} />}</div>
+      <p style={{ fontSize: 14, margin: "4px 0 10px" }}>{def.desc} <b>{def.category === "exclusive" ? "One player only." : "Everyone gets a turn."}</b></p>
       {game.debateResolved ? (
         <p style={{ opacity: 0.75 }}>Debate is done for this round.</p>
       ) : !isMyTurn ? (
         <p>Waiting on <b>{turnPlayer?.name}</b>{game.redraw ? " (looking at a replacement card)" : ""}…</p>
       ) : (
         <div>
-          <p style={{ fontSize: 13 }}>It's your turn.</p>
-          {(noValidTargets || noValidSwapPair) && <p style={{ fontSize: 12, color: "#a6362c" }}>Not enough eligible States for this action right now — nothing to do but pass.</p>}
-          {noValidColors && <p style={{ fontSize: 12, color: "#a6362c" }}>Every color has already been Locked Out once this game — nothing left to target.</p>}
-
-          {def.id === "swapstates" && !noValidSwapPair && (
-            <div className="row" style={{ marginBottom: 8 }}>
-              <label>Swap: <select className="input" style={{ width: 200 }} value={stateIdx} onChange={(e) => setStateIdx(Number(e.target.value))}>
-                {eligible.map((s) => <option key={s.id} value={game.states.indexOf(s)}>{s.region}</option>)}
-              </select></label>
-              <label>with: <select className="input" style={{ width: 200 }} value={otherStateIdx} onChange={(e) => setOtherStateIdx(Number(e.target.value))}>
-                {eligible.filter((s) => game.states.indexOf(s) !== stateIdx).map((s) => <option key={s.id} value={game.states.indexOf(s)}>{s.region}</option>)}
-              </select></label>
-            </div>
-          )}
-
-          {def.id === "redraw" && !noValidTargets && (
-            <div style={{ marginBottom: 8 }}>
-              <label>State: <select className="input" style={{ width: 200 }} value={stateIdx} disabled={!!drawnReplacement} onChange={(e) => setStateIdx(Number(e.target.value))}>
-                {eligible.map((s) => <option key={s.id} value={game.states.indexOf(s)}>{s.region}</option>)}
-              </select></label>
-              {!drawnReplacement ? (
-                <div style={{ marginTop: 8 }}><button className="btn sm outline" onClick={draw}>Draw a Replacement Card (free to look)</button></div>
-              ) : (
-                <div style={{ marginTop: 8 }}>
-                  <p style={{ fontSize: 12, opacity: 0.75 }}>Current card vs. the draw — swap in costs {cost} token{cost === 1 ? "" : "s"}, keeping the original is free.</p>
-                  <div className="row" style={{ alignItems: "flex-start" }}>
-                    <div style={{ flex: 1 }}>
-                      <p style={{ fontSize: 11, fontWeight: 700, margin: "0 0 4px" }}>Current</p>
-                      <StateIssueList state={game.states[stateIdx]} carryover={game.carryover?.[game.states[stateIdx].region]} />
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <p style={{ fontSize: 11, fontWeight: 700, margin: "0 0 4px" }}>Drawn</p>
-                      <div className="hand-card" style={{ "--card-color": `var(--${drawnReplacement.color})` }}>
-                        <div className="card-window">
-                          <span className="pip tl">{drawnReplacement.color[0]}</span>
-                          <span className="pip br">{drawnReplacement.color[0]}</span>
-                          <div className="card-watermark">{drawnReplacement.color[0]}</div>
-                          <div className="card-title">{drawnReplacement.color}</div>
-                          <div className="card-rule" />
-                          {drawnReplacement.issues.map((it, i) => <div key={i} className="issue-row" style={zoneBlockStyle(it.stance)}><ZoneTag stance={it.stance} /> {ISSUES[it.issue]} <span className="mono" style={{ opacity: 0.7 }}>· {it.stance}</span></div>)}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="row" style={{ marginTop: 8 }}>
-                    <button className="btn sm" disabled={me.tokens < cost} onClick={() => finalizeRedraw(true)}>Swap It In ({cost} token{cost === 1 ? "" : "s"})</button>
-                    <button className="btn sm outline" onClick={() => finalizeRedraw(false)}>Keep Original (free)</button>
-                  </div>
-                </div>
+          {d.look ? (
+            <>
+              <p style={{ fontSize: 14 }}><b>{d.look.region}</b> could become a <ColorBadge color={game.redraw.card.color} /> State:</p>
+              <div style={{ marginBottom: 8 }}>{game.redraw.card.issues.map((it, i) => <div key={i} className="issue-pill" style={zoneBlockStyle(it.stance)}><ZoneTag stance={it.stance} showLabel /> {ISSUES[it.issue]}</div>)}</div>
+              <button className="opt" disabled={!d.look.can} onClick={() => act({ t: "redrawDecide", swap: true })}><span><b>Swap It In</b><small>{d.look.swap}{d.look.can ? "" : ` You have ${me.tokens}.`}</small></span></button>
+              <button className="opt" onClick={() => act({ t: "redrawDecide", swap: false })}><span><b>Keep Original</b><small>{d.look.keep}</small></span></button>
+            </>
+          ) : (
+            <>
+              {def.id === "lockout" && locks.length > 0 && (
+                <label className="pick">State: <select className="input" value={li} onChange={(e) => setLockState(Number(e.target.value))}>{locks.map((i) => <option key={i} value={i}>{game.states[i].region}</option>)}</select></label>
               )}
-            </div>
-          )}
-
-          {(def.id === "rally" || def.id === "lockout") && (
-            <div className="row" style={{ marginBottom: 8 }}>
-              <label>State: <select className="input" style={{ width: 200 }} value={stateIdx} onChange={(e) => setStateIdx(Number(e.target.value))}>
-                {targetable.map((i) => <option key={game.states[i].id} value={i}>{game.states[i].region}</option>)}
-              </select></label>
-              {def.id === "lockout" && !noValidColors && (
-                <select className="input" value={color} onChange={(e) => setColor(e.target.value)} style={{ width: 160 }}>
-                  <option value="">— pick a color —</option>
-                  {availableLockoutColors.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              )}
-            </div>
-          )}
-
-          {def.id !== "redraw" && (
-            <div className="row">
-              <button className="btn lg" disabled={noValidTargets || noValidSwapPair || noValidColors || me.tokens < cost || (def.id === "lockout" && !color)} onClick={useIt}>Use It ({cost} token{cost === 1 ? "" : "s"})</button>
-              <button className="btn lg outline" onClick={pass}>Pass</button>
-            </div>
-          )}
-          {def.id !== "redraw" && me.tokens < cost && <p className="why-not" style={{ fontSize: 13, color: "#a6362c", marginTop: 6 }}>{whyNot(me.tokens, cost)}</p>}
-          {def.id === "lockout" && !color && !noValidColors && <p className="why-not" style={{ fontSize: 13, opacity: 0.8, marginTop: 6 }}>Pick a color to lock out first.</p>}
-          {def.id === "redraw" && !drawnReplacement && (
-            <div className="row">
-              <button className="btn lg outline" onClick={pass}>Pass</button>
-            </div>
+              {!d.list.length && <p style={{ fontSize: 14, color: "#a6362c" }}>{def.needsEligible || def.needsTwoStates ? "No State can be picked for this right now." : def.id === "lockout" ? "Every color has been locked out once already." : "None of your cards would gain from this."}</p>}
+              {shown.map((o, i) => (
+                <button key={i} className="opt" disabled={!o.can} onClick={() => act(o.look ? { t: "redrawDraw", ...o.a } : { t: "debateAct", ...o.a })}>
+                  <span><b>{def.id === "lockout" ? <>Lock out <ColorBadge color={o.color} small /></> : o.h}</b><small>{o.t}</small></span>
+                  <span className="opt-r">{o.look ? "Look" : o.cost ? `🪙${o.cost}` : "Free"}{!o.can && <small>you have {me.tokens}</small>}</span>
+                </button>
+              ))}
+              {def.id !== "lockout" && d.list.length > 4 && <button className="linkish" onClick={() => setAll(!all)}>{all ? "Show the best 4" : `Show all ${d.list.length}`}</button>}
+              <button className="opt pass" onClick={() => act({ t: "debatePass" })}><span><b>Pass</b><small>{d.passT.replace(/^Pass: /, "").replace(/^./, (c) => c.toUpperCase())}</small></span></button>
+            </>
           )}
         </div>
       )}
-      {me && <>
-      <div className="divider" />
-      <h4 style={{ margin: "4px 0" }}>Your Hand</h4>
-      <p style={{ fontSize: 11, opacity: 0.7, marginTop: -2, marginBottom: 6 }}>Worth checking before Debate wraps — see if any of these are worth saving for Card Play instead.</p>
-      <HandGrid ids={me.hand} />
-      </>}
-    </div>
-  );
-}
-
-function MyStatusBar({ game, myId }) {
-  const me = game.players.find((p) => p.id === myId);
-  if (!me) return null;
-  const level = (game.nudgeCount?.[me.id] || 0) + 1;
-  return (
-    <div className="row" style={{ background: "#f4ecd8", border: "2px solid var(--ink)", borderRadius: 4, padding: "6px 10px", fontSize: 12, marginBottom: 10, gap: 14 }}>
-      <span>🪙 <b>{me.tokens}</b> tokens</span>
-      <span>Nudge Level: <b style={{ color: level > 1 ? "#a6362c" : "inherit" }}>{level}</b> {level > 1 ? `(caught on a roll of ${Math.min(level, 5)} or below — a 6 is always safe; carries over until you're caught and withdraw)` : "(a clean slate)"}</span>
-      {isMinorityEligible(game, me.coalition) && <span className="badge" style={{ background: "var(--gold)", color: "var(--ink)" }}>★ minority</span>}
+      {ballotCard && (def.needsEligible || def.needsTwoStates) && !game.debateResolved && (
+        <details className="more"><summary>Which States can be picked?</summary>
+          <p>Only States that name an issue on this round's Ballot card: {ballotCard.issues.map((it) => ISSUES[it.issue]).join(", ")}.</p>
+        </details>
+      )}
+      {me && <details className="more"><summary>My hand ({me.hand.length} cards)</summary><HandGrid ids={me.hand} /></details>}
     </div>
   );
 }
@@ -861,40 +725,6 @@ function Timer({ startedAt, durationSec = 300, onTick }) {
   );
 }
 
-function CardPreview({ card, state, carry }) {
-  const weights = state.weights || WEIGHTS;
-  const matches = state.issues.map((it, idx) => {
-    const entry = card.issues.find((ic) => ic.issue === it.issue);
-    if (!entry || state.removedIssueIdx === idx) return null;
-    const mode = zoneOf(it.stance);
-    const w = weights[idx] + (carry?.[idx] || 0);
-    let strong;
-    if (mode === "anti") strong = entry.stance <= 3;
-    else if (mode === "pro") strong = entry.stance >= 7;
-    else strong = Math.abs(entry.stance - 5) <= 1;
-    return { idx, issue: it.issue, mode, stance: entry.stance, w, strong };
-  }).filter(Boolean);
-  if (!matches.length) return <p style={{ fontSize: 11, opacity: 0.7 }}>This card shares no issues with that State — you can still play it, but it can't score there.</p>;
-  return (
-    <div style={{ fontSize: 11, marginTop: 4 }}>
-      {matches.map((m) => (
-        <div key={m.idx} style={{ color: m.strong ? "var(--navy)" : "#7a6f5c" }}>
-          Issue {m.idx + 1} ({ISSUES[m.issue]}): your stance {m.stance} is {m.strong ? "well-positioned" : "a stretch"} for {zoneLabel[m.mode]} — up to {m.w}v if you win it.
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function issueMatches(issueId, states) {
-  return states
-    .filter((s) => s.issues.some((si) => si.issue === issueId))
-    .map((s) => {
-      const idx = s.issues.findIndex((x) => x.issue === issueId);
-      return { region: s.region, mode: zoneOf(s.issues[idx].stance), stateId: s.id, issueIdx: idx };
-    });
-}
-
 function CardPlayPanel({ game, myId, act }) {
   const me = game.players.find((p) => p.id === myId);
   const [assign, setAssign] = useState(() => Object.fromEntries(me.hand.map((id) => [id, ""])));
@@ -911,7 +741,10 @@ function CardPlayPanel({ game, myId, act }) {
   // Only one focus is ever active — State, single Issue, or Card. Setting
   // any one of the three clears the other two.
   // shelf port, phones: the States and your hand are two tabs, so your cards are one tap away (not 4,000 px down)
-  const [phoneTab, setPhoneTab] = useState("states");
+  const [phoneTab, setPhoneTab] = useState("cards");
+  const plan = T.plan(game, myId, assign);
+  const [openCard, setOpenCard] = useState(null); // a card showing every State, not just the ones that pay
+  const put = (cid, sid) => { setAssign((prev) => { const next = { ...prev }; Object.keys(next).forEach((k) => { if (next[k] === sid) next[k] = ""; }); next[cid] = prev[cid] === sid ? "" : sid; return next; }); clearFocus(); };
   const narrow = () => typeof window !== "undefined" && (window.innerWidth <= 820 || window.innerHeight <= 500);
   const toTab = (t) => { if (narrow()) { setPhoneTab(t); const el = document.querySelector(".cp-switch"); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start" }); } };
   const focusState = (stateId) => { toTab("cards"); setFocusStateId((prev) => (prev === stateId && focusIssueIdx === null ? null : stateId)); setFocusIssueIdx(null); setFocusCardId(null); };
@@ -982,7 +815,6 @@ function CardPlayPanel({ game, myId, act }) {
 
   return (
     <div className="card-panel">
-      <MyStatusBar game={game} myId={myId} />
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h3 style={{ margin: 0 }}>Card Play</h3>
         <Timer startedAt={game.cardPlayStartedAt} onTick={handleTick} />
@@ -992,17 +824,14 @@ function CardPlayPanel({ game, myId, act }) {
           ⏰ Choose quickly! Only {remaining}s left this round.
         </div>
       )}
-      <p style={{ fontSize: 13 }}>{submittedCount} / 5 candidates have submitted.</p>
       {submitted ? (
-        <p>You're locked in. Waiting on the others…</p>
+        <p>You're locked in. {submittedCount} of 5 are ready.</p>
       ) : (
         <>
-          <div style={{ textAlign: "center", marginBottom: 10 }}>
-            <button className="btn lg gold" onClick={submit}>✓ Lock In My Plays</button>
+          <div className="plan">
+            <p>{plan.t}</p>
+            <button className="btn lg gold" onClick={submit}>✓ Lock In</button>
           </div>
-          <p style={{ fontSize: 13, opacity: 0.85 }}>Five States are open this round. Placing a card is optional — anything you don't play carries into next round's hand (up to a max of 8 cards).</p>
-          <ZoneLegend />
-          <p style={{ fontSize: 12, opacity: 0.75 }}>Click <b>Focus whole State</b>, or click any single issue on a State, to see — right on your hand cards — which issues fit well there and which don't. Only one focus is active at a time, and it clears the moment you assign a card.</p>
           <div className="cp-switch" role="tablist">
             <button role="tab" aria-selected={phoneTab === "states"} onClick={() => setPhoneTab("states")}>The 5 States</button>
             <button role="tab" aria-selected={phoneTab === "cards"} onClick={() => setPhoneTab("cards")}>My cards ({playedCount}/{me.hand.length} placed)</button>
@@ -1022,7 +851,6 @@ function CardPlayPanel({ game, myId, act }) {
                           {isFocused ? "✓ Focused (whole State)" : "Focus whole State"}
                         </button>
                       </div>
-                      <p style={{ fontSize: 10, opacity: 0.65, marginTop: -2, marginBottom: 4 }}>Or click a single issue below to focus just that one, or focus one of your own cards to see it matched against every State at once.</p>
                       {focusedCard && (() => {
                         const cardMatches = focusedCard.issues
                           .map((ci, ii) => {
@@ -1049,20 +877,16 @@ function CardPlayPanel({ game, myId, act }) {
               })}
             </div>
             <div className={`cardplay-hand ${phoneTab !== "cards" ? "phone-off" : ""}`}>
-              <h4 style={{ margin: "4px 0" }}>Your Cards ({playedCount} of {me.hand.length} placed)</h4>
-              <div style={{ background: usedMulligan ? "#eee" : "#f4ecd8", border: "2px solid var(--ink)", borderRadius: 4, padding: "6px 9px", marginBottom: 8 }}>
-                {usedMulligan ? (
-                  <p style={{ fontSize: 12, margin: 0, opacity: 0.7 }}>✓ Mulligan already used this Round — refills at the top of next Round.</p>
-                ) : (
+              <details className="more mull"><summary>{usedMulligan ? "Mulligan used this round" : "🔄 Mulligan: swap 2 cards for 1 new one"}</summary>
+                {!usedMulligan && (
                   <>
-                    <p style={{ fontSize: 12, margin: "0 0 4px" }}><b>🔄 Mulligan (once per Round):</b> pick 2 cards below to discard, draw 1 new one back — a net loss of 1 card now, refilled by the normal top-up next Round.</p>
-                    <div className="row" style={{ gap: 5, flexWrap: "wrap", marginBottom: 4 }}>
+                    <p>Pick 2 to throw away. Your hand fills up again next round.</p>
+                    <div className="row" style={{ gap: 5, marginBottom: 6 }}>
                       {me.hand.map((cid) => {
-                        const c = DECK_MAP[cid];
-                        const picked = mulliganPicks.includes(cid);
+                        const c = DECK_MAP[cid], picked = mulliganPicks.includes(cid), b = T.options(game, myId, cid)[0];
                         return (
-                          <button key={cid} className="btn sm" style={{ background: picked ? "var(--gold)" : "#fff", border: `1.5px solid var(--${c.color})`, color: "var(--ink)", padding: "2px 7px", fontSize: 11 }} onClick={() => toggleMulliganPick(cid)}>
-                            {picked ? "✓ " : ""}{c.color[0]}: {ISSUES[c.issues[0].issue].split(" ").slice(0, 2).join(" ")}
+                          <button key={cid} className="btn sm" style={{ background: picked ? "var(--gold)" : "#fff", border: `2px solid var(--${c.color})`, color: "var(--ink)" }} onClick={() => toggleMulliganPick(cid)}>
+                            {picked ? "✓ " : ""}{c.color} · {b && b.up ? `best +${b.up}` : "pays 0"}
                           </button>
                         );
                       })}
@@ -1070,19 +894,8 @@ function CardPlayPanel({ game, myId, act }) {
                     <button className="btn sm gold" disabled={mulliganPicks.length !== 2} onClick={confirmMulligan}>Discard {mulliganPicks.length}/2, Draw 1</button>
                   </>
                 )}
-              </div>
-              {focusedState ? (
-                <>
-                <p style={{ fontSize: 11, opacity: 0.7, marginTop: -2, marginBottom: 4 }}>Focused on <b>{focusedState.region}</b>{focusIssueIdx !== null ? <> — just <b>{ISSUES[focusedState.issues[focusIssueIdx].issue]}</b></> : null} — crossed-out issues don't {focusIssueIdx !== null ? "match this specific issue" : "appear there at all"}. Playable issues are rated <span style={{ color: "#2f7d4f", fontWeight: 700 }}>★ Good Fit</span>, <span style={{ color: "#8f6a1f", fontWeight: 700 }}>⚡ Worth a Shot</span>, or <span style={{ color: "#a6362c", fontWeight: 700 }}>✗ Terrible Fit</span>, each showing exactly how many votes that issue is worth here right now. <button className="btn sm outline" style={{ marginLeft: 4, padding: "1px 6px", fontSize: 10 }} onClick={clearFocus}>Clear</button></p>
-                <div style={{ fontSize: 11, opacity: 0.75, background: "#f4ecd8", border: "1.5px solid var(--ink)", borderRadius: 4, padding: "6px 8px", marginBottom: 8 }}>
-                  <b>If two candidates play the exact same number here, the tie breaks in order:</b>
-                  <div style={{ marginTop: 3 }}><b>Tiebreaker 1 — Candidate Color</b> — each candidate's own coalition color vs. this State's wheel (shown up on the State card).</div>
-                  <div><b>Tiebreaker 2 — Issue Color</b> — only checked if Tiebreaker 1 is <i>also</i> tied, which only happens between two <b>teammates</b> on the same coalition. That's what each card's badge below shows.</div>
-                </div>
-                </>
-              ) : (
-                <p style={{ fontSize: 11, opacity: 0.7, marginTop: -2, marginBottom: 6 }}>Issues that already appear on an open State show a fit rating — <span style={{ color: "#2f7d4f", fontWeight: 700 }}>★ Good</span>, <span style={{ color: "#8f6a1f", fontWeight: 700 }}>⚡ Worth a Shot</span>, or <span style={{ color: "#a6362c", fontWeight: 700 }}>✗ Terrible</span> — for each State it matches. Focus a State on the left for a cleaner, one-State-at-a-time view.</p>
-              )}
+              </details>
+              {focusedState && <p className="focus-note">Looking at <b>{focusedState.region}</b>{focusIssueIdx !== null ? <>: {ISSUES[focusedState.issues[focusIssueIdx].issue]}</> : null} <button className="btn sm outline" onClick={clearFocus}>Clear</button></p>}
               {me.hand.map((id) => {
                 const c = DECK_MAP[id];
                 const targetState = game.states.find((s) => s.id === assign[id]);
@@ -1108,19 +921,7 @@ function CardPlayPanel({ game, myId, act }) {
                             </button>
                             {isAssigned && <span className="badge" style={{ background: "#2f7d4f", color: "#fff" }}>✓ Playing at {targetState.region}</span>}
                           </div>
-                          {focusedState && (() => {
-                            const { rank, beats, losesTo, hierarchy: h } = wheelTiebreakInfo(c.color, focusedState);
-                            const badgeColor = rank === 0 ? "#2f7d4f" : rank === h.length - 1 ? "#a6362c" : "#8f6a1f";
-                            return (
-                              <div style={{ fontSize: 11, background: "#fff", border: `1.5px solid ${badgeColor}`, borderRadius: 4, padding: "4px 7px", marginBottom: 6 }}>
-                                <div style={{ fontWeight: 700, color: badgeColor }}>{rank === 0 ? "🎯" : rank === h.length - 1 ? "🚫" : "•"} Tiebreaker 2 — Issue Color</div>
-                                <div>This issue beats: {colorList(beats)}. Loses to: {colorList(losesTo)}.</div>
-                              </div>
-                            );
-                          })()}
                           {c.issues.map((it, i) => {
-                            const matches = issueMatches(it.issue, game.states);
-                            const hit = matches.length > 0;
                             // If a single issue is focused (not the whole State), only
                             // that exact issue position counts as a match — narrower
                             // than "any of this State's 3 issues."
@@ -1140,20 +941,6 @@ function CardPlayPanel({ game, myId, act }) {
                                 <span className="mono" style={{ fontSize: 20, fontWeight: 700, color: zoneColor[zoneOf(it.stance)], lineHeight: 1, minWidth: 22, textAlign: "center", textDecoration: focusedState && !playableHere ? "line-through" : "none" }}>{it.stance}</span>
                                 <span style={{ textDecoration: focusedState && !playableHere ? "line-through" : "none" }}>
                                   <ZoneTag stance={it.stance} /> {ISSUES[it.issue]}
-                                  {!focusedState && hit && (
-                                    <span style={{ marginLeft: 6, fontSize: 11, opacity: 0.85 }}>
-                                      {matches.map((m, mi) => {
-                                        const f = fitQuality(it.stance, m.mode);
-                                        return (
-                                          <span key={mi}>
-                                            {mi > 0 && ", "}
-                                            <span style={{ color: f.color, fontWeight: 700 }}>{f.icon} {f.label}</span> at{" "}
-                                            <button className="btn sm outline" style={{ padding: "0 5px", fontSize: 10 }} onClick={() => focusIssue(m.stateId, m.issueIdx)}>{m.region} 🎯</button>
-                                          </span>
-                                        );
-                                      })}
-                                    </span>
-                                  )}
                                   {focusedFit && (
                                     <span style={{ marginLeft: 6, fontSize: 11, fontWeight: 700, color: focusedFit.color }}>
                                       {focusedFit.icon} {focusedFit.label} · <span className="mono">worth {focusedWeight}{focusedCarry > 0 ? ` +${focusedCarry}` : ""}v</span>
@@ -1164,20 +951,37 @@ function CardPlayPanel({ game, myId, act }) {
                             );
                           })}
                         </div>
-                        <select className="input" style={{ width: 190 }} value={assign[id] || ""} onChange={(e) => { setAssign({ ...assign, [id]: e.target.value }); if (e.target.value) clearFocus(); }}>
-                          <option value="">— hold this card —</option>
-                        {game.states.filter((s) => !s.silenced?.[c.color] && (!usedStates.has(s.id) || assign[id] === s.id)).map((s) => (
-                          <option key={s.id} value={s.id}>{s.region}</option>
-                        ))}
-                        </select>
+                        <div className="opts">
+                          {(() => {
+                            const os = T.options(game, myId, id), pay = os.filter((x) => x.up > 0), show = openCard === id ? os : pay.slice(0, 3);
+                            const extra = pay.length > 3 || !pay.length;
+                            return (
+                              <>
+                                {!pay.length && <p className="for-you">No State here wants this card. Keep it for next round.</p>}
+                                {show.map((x) => {
+                                  const on = assign[id] === x.sid, other = !on && Object.keys(assign).find((k) => assign[k] === x.sid);
+                                  return (
+                                    <div key={x.sid} className="optrow">
+                                      <button className={`opt k${x.k} ${on ? "on" : ""}`} data-opt={x.sid} aria-pressed={on} disabled={!!x.blocked} onClick={() => put(id, x.sid)}>
+                                        <span><b>{on ? "✓ " : ""}{x.region}</b><small>{x.blocked || (other ? `Your ${DECK_MAP[other].color} card is there now` : x.up ? `${x.grade} · ${x.issues.length} of 3 issues` : "Wins no votes")}</small></span>
+                                        {!x.blocked && <span className="opt-r">{x.up ? <><i>up to</i> +{x.up}</> : "+0"}</span>}
+                                      </button>
+                                      <Why a={{ topic: "card", cid: id, sid: x.sid }} label={x.region} />
+                                    </div>
+                                  );
+                                })}
+                                {extra && <button className="linkish" onClick={() => setOpenCard(openCard === id ? null : id)}>{openCard === id ? "Fewer States" : "All 5 States"}</button>}
+                              </>
+                            );
+                          })()}
+                        </div>
                       </div>
                     </div>
                   </div>
-                  {targetState && <CardPreview card={c} state={targetState} carry={game.carryover?.[targetState.region]} />}
                   </React.Fragment>
                 );
               })}
-              <button className="btn lg gold" onClick={submit}>✓ Lock In My Plays</button>
+              <div className="plan"><p>{plan.t}</p><button className="btn lg gold" onClick={submit}>✓ Lock In</button></div>
             </div>
           </div>
         </>
@@ -1266,64 +1070,25 @@ function ResultsPanel({ game, myId, isHost, act, actChair, localMode }) {
   const ranking = [...game.players].sort((a, b) => b.personalVotes - a.personalVotes);
   const turnIdx = game.tokenTurnIdx || 0;
   const turnPlayer = ranking[turnIdx];
-  const [issueIdx, setIssueIdx] = useState(0);
-  const [dir, setDir] = useState(1);
-  const [stateSel, setStateSel] = useState(game.states[0]?.id);
   // shelf port: the last roll and the withdraw summary are in the game now, so every screen sees them
   const lastRoll = game.withdrawn && game.withdrawn.playerId === turnPlayer?.id
     ? { withdrawn: true, region: game.withdrawn.region, lostVotes: game.withdrawn.lostVotes }
     : game.lastRoll && game.lastRoll.playerId === turnPlayer?.id ? game.lastRoll : null;
 
-  // Nudge Level IS the fraud catch-threshold — one shared number, not two.
-  // Starts at 1 each Round, rises by 1 on every attempt (safe or caught).
-  const nudgeLevel = (p) => (game.nudgeCount?.[p.id] || 0) + 1;
-
-  // stateSel must always point to a State the CURRENT turn player actually
-  // played in — otherwise the dropdown can visually show one State while
-  // silently still targeting a stale one from a previous player's turn,
-  // and a "Nudge" click quietly no-ops (no play found there, nothing to
-  // adjust, no error shown). Re-anchor it every time the turn changes.
-  useEffect(() => {
-    if (!turnPlayer) return;
-    const validStates = game.states.filter((s) => s.plays[turnPlayer.id]);
-    if (!validStates.some((s) => s.id === stateSel)) {
-      setStateSel(validStates[0]?.id);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnPlayer && turnPlayer.id]);
-
   const tp = turnPlayer && turnPlayer.id;
-  const spend = () => act({ t: "nudge", stateId: stateSel, issueIdx, dir }, tp);
-  const doubleDown = () => act({ t: "doubleDown" }, tp);
-  const withdraw = () => act({ t: "withdraw" }, tp);
-  const continueAfterWithdraw = () => act({ t: "continue" }, tp);
-  const passTurn = () => act({ t: "nudgePass" }, tp);
-
   const allDone = turnIdx >= ranking.length;
-  const isMyLiveTurn = !allDone && turnPlayer && !turnPlayer.isBot && (localMode || myId === turnPlayer.id) && !game.pendingCatch;
-  const nudgeOpportunities = isMyLiveTurn ? findNudgeOpportunities(game, turnPlayer.id) : {};
-
   const finalize = () => actChair({ t: "finalize" });
-
   const me = game.players.find((p) => p.id === myId);
-  const myLevel = turnPlayer ? nudgeLevel(turnPlayer) : 1;
-  const myCost = O.nudgeCost(game, myLevel); // Term Limits Scare doubles it // single source of truth — the button charges turnPlayer, so the displayed cost must read from the same place
+  const mine = me ? T.results(game, myId) : null;
 
   return (
     <div className="card-panel">
       <h3>Results — Round {game.round}</h3>
-      {!allDone && turnPlayer && !turnPlayer.isBot && (localMode || myId === turnPlayer.id) && !game.pendingCatch && (
-        <div style={{ textAlign: "center", marginBottom: 10 }}>
-          <button className="btn lg outline" onClick={passTurn}>Pass (done for the round)</button>
-          {game.states.some((s) => s.plays[turnPlayer.id]) && <div style={{ marginTop: 8 }}><button className="btn gold" onClick={() => document.getElementById("nudge-phase")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Nudge a play ↓</button></div>}
-          <p style={{ fontSize: 11, opacity: 0.65, marginTop: 4 }}>Or scroll down to the Token Nudge Phase section to actually nudge a State.</p>
-        </div>
-      )}
-      {allDone && isHost && (
-        <div style={{ textAlign: "center", marginBottom: 10 }}>
-          <button className="btn lg gold" onClick={finalize}>✓ Finalize Round &amp; Continue</button>
-        </div>
-      )}
+      {me && mine && <MyResults r={mine} />}
+      {me && myId !== tp && !allDone && <p style={{ opacity: 0.75 }}>{turnPlayer.name} may still nudge. This can change.</p>}
+      {allDone ? (isHost ? <div style={{ textAlign: "center", margin: "10px 0" }}><button className="btn lg gold" onClick={finalize}>✓ Finalize Round &amp; Continue</button></div> : <p>Waiting for the Chair to finalize…</p>) : null}
+      {!allDone && !turnPlayer.isBot && (localMode || myId === tp) && <NudgePhase game={game} pid={tp} act={act} last={lastRoll} />}
+      <details className="more states"><summary>How all 5 States were decided</summary>
       <ZoneLegend />
       {game.states.map((s) => {
         const res = resolutions.find((r) => r.stateId === s.id);
@@ -1334,18 +1099,6 @@ function ResultsPanel({ game, myId, isHost, act, actChair, localMode }) {
         return (
           <div key={s.id}>
             <RegionSpace game={game} region={s.region}>
-            {nudgeOpportunities[s.id] && (
-              <div style={{ background: "#fff3cf", border: "2px solid var(--gold)", borderRadius: 4, padding: "6px 9px", marginBottom: 8 }}>
-                <b>💡 Nudgeable —</b> a ±1 here could flip an issue you're currently losing into a win:
-                <div className="row" style={{ marginTop: 4, gap: 6 }}>
-                  {nudgeOpportunities[s.id].map((o, i) => (
-                    <button key={i} className="btn sm gold" onClick={() => { setStateSel(s.id); setIssueIdx(o.issueIdx); setDir(o.dir); }}>
-                      {ISSUES[s.issues[o.issueIdx].issue]} ({o.dir > 0 ? "+1" : "-1"})
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
             <StateIssueList state={s} carryover={game.carryover?.[s.region]} event={game.event} />
             {(s.fraudIncidents || []).length > 0 && (
               <div style={{ background: "#f6d9d5", border: "2px solid #a6362c", borderRadius: 4, padding: 8, margin: "6px 0" }}>
@@ -1402,94 +1155,7 @@ function ResultsPanel({ game, myId, isHost, act, actChair, localMode }) {
           </div>
         );
       })}
-      <div className="divider" />
-      <h3 id="nudge-phase" style={{ scrollMarginTop: 72 }}>Token Nudge Phase</h3>
-      <p style={{ fontSize: 13 }}>Now that everything's revealed, pay your current Nudge Level to try shifting your own played stances — then roll a die. Safe: your Level rises by 1. Caught: double down (Level rises, roll again, same State) or withdraw (forfeit that whole State, Nudge Level resets to 1, done nudging this Round). Nudge Level carries across Rounds — it only resets when you're caught and withdraw. A roll of 6 is always safe. Order (highest votes first): {ranking.map((p) => p.name).join(" → ")}</p>
-      {!allDone ? (
-        <div>
-          <p><b>{turnPlayer.name}'s</b> turn ({turnPlayer.tokens} tokens, current Nudge Level {nudgeLevel(turnPlayer)} — caught on a roll of {Math.min(nudgeLevel(turnPlayer), 5)} or below).{turnPlayer.isBot && " (CPU thinking…)"}</p>
-          {!turnPlayer.isBot && (localMode || myId === turnPlayer.id) ? (
-            <div>
-              {game.pendingCatch && game.pendingCatch.playerId === turnPlayer.id ? (
-                <div style={{ background: "#f6d9d5", border: "3px solid #a6362c", borderRadius: 6, padding: 12 }}>
-                  <p style={{ fontSize: 20, fontWeight: 700, color: "#a6362c", margin: 0 }}>🚨 CAUGHT!</p>
-                  <p style={{ fontSize: 13, margin: "4px 0 10px" }}>Nudging <b>{ISSUES[game.states.find((s) => s.id === game.pendingCatch.stateId)?.issues[game.pendingCatch.issueIdx]?.issue]}</b> at <b>{game.states.find((s) => s.id === game.pendingCatch.stateId)?.region}</b>. What now?</p>
-                  <div className="row">
-                    <button className="btn lg" disabled={turnPlayer.tokens < O.nudgeCost(game, game.pendingCatch.level + 1)} onClick={doubleDown}>Double Down — pay {O.nudgeCost(game, game.pendingCatch.level + 1)}, roll again</button>
-                    <button className="btn lg outline" onClick={withdraw}>Withdraw — forfeit this State, done for the Round</button>
-                  </div>
-                </div>
-              ) : lastRoll?.withdrawn ? (
-                <div style={{ background: "#f6d9d5", border: "3px solid #a6362c", borderRadius: 6, padding: 12 }}>
-                  <p style={{ fontSize: 20, fontWeight: 700, color: "#a6362c", margin: 0 }}>🚨 WITHDRAWN</p>
-                  <p style={{ fontSize: 13, margin: "4px 0 10px" }}>You pulled out of <b>{lastRoll.region}</b> after getting caught — forfeiting <b>{lastRoll.lostVotes}v</b> you would have won there. Done nudging this Round.</p>
-                  <button className="btn lg gold" onClick={continueAfterWithdraw}>Continue</button>
-                </div>
-              ) : (
-                <div>
-                  <div className="row">
-                    <select className="input" style={{ width: 180 }} value={stateSel} onChange={(e) => setStateSel(e.target.value)}>
-                      {game.states.filter((s) => s.plays[turnPlayer.id]).map((s) => <option key={s.id} value={s.id}>{s.region}</option>)}
-                    </select>
-                    <select className="input" style={{ width: 260 }} value={issueIdx} onChange={(e) => setIssueIdx(Number(e.target.value))}>
-                      {(() => {
-                        const st = game.states.find((s) => s.id === stateSel);
-                        if (!st) return null;
-                        return st.issues.map((it, idx) => (
-                          <option key={idx} value={idx}>{ISSUES[it.issue]} (stance {it.stance})</option>
-                        ));
-                      })()}
-                    </select>
-                    <select className="input" style={{ width: 90 }} value={dir} onChange={(e) => setDir(Number(e.target.value))}>
-                      <option value={1}>+1</option><option value={-1}>-1</option>
-                    </select>
-                    <button className="btn lg" disabled={turnPlayer.tokens < myCost} onClick={spend}>Nudge — pay {myCost}, roll for fraud</button>
-                    <button className="btn lg outline" onClick={passTurn}>Pass (done for the round)</button>
-                  </div>
-                  {turnPlayer.tokens < myCost && <p className="why-not" style={{ fontSize: 13, color: "#a6362c", margin: "6px 0 0" }}>{whyNot(turnPlayer.tokens, myCost)} Win States to earn tokens.</p>}
-                  {lastRoll && !lastRoll.caught && (
-                    <div style={{ background: "#e2f0e5", border: "3px solid #2f7d4f", borderRadius: 6, padding: 12, marginTop: 8 }}>
-                      <p style={{ fontSize: 18, fontWeight: 700, color: "#2f7d4f", margin: 0 }}>✓ SAFE! (rolled {lastRoll.roll} vs. Level {lastRoll.level})</p>
-                      <p style={{ fontSize: 14, margin: "6px 0" }}><b>{lastRoll.issueName}</b> at {lastRoll.region}: <span className="mono" style={{ fontSize: 17, fontWeight: 700 }}>{lastRoll.oldStance}</span> → <span className="mono" style={{ fontSize: 17, fontWeight: 700, color: "#2f7d4f" }}>{lastRoll.newStance}</span></p>
-                      {lastRoll.issueWinnerBefore !== lastRoll.issueWinnerAfter ? (
-                        <p style={{ fontSize: 14, fontWeight: 700, color: "#2f7d4f", margin: "0 0 4px" }}>🎉 Flips the issue winner: {lastRoll.issueWinnerBefore || "nobody"} → {lastRoll.issueWinnerAfter || "nobody"}!</p>
-                      ) : (
-                        <p style={{ fontSize: 12, opacity: 0.7, margin: "0 0 4px" }}>No change in who's currently winning this issue.</p>
-                      )}
-                      {lastRoll.stateWinnerBefore !== lastRoll.stateWinnerAfter && (
-                        <p style={{ fontSize: 15, fontWeight: 700, color: "var(--ink)", background: "var(--gold)", display: "inline-block", padding: "3px 8px", borderRadius: 4, margin: 0 }}>🏆 This flips who's currently winning {lastRoll.region} entirely: {lastRoll.stateWinnerBefore || "nobody"} → {lastRoll.stateWinnerAfter || "nobody"}!</p>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          ) : !turnPlayer.isBot ? <p style={{ opacity: 0.7 }}>Waiting on {turnPlayer.name}…</p> : null}
-        </div>
-      ) : (
-        isHost ? <button className="btn lg gold" onClick={finalize}>✓ Finalize Round &amp; Continue</button> : <p>Waiting for the Chair to finalize…</p>
-      )}
-      {me && <MyRecap game={game} myId={myId} />}
-    </div>
-  );
-}
-
-function MyRecap({ game, myId }) {
-  const plays = game.states
-    .map((s) => ({ s, play: s.plays[myId] }))
-    .filter((x) => x.play);
-  if (!plays.length) return null;
-  return (
-    <div className="card-panel" style={{ background: "#f4ecd8", marginTop: 10 }}>
-      <h4 style={{ margin: "0 0 6px" }}>Your Round Recap</h4>
-      {plays.map(({ s, play }) => {
-        const card = DECK_MAP[play.cardId];
-        return (
-          <div key={s.id} style={{ fontSize: 12, marginBottom: 4 }}>
-            <b>{s.region}:</b> played a {card.color} card ({card.issues.map((it) => `${ISSUES[it.issue]} · ${it.stance}`).join(", ")})
-          </div>
-        );
-      })}
+      </details>
     </div>
   );
 }
@@ -1731,7 +1397,8 @@ function StandingsPanel({ game }) {
   );
 }
 
-function ConsolidationScreen({ game, isHost, actChair }) {
+function ConsolidationScreen({ game, isHost, actChair, viewer }) {
+  const m = viewer ? T.merge(game, viewer) : null;
   const label = "Consolidation Checkpoint (after Round 1)";
   const alreadyRun = game.consolidation1Done;
   const lc = game.lastConsolidation;
@@ -1744,7 +1411,8 @@ function ConsolidationScreen({ game, isHost, actChair }) {
       <div className="standings-slot"><StandingsPanel game={game} /></div>
       <div className="card-panel">
         <h2>Consolidation Checkpoint</h2>
-        <p style={{ fontSize: 13 }}>Whoever's in last place after Round 1 rolls up into whoever's directly above them — never straight to the leader — forfeiting every State they've banked under their own color. Everyone not involved gets a consolation token. This is the only merge all game — Rounds 2 through 5 play out with whatever coalitions exist after this.</p>
+        <p style={{ fontSize: 14 }}>Last place joins the party just above. It happens once.</p>
+        {m && <div className="myres"><div className="why-row"><p className="big">{m.t}</p><Why a={{ topic: "merge" }} label="the merge" /></div>{m.more && <p>{m.more}</p>}</div>}
 
         {!alreadyRun && (
           isHost ? <button className="btn gold" onClick={runStandard}>Run Consolidation</button> : <p>Waiting for the Chair to run Consolidation…</p>
