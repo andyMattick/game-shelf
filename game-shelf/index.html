@@ -47,6 +47,11 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 .acct p{margin:0 0 10px;font-size:14px}
 .acct .row .field{flex:1;min-width:160px}
 .acct .btn{padding:10px 16px;font-size:15px;min-height:42px}
+.people{display:grid;gap:8px;margin:0 0 10px}
+.person{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-radius:12px;padding:8px 12px;background:rgba(0,0,0,.2);min-height:60px}
+.person img{width:44px;height:44px;flex:none}.person span{flex:1;overflow-wrap:anywhere}.person b{display:block;font-size:17px}.person small{color:var(--muted);font-size:14px}
+.person.on{box-shadow:0 0 0 3px var(--lamp)}.person em{flex:none;font-style:normal;font-weight:800;font-size:14px;color:var(--lamp)}
+.pRow{display:flex;gap:8px}.pRow .btn{flex:none;padding:8px 12px;font-size:14px}
 .acct .tickRow{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
 .acct .tickRow input{width:22px;height:22px;flex:none}
 .acct ol{margin:0 0 10px;padding-left:20px;font-size:14px;color:var(--muted)}
@@ -189,7 +194,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 <script src="updates.js?v=20261213a"></script>
 <script src="leaderboard.js?v=20261213a"></script>
 <script src="net.js"></script>
-<script src="account.js"></script>
+<script src="account.js?v=20261222a"></script>
 <script src="suggest.js"></script>
 <script src="games/midnight-manor/art.js"></script>
 <script>
@@ -206,17 +211,55 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 
   function renderMe() { const p = prof(); $('#meImg').src = petImg(PETS[p.pet] ? p.pet : 'dog'); $('#meName').textContent = p.name || 'Add your name'; const dot = $('#me .in'); if (Acct.session() && !dot) $('#me').insertAdjacentHTML('beforeend', '<i class="in" title="Signed in"></i>'); else if (!Acct.session() && dot) dot.remove(); }
   const tickShown = () => { try { return localStorage.getItem('arcade:savetick:off') !== '1'; } catch (e) { return true; } };
+  // ---------- profiles: several people on this device, each with their own games (profiles.js) ----------
+  const People = window.ArcadeProfiles && window.ArcadeProfiles.works ? window.ArcadeProfiles : null;
+  const callP = (x, i) => x.name || 'Player ' + (i + 1);
+  const pSaves = n => (n ? n + (n === 1 ? ' saved game' : ' saved games') : 'No saved games yet');
+  const person = (x, i) => `<button class="person${x.on ? ' on' : ''}" data-use="${x.id}"><img alt="" src="${petImg(PETS[x.pet] ? x.pet : 'dog')}"><span><b>${esc(callP(x, i))}</b><small>${pSaves(x.saves)}</small></span>${x.on ? '<em>Playing now</em>' : ''}</button>`;
+  const PICKED = 'arcade:picked';
+  function switchTo(id, url) { if (!People.use(id)) return toast('Couldn\'t switch. This browser is out of space.'); try { sessionStorage.setItem(PICKED, '1'); } catch (e) { /* asks again next time */ } if (url) location.replace(url); else { history.replaceState(null, '', location.pathname); location.reload(); } }
+  // "Who's playing?": once each time the shelf is opened, when this device has more than one profile
+  function whoSheet() {
+    const o = overlay(`<div class="sheet"><div class="body"><h2>Who's playing?</h2><p>Each profile has its own saved games and progress.</p><div class="people">${People.list().map(person).join('')}</div></div></div>`);
+    o.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { if (b.dataset.use === People.id) close(o); else switchTo(b.dataset.use); });
+    const on = o.querySelector('.person.on'); if (on) on.focus({ focusVisible: false });
+  }
+  function renderPeople(o) {
+    const box = o.querySelector('#peopleBox'); if (!box) return;
+    if (!People) { box.remove(); return; }
+    const l = People.list();
+    box.innerHTML = `<h3>Profiles on this device</h3><p>${l.length > 1 ? 'Tap someone to switch to their games.' : 'Does someone else play here? Give them a profile, so they get their own saved games, progress and settings in every game. Yours stay as they are.'}</p>
+      ${l.length > 1 ? `<div class="people">${l.map((x, i) => `<div class="pRow">${person(x, i)}${x.on || x.id === 'main' ? '' : `<button class="btn" data-del="${x.id}" aria-label="Delete ${esc(callP(x, i))}">Delete</button>`}</div>`).join('')}</div>` : ''}
+      <div class="row" id="pNew"${l.length >= People.max ? ' hidden' : ''}><button class="btn" id="pAdd">+ Add a profile</button></div><p id="pMsg" role="status" style="margin:8px 0 0"></p>`;
+    box.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { if (b.dataset.use !== People.id) switchTo(b.dataset.use); });
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      const i = l.findIndex(x => x.id === b.dataset.del), x = l[i], n = esc(callP(x, i));
+      b.closest('.pRow').outerHTML = `<div class="acct" style="margin:0"><p><b>Delete ${n}?</b> ${x.saves ? 'Their ' + (x.saves === 1 ? 'saved game' : x.saves + ' saved games') + ', progress and settings' : 'Their progress and settings'} on this device will be gone for good.</p><div class="row"><button class="btn" id="pKeep">Keep ${n}</button><button class="btn play" id="pGone">Delete</button></div></div>`;
+      box.querySelector('#pKeep').onclick = () => renderPeople(o);
+      box.querySelector('#pGone').onclick = () => { People.remove(x.id); renderPeople(o); toast(callP(x, i) + '\'s profile is deleted.'); };
+    });
+    box.querySelector('#pAdd').onclick = () => {
+      box.querySelector('#pNew').innerHTML = '<input class="field" id="pName" maxlength="14" placeholder="Their name" aria-label="Their name"><button class="btn play" id="pGo">Add and switch</button>';
+      const f = box.querySelector('#pName'), go = () => {
+        const n = f.value.trim(); if (!n) { box.querySelector('#pMsg').textContent = 'Type their name.'; return; }
+        const pets = Object.keys(PETS), id = People.add(n, pets.find(k => !l.some(x => x.pet === k)) || pets[l.length % pets.length]);
+        if (id) switchTo(id); else box.querySelector('#pMsg').textContent = 'Couldn\'t add it. This browser is out of space.';
+      };
+      f.focus(); box.querySelector('#pGo').onclick = go; f.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    };
+  }
+
   $('#me').onclick = () => {
     const p = prof();
     const o = overlay(`<div class="sheet"><div class="body"><h2>You</h2><p>Your name and picture carry into every game on the shelf.</p>
       <input class="field" id="nm" maxlength="14" placeholder="Your name" aria-label="Your name" value="${esc(p.name || '')}">
       <div class="pets">${Object.keys(PETS).map(k => `<button data-pet="${k}" aria-pressed="${p.pet === k}"><img alt="" src="${petImg(k)}">${PETS[k]}</button>`).join('')}</div>
       <div class="row"><button class="btn play" id="saveMe">Save</button><button class="btn" data-close>Cancel</button></div>
-      <div class="acct" id="acctBox"></div><div class="acct" id="alertBox"></div>
+      <div class="acct" id="peopleBox"></div><div class="acct" id="acctBox"></div><div class="acct" id="alertBox"></div>
       <div class="acct"><h3>Saving</h3><p>Every game saves as you play. A small ✓ Saved shows at the top for a moment after each save.</p>
         <label class="tickRow"><input type="checkbox" id="tickOn"${tickShown() ? ' checked' : ''}> Show ✓ Saved in every game</label></div></div></div>`);
     o.querySelector('#tickOn').onchange = e => { try { if (e.target.checked) localStorage.removeItem('arcade:savetick:off'); else localStorage.setItem('arcade:savetick:off', '1'); } catch (err) { /* storage blocked */ } };
-    renderAcct(o); renderAlerts(o);
+    renderPeople(o); renderAcct(o); renderAlerts(o);
     let pet = p.pet;
     o.querySelectorAll('[data-pet]').forEach(b => b.onclick = () => { pet = b.dataset.pet; o.querySelectorAll('[data-pet]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     o.querySelector('#saveMe').onclick = () => { saveProf(Object.assign(prof(), { name: o.querySelector('#nm').value.trim(), pet })); close(o); renderMe(); toast('Saved.'); };
@@ -496,7 +539,13 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   if (Acct.ready) { Acct.registration(); if (Acct.session()) Acct.sync().then(() => { if (cameFromLink) toast('Signed in.'); Acct.alertsRefresh(); }); checkTurns(); }
   // deep links: index.html#rust-runners opens a game; ?play=<id>&room=CODE joins a room
   const q = new URLSearchParams(location.search), want = q.get('play') || location.hash.slice(1);
-  const g = GAMES.find(x => x.id === want && !x.soon); if (g) play(g, q.get('room') ? '?room=' + encodeURIComponent(q.get('room')) + (q.get('join') ? '&join=1' : '') : '');
+  const g = GAMES.find(x => x.id === want && !x.soon);
+  // a "your turn" alert, or a link to a room somebody else on this device is sitting in: open it as them
+  const holder = People && g && q.get('room') ? People.holderOf(g.prefix, q.get('room').toUpperCase()) : null, away = !!holder && holder !== People.id;
+  if (away) switchTo(holder, location.href);
+  let picked = true; try { picked = !!sessionStorage.getItem(PICKED); sessionStorage.setItem(PICKED, '1'); } catch (e) { /* storage blocked */ }
+  if (People && !g && !picked && !cameFromLink && People.list().length > 1) whoSheet();
+  if (g && !away) play(g, q.get('room') ? '?room=' + encodeURIComponent(q.get('room')) + (q.get('join') ? '&join=1' : '') : '');
   // ---------- install the shelf as an app ----------
   // Chrome, Edge and Android offer a real install prompt; iPhone and iPad need Share > Add to Home Screen.
   const installed = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;

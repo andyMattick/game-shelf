@@ -40,7 +40,9 @@
     catch (e) { if (/invalid|expired|not found/i.test(e.message)) { set('arcade:auth', null); emit(); } return null; }
   }
   const shelfUrl = () => location.origin + location.pathname.replace(/games\/[^/]+\/[^/]*$/, '');
-  async function sendCode(email) { await auth('otp?redirect_to=' + encodeURIComponent(shelfUrl()), { email, create_user: true }); set('arcade:authEmail', email); }
+  // two profiles on one account would mix their saved games, so each profile signs in with its own email
+  function ownEmail(email) { const P = root.ArcadeProfiles, o = P && P.usesEmail(email); if (o) throw new Error(`${o.name || 'Another profile'} on this device already uses that account. Sign in with a different email here, or their saved games and yours would mix.`); }
+  async function sendCode(email) { ownEmail(email); await auth('otp?redirect_to=' + encodeURIComponent(shelfUrl()), { email, create_user: true }); set('arcade:authEmail', email); }
   async function verify(email, code) {
     let s = null, last = null;
     for (const type of ['email', 'magiclink', 'signup']) { try { s = await auth('verify', { type, email, token: String(code).trim() }); break; } catch (e) { last = e; } }
@@ -49,12 +51,14 @@
   }
   // email and password: no email needed at all when "Confirm email" is off in Supabase (SETUP-ONLINE.md)
   async function signInPassword(email, password) {
+    ownEmail(email);
     let s;
     try { s = await auth('token?grant_type=password', { email, password }); }
     catch (e) { throw new Error(/confirm/i.test(e.message) ? 'Confirm your email first (check your inbox), then sign in.' : /invalid/i.test(e.message) ? 'That email and password don\'t match.' : e.message); }
     set('arcade:authEmail', email); keepSession(s, email); await sync(true); return true;
   }
   async function signUp(email, password) {
+    ownEmail(email);
     if (String(password).length < 6) throw new Error('Use at least 6 characters for the password.');
     let s;
     try { s = await auth('signup', { email, password }); }

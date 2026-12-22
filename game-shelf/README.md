@@ -57,6 +57,20 @@ only keeps this device's games.
   waits). Only names and seat counts are listed.
 - The parts: `net.js` (`GameNet.listRooms`), `lobby.js` in each game, and the `arcade_room_list` function in the schema.
 
+## Profiles (several people, one device)
+- Tap your name at the top of the shelf, then **Add a profile**. Each profile has its own saved games, progress,
+  settings, name, player id and sign-in in every game. With two or more, the shelf asks "Who's playing?" when it opens.
+- `profiles.js` does it for every game at once: `config.js` loads it first, and for any profile but the first,
+  `localStorage` shows only that profile's keys (kept as `p~<id>~<key>`). The first profile uses the plain keys, so
+  nothing saved before profiles existed moves. Shared by everybody: the device's score pad and the "list my rooms"
+  setting (`SHARED` in `profiles.js`).
+- Up to 8 profiles. They share the browser's storage limit (about 5 MB). The first can't be deleted, nor the one in use.
+- Profiles stay on this device. To follow someone to another device, their profile signs in with its own email; two
+  profiles can't use the same account, because their saves would mix.
+- Turn alerts go to one profile per device: the last one that turned them on or was opened with them on. A link to a
+  room opens as whichever profile is sitting in it.
+- Test: `node tools/test-profiles.mjs` (the shelf, then every game).
+
 ## The score pad
 - When a game ends inside the shelf, it posts an `arcade:result` message and the shelf writes it down. A game opened
   on its own (an invite link) saves through `arcade-report.js` instead.
