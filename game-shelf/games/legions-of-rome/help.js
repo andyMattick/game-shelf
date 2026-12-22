@@ -126,7 +126,7 @@
   function provStatus(v, pid, p) {
     const w = v.weather && v.weather.land[p];
     const bits = [`🪙 +${P[p].value + (v.city[p] ? LR.CITY_TRIB : 0)} tribute`];
-    if (v.city[p]) bits.push(v.fort[p] ? (LR.deepOn(v) ? `walled city (${plural(LR.wallLayers(v, p).length, 'wall')})` : 'walled city (+1 defending)') : 'city (+5)');
+    if (v.city[p]) bits.push(v.fort[p] ? (LR.deepOn(v) ? `walled city (${plural(LR.wallLayers(v, p).length, 'wall')})` : 'walled city (+1 defending)') : `city (+${LR.CITY_TRIB})`);
     if (p === v.players[pid].home) bits.push('your home');
     if (w) bits.push({ snow: '❄️ snow', mud: '🌧️ mud', sand: '🌪️ sandstorm' }[w]);
     return bits.join(' · ');
