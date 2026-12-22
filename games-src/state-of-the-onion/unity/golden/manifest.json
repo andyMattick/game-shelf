@@ -1,6 +1,6 @@
 {
  "game": "state-of-the-onion",
- "made": "2026-12-12",
+ "made": "2026-12-22",
  "api": "api.js",
  "load": [
   "engine.js",
@@ -38,24 +38,24 @@
    "seed": 1000,
    "steps": 95,
    "over": true,
-   "finalHash": "581d3413",
+   "finalHash": "dae08007",
    "kb": 23
   },
   {
    "file": "golden-8919.json",
    "seed": 8919,
-   "steps": 95,
+   "steps": 91,
    "over": true,
-   "finalHash": "00ea4320",
+   "finalHash": "87f0c0cb",
    "kb": 23
   },
   {
    "file": "golden-16838.json",
    "seed": 16838,
-   "steps": 90,
+   "steps": 80,
    "over": true,
-   "finalHash": "5341cbfd",
-   "kb": 22
+   "finalHash": "514ac02a",
+   "kb": 21
   }
  ]
 }

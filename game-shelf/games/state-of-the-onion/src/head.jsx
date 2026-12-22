@@ -18,7 +18,7 @@ const O = window.ONION, B = window.ONION_BOTS, SIM = window.ONION_SIM;
 const {
   ISSUES, REGIONS, COLORS, PARTY_NAMES, TIE_CYCLE, WEIGHTS, TIER_LABEL, DECK, DECK_MAP, DEBATE_MAP,
   MINORITY_TOKEN_SCHEDULE, MINORITY_VOTE_BONUS_SCHEDULE, MINORITY_REGION_DISCOUNT, FIT_QUALITY, ZONE_ORDER,
-  hierarchyForState, bonusForCount, eligibleStates, debateOrder, clamp19, zoneOf, fitQuality, wheelTiebreakInfo, clone,
+  hierarchyForState, landslideState, bonusForCount, eligibleStates, debateOrder, clamp19, zoneOf, fitQuality, wheelTiebreakInfo, clone,
   isMinorityEligible, resolveState, resolveRound, regionBreakdown, findNudgeOpportunities,
 } = O;
 const { BOT_NAMES, botPersonality } = B;

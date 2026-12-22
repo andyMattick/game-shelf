@@ -129,6 +129,8 @@ The tests in the table above were made in an earlier session and were never save
 | Test | What it checks |
 |---|---|
 | `regress-tell-me.js` | Whole bot games: what each choice says is what happens; nothing hidden leaks; every Why? ends at how you win |
+| `regress-events.js` | Regional Spotlight, Landslide Watch and Media Frenzy do what they say; old saves finish |
+| `sim-events.js 1200 chaos / coalition` | Who wins over many bot games (balance) |
 | `regress-why-ui.js phone / small / desk / pass` | A whole game by real taps: text uncut, buttons big enough, save and continue, no page errors |
 
 ## Left for next week
