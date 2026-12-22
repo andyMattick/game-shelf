@@ -7,13 +7,16 @@
 //      line-up (an 'open' step each) and placement, names them, and gives no bot leader to a human seat; with 4 people
 //      there are no bots; CG.humans(st) lists them, and an old save (st.player only) reads as [st.player]
 //   3. every person gets every choice a lone person gets: across seeded games with 2 people, each human seat is asked
-//      to wake, place, draft, assign, build, and at least one award or tower choice comes to a person
+//      to wake, place, draft, assign, build and pick their goal's side (the Volcano update: 'side'), and at least one
+//      extra to hand out ('give') or tower choice ('please' / 'hit') comes to a person
 //   4. a person who leaves hands their seat to a bot (CG.toBot): it gets a bot leader, is no longer a person, and the
 //      game plays on to the end
 // Browser (skip with --engine), on the local adapter only (localStorage between tabs; never the live service):
 //   5. full online games to the end with 2, 3 and 4 people, each in their own tab: one creates a room, the others join
 //      by code, the host starts; bots fill the empty seats; every tab sees the same end
-//   6. no peeking: no tab ever has another person's hand (data-card), opening line-up or hidden play in its page
+//   6. no peeking: no tab ever has another person's hand (data-card), opening line-up or hidden play in its page, nor
+//      (the Volcano update) another person's secret goal or chosen side (#goal shows only your own; a rival's goal
+//      name shows only to a leader who peeked at it with Tap the Line)
 //   7. waiting on: while it is another person's turn, a tab says who the game is waiting on (#waitOn names them), and
 //      its own panel offers no choices
 //   8. a mid-game refresh: a tab reloaded in round 2 rejoins its own seat and plays on
@@ -86,8 +89,8 @@ const fn = k => typeof CG[k] === 'function';
     } catch (e) { bad.push(`g${g}: ${String(e.message || e).slice(0, 100)}`); }
   }
   const each = k => asked[k] && asked[k].size >= 4;
-  const need = ['open', 'place', 'draft', 'assign', 'build'];
-  ok(fn('humans') && need.every(each) && (each('award') || each('hit') || each('law')) && !bad.length, `every person gets every choice (${need.concat(['award', 'hit', 'law']).map(k => k + ' ' + (asked[k] ? asked[k].size : 0)).join(', ')}${bad.length ? '; ' + bad.slice(0, 3).join(' | ') : ''})`);
+  const need = ['open', 'place', 'draft', 'assign', 'build', 'side'];
+  ok(fn('humans') && need.every(each) && (each('give') || each('please') || each('hit')) && !bad.length, `every person gets every choice (${need.concat(['give', 'please', 'hit']).map(k => k + ' ' + (asked[k] ? asked[k].size : 0)).join(', ')}${bad.length ? '; ' + bad.slice(0, 3).join(' | ') : ''})`);
   ok(leftOk === 2, `a person who leaves hands their seat to a bot and the game plays to the end (${leftOk}/2)`);
 }
 
@@ -143,6 +146,9 @@ async function browser() {
               for (const el of document.querySelectorAll('[data-card]')) if (mine.indexOf(el.dataset.card) < 0) out.push('card ' + el.dataset.card);
               for (const s of Object.keys(st.P)) if (s !== me && st.P[s].lineup && st.P[s].lineup.open) for (const id of st.P[s].lineup.ids || []) if (document.querySelector(`[data-cid="${id}"]`)) out.push('line-up ' + id);
               if (st.draft && st.draft.pend) for (const s of Object.keys(st.draft.pend)) { const c = st.draft.pend[s]; if (c && s !== me && document.querySelector(`[data-card="${c.id}"]`)) out.push('hidden play ' + c.id); }
+              const X = window.CG_DATA, P = st.P[me] || {}, txt = st.over ? '' : document.body.innerText;
+              if (X.goals) for (const s of Object.keys(st.P)) { const g = X.goals[st.P[s].goal]; if (s === me || !g || st.P[s].goal === P.goal || (P.peek || []).indexOf(s) >= 0) continue; if (new RegExp('\\b' + g.name + ' goal\\b').test(txt)) out.push('goal of ' + s); }
+              for (const el of document.querySelectorAll('[data-goal], [data-side]')) if (el.dataset.s && el.dataset.s !== me && !st.over) out.push('goal or side of ' + el.dataset.s);
               return out; });
             if (pk.length) R.peek.push(`tab ${i + 1}: ${pk.slice(0, 2).join(', ')}`);
             // 7. waiting on another person
