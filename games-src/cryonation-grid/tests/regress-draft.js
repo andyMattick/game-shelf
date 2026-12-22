@@ -22,8 +22,8 @@
 //   6-7. (replaced by Andy's bag rule, 2026-12-21: see tests/regress-tower-bag.js)
 //   8. bots draft by their lean (each bot's own colour is its most played), and never peek: changing other hands,
 //      hidden plays or the deck does not change a bot's pick
-//   9. awards: a location's haul is split by the Czar for its colour (Resource, Energy, Food, Pit Boss), else the President
-//  10. old saves (made before the draft) load and play to the end; the next round is a draft
+//   9. gives (was awards): a place's extras are handed out by the Czar for its colour (Resource, Energy, Food, Pit Boss), else the President
+//  10. old saves (made before the Volcano update) are retired, not played on
 //  11. chips: every card in your hand shows what it does, including what it adds to the tower
 //  12. "After the czars/president rule, the colonists/people who return vote for the next czar/president (sometimes
 //      it's not a vote, it's just decided by the rules we already have in place for the czars)": the next President
@@ -144,10 +144,10 @@ function watch(g, opts, on) {
     for (const l of st.log) if (/: \d+ against \d+/.test(l.text)) missions++;
   }
   // cumulative: missions rolled with people of more than one leader
-  for (let g = 40; g <= 52; g++) { let st = CG.newGame(seedOf(g), { noPlayer: true }), acts = 0; while (!st.over) { const w = st.step.who; CG.applyInPlace(st, w, CG.botAction(st, w)); for (const e of st.ev) { if (e.t === 'mission' && !e.empty && e.seats.length > 1) multi++; if (e.t === 'award') splits++; } if (++acts > 30000) break; } }
+  for (let g = 40; g <= 52; g++) { let st = CG.newGame(seedOf(g), { noPlayer: true }), acts = 0; while (!st.over) { const w = st.step.who; CG.applyInPlace(st, w, CG.botAction(st, w)); for (const e of st.ev) { if (e.t === 'mission' && !e.empty && e.seats.length > 1) multi++; if (e.t === 'give') splits++; } if (++acts > 30000) break; } }
   ok((D.draft && D.draft.crewMax) >= 3 && capOk > 50 && anySize > 20 && !cbad.length, `crews go only where your cards say, any size from 1 to the cap (${capOk} checked, ${anySize} sizes tried; ${cbad.length} wrong${cbad.length ? ': ' + cbad.slice(0, 3).join('; ') : ''})`);
   ok(Object.keys(sizes).length >= 3, `crews of different sizes go out (${Object.keys(sizes).join(', ')})`);
-  ok(multi >= 40 && splits >= 20, `crews from several leaders roll together at one location, and one leader splits the haul (${multi} shared missions, ${splits} splits in 13 games)`);
+  ok(multi >= 40 && splits >= 20, `crews from several leaders roll together at one location, and one leader hands out the pooled extras (Volcano update: the base share is never split; ${multi} shared missions, ${splits} gives in 13 games)`);
 }
 
 // ---------- 6-7. the response and its forecast: replaced ----------
@@ -182,33 +182,35 @@ function watch(g, opts, on) {
   ok(probes > 200 && !peeks.length, `bots draft without peeking at other hands or hidden plays (${probes} probes, ${peeks.length} peeks${peeks.length ? ': ' + peeks.slice(0, 3).join('; ') : ''})`);
 }
 
-// ---------- 9. awards by colour ----------
+// ---------- 9. who hands out a place's extras: its colour's Czar, else the President ----------
+// (Volcano update: the award split is gone; Andy: "with the green czar determining who gets what". The give step takes
+// its place: same Czar per colour.)
 {
   const CZ = { miner: 'resource', engineer: 'energy', farmer: 'food', soldier: 'pitboss' }; const bad = []; let n = 0;
   for (let g = 1; g <= 20; g++) {
     try {
       watch(g, { noPlayer: true }, (st, who) => {
-        if (st.step.k !== 'award') return;
-        const m = CG.mdef(st.step.mid); if (!m.job) { bad.push(`g${g}: award for ${m.id}, not a location mission`); return; }
+        if (st.step.k !== 'give') return;
+        const m = CG.mdef(st.step.mid); if (!m.job) { bad.push(`g${g}: give for ${m.id}, not a location mission`); return; }
         n++; const cz = CZ[m.job], want = st.cz[cz] && !CG.czarOff(st, cz) ? cz : 'president';
-        if (st.step.cz !== want) bad.push(`g${g} r${st.round}: ${m.job} haul split by ${st.step.cz}, not ${want}`);
+        if ((st.step.cz || 'president') !== want) bad.push(`g${g} r${st.round}: ${m.job} extras handed out by ${st.step.cz}, not ${want}`);
       });
     } catch (e) { bad.push(String(e.message || e).slice(0, 120)); }
   }
-  ok(n >= 30 && !bad.length, `a location's haul is split by its colour's Czar, else the President (${n} awards; ${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''})`);
+  ok(n >= 30 && !bad.length, `a place's extras are handed out by its colour's Czar, else the President (${n} gives; ${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''})`);
 }
 
-// ---------- 10. old saves ----------
+// ---------- 10. old saves: retired politely (Volcano update) ----------
+// Was "old saves load and play on". The Volcano update changes the rules under a save (10 rounds, no Reckoning, new
+// scoring), so a save from before it is retired: CG.retired says so and the screen tells the player (spec: "a save from
+// before this update is retired politely, not crashed").
 {
-  const dir = path.join(__dirname, 'fixtures'), bad = []; let loaded = 0;
+  const dir = path.join(__dirname, 'fixtures'), bad = []; let n = 0;
   for (const f of fs.readdirSync(dir).filter(f => /^old-.*\.json$/.test(f))) {
-    try {
-      let st = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).payload.st; const r0 = st.round; let drafted = false, acts = 0;
-      while (!st.over) { const w = st.step.who; if (st.step.k === 'draft' && st.round === r0 + 1) drafted = true; st = CG.apply(st, w, CG.botAction(st, w)); if (st.lastRefused) throw new Error(`refused at ${st.step && st.step.k}: ${st.lastRefused.why}`); if (++acts > 30000) throw new Error('runaway'); }
-      loaded++; if (!drafted) bad.push(f + ': no draft the round after');
-    } catch (e) { bad.push(f + ': ' + String(e.message || e).slice(0, 100)); }
+    const st = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).payload.st; n++;
+    if (!CG.retired(st)) bad.push(f + ': not retired');
   }
-  ok(loaded >= 3 && !bad.length, `old saves load and play on, drafting from the next round (${loaded} saves${bad.length ? '; ' + bad.join('; ') : ''})`);
+  ok(n >= 3 && !bad.length && !CG.retired(CG.newGame(5, { noPlayer: true })), `old saves are retired, new games are not (${n} saves${bad.length ? '; ' + bad.join('; ') : ''})`);
 }
 
 // ---------- 11. chips on the cards ----------

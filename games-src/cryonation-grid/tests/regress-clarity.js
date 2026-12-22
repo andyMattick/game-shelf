@@ -4,11 +4,9 @@
 // punishing people." "I want a forecast of next Czars/Presidents based on decisions I am making now." "Let me look over
 // the colonists I want to wake... I choose 3, AI chooses one that fits his mission." Fear cards Pods open faster and
 // Pods jam never worked (wake-ups ran before the draw). Holds, over seeded games:
-//   1. awards: after a successful mission with a haul, one leader decides the split: the Czar for the mission's area,
-//      else the President (CG.awarderOf). The options are fair, favour, keep and stiff; each has its consequences:
-//      keep gives the awarder the crew's whole share, costs them 1 regard with every other joiner and moves the colony
-//      1 toward Doubt; stiff gives the stiffed leader nothing (their share goes to the pot) and costs 2 regard; favour
-//      gives the favoured leader everyone's share and 2 regard; fair gives each joiner their share and 1 regard.
+//   1. gives (Volcano update; were awards, whose fair/favour/keep/stiff split is gone): after a successful mission,
+//      each card extra there is handed out by the Czar for the place's colour, else the President (CG.awarderOf), to
+//      a leader who went, or kept; giving earns the receiver's regard +1, keeping costs 1 regard with each other joiner.
 //   2. regard (grudges and favours) changes seats and votes: the forecast changes when regard changes, and the
 //      engine follows it (3 checks that the forecast matched only because of regard)
 //   3. the forecast (CG.forecast) of the next seats and the next election matches what the engine then does, checked
@@ -19,7 +17,7 @@
 //      mission; later wake-ups offer n + 2 for n picks; HALCYON adds a later pick only after its mission went
 //      short-handed, at most one a round, and the pods still last past round 6 in most games
 //   7. every choice has +/- chips (CG.chips), and the chips are the rules: the standing, stash, AI meter, regard and
-//      Trust/Doubt changes they show are the ones applying that choice makes; mission odds match how often missions
+//      seesaw pushes they show are the ones applying that choice makes; mission odds match how often missions
 //      succeed
 //   8. the colony's mood: every band has at least 5 fear cards, each with what people say and a short effect
 // Seeds are fixed. Do not loosen the checks or change the seeds to make a change pass.  node tests/regress-clarity.js
@@ -32,7 +30,11 @@ const seedOf = g => g * 7919 + 13;
 // the events an action itself caused, before the engine ran on to the next decision
 const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted'); return i < 0 ? null : ev.slice(0, i); };
 
-// ---------- 1. awards ----------
+// ---------- 1. gives (Volcano update; were awards) ----------
+// The award split is gone: each crew keeps its base share, and the cards' pooled extras are handed out one by one by the
+// colour's Czar, else the President (Andy: "with the green czar determining who gets what"). Each choice still shows
+// its consequences: giving to a leader who went earns their regard (+1); keeping one while others went costs 1 regard
+// with each of them.
 {
   let steps = 0, wrongWho = [], wrongOpts = [], bad = [], kinds = {};
   if (!fn('awarderOf')) ok(false, 'CG.awarderOf exists');
@@ -40,33 +42,29 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
     const st = CG.newGame(seedOf(g), {}); let acts = 0;
     while (!st.over) {
       const who = st.step.who;
-      if (st.step.k === 'award') {
+      if (st.step.k === 'give') {
         const sp = st.step; steps++;
         const aw = CG.awarderOf(st, sp.mid); if (!aw || aw.s !== who) wrongWho.push(`g${g} r${st.round}: ${who} vs ${aw && aw.s}`);
-        const others = sp.seats.filter(s => s !== who), ids = sp.opts.map(o => o.id);
-        if (ids.indexOf('fair') < 0 || (others.length && (ids.indexOf('keep') < 0 || ids.indexOf('stiff') < 0 || ids.indexOf('favour') < 0))) wrongOpts.push(`g${g}: ${ids.join(',')}`);
+        const others = sp.seats.filter(s => s !== who);
+        if (sp.opts.indexOf('keep') < 0 || others.some(s => sp.opts.indexOf(s) < 0) || sp.opts.some(o => o !== 'keep' && sp.seats.indexOf(o) < 0)) wrongOpts.push(`g${g}: ${sp.opts.join(',')} for ${sp.seats.join(',')}`);
         for (const o of sp.opts) {
-          kinds[o.id] = (kinds[o.id] || 0) + 1;
-          const n = CG.apply(st, who, Object.assign({ type: 'award', choice: o.id }, o.x ? { x: o.x } : {})), ev = own(n);
-          if (n.lastRefused || !ev) { bad.push(`g${g} ${o.id}: refused or no 'acted' marker`); continue; }
-          const rel = (a, b) => ev.filter(e => e.t === 'rel' && e.from === a && e.to === b).reduce((x, e) => x + e.n, 0);
-          const got = s => ev.filter(e => e.t === 'stash' && e.s === s).reduce((x, e) => x + Math.max(0, e.n), 0);
-          const share = s => Object.values(sp.share[s] || {}).reduce((a, b) => a + b, 0), all = SEATS.reduce((a, s) => a + share(s), 0);
-          const dbt = ev.filter(e => e.t === 'doubt').reduce((x, e) => x + e.n, 0);
-          if (o.id === 'keep') { if (got(who) < all) bad.push(`g${g} keep: awarder got ${got(who)} of ${all}`); for (const s of others) if (rel(s, who) !== -1) bad.push(`g${g} keep: ${s} regard ${rel(s, who)}`); if (st.doubt < D.doubt.max && !st.reckoned && dbt !== 1) bad.push(`g${g} keep: doubt ${dbt}`); }
-          if (o.id === 'stiff') { if (got(o.x) !== 0) bad.push(`g${g} stiff: stiffed leader got ${got(o.x)}`); if (rel(o.x, who) !== -2) bad.push(`g${g} stiff: regard ${rel(o.x, who)}`); }
-          if (o.id === 'favour') { if (got(o.x) < all) bad.push(`g${g} favour: favoured got ${got(o.x)} of ${all}`); if (rel(o.x, who) !== 2) bad.push(`g${g} favour: regard ${rel(o.x, who)}`); }
-          if (o.id === 'fair') { for (const s of sp.seats) if (got(s) !== share(s)) bad.push(`g${g} fair: ${s} got ${got(s)} of ${share(s)}`); for (const s of others) if (rel(s, who) !== 1) bad.push(`g${g} fair: ${s} regard ${rel(s, who)}`); }
+          const kind = o === 'keep' || o === who ? 'keep' : 'give'; kinds[kind] = (kinds[kind] || 0) + 1;
+          const n = CG.apply(st, who, { type: 'give', to: o }), ev = own(n);
+          if (n.lastRefused || !ev) { bad.push(`g${g} ${o}: refused or no 'acted' marker`); continue; }
+          // the choice's own regard (Bury the Dead's extra adds its own +1 on top: not counted here)
+          const rel = (a, b) => ev.filter(e => e.t === 'rel' && e.from === a && e.to === b && /^(gave|kept) /.test(e.why || '')).reduce((x, e) => x + e.n, 0);
+          if (kind === 'give') { if (rel(o, who) !== 1) bad.push(`g${g} give: ${o} regard ${rel(o, who)}`); }
+          else for (const s of others) if (rel(s, who) !== -1) bad.push(`g${g} keep: ${s} regard ${rel(s, who)}`);
         }
       }
       CG.applyInPlace(st, who, CG.botAction(st, who));
       if (++acts > 30000) throw new Error('runaway');
     }
   }
-  ok(steps >= 100, `award steps happen (${steps} over 60 games)`);
-  ok(!wrongWho.length, `the awarder is the mission's area Czar or the President (${wrongWho.length} wrong${wrongWho.length ? ': ' + wrongWho.slice(0, 3).join('; ') : ''})`);
-  ok(!wrongOpts.length, `the options are fair, favour, keep and stiff (${wrongOpts.length} wrong${wrongOpts.length ? ': ' + wrongOpts.slice(0, 3).join('; ') : ''})`);
-  ok(steps > 0 && !bad.length, `each award option has its consequences (${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''}; tried ${JSON.stringify(kinds)})`);
+  ok(steps >= 100, `give steps happen (${steps} over 60 games)`);
+  ok(!wrongWho.length, `the extras are handed out by the place's colour Czar or the President (${wrongWho.length} wrong${wrongWho.length ? ': ' + wrongWho.slice(0, 3).join('; ') : ''})`);
+  ok(!wrongOpts.length, `the options are each leader who went, and keep (${wrongOpts.length} wrong${wrongOpts.length ? ': ' + wrongOpts.slice(0, 3).join('; ') : ''})`);
+  ok(steps > 0 && !bad.length, `each give option has its consequences (${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''}; tried ${JSON.stringify(kinds)})`);
 }
 
 // ---------- 2-4. the forecast ----------
@@ -195,8 +193,8 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
 // ---------- 7. chips ----------
 const STEPS_AFTER = ['build', 'perk'];
 {
-  const KINDS = ['award', 'punish', 'law', 'assign', 'build', 'wake', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'foodcut', 'energycut', 'aim', 'rep', 'recommend', 'pitboss'];
-  const DISCRETE = ['award', 'punish', 'law', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'foodcut', 'energycut', 'aim', 'rep', 'build'];
+  const KINDS = ['give', 'please', 'punish', 'law', 'assign', 'build', 'wake', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'foodcut', 'energycut', 'aim', 'rep', 'recommend', 'pitboss'];
+  const DISCRETE = ['give', 'please', 'punish', 'law', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'foodcut', 'energycut', 'aim', 'rep', 'build'];
   const seen = {}, empty = [], cover = [], wrong = []; let checked = 0; const odds = [];
   if (!fn('chips')) ok(false, 'CG.chips exists');
   for (let g = 1; g <= 40 && fn('chips'); g++) {

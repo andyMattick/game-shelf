@@ -1,5 +1,5 @@
 // Bots never peek: at many states of all-bot games, change what the deciding seat cannot know (rivals' hidden
-// loyalties and traits, the AI's secret, the truth deck, another seat's private order, the dice still to come, and in the draft
+// loyalties and traits, the AI's secret, rivals' secret goals and sides (Volcano update; was the truth deck), another seat's private order, the dice still to come, and in the draft
 // other leaders' hands and unrevealed plays) and check its bot picks the same move. node tests/nopeek.js [games=40]
 const { CG, D } = require('../tools/load.cjs')();
 const N = +process.argv[2] || 40;
@@ -12,7 +12,12 @@ function scramble(st, seat, k) {
     if (!c.tk) c.trait = TRAITS[(TRAITS.indexOf(c.trait) + k) % TRAITS.length];
   }
   s2.secret = SEC[(SEC.indexOf(s2.secret) + k) % SEC.length];
-  s2.truthDeck = s2.truthDeck.slice().reverse();
+  // rivals' secret goals (unless this seat tapped the line on them) and the side each picked
+  for (const o of Object.keys(s2.P)) if (o !== seat) {
+    const P = s2.P[o];
+    if ((s2.P[seat].peek || []).indexOf(o) < 0) P.goal = D.GOALS[(D.GOALS.indexOf(P.goal) + k) % D.GOALS.length];
+    if (P.side) P.side = P.side === 'ai' ? 'planet' : 'ai';
+  }
   if (s2.order && s2.order.admin !== seat) s2.order.id = ['core', 'divert', 'fudge'][k % 3];
   // the draft: other leaders' hands and their unrevealed plays (a card keeps its id; its place and colour change)
   if (s2.draft && D.LOCS) {

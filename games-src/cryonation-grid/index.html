@@ -34,7 +34,9 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 #seesaw{flex:1;min-width:160px;max-width:330px;display:flex;flex-direction:column;gap:2px;padding:2px 6px;cursor:pointer;border-radius:9px;border:1px solid transparent}
 #seesaw:hover{border-color:var(--line)}
 #seesaw .lab{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}#seesaw .lab b{color:var(--ink);font-size:12px}
-#seesaw .bar{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#2f6fae 0%,#3d5f80 19%,#3a4650 37%,#3a4650 63%,#80513a 81%,#b4432e 100%)}
+#seesaw .bar{position:relative;height:12px;border-radius:6px;background:linear-gradient(90deg,#2f6fae 0%,#3d5f80 19%,#3a4650 37%,#3a4650 63%,#4f7d3e 81%,#5fa046 100%)}
+#doubt{display:flex;flex-direction:column;gap:2px}#seesaw.locked .bar{outline:2px solid #e0bd6a}#seesaw.locked .bar i{background:#e0bd6a;transition:none}
+.chip.ai{--k:#8fc0f0;color:#8fc0f0}.chip.pl{color:#8fd48a}.chip.push{font-weight:800}.chip.fx{white-space:normal;text-align:left}.chip.goal{font-weight:800}
 #seesaw .bar i{position:absolute;top:-4px;width:12px;height:20px;margin-left:-6px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px #0c1216,0 0 8px rgba(255,255,255,.6);transition:left .8s cubic-bezier(.3,1.6,.5,1)}
 #lawBox{max-width:230px;font-size:12px;line-height:1.2;padding:3px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);cursor:pointer;overflow:hidden;max-height:44px}
 #lawBox b{display:block;font-size:12.5px}
@@ -179,7 +181,23 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 #mood .card{color:#f3d98a}
 #mood .say{font-style:italic;color:var(--dim);font-size:12px}
 #mood .push{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}#mood .push .chip{font-size:10.5px}
-#tower{cursor:pointer;display:flex;align-items:flex-end;gap:8px}
+#tower{cursor:pointer;display:flex;flex-direction:column;gap:6px}
+#tower .twrow{display:flex;align-items:flex-end;gap:8px}
+#ctl{display:flex;flex-direction:column;gap:3px;font-size:13px;margin-top:4px}
+#ctl .cr{display:grid;grid-template-columns:20px 50px repeat(4,minmax(0,1fr));align-items:center;gap:3px;border-left:3px solid var(--k,transparent);padding-left:4px}
+#ctl .kl{white-space:nowrap}#ctl .kl small{color:var(--dim);font-size:10.5px;margin-left:4px}
+#ctl .kh .kl,#ctl .kf .kl{grid-column:1/3;color:var(--dim);font-size:11px}
+#ctl .kc{text-align:center;border-radius:5px;padding:1px 0;overflow:hidden;white-space:nowrap}
+#ctl .kh .kc{font-size:11px}
+#ctl .kc.p0{color:var(--dim)}#ctl .kc.p1,#ctl .kc.p2,#ctl .kc.p3{color:var(--s);font-weight:700}
+#ctl .kc.p1{background:color-mix(in srgb,var(--s) 34%,transparent)}#ctl .kc.p2{background:color-mix(in srgb,var(--s) 14%,transparent)}
+#ctl .kf{border-top:1px solid var(--line);padding-top:3px}#ctl .kf .kc{font-size:15px}#ctl .kf .kc.lead{text-decoration:underline;text-underline-offset:3px}
+#ctl .cr.last{opacity:.6}#ctl .cr.last .kl b{text-decoration:line-through}
+#ctl .pl{color:#e0bd6a}#ctl .x{color:#ff8a6a;font-weight:700}
+#pool,.pool{display:block;font-size:11.5px;line-height:1.3;color:#f3d98a;text-align:left;margin-top:3px;white-space:normal}
+.dcard .top .cube{font-style:normal;display:inline-block;width:22px;height:22px;line-height:20px;text-align:center;border-radius:5px;background:var(--k);border:1px solid #10161a88;color:#10161a;font-size:15px;box-shadow:0 1px 0 #0006}
+.dcard .top .cn{font-size:12px;font-weight:800;color:#10171b;margin-left:4px;white-space:normal;line-height:1.1}
+#goal{border:1px solid #e0bd6a55;border-radius:8px;padding:4px 6px;margin-bottom:6px}#goal h3{margin:0 0 2px}#goal .gs{font-size:12px;line-height:1.3}#goal .gs.on{color:#f3d98a}#goal .gs.off{opacity:.5}#goal .ok{color:#9be39b;font-weight:700}
 #tower .tws{display:flex;gap:5px;align-items:flex-end}
 #tower .tw{display:flex;flex-direction:column-reverse;align-items:center;gap:2px;min-width:22px}
 #tower .tw .ji{color:var(--k);font-size:13px;line-height:1}
@@ -199,7 +217,7 @@ table.evt{width:100%;border-collapse:collapse;font-size:12px}table.evt td,table.
 .dhand{display:flex;flex-wrap:wrap;gap:7px}
 .dcard{flex:1 1 46%;display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;padding:0 0 6px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);overflow:hidden;font-weight:400;cursor:pointer;color:var(--ink)}
 .dcard:hover{border-color:var(--k)}
-.dcard .top{display:block;background:var(--k);color:#10161a;font-size:18px;line-height:1;padding:5px 8px}
+.dcard .top{display:flex;align-items:center;background:var(--k);color:#10161a;font-size:18px;line-height:1;padding:5px 8px}
 .dcard .loc{font-weight:700;font-size:13.5px;padding:0 8px}
 .dcard .chips{padding:0 6px}
 .passto{margin:6px 0 0}
@@ -401,6 +419,8 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
   #tower{order:7;flex-basis:100%;padding:2px 6px;margin:0;align-items:center}
   #tower .tws{gap:7px;align-items:center}#tower .tw{flex-direction:row;gap:2px;min-width:0}#tower .stk{flex-direction:column;flex-wrap:wrap;height:11px;width:auto;align-content:flex-start}#tower .tc,#tower .tc[data-s]{width:2px;height:4px;outline:none}
   #tower .twf{flex-direction:row;gap:8px;white-space:nowrap;overflow:hidden;font-size:11.5px}
+  #tower{align-items:stretch;gap:3px}#tower .twrow{align-items:center}
+  #ctl{flex-direction:row;gap:5px;font-size:12px}#ctl .cr{display:flex;flex:1;gap:4px;min-width:0;padding-left:3px}#ctl .pl,#ctl .x{font-size:11px}
   #mood{order:6;flex-basis:100%;padding:3px 6px;gap:6px;align-items:center;margin:0}
   #mood .face{font-size:20px}#mood .mtx{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wcard{width:calc(33.3% - 4px)}
@@ -416,14 +436,14 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
     <div id="steps"><span data-s="1">1 Wake</span><span data-s="2">2 Work</span><span data-s="3">3 Results</span><span data-s="4">4 Build</span></div>
     <div id="pot"></div>
     <div id="stash"></div>
-    <div id="seesaw" title="The colony's mood"></div>
+    <div id="seesaw" title="The seesaw"><div id="doubt"></div></div>
     <div id="lawBox"></div>
     <div id="topR"><button class="btn sm" id="pauseBtn" data-a="pause" aria-label="Pause" title="Pause"><b style="letter-spacing:-1px">❚❚</b></button><button class="btn sm" id="spd" aria-label="Speed">1×</button><button class="btn sm" id="menuBtn" aria-label="Menu">☰</button></div>
   </header>
   <aside id="left">
     <div class="box" id="ai"><div id="aiFace"><div class="crack"></div></div><div id="aiTxt"><b>HALCYON</b><div id="aiLine"></div></div></div>
     <div class="box" id="mood" data-a="moodinfo" title="The colony's mood: tap for more"></div>
-    <div class="box" id="tower" data-a="towerinfo" title="The World Tower: every card played this round, by colour. Tap for more"></div>
+    <div class="box" id="tower" data-a="towerinfo" title="The Volcano: every card played this round, by colour. Tap for more"></div>
     <div class="box" id="meBox"></div>
     <div class="box" id="czarBox"></div>
     <div class="box" id="threatBox"></div>
@@ -449,7 +469,7 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
     <h1>CryoNation</h1>
     <div class="sub">Build your colony on the ice. HALCYON, the ship's AI, will help.</div>
     <div class="by">A game by Jeremy Mattick</div>
-    <p class="muted small">Four colony leaders each build on a 6×6 grid, staff it with colonists who wake from the pods, and climb a tech tree from survival to Tier 3. Play alone against three bots, or online with up to three friends (bots take the empty seats). Twelve rounds. The AI is always watching.</p>
+    <p class="muted small">Four colony leaders each build on a 6×6 grid, staff it with colonists who wake from the pods, and climb a tech tree from survival to Tier 3. Play alone against three bots, or online with up to three friends (bots take the empty seats). Ten rounds. The AI is always watching.</p>
     <div class="row"><button class="btn go big" id="tNew">Wake the colony</button><button class="btn big" id="tOnline">Play online</button></div>
     <div class="row"><button class="btn ghost" id="tHow">How to play</button><button class="btn ghost" id="tSound">Sound: on</button></div>
   </div>
@@ -477,15 +497,15 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
 </div>
 <div id="coach" hidden></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
-<script src="config.js?v=online1"></script>
-<script src="net.js?v=online1"></script>
-<script src="save.js?v=online1"></script>
-<script src="data.js?v=online1"></script>
-<script src="engine.js?v=online1"></script>
-<script src="bots.js?v=online1"></script>
-<script src="map.js?v=online1"></script>
-<script src="sound.js?v=online1"></script>
-<script src="ui.js?v=online1"></script>
-<script src="lobby.js?v=online1"></script>
+<script src="config.js?v=volc5"></script>
+<script src="net.js?v=volc5"></script>
+<script src="save.js?v=volc5"></script>
+<script src="data.js?v=volc5"></script>
+<script src="engine.js?v=volc5"></script>
+<script src="bots.js?v=volc5"></script>
+<script src="map.js?v=volc5"></script>
+<script src="sound.js?v=volc5"></script>
+<script src="ui.js?v=volc5"></script>
+<script src="lobby.js?v=volc5"></script>
 </body>
 </html>

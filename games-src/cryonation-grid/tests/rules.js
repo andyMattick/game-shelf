@@ -1,5 +1,5 @@
 // Rules checks: same seed same game; apply never changes its input; a saved state (JSON) resumes exactly; in-place and
-// copying play agree; refusals change nothing; no bot is ever refused; the Reckoning reveals everything.  node tests/rules.js
+// copying play agree; refusals change nothing; no bot is ever refused; the AI is never shut down (the Reckoning is gone).  node tests/rules.js
 const { CG, D } = require('../tools/load.cjs')();
 const assert = (c, m) => { if (!c) { console.error('FAIL', m); process.exit(1); } };
 function play(seed, opts, cut) {
@@ -54,37 +54,28 @@ for (const seed of [3, 4]) {
   r = CG.apply(st, 's0', { type: 'build', bid: 'fcore', x: 1, y: 1, rot: 0 });
   assert(r.lastRefused && /needs/.test(r.lastRefused.why), 'the tech tree holds Tier 3 back');
 }
-// the Reckoning: a colony pushed to full Doubt reveals every loyalty and sets the ending by the round
+// (Volcano update) the Reckoning check is gone with the Reckoning: "REMOVE: the Reckoning / shutting down the AI".
+// What stays of it: pushing the seesaw to its planet end (exposing orders, showing finds) never shuts the AI down, and
+// loyalties stay hidden until the end.
 {
-  let seen = 0;
-  for (const seed of [11, 12, 13, 14, 15, 16, 17, 18]) {
+  for (const seed of [11, 12, 13, 14]) {
     let st = CG.newGame(seed, { noPlayer: true });
     while (!st.over) {
       const w = st.step.who, k = st.step.k; let a = CG.botAction(st, w);
       if (k === 'order') a = { type: 'order', choice: st.fear && st.fear.id === 'quiet' ? 'defy' : 'expose' };
       if (k === 'find') a = { type: 'find', choice: 'share' };
-      const was = st.reckoned; st = CG.apply(st, w, a); assert(!st.lastRefused, 'seeker refused ' + JSON.stringify(a) + (st.lastRefused && st.lastRefused.why));
-      if (!was && st.reckoned) {
-        seen++;
-        assert(Object.values(st.col).every(c => c.lk), 'the Reckoning reveals every loyalty');
-        const e = st.reckoned <= 4 ? 'peace' : st.reckoned <= 8 ? 'uprising' : 'toolate';
-        assert(st.ending === e, 'the ending follows the round');
-        assert(st.core && st.core.ai, 'the AI core changes hands');
-      }
-      if (st.reckoned && st.step && st.step.k === 'order') assert(false, 'no orders once the AI is shut down');
+      st = CG.apply(st, w, a); assert(!st.lastRefused, 'seeker refused ' + JSON.stringify(a) + (st.lastRefused && st.lastRefused.why));
+      assert(!st.reckoned && !st.ending, 'the AI is never shut down');
     }
-    assert(JSON.stringify(st.final.map(x => x.score)) === JSON.stringify(st.final.map(x => CG.finalScore(st, x.s))), 'final scores follow the ending');
+    assert(st.round === D.game.rounds, 'the game runs all ' + D.game.rounds + ' rounds');
   }
-  assert(seen >= 4, 'exposing and sharing brings on the Reckoning (' + seen + '/8)');
 }
-// the end screen's score lines add up to the score, for every ending
+// the end screen's score lines add up to the score
 {
-  const seenE = {};
-  for (let seed = 30; seed < 70; seed++) {
-    const st = play(seed, { noPlayer: true }).st; seenE[st.ending] = 1;
-    for (const s of CG.SEATS) { const sum = CG.scoreParts(st, s).reduce((a, x) => a + x.n, 0); assert(sum === CG.finalScore(st, s), `score lines add up (seed ${seed}, ${st.ending}, ${s}: ${sum} vs ${CG.finalScore(st, s)})`); }
+  for (let seed = 30; seed < 50; seed++) {
+    const st = play(seed, { noPlayer: true }).st;
+    for (const s of CG.SEATS) { const sum = CG.scoreParts(st, s).reduce((a, x) => a + x.n, 0); assert(sum === CG.finalScore(st, s), `score lines add up (seed ${seed}, ${s}: ${sum} vs ${CG.finalScore(st, s)})`); }
   }
-  assert(Object.keys(seenE).length >= 3, 'score lines checked over several endings: ' + Object.keys(seenE).join(', '));
 }
 // Replace: scrap and build in one step, in the old building's spot; pays the difference; refuses a spot elsewhere
 {

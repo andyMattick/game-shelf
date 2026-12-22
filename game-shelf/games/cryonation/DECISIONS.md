@@ -540,3 +540,93 @@ pass-and-play.
 - **Saving.** An online game is never saved on the device; the room is listed under Continue until it ends.
 - **Pausing** online pauses only your screen; the colony waits only when it is your move.
 - **Tests.** `tests/regress-online.js`. `tests/helpers.js` `info()` reads the screen's own seat (`U.me()`).
+
+## The Volcano update (2026-12-22)
+
+Spec: the coordinator's clean Volcano spec (quoting Andy). What it fixes is built as written; the calls below are on
+its gaps, and every number moved is listed.
+
+- **The round.** 10 rounds (was 12). The draft is unchanged (deal 4, play 1 and pass, three times, the last card
+  thrown out and not in the Volcano): 12 cubes a round, 100 left after round 10. After the build and the colony's
+  burn the seesaw **locks** (`st.lock`, `st.lockAt`, a 'lock' event and a 🔒 on the bar); nothing moves it until
+  the next round starts (a push while locked is a no-op). Then 2 cubes come out.
+- **Please one side.** The chooser (a double: that colour's Czar; a mixed pair: the President; nobody seated: the
+  bots' rule picks for the chair) pleases the planet (the AI's effect fires) or the AI (the planet's fires). Exactly
+  one effect a round. Strength by the locked bar: lean = how far it sits from the middle toward the pleased side;
+  2+ restless (×1.5), 5+ angry (×2), else mild (`X.lean`). The chooser then picks who takes it, as before.
+- **The gift** (spec: "small gift from the happy side, to everyone"): the planet clears 1 Aether in each grid's
+  dirtiest corner; the AI adds 1 to the shared pot's lowest supply (o2, food, energy, metal; ties in that order).
+- **The seesaw never scores.** Removed: the Reckoning (and the AI core / pods / landing site prizes), the truth deck,
+  the four endings, the collaborator penalty, the AI's harvest at full trust, and the "even round with no shortage"
+  push (it made the bar drift to the AI every game with nothing anyone chose). Its labels: Heeds the AI / Leans to
+  the AI / Torn / Leans to the planet / Heeds the planet. Pushes: card push ±1 on play; the AI's mission −1 on
+  success (toward the AI), +1 when nobody went; obey −1, defy +1, expose +2; bury −1, share +1; a corner turning
+  poison −1; every 3 Aether cleared +1; heavy build −1, clean build +1; metal fed to the AI −1 every 2; shortages and
+  planet strikes as before (toward the planet). The mood cards stay, dealt by band.
+- **Cards.** 24 (one of each, `X.cards`, pure data). The words on each card: its name, place, its extra in plain
+  words ("+2 metal, more danger"), and its push as a word chip (AI push / Planet push / No push), with its colour cube.
+  The icon chips on a card are only your share, the danger and who hands out the extras (the coordinator: "keep the
+  icon chips to what matters most"); standing, the pot's part and the cube's chip are in the card's tooltip and
+  behind "Show everything" under the hand. Three texts changed to plain words: Blast the Seam "+2 metal, more
+  danger", Shore It Up "Less danger", Full Burn "+2 energy, more Aether".
+- **Pools.** Every card played at a place pools (`CG.pool`). Danger, Melt It Slowly (nobody hurt, and no devoted
+  hurt on the AI's mission) and Lucky Lantern (reroll the lowest die; the better result stands) count for everyone
+  there before the roll. The rest pays only on success, one give step per card (`give`): the colour's Czar (else
+  the President) hands it to a leader who sent people or keeps it. Regard: +1 from the receiver; keeping one while
+  others went, −1 from each; a place whose extras all went to others: +1 on its colour's bar ("split fairly").
+  Follow the Vein pays only if a miner went. Dig Deeper draws 2 finds and keeps the better one automatically (a
+  choice of two finds was a second sheet for little). Tap the Line peeks at the next rival round the table not yet
+  peeked (their goal, never their side). Listen to the Planet shows the next strike's target for 2 rounds.
+- **Each crew's base share is unchanged** (ceil(crew / 2) of each thing). The rest of the haul and a full success's
+  bonus now go to the pot (goods and rare metal, which the pot does not hold, to the biggest crew): the old bonus
+  split is gone with the award step.
+- **Winning.** `CG.control`: per colour, cubes in, out, left; control per leader = their awake people of that faction
+  + buildings on their grid run by one. The 3 biggest colours pay their cubes left, 1/2, 1/3, 1/6 (rounded down) to
+  the top 3 in control (rounded; control 0 gets nothing; ties: higher bar in that colour, then a shared place splits evenly).
+  **Tie for last:** the colour with more cubes drawn out over the game is last; if still tied, none of the tied
+  colours pays (said on screen and on the end screen). Then the secret goal.
+- **Secret goals** (`X.goals`, 6, dealt one each at setup): picked side after round 3 (a 'side' step in round 4,
+  bots first), paid 3/6/10 at their steps. Steps were calibrated from 300 bot games so each step is reachable and
+  the top one is rare:
+  Metal: fed to the AI 5/8/12, or metal spent scrubbing Aether 5/8/12 (two new build actions, shown only to a leader
+  holding Metal); Power: buildings running 4/6/8, or clean buildings in corners with ≤ 2 Aether 2/3/4; Harvest: food
+  made 25/35/45, or rounds your farms fed your own people 7/9/10 (the spec's "rounds with no food shortage" is a
+  colony-wide event nobody controls, so it reads your own farms against your own mouths); Crew: sent on the AI's
+  mission 14/20/26, or alive and unhurt 7/9/11; Land: plots built on 16/19/22, or clean, open, empty plots 2/4/7;
+  Secrets: finds buried 1/2/4, or finds shown 1/2/3. Only you see your goal (the You box; the You tab on a phone);
+  the end screen reveals everyone's.
+- **Standing** (seats, votes and control ties; never points): +1 a person sent to a colour's place on success (max
+  4); a new building adds its tier to its colour (energy blue; food and oxygen green; metal brown; else red); +1 a
+  round to the colour(s) tied for most of your buildings run; President's skip −1 as before; finds keep Dusk +1, sell
+  Dusk +1 (was +2), share Verdant +1; split fairly +1. Removed: per-worker, made metal, idle, overmining, poison,
+  clean/heavy/defences, obey/defy/expose, the AI mission's Zenith, rare metal home, failed production, sabotage
+  caught, trading goods and the 'due' law track.
+- **Balance moves** (bots only; for the targets): favoured and devoted leaders wake 1 a round, 0 every third round
+  (was 1, and devoted 1 + 1 every third): the AI-loyal bot won about half the games because waking more people is
+  control. Bots: smug and baron like to please the side that bites harder (it lands on a rival, since the chooser
+  picks the target), the others prefer the milder; everyone leans toward their goal's side; the hit goes toward the
+  score leader; when your AI meter is low, bots soften orders rather than defy; green shares finds less when its
+  meter is low. Bots never read a rival's goal or side (tests/nopeek.js scrambles both).
+- **Old saves** (`CG.VV = 2`, `st.vv`): a save from before is retired with a message on Continue, and cleared.
+- **The screen.** The seesaw (◉ AI … Planet 🌍, locked state in gold), the Volcano box with the control tally under it
+  (always on screen; on a phone: cubes left and your control per colour, the last colour marked ✖0), the please
+  sheet (both sides' effect at their strength and the gift), the side and give sheets, a pool line on each place on
+  the send screen, and the end screen's line-by-line sum per leader. "Score" during the game is the points the
+  colours would pay now plus your own goal. How to play, the tour and the guide notes are rewritten for it.
+- **Word caps held** (regress-clarity-ui, regress-draft-ui) by cutting elsewhere, since the tally, the goal and
+  the card words are new on screen: the goal box shows one short line a side (what counts, how many, the next step),
+  and only the picked side after round 3; goal texts shortened ("Food made", "Rounds your farms fed you", ...); the
+  tally's header uses seat-coloured squares instead of names, places are ①②③, and a phone shows only cubes left and
+  your place per colour (every leader's number is in the Volcano sheet); the Volcano box's pair names, the mood
+  card's quote and the standing subtitle moved to tooltips; the empty Volcano says "Empty"; on a phone the draft
+  heading folds into the pass line; "No push" reads "⊘ push"; a find's story is clipped shorter on a phone.
+- **Tests changed** (each says why at the top): rules.js (the Reckoning check → the AI is never shut down and the
+  game runs 10 rounds); nopeek.js (scrambles rivals' goals and sides instead of the truth deck); regress-draft.js
+  (splits → gives; old saves load → are retired); regress-tower-bag.js (the column check → one column, the side not
+  pleased, at the locked bar's strength); regress-mine-first.js (standing min(crew, 4) on the colour; the pot gets the
+  rest and the bonus; give never takes a share; card words first in the chip order; the cube on the card);
+  regress-clarity.js (award options → give options and their regard; 'give' and 'please' in the chip checks);
+  regress-harvest-pot.js (harvest ≥ 10% → no harvest happens; the pot check stays); sim.js (endings and harvests →
+  sides pleased, goal sides, last colour); regress-online.js (the 'side' step for every person, no screen shows a
+  rival's goal or side, the solo fingerprint re-recorded for the new rules). New: regress-volcano-round, -cards,
+  -win, -standing, -balance, -ui.

@@ -1,0 +1,114 @@
+// Regression (Andy, 2026-12-22, the Volcano update): 24 cards, and their extras pool per place. Andy: "the results
+// are the aggregate of the cards that played. If I play vents AI and someone else plays vents planet, the results of a
+// successful mission would be +2 oxygen, clear 2 Aether with the green czar determining who gets what...for now we'll
+// go with 24 cards, but we will probably need more." And: "the point of playing teh cards is to benefit MY people
+// first, then the colony second". Holds:
+//   1. X.cards: 24 cards, one copy each, 3 per place (8 places, 2 per colour): one pushes toward the AI, one toward
+//      the planet, one neither, with the names in the spec; each has an extra (fx) and words for it (text)
+//   2. the deal uses that deck: 16 of the 24 dealt each round (4 a leader), no id twice
+//   3. a card's push applies when it is played, success or not: the bar moves 1 toward its side (a 'doubt' event
+//      naming the card) when the plays are shown
+//   4. CG.pool(st, loc): the place's played cards, push totals, danger (+1 Blast the Seam, -1 Shore It Up), Melt It
+//      Slowly (nobody there hurt), Lucky Lantern (reroll the lowest die), the extras to hand out, and who hands them
+//      out (the colour's Czar, else the President)
+//   5. danger and protection apply to everyone there, before the roll: the mission's hazard (dg) includes them, and
+//      nobody is hurt at a place with Melt It Slowly
+//   6. on success every other extra is handed out: one 'give' step per extra for the colour's Czar (else the
+//      President), whose options are the leaders who sent people, or 'keep'; the chosen gets it (Strip Everything:
+//      +2 metal to the chosen's stash). On failure no extra is handed out
+//   7. each crew's guaranteed base share is unchanged: ceil(crew / 2) of each thing the mission brings
+// Seeds are fixed. Do not loosen the checks to make a change pass.  node tests/regress-volcano-cards.js
+const { CG, D, SEATS, play, checker, fn } = require('./volcano-lib');
+const { ok, done } = checker();
+const SPEC = {
+  caves: [['Blast the Seam', 'ai'], ['Melt It Slowly', 'planet'], ['Follow the Vein', null]],
+  hole: [['Dig Deeper', 'ai'], ['Shore It Up', 'planet'], ['Lucky Lantern', null]],
+  spire: [['Boost the Signal', 'ai'], ['Listen to the Planet', 'planet'], ['Tap the Line', null]],
+  heliostat: [['Full Burn', 'ai'], ['Dim the Mirrors', 'planet'], ['Borrow the Light', null]],
+  food: [['Forced Growth', 'ai'], ['Wild Seed', 'planet'], ['Family Meal', null]],
+  vents: [['Cap the Vents', 'ai'], ['Let It Breathe', 'planet'], ['Steam Power', null]],
+  wreck: [['Strip Everything', 'ai'], ['Bury the Dead', 'planet'], ['Smuggler\'s Crate', null]],
+  training: [['March Them Out', 'ai'], ['Break Camp', 'planet'], ['Recruit', null]]
+};
+// 1. the cards
+{
+  const C = D.cards || [], bad = [];
+  if (C.length !== 24) bad.push(`${C.length} cards`);
+  if (new Set(C.map(c => c.id)).size !== C.length) bad.push('an id twice');
+  for (const loc of Object.keys(SPEC)) for (const [name, push] of SPEC[loc]) {
+    const c = C.find(x => x.loc === loc && x.name === name);
+    if (!c) { bad.push(`missing ${name} (${loc})`); continue; }
+    if ((c.push || null) !== push) bad.push(`${name} pushes ${c.push}, want ${push}`);
+    if (!c.fx || !Object.keys(c.fx).length || !c.text) bad.push(`${name} has no extra or no words`);
+    if (!c.job || c.job !== D.locs[loc].job) bad.push(`${name}: colour ${c.job}`);
+  }
+  ok(!bad.length, `24 cards, 3 per place, the spec's names and pushes, each with an extra (${bad.slice(0, 4).join(' | ')})`);
+}
+// 2-7 over games
+const R = { deals: 0, dealBad: [], push: 0, pushBad: [], pools: 0, poolBad: [], dg: 0, dgBad: [], melt: 0, meltBad: [], gives: 0, giveBad: [], noGiveFail: [], strip: 0, stripBad: [], share: 0, shareBad: [], err: [] };
+for (let g = 1; g <= 6; g++) {
+  try {
+    let pools = {};
+    play(g * 3301 + 7, {
+      before(st, who, a) {
+        if (st.step.k === 'give') {
+          R.gives++;
+          const s = st.step, P = pools[s.loc];
+          if (!P) { R.giveBad.push(`r${st.round}: give at ${s.loc} without a pool`); return; }
+          if (!P.czar || P.czar.s !== s.who) R.giveBad.push(`r${st.round} ${s.loc}: ${s.who} hands it out, pool says ${P.czar && P.czar.s}`);
+          const senders = (st.lastMission && st.lastMission.seats) || [];
+          const want = senders.concat(['keep']).sort().join();
+          if (s.opts.slice().sort().join() !== want) R.giveBad.push(`r${st.round} ${s.loc}: options ${s.opts}, want ${want}`);
+          if (s.card === 'strip' && a.to !== 'keep') { R.strip++; st._strip = { to: a.to, had: st.P[a.to].stash.metal }; }
+        }
+      },
+      after(st, prev, who, a) {
+        for (const e of st.ev) {
+          if (e.t === 'deal') {
+            R.deals++; const all = SEATS.flatMap(s => st.draft.hands[s]);
+            if (all.length !== 16 || new Set(all.map(c => c.id)).size !== 16 || all.some(c => !D.cards.find(x => x.id === c.cid || x.id === c.id))) R.dealBad.push(`r${st.round}: ${all.length} dealt`);
+            pools = {};
+          }
+          if (e.t === 'reveal') {
+            for (const t of e.plays) {
+              const c = D.cards.find(x => x.id === t.cid || x.id === t.id); if (!c || !c.push) continue;
+              R.push++;
+              const d = st.ev.find(x => x.t === 'doubt' && x.card === c.id);
+              const want = c.push === 'ai' ? -1 : 1;
+              // (a push at the bar's end moves it 0, and says so: n 0, to the end)
+              if (!d) R.pushBad.push(`r${st.round}: ${c.name} played, no push`);
+              else if (Math.sign(d.n) !== want && !(d.n === 0 && d.to === (want < 0 ? 0 : D.doubt.max))) R.pushBad.push(`r${st.round}: ${c.name} pushed ${d.n}`);
+            }
+          }
+          if (e.t === 'mission' && !e.empty) {
+            const m = CG.mdef(e.mid), loc = m.loc ? Object.keys(D.locs).find(l => CG.locMission(st, l) === e.mid || D.locs[l].mid === e.mid) : null;
+            if (!loc) continue;
+            const P = fn('pool') ? CG.pool(prev, loc) : null;
+            if (!P) { R.poolBad.push('CG.pool missing'); continue; }
+            R.pools++; pools[loc] = P;
+            const ids = P.cards.map(c => c.id);
+            const wantDg = m.dg + (e.ok ? 0 : 1) + ids.filter(i => i === 'blast').length - ids.filter(i => i === 'shore').length;
+            R.dg++;
+            if (e.dgBase == null || e.dgBase !== m.dg + ids.filter(i => i === 'blast').length - ids.filter(i => i === 'shore').length) R.dgBad.push(`r${st.round} ${loc}: hazard base ${e.dgBase}, want ${m.dg}+cards (${ids})`);
+            if (ids.indexOf('melt') >= 0) { R.melt++; if (st.ev.some(x => (x.t === 'hurt' || x.t === 'dead') && x.mid === e.mid)) R.meltBad.push(`r${st.round}: hurt at ${loc} under Melt It Slowly`); if (!P.safe) R.meltBad.push('pool.safe not set'); }
+            if (!e.ok && st.todo.some(t => /^give:/.test(t) && t.indexOf(e.mid) >= 0)) R.noGiveFail.push(`r${st.round} ${loc}: extras on a failure`);
+            const rw = st.ev.find(x => x.t === 'reward' && x.mid === e.mid);
+            if (rw) { R.share++; for (const s of Object.keys(rw.crew)) for (const k of Object.keys(m.rew).filter(k => m.rew[k] > 0)) { const w = Math.ceil(rw.crew[s] / D.haul.per) * (CG.lawIs(prev, 'sealed') ? 2 : 1), got = (rw.own[s] || {})[k] || 0; if (got !== w) R.shareBad.push(`r${st.round} ${m.name}: ${s} crew ${rw.crew[s]} got ${got} ${k}, want ${w}`); } }
+            st.lastMission = { seats: e.seats };
+          }
+        }
+        if (st._strip && a && a.type === 'give') { const x = st._strip; delete st._strip; if (st.P[x.to].stash.metal < x.had + 2 && !st.ev.some(e => e.t === 'stash' && e.s === x.to && e.k === 'metal' && e.n === 2)) R.stripBad.push(`r${st.round}: Strip Everything to ${x.to}, metal ${x.had} -> ${st.P[x.to].stash.metal}`); }
+      }
+    });
+  } catch (e) { R.err.push(`g${g}: ${String(e.message || e).slice(0, 160)}`); }
+}
+ok(!R.err.length, 'the games play through' + (R.err.length ? ': ' + R.err.slice(0, 2).join(' | ') : ''));
+ok(R.deals >= 50 && !R.dealBad.length, `each deal: 16 of the 24 cards, one copy each (${R.deals} deals; ${R.dealBad.slice(0, 2).join(' | ')})`);
+ok(R.push >= 50 && !R.pushBad.length, `a card's push moves the bar 1 toward its side when it is played (${R.push} pushes; ${R.pushBad.slice(0, 3).join(' | ')})`);
+ok(R.pools >= 50 && !R.poolBad.length, `CG.pool gives each place's played cards (${R.pools}; ${R.poolBad.slice(0, 2).join(' | ')})`);
+ok(R.dg >= 50 && !R.dgBad.length, `danger cards apply to everyone there, before the roll (${R.dgBad.slice(0, 3).join(' | ')})`);
+ok(!R.meltBad.length, `Melt It Slowly: nobody there is hurt (${R.melt} seen; ${R.meltBad.slice(0, 2).join(' | ')})`);
+ok(R.gives >= 20 && !R.giveBad.length && !R.noGiveFail.length, `on success the colour's Czar (else the President) hands out each extra to a sender or keeps it; none on a failure (${R.gives} gives; ${R.giveBad.concat(R.noGiveFail).slice(0, 3).join(' | ')})`);
+ok(!R.stripBad.length, `the chosen gets the extra (Strip Everything: +2 metal; ${R.strip} seen; ${R.stripBad.slice(0, 2).join(' | ')})`);
+ok(R.share >= 30 && !R.shareBad.length, `each crew's base share is unchanged: ceil(crew / 2) of each thing (${R.shareBad.slice(0, 2).join(' | ')})`);
+done();
