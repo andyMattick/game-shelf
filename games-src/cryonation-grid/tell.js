@@ -46,7 +46,22 @@
     cube: (st, me, j) => ({ t: `Every card you play drops a cube of its colour in the Volcano. More ${word(j)} cubes make ${word(j)} worth more.`, next: ['control', j] }),
     best: (st, me) => { const C = CG.control(st, me), j = X.JOBS.slice().sort((a, b) => C.ctl[b][me].n - C.ctl[a][me].n)[0]; return { t: `Each of your people who is awake counts 1 for their colour. Each building one of them runs counts 1 more.`, next: ['control', j] }; },
     people: () => ({ t: 'More people means more hands: to run buildings and to go on trips.', next: ['best'] }),
-    side: () => ({ t: 'Everybody follows one side. While they are awake, they count 1 for that side\'s colour.', next: ['best'] }),
+    side: () => ({ t: 'Everybody believes in four things, some more than others. They follow the side the middle of their shape is closest to, and count 1 for its colour.', next: ['sway'] }),
+    sway: () => ({ t: 'Beliefs move. A good trip pulls people toward the side of who they went with, and a friend pulls harder. When a side gets hurt, people who already lean that way feel sorry and lean more.', next: ['zealot'] }),
+    // one person: why they are on their side, and what moved them, newest first
+    person: (st, me, cid) => {
+      const c = st.col[cid], nm = c.name.split(' ')[0], b = CG.bel(st, c), v = CG.votes(st, c), N = k => X.tracks[k].name;
+      return { t: `${nm} is on the ${N(c.loyal)} side. They believe in ${N(c.loyal)} ${b[c.loyal]} and in its opposite, ${N(CG.OPP[c.loyal])}, only ${b[CG.OPP[c.loyal]]}. No other line pulls the middle of their shape as hard.${v.second ? ` ${N(v.second)} is next.` : ''}`, next: (c.hist || []).length ? ['moved', cid] : ['woke', cid] };
+    },
+    woke: (st, me, cid) => ({ t: `${st.col[cid].name.split(' ')[0]} woke up believing this. Nothing has moved them yet.`, next: ['sway'] }),
+    moved: (st, me, cid) => {
+      const c = st.col[cid], nm = c.name.split(' ')[0], l = c.hist.slice(-3).reverse(), N = k => X.tracks[k].name;
+      return { t: `What moved ${nm}: ${l.map(h => `round ${h.r}, ${h.why} (+${h.n} ${N(h.k)}${h.from !== h.to ? `, so they left ${N(h.from)} for ${N(h.to)}` : ''})`).join('; ')}.`, next: ['sway'] };
+    },
+    argue: () => ({ t: `Zenith and Verdant want opposite things. So do Dusk and Forge. Opposites argue on a trip: the roll is ${X.beliefs.argue} lower for each pair, up to ${X.beliefs.argueMax}. Friends don't argue. A crew all on one side rolls ${X.beliefs.agree} higher.`, next: ['sway'] }),
+    apart: () => ({ t: 'Every leader stands somewhere too: the middle of all their people\'s beliefs. Some stand on your side of the compass, some across from you. Leaders like to hurt the ones who stand far away, and the far ones think the same of you.', next: ['sway'] }),
+    zealot: () => ({ t: `Someone with ${X.beliefs.hard} or more for their side is a zealot. Only a friend can pull them away. They feel sorry for nobody else, and cheer when you cut another side's food or power.`, next: ['vote'] }),
+    vote: () => ({ t: 'In a vote, everybody awake gives 2 votes to the side they are closest to, and 1 to their second side.', next: ['law'] }),
     building: () => ({ t: 'A building only works when someone works in it. Then it makes things, and it counts for that person\'s colour.', next: ['best'] }),
     metal: () => ({ t: 'Metal is what you build with.', next: ['building'] }),
     rare: () => ({ t: 'The biggest buildings need a rare metal.', next: ['building'] }),
@@ -75,7 +90,7 @@
     strike: () => ({ t: 'The planet hits the dirtiest corners. A hit can break buildings and hurt people.', next: ['building'] }),
     land: () => ({ t: 'You can only build on open land.', next: ['building'] }),
     goal: (st, me) => { const g = CG.goalProgress(st, me), G2 = X.goals[g.goal]; return { t: `You have a secret goal: ${G2.name}. Only you can see it. It can pay up to ${X.goalPts[2]} points at the end.`, next: ['win'] }; },
-    law: () => ({ t: 'The team most trusted by everyone wins the vote. The leader that team trusts most becomes President and makes one rule for all.', next: ['boss'] }),
+    law: () => ({ t: 'The side with the most votes wins. The leader that side trusts most becomes President and makes one rule for all.', next: ['best'] }),
     order: () => ({ t: 'The AI is asking you in secret. The others do not know, unless you tell them.', next: ['meter'] }),
     find: () => ({ t: 'Finds are special things from under the ice. You can hide one, sell one, or show everyone.', next: ['seesaw'] }),
     trip: (st, me) => ({ t: 'People you send on a trip bring things home, for you first and then for the pot.', next: ['metal'] }),
@@ -86,7 +101,8 @@
     while (q && WHY[q[0]] && !seen[q[0]] && out.length < 10) { seen[q[0]] = 1; const w = WHY[q[0]](st, me, q[1]); out.push(w.t); q = w.next; }
     return out;
   };
-  T.topics = Object.keys(WHY);
+  T.personTopics = ['person', 'moved', 'woke']; // these need a person's id
+  T.topics = Object.keys(WHY).filter(k => T.personTopics.indexOf(k) < 0);
   T.next = (st, me, topic, arg) => (WHY[topic](st, me, arg) || {}).next || null;
 
   // ---------- what is happening ----------
@@ -142,10 +158,12 @@
       case 'threat': return { t: `The ${X.threats[c.kind].name.toLowerCase()} goes to ${mine ? 'you' : who}`, why: ['strike'] };
       case 'risk': return { t: `${Math.min(6, c.n)} in 6 chance someone gets hurt`, why: ['danger', c.n] };
       case 'odds': return { t: `${Math.round(c.p * 100)}% chance it works`, why: ['trip'] };
+      case 'mood': { const f = id => st.col[id].name.split(' ')[0], p = c.pairs[0]; return c.n > 0 ? { t: `All on one side: they get along, +${c.n}`, why: ['argue'] } : { t: `${f(p[0])} and ${f(p[1])}${c.pairs.length > 1 ? ` (and ${c.pairs.length - 1} more)` : ''} argue: −${-c.n}`, why: ['argue'] }; }
       case 'aeth': return !c.n ? null : { t: `+${c.n} dirty air on your ice`, why: ['aether'] };
       case 'clean': return { t: `${c.n} dirty air cleaned up`, why: ['aether'] };
       case 'goal': return c.n ? { t: 'Helps your secret goal', why: ['goal'] } : null;
       case 'find': return { t: 'You may find something special', why: ['find'] };
+      case 'bel': { const w = (st.col[c.cid] || {}).name; if (!w) return null; const nm = w.split(' ')[0]; return c.from !== c.to ? { t: `${nm} changes sides: ${X.tracks[c.from].name} → ${X.tracks[c.to].name}`, why: ['sway'] } : { t: `${nm} leans more to ${X.tracks[c.k].name}`, why: ['sway'] }; }
       case 'truth': return { t: `${who} learn${mine ? '' : 's'} a secret`, why: ['find'] };
       case 'info': return c.locked ? null : { t: c.n ? 'It waits one more round' : 'Nothing changes', why: c.n ? ['strike'] : ['win'] };
       default: return null;
@@ -246,6 +264,17 @@
     return { engineer: 'Runs power', farmer: 'Grows food', miner: 'Digs metal', soldier: 'Good at danger' }[c.spec] || '';
   };
   // someone awake: whose side they are on, and what that does for you
+  // who your plan would pull where, if each trip works: by person, the side, who does it, and the side they end up on.
+  // Rivals' crews are not known yet, so it only counts your own
+  T.sway = function (st, me, plan) {
+    const by = {}, out = {}; for (const cid of Object.keys(plan || {})) if (/^m:/.test(plan[cid]) && st.col[cid]) (by[plan[cid]] = by[plan[cid]] || []).push(st.col[cid]);
+    for (const m of Object.keys(by)) for (const c of by[m]) { const w = CG.company(st, c, by[m]), p = w && CG.pulled(st, c, w.k, w.n); if (p) out[c.id] = { k: w.k, by: w.by, fr: w.fr, to: p.to, flip: p.to !== c.loyal ? 1 : 0 }; }
+    return out;
+  };
+  // how another leader stands to you, in a word or two
+  T.apart = (st, me, s) => ['near you', 'a bit apart', 'far from you'][CG.apart(st, me, s, me)];
+  // a person's two votes, in words
+  T.votes = (st, c) => { const v = CG.votes(st, c); return `Votes: 2 ${X.tracks[v.first].name}${v.second ? `, 1 ${X.tracks[v.second].name}` : ''}`; };
   T.side = function (st, me, c) {
     const j = jobOf(c.loyal), C = CG.control(st, me), n = C.ctl[j][me].n, p = 1 + SEATS.filter(s => s !== me && C.ctl[j][s].n > n).length;
     return `They count for ${word(j)}: you have ${n} there now, ${NTH[p]}`;
