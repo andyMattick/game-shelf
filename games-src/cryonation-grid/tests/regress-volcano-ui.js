@@ -26,9 +26,12 @@ async function run(b, w, h, seed) {
   await pg.click('#tNew'); await pg.waitForTimeout(600);
   const seen = {};
   const shot = async n => { if (!seen['shot' + n]) { seen['shot' + n] = 1; await pg.screenshot({ path: `${OUT}/${n}-${tag}.png` }); } };
-  for (let i = 0; i < 9000; i++) {
+  for (const until = Date.now() + 20 * 60e3; Date.now() < until;) { // a whole 10-round game, however many steps
     const I = await H.info(pg); if (!I) break;
-    if (I.over) { await pg.waitForTimeout(800); break; }
+    if (I.over) { // the end screen comes after the last beats and sheets
+      for (let k = 0; k < 300 && !(await pg.$('.endsum')); k++) { await H.move(pg, mobile); await pg.waitForTimeout(100); }
+      break;
+    }
     if (!seen.hand && !I.modal && I.who === I.me && I.k === 'draft' && await pg.$('.dcard')) {
       seen.hand = await pg.evaluate(() => [...document.querySelectorAll('.dcard')].map(c => ({ push: !!c.querySelector('.push'), fx: ((c.querySelector('.fx') || {}).textContent || '').trim(), cube: !!c.querySelector('.cube, [data-job]') })));
       await shot('1-draft-hand');
@@ -38,19 +41,21 @@ async function run(b, w, h, seed) {
       await shot('2-send-pools');
     }
     if (!seen.lock && await pg.$('#doubt.locked')) { seen.lock = 1; await shot('3-locked'); }
-    if (!seen.please && I.who === I.me && I.k === 'please') {
+    if (!seen.please && !I.modal && I.who === I.me && I.k === 'please' && await pg.$('#pbody [data-a="please"]')) {
       seen.please = await pg.evaluate(() => [...document.querySelectorAll('[data-a="please"]')].map(e => e.dataset.v));
       await shot('3-please');
     }
     if (!seen.ctl && I.r >= 2 && await pg.$('#ctl [data-job]')) {
-      seen.ctl = await pg.evaluate(() => ({ rows: document.querySelectorAll('#ctl [data-job]').length, last: !!document.querySelector('#ctl .last'), txt: document.getElementById('ctl').textContent }));
-      if (mobile) { const t = await pg.$('#tabs [data-t="info"]'); if (t) { await t.tap(); await pg.waitForTimeout(200); } }
+      seen.ctl = await pg.evaluate(() => ({ rows: document.querySelectorAll('#ctl .cr[data-job]').length, last: !!document.querySelector('#ctl .last'), txt: document.getElementById('ctl').textContent }));
       await shot('4-control');
     }
+    if (!seen.goal && I.r >= 2 && mobile && !I.modal && !(await pg.$('#goal'))) { const t = await pg.$('#tabs [data-t="colony"]'); if (t) { await t.tap({ timeout: 1500 }).catch(() => {}); await pg.waitForTimeout(250); } } // a phone keeps it under You
     if (!seen.goal && I.r >= 2 && await pg.$('#goal')) {
       seen.goal = await pg.evaluate(() => { const U = window.__cg, st = U.st, me = U.me ? U.me() : st.player, X = window.CG_DATA; const body = document.body.innerText;
         const mine = X.goals[st.P[me].goal].name, rivals = Object.keys(st.P).filter(s => s !== me).map(s => X.goals[st.P[s].goal].name).filter(n => n !== mine);
-        return { mine: (document.getElementById('goal').textContent || '').indexOf(mine) >= 0, leak: rivals.filter(n => new RegExp('\\b' + n + '\\b').test(body.replace(document.getElementById('goal').innerText, ''))) }; });
+        // a goal is named as "<Name> goal" or "goal: <Name>" (the names are everyday words: Metal, Power, Land...)
+        const rest = body.replace(document.getElementById('goal').innerText, ''), leak = rivals.filter(n => new RegExp('\\b' + n + ' goal\\b|goal:? ' + n + '\\b|goal is ' + n + '\\b').test(rest));
+        return { mine: (document.getElementById('goal').textContent || '').indexOf(mine) >= 0, leak }; });
       await shot('5-goal');
     }
     await H.move(pg, mobile);
@@ -63,7 +68,7 @@ async function run(b, w, h, seed) {
 }
 (async () => {
   const b = await H.launch();
-  for (const [w, h, seed] of [[1280, 800, 21], [390, 844, 22]]) {
+  for (const [w, h, seed] of [[1280, 800, 30], [390, 844, 27]]) { // seeds where the player often holds a chooser's seat
     const R = await run(b, w, h, seed), t = `${w}x${h}`, S = R.seen;
     ok(S.hand && S.hand.length && S.hand.every(c => c.push && c.fx && c.cube), `${t}: each card shows its cube, push and extra`);
     ok(S.send && S.send.length && S.send.every(x => x.length > 3), `${t}: the send screen lists each place's pooled extras (${(S.send || []).slice(0, 2).join(' | ')})`);

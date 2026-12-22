@@ -2052,10 +2052,12 @@
       // your standing; land; a clean-up; a find), then the colony (the rest of the haul, to the pot), then the danger
       // and who splits the bonus, and the cube it drops in the tower last
       for (const c of st.draft.hands[s] || []) {
-        const mid = locMission(st, c.loc), m = mdef(mid), ch = [];
+        const mid = locMission(st, c.loc), m = mdef(mid), ch = [], cd = cardDef(c.id) || { fx: {} }, aw0 = awarderOf(st, mid);
+        // the card's own extra (pooled with every card played here) and its push, first: they are what this card adds
+        ch.push({ t: 'fx', text: cd.text, before: Object.keys(cd.fx).every(k => X.cardBefore.indexOf(k) >= 0) ? 1 : 0, cz: aw0 ? X.czars[aw0.cz].name : null });
+        ch.push({ t: 'push', k: cd.push || null });
         for (const k of Object.keys(m.rew)) if (m.rew[k] > 0) ch.push({ t: 'res', s, k, n: 1, ok: 1, per: X.haul.per });
-        if (m.tr && TR.indexOf(m.fac) >= 0) ch.push({ t: 'tr', s, k: m.fac, n: m.tr, ok: 1, per: 1 });
-        if (m.trk) for (const k of Object.keys(m.trk)) ch.push({ t: 'tr', s, k, n: m.trk[k], ok: 1 });
+        ch.push({ t: 'tr', s, k: X.jobs[m.job].fac, n: 1, ok: 1, per: X.standing.sentMax });
         if (m.land) ch.push({ t: 'land', s, n: m.land });
         if (m.clear) ch.push({ t: 'clean', s, n: m.clear });
         if (m.find) ch.push({ t: 'find' });
@@ -2081,10 +2083,9 @@
         // your crew's share first: 1 of each thing for every X.haul.per of yours who go; standing 1 a head, up to tr
         const crewN = Math.max(1, Object.values(pl).filter(t => t === 'm:' + mid).length);
         for (const k of Object.keys(m.rew)) if (m.rew[k] > 0) ch.push({ t: 'res', s, k, n: Math.ceil(crewN / X.haul.per), ok: 1, per: X.haul.per });
-        if (m.tr && TR.indexOf(m.fac) >= 0) ch.push({ t: 'tr', s, k: m.fac, n: Math.min(crewN, m.tr), ok: 1 });
-        if (m.trk) for (const k of Object.keys(m.trk)) ch.push({ t: 'tr', s, k, n: m.trk[k], ok: 1 });
-        if (st.recAI === mid && !st.reckoned) { ch.push({ t: 'tr', s, k: 'zenith', n: 1 + (lawIs(st, 'quota') ? 1 : 0), ok: 1 }); ch.push({ t: 'meter', s, n: 1 }); }
-        if (st.recPres === mid && TR.indexOf(m.fac) >= 0) ch.push({ t: 'tr', s, k: m.fac, n: 1, ok: 1, pres: 1 });
+        const fk = m.job ? X.jobs[m.job].fac : TR.indexOf(m.fac) >= 0 ? m.fac : null;
+        if (fk) ch.push({ t: 'tr', s, k: fk, n: Math.min(crewN, X.standing.sentMax), ok: 1 });
+        if (st.recAI === mid && !st.reckoned) { ch.push({ t: 'meter', s, n: 1 }); ch.push({ t: 'doubt', n: -1 }); }
         if (m.aeth) ch.push({ t: 'aeth', s, n: m.aeth });
         if (m.dg) ch.push({ t: 'risk', n: m.dg });
         const aw = awarderOf(st, mid); if (aw) ch.push({ t: 'awarder', s: aw.s, cz: aw.cz });
@@ -2134,8 +2135,8 @@
     if (sp.k === 'recommend' || sp.k === 'pitboss') {
       for (const mid of sp.k === 'recommend' ? sp.opts : st.board) {
         const m = mdef(mid), ch = [];
-        if (sp.k === 'recommend' && TR.indexOf(m.fac) >= 0) ch.push({ t: 'tr', s, k: m.fac, n: 1, ok: 1, pres: 1 });
-        if (m.tr && TR.indexOf(m.fac) >= 0) ch.push({ t: 'tr', s, k: m.fac, n: m.tr, ok: 1 });
+        const fk = m.job ? X.jobs[m.job].fac : TR.indexOf(m.fac) >= 0 ? m.fac : null;
+        if (fk) ch.push({ t: 'tr', s, k: fk, n: X.standing.sentMax, ok: 1 });
         for (const k of Object.keys(m.rew)) ch.push({ t: 'res', s, k, n: m.rew[k], ok: 1, haul: 1 });
         if (m.dg) ch.push({ t: 'risk', n: m.dg });
         if (st.recAI === mid) ch.push({ t: 'ai', n: aiHard(st, mid) });

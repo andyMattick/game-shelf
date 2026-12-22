@@ -6,10 +6,10 @@
 //   2. at the end of each round 2 cubes are drawn (a 'draw' event naming both), once a round, while 2 or more are in
 //   3. the pair picks its event: X.events has one for each of the 10 pairs, each with a name, an AI effect and a
 //      Planet effect; the draw's key and id match the pair (CG.evKey)
-//   4. the column follows the seesaw and the planet: after the Reckoning, the Planet effect only; otherwise the AI
-//      effect if the seesaw is on the Doubt side or at 0, the Planet effect if the planet is restless or angry, both
-//      if both, and the AI effect, mild, if neither. Strength: the AI's from the band (doubt: restless, deep doubt:
-//      angry, else mild), the planet's its level (mild when calm after the Reckoning)
+//   4. (Volcano update; was: the column follows the seesaw and the planet's level) exactly one column fires: the chooser
+//      pleases one side and the other bites ("please the planet: the AI is angry ... please the AI: the planet is
+//      angry"), at the strength the LOCKED bar gives it: the further it leans toward the other side, the harder
+//      (X.lean: restless ×1.5, angry ×2, else mild)
 //   5. the chooser: a double is that colour's Czar's (Mining: Resource, Energy: Energy, Food: Food, Soldiers: Pit Boss),
 //      else the President; a mixed pair, the President
 //   6. the chosen leader takes it: every target named by the chooser gets at least one effect ('hitfx'), Hunting
@@ -70,17 +70,6 @@ for (let g = 1; g <= 30; g++) {
         if (!e.cubes || e.cubes.length !== 2 || !e.ids || e.ids.length !== 2) { b2.push(`g${g}: a draw of ${e.cubes && e.cubes.length}`); continue; }
         const key = CG.evKey(e.cubes[0], e.cubes[1]);
         if (e.key !== key || !D.events[key] || e.id !== D.events[key].id) b3.push(`g${g}: ${e.cubes.join('+')} gave ${e.key}/${e.id}`);
-        // 4. columns
-        const half = D.doubt.max / 2, want = {};
-        if (e.reckoned) want.planet = e.plevel === 'calm' ? 'mild' : e.plevel;
-        else {
-          const side = D.doubt.bands.find(b => e.doubt >= b.min && e.doubt <= b.max), lv = side ? (side.side === 'deep doubt' ? 'angry' : side.side === 'doubt' ? 'restless' : 'mild') : '?';
-          if (e.doubt >= half) want.ai = lv;
-          if (e.plevel !== 'calm') want.planet = e.plevel;
-          if (!want.ai && !want.planet) want.ai = 'mild';
-        }
-        if (JSON.stringify(want) !== JSON.stringify(Object.assign({}, e.cols.ai ? { ai: e.cols.ai } : {}, e.cols.planet ? { planet: e.cols.planet } : {})) || !e.why || (want.ai && !e.why.ai) || (want.planet && !e.why.planet)) b4.push(`g${g} r${before.round}: doubt ${e.doubt}, planet ${e.plevel}${e.reckoned ? ', offline' : ''}: ${JSON.stringify(e.cols)}, expected ${JSON.stringify(want)}`);
-        if (e.cols.ai && e.cols.planet) fired.both++; else if (e.cols.ai) fired.ai++; else if (e.cols.planet) fired.planet++;
         // 5. chooser (the seats as they stood at the draw)
         const [x, y] = e.cubes, cz = x === y ? CZ[x] : null, czs = e.seats || {};
         const exp = cz && czs[cz] && !e.czOff ? czs[cz] : czs.president || null;
@@ -89,6 +78,11 @@ for (let g = 1; g <= 30; g++) {
       // 6. the chosen take it
       for (const e of evs.filter(e => e.t === 'tevent')) {
         events++;
+        // 4. (Volcano update) one column: the side NOT pleased bites, at the strength the locked bar gives it
+        { const half = D.doubt.max / 2, bar = before.lockAt, angry = e.side === 'planet' ? 'ai' : 'planet', lean = angry === 'ai' ? bar - half : half - bar;
+          const want = { [angry]: lean >= D.lean.angry ? 'angry' : lean >= D.lean.restless ? 'restless' : 'mild' };
+          if (JSON.stringify(want) !== JSON.stringify(e.cols) || !e.why || !e.why[angry]) b4.push(`g${g} r${before.round}: pleased ${e.side}, bar ${bar}: ${JSON.stringify(e.cols)} vs ${JSON.stringify(want)}`);
+          fired[angry]++; }
         const to = e.to || []; if (!to.length) { b6.push(`g${g}: ${e.id} with nobody hit`); continue; }
         for (const s of to) {
           const fx = evs.filter(x => x.t === 'hitfx' && x.s === s);
@@ -109,7 +103,7 @@ const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1)
 ok(rounds > 100 && !b1.length, `the tower keeps undrawn cubes from round to round (${rounds} rounds; ${avg(bags)} cubes in the bag at a draw on average; ${b1.length} wrong${b1.length ? ': ' + b1.slice(0, 3).join(' | ') : ''})`);
 ok(draws > 100 && !b2.length, `2 cubes are drawn each round (${draws} draws; ${b2.slice(0, 3).join(' | ')})`);
 ok(draws > 100 && !b3.length, `the pair drawn picks its event (${b3.slice(0, 3).join(' | ')})`);
-ok(draws > 100 && !b4.length && fired.ai && fired.planet, `the column follows the seesaw and the planet (AI ${fired.ai}, planet ${fired.planet}, both ${fired.both}; ${b4.length} wrong${b4.length ? ': ' + b4.slice(0, 3).join(' | ') : ''})`);
+ok(draws > 100 && !b4.length && fired.ai && fired.planet, `one column fires, the side not pleased, at the locked bar's strength (AI ${fired.ai}, planet ${fired.planet}, both ${fired.both}; ${b4.length} wrong${b4.length ? ': ' + b4.slice(0, 3).join(' | ') : ''})`);
 ok(draws > 100 && !b5.length, `a double is its colour's Czar's to give out, a mixed pair the President's (${b5.length} wrong${b5.length ? ': ' + b5.slice(0, 3).join(' | ') : ''})`);
 ok(events > 100 && !b6.length && Object.keys(spec).length >= 3, `the chosen leader takes the effect (${events} events; checked ${JSON.stringify(spec)}; ${b6.length} wrong${b6.length ? ': ' + b6.slice(0, 3).join(' | ') : ''})`);
 ok(picked.size >= 3 && !b7.length, `bots pick someone else, and different leaders get picked (${picked.size} picked; ${b7.slice(0, 2).join(' | ')})`);
