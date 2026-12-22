@@ -1042,7 +1042,7 @@
     const st = U.st, c = CG.cand(st, id); if (!c) return '';
     const k = kn(c), ch = (chipsNow()[id] || []).filter(x => x.t === 'res'), col = k ? X.tracks[c.loyal].color : '#7f8b92';
     return `<button class="wcard${sel ? ' on' : ''}${opts && opts.fixed ? ' fixed' : ''}" ${opts && opts.fixed ? '' : `data-a="wpick" data-cid="${id}"`} style="--k:${k ? col : '#53616a'}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, strength ${c.skill}">
-      ${faceSvg(c, col)}<b>${esc(c.name.split(' ')[0])}</b><span class="jb">${X.specs[c.spec].icon} ${X.specs[c.spec].name}</span><span class="str">Strength ${pipsH(c.skill)}</span>${k ? sideH(c) : ''}${opts && opts.tag ? `<span class="wt">${opts.tag}</span>` : ''}${opts && opts.fixed ? '' : `<span class="cubet">${esc(Tl.cand(st, me(), id))}</span>`}${ch.length ? chipsH(ch) : ''}</button>`;
+      ${faceSvg(c, col)}<b>${esc(c.name.split(' ')[0])}</b><span class="jb">${X.specs[c.spec].icon} ${X.specs[c.spec].name}</span><span class="str">Strength ${pipsH(c.skill)}</span>${k ? sideH(c) : ''}${opts && opts.tag ? `<span class="wt">${opts.tag}</span>` : ''}${opts && opts.fixed ? '' : `<span class="cubet tl">${esc(Tl.cand(st, me(), id))}</span>`}${ch.length ? chipsH(ch) : ''}</button>`;
   }
   // they are up: now you learn whose side they are on
   const wokeHtml = cs => cs.map(c => `<div class="woke">${faceSvg(c, X.tracks[c.loyal].color)}<div><b>${esc(c.name.split(' ')[0])}</b> <span class="small">${X.specs[c.spec].icon} ${X.specs[c.spec].name} ${pipsH(c.skill)}</span><br>${sideH(c)} <span class="small">${esc(Tl.side(U.st, me(), c))}</span></div>${whyB(['side'])}</div>`).join('');
@@ -1122,7 +1122,7 @@
       const shown = st.run.filter(m => CG.canJoin(st, s0, m) || Object.values(U.plan).some(x => x === 'm:' + m) || !CG.mdef(m).job);
       if (phone()) { // everything you need in one look: where they can go, who you have, and Send
         const all = crewList().filter(c => CG.canWork(st, c) || (U.plan[c.id] && U.plan[c.id] !== 'rest'));
-        h += `<div class="mdrops">${shown.map(m => { const d = CG.mdef(m), ids = Object.keys(U.plan).filter(c => U.plan[c] === 'm:' + m), cap = CG.cardCap(st, s0, m); return `<button class="mdrop${ids.length ? ' on' : ''}" data-a="mis" data-mid="${m}" style="--c:${d.job ? X.jobs[d.job].color : '#9ac4e0'}"><b>${d.job ? X.jobs[d.job].icon + ' ' : ''}${esc(d.loc && X.locs[d.loc] ? X.locs[d.loc].name : d.name)}</b><span class="who">${ids.map(c => `<i class="w" data-cid="${c}">${esc(st.col[c].name.split(' ')[0])}</i>`).join('') || (cap < Infinity ? `0/${cap}` : 'send here')}</span></button>`; }).join('')}</div>
+        h += `<div class="mdrops">${shown.map(m => { const d = CG.mdef(m), ids = Object.keys(U.plan).filter(c => U.plan[c] === 'm:' + m), cap = CG.cardCap(st, s0, m); return `<button class="mdrop${ids.length ? ' on' : ''}" data-a="mis" data-mid="${m}" style="--c:${d.job ? X.jobs[d.job].color : '#9ac4e0'}"><b>${d.job ? X.jobs[d.job].icon + ' ' : ''}${esc(d.loc && X.locs[d.loc] ? X.locs[d.loc].name : d.name)}</b><span class="who">${ids.map(c => `<i class="w" data-cid="${c}">${esc(st.col[c].name.split(' ')[0])}</i>`).join('') || (cap < Infinity ? '○'.repeat(cap) : 'send here')}</span></button>`; }).join('')}</div>
           <div class="tray">${all.map(crewCard).join('')}</div>
           <div class="sendrow"><button class="btn sm" data-a="autoplan">Suggest</button><button class="btn sm ghost" data-a="clearplan">Clear</button><button class="btn go" data-a="sendplan">Send them</button></div>`;
       }
@@ -1230,7 +1230,7 @@
     // the Metal goal's two actions (shown only to a leader holding it): 1 metal to the AI (every 2 push the seesaw toward it), or 1 to scrub 1 Aether
     if (p.goal === 'metal') { const z = CG.dirtiest(st, s0), noM = p.stash.metal <= 0; h += `<div class="row">${btn('feed', `<span class="t">▣→◉ Feed the AI</span>${chipsH([{ t: 'res', s: s0, k: 'metal', n: -1 }])}`, (noM ? 'disabled ' : '') + 'title="give the AI 1 of your metal: every 2 push the seesaw toward the AI (counts for the Metal goal\'s AI side)"')}${btn('scrub', `<span class="t">▣→Æ Scrub</span>${chipsH([{ t: 'res', s: s0, k: 'metal', n: -1 }, { t: 'clean', s: s0, n: 1 }])}`, (noM || !st.zA[s0][z] ? 'disabled ' : '') + 'title="spend 1 metal to clear 1 Aether in your dirtiest corner (counts for the Metal goal\'s planet side)"')}</div>`; }
     if (p.stash.goods > 0) h += `<div class="sec small" title="trade 1 goods">⚖${p.stash.goods} → ${RES4.map(r => `<button class="btn sm" data-a="trade" data-r="${r}">${X.res[r].icon}</button>`).join(' ')}</div>`;
-    h += `<button class="btn go big" data-a="donebuild">${p.builtR ? 'Done' : 'Build nothing'}</button>`;
+    h += `<button class="btn go big" data-a="donebuild">Done</button>`;
     return h;
   }
   function treeHtml() {
