@@ -99,7 +99,8 @@
         if (busy) return doc;
         let d = null; try { d = await adapter.get(key); } catch (e) { self.offline = true; return doc; }
         self.offline = false;
-        if (d && (!doc || d.rev > doc.rev)) { const prev = doc; doc = d; onChange && onChange(doc, prev); }
+        // (the same rev from another writer: two screens raced and only theirs was stored, so take it)
+        if (d && (!doc || d.rev > doc.rev || (d.rev === doc.rev && d.writer && d.writer !== doc.writer))) { const prev = doc; doc = d; onChange && onChange(doc, prev); }
         return doc;
       },
       // edit(fn): fn(draft) mutates a copy; returns false to cancel. Retries on conflicts.

@@ -76,7 +76,7 @@ const fn = k => typeof CG[k] === 'function';
     try {
       while (!st.over) {
         const w = st.step.who;
-        if (hs.indexOf(w) >= 0 && CG.humans(st).indexOf(w) >= 0) (asked[st.step.k] = asked[st.step.k] || new Set()).add(w);
+        if (hs.indexOf(w) >= 0 && CG.humans(st).indexOf(w) >= 0) { const k = st.step.k === 'wake' && st.step.open ? 'open' : st.step.k; (asked[k] = asked[k] || new Set()).add(w); } // the opening line-up is a 'wake' step with open set
         if (g >= 5 && !left && st.round === 4) { CG.toBot(st, hs[1]); left = true; if (CG.humans(st).indexOf(hs[1]) >= 0 || !st.P[hs[1]].lead) bad.push(`g${g}: ${hs[1]} still a person after leaving`); }
         CG.applyInPlace(st, w, CG.botAction(st, w));
         if (st.lastRefused) throw new Error('refused: ' + st.lastRefused.why);
@@ -124,7 +124,7 @@ async function browser() {
         await pages[0].click('#tOnline'); await pages[0].fill('#onName', 'Host'); await pages[0].click('#createRoom'); await pages[0].waitForTimeout(600);
         code = await pages[0].evaluate(() => (document.getElementById('lobbyCode') || {}).textContent);
         for (let i = 1; i < n; i++) { const pg = pages[i]; await pg.goto(H.URL); await pg.click('#tOnline'); await pg.fill('#onName', 'Guest' + i); await pg.fill('#joinCode', code); await pg.click('#joinRoom'); await pg.waitForTimeout(700); }
-        await pages[0].waitForTimeout(1200); await pages[0].click('#startOnline'); await pages[0].waitForTimeout(1500);
+        await pages[0].bringToFront(); await pages[0].waitForTimeout(1200); await pages[0].click('#startOnline'); await pages[0].waitForTimeout(1500);
         R.started = (await Promise.all(pages.map(p => H.info(p)))).every(I => I && I.r >= 0);
       }
       if (R.started) {
@@ -147,19 +147,20 @@ async function browser() {
             if (pk.length) R.peek.push(`tab ${i + 1}: ${pk.slice(0, 2).join(', ')}`);
             // 7. waiting on another person
             if (x.who && x.who !== x.me && !x.modal) {
-              const w = await pg.evaluate(() => { const U = window.__cg, st = U.st, who = st.step.who; const hum = window.CG.humans(st).indexOf(who) >= 0; const el = document.getElementById('waitOn'); return { hum, txt: el && el.offsetParent ? el.textContent : '', name: st.P[who].name, opts: document.querySelectorAll('#pbody .opt:not([disabled]), #pbody .dcard').length }; });
+              // (read in one go: the state can move on between two reads)
+              const w = await pg.evaluate(() => { const U = window.__cg, st = U.st; if (!st || !st.step || st.step.who === U.me() || U.modal) return { hum: false }; const who = st.step.who; const hum = window.CG.humans(st).indexOf(who) >= 0; const el = document.getElementById('waitOn'); return { hum, txt: el && el.offsetParent ? el.textContent : '', name: st.P[who].name, opts: document.querySelectorAll('#pbody .opt:not([disabled]), #pbody .dcard').length }; });
               if (w.hum) { R.wait[0]++; if (w.txt.indexOf(w.name) < 0 || w.opts) R.wait[1].push(`tab ${i + 1}: "${w.txt}" for ${w.name}, ${w.opts} choices`); }
             }
           }
           // 8. a refresh in round 2
           if (refresher >= 0 && !R.refresh && I[refresher] && I[refresher].r === 2) {
-            const pg = pages[refresher], before = I[refresher].me; await pg.reload(); await pg.waitForTimeout(2500);
+            const pg = pages[refresher], before = I[refresher].me; await pg.bringToFront(); await pg.reload(); await pg.waitForTimeout(2500);
             const a = await H.info(pg); R.refresh = { before, after: a && a.me, r: a && a.r };
           }
           // 9. a person leaves in round 2
           if (leaver >= 0 && !R.left && I[leaver] && I[leaver].r === 2) {
             const pg = pages[leaver], seat = I[leaver].me;
-            await pg.evaluate(() => window.__cg.leaveGame && window.__cg.leaveGame()); await pg.waitForTimeout(1500); await pg.close();
+            await pg.bringToFront(); await pg.evaluate(() => window.__cg.leaveGame && window.__cg.leaveGame()); await pg.waitForTimeout(1500); await pg.close();
             const st = await pages[0].evaluate(() => { const st = window.__cg.st; return { humans: window.CG.humans(st), lead: st.P }; });
             await pages[0].waitForTimeout(1500);
             const told = await pages[0].evaluate(() => document.body.textContent);
@@ -169,6 +170,7 @@ async function browser() {
           for (let i = 0; i < n; i++) {
             const pg = pages[i], x = I[i]; if (!x || pg.isClosed()) continue;
             if (i === sleeper && x.r >= 2 && x.modal && x.who !== x.me) continue;
+            await pg.bringToFront(); // (Chrome slows the frames of a tab that is not in front: as a person would, look at it to play)
             await H.move(pg, false);
           }
           if (R.shots < 2 && I[0] && I[0].r >= 2 && I[1] && I[1].k === 'draft') { await pages[0].screenshot({ path: `${OUT}/online-${n}-tab1.png` }); await pages[1].screenshot({ path: `${OUT}/online-${n}-tab2.png` }); R.shots += 2; }

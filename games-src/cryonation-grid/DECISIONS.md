@@ -507,3 +507,36 @@ is not one of your cards.
   `tests/regress-draft.js` drops its checks of the old answer table (6-7) and no longer sends Soldiers that a
   Lockdown keeps home; `tests/regress-draft-ui.js` checks the mood card names the card in play rather than a tower
   cause.
+
+## Online rooms: 2 to 4 people (2026-12-22)
+
+Andy: "make sure we can play with 2,3,4 humans as well", then "skip the people on 1 device": online rooms only, no
+pass-and-play.
+
+- **Setup.** The start screen has Wake the colony (alone, exactly as before: the same seed plays the same game) and
+  Play online. Online, each person types a name, one creates a room, the others join with its code or invite link
+  (`?room=CODE&join=1`), and the shelf's open-games list shows rooms waiting for people. The host starts; people take
+  seats in the order they joined (s0, s1, ...), and bots take the rest. Four people: no bots.
+- **The engine** keeps `st.humans`, the seats with a person (`CG.humans`, `CG.isHuman`). A save from before has only
+  `st.player`, which reads as one person. Each person gets their own opening line-up (an 'open' step each, in seat
+  order) and every step a lone player gets; bots act first in a phase, then the people in seat order (alone: the
+  same order as before, so one person's game does not change). A person's seat has no bot leader; on others'
+  screens their card reads "a person" in a seat colour.
+- **Each screen's me() is its own seat.** Your hand, line-up, plans and private orders are drawn only on your screen.
+  The room document holds the full state (`d.game`), so hiding is on-screen only, as in the other shelf games.
+- **Moves.** A move is checked and shown at once on your screen, then written with `room.edit` (one at a time, in
+  order). `d.seq` counts moves and `d.evlog` keeps the last 60 moves' events, so every screen plays the same beats.
+  A move written on a stale state is applied again to the room's state if it is still that seat's step, else dropped
+  and the screen catches up.
+- **Bots** are moved by the host's screen. If the host goes quiet on a bot's step for 8 s, the next person's screen
+  takes over (then the next after 16 s, ...) and becomes the host. A screen's own modals and beats hold its bots back
+  at most 3 s, so one person reading a card never stops the others. A timer drives them too, since a screen that is
+  not in front gets few frames.
+- **Waiting.** While another person decides, the panel says "Waiting on <name>" and what they are doing, and offers
+  no choices. After a minute on one person's move, the others can give that person's seat to a bot.
+- **Leaving.** Menu: Leave for now (the seat waits; come back from Continue or the code) or Leave for good (a bot
+  leader not at the table takes the seat, keeping its name, crew and standing; everyone is told, and the seat's card
+  says "left the colony: a bot plays"). A refresh puts you back in your seat (the room code is kept for the tab).
+- **Saving.** An online game is never saved on the device; the room is listed under Continue until it ends.
+- **Pausing** online pauses only your screen; the colony waits only when it is your move.
+- **Tests.** `tests/regress-online.js`. `tests/helpers.js` `info()` reads the screen's own seat (`U.me()`).
