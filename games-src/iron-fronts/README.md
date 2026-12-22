@@ -21,6 +21,8 @@ territories or seas there are. All names, wording, map art and rules text are or
 - `theaters/eastern.js`, `theaters/pacific.js`: the two theaters (see "How to add a theater").
 - `engine.js`: the rules (pure JS, runs in node). Plain JSON state, so a game travels in an online room.
 - `bots.js`: the bots. They only ever see `fog(state, power)`.
+- `tell.js`: what each choice does to you and your cities, the Why? ladders down to how you win, and the round recap: pure
+  functions over one power's view. `ui.js` shows them (`whyOpen`, `shopTell`, `optRows`, `maybeRecap`).
 - `help.js`: the game explains itself (see below): pure functions over one power's view, shared by the UI and the tests.
 - `render3d.js`: the board in real 3D (WebGL 1, no libraries), the replay of every event, unit pictures for the HUD,
   and a flat 2D board when WebGL is missing. See "Visual style".
@@ -518,8 +520,8 @@ functions over one power's view (`IFE.fog`), so it reads only what that seat may
 - **The guided first game.** Nine coach cards on the real board, each highlighting what it talks about: how to win (the
   victory-cities bar), the turn's five steps (the step tag), what to buy (the shop), **Try it now** (buy a unit: the
   card moves on by itself), orders and codebreaking (only with Signals on), attacking with a forecast (the 💡 line),
-  the enemy's plans, landing planes, and placing and income (the treasury). It starts by itself on your first turn
-  (`if:tour` remembers it), has Back, Next, Skip tour and Done, and comes back from ☰ and How to play. On a small screen
+  the enemy's plans, landing planes, and placing and income (the treasury). It starts only when you ask, from ☰
+  or How to play (every choice now has its own Why?, see `tell.js`), has Back, Next, Skip tour and Done. On a small screen
   the card moves to the other end of the map if it would cover its target.
 - **The 💡 advice line** under the map: the most useful next move and why, with numbers. Buy: "Berlin is outnumbered 4
   to 1: infantry holds it cheapest. 8 infantry ($24) placed there should hold it." (the fewest infantry that bring the
@@ -734,6 +736,9 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
   its numbers checked against the bots' danger measure, the forecast and the rules), the advice and intents unchanged
   when everything hidden is shuffled, every checklist agreeing with `IFE.check` over 50 all-bot games, the money events'
   numbers, "while you were away" and the tour's steps.
+- `node tests/regress-tell-me.js [games]`: whole bot wars: what a choice says is what the engine does, every Why? ends at
+  how you win in 3 to 6 steps, hidden things never change a word, every recap line is checked against the board.
+- `NODE_PATH=$(npm root -g) node tests/regress-tell-me-ui.js [shots folder] [name]`: the same on a 393x672 phone, with taps.
 - `NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]`: the same in the browser (tour, advice line, cards and
   intents, a blocked action's checklist, the attack choices, the income beat and counter, while you were away, 44 px
   targets); it serves the game folder itself. Screenshots `tests/shots/ux-*.jpg`.
