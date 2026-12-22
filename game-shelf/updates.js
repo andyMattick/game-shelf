@@ -72,6 +72,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "cryonation": [
+  {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
     {"date": "2026-12-22", "text": "Your people have beliefs now, not one fixed loyalty. Each person believes in all four sides, from 0 to 10, and it shows as a glowing shape. A wide shape is a strong believer. The middle of the shape is where they stand, and it moves. Good trips and friends pull people. Seeing a side get hurt makes others feel sorry for it. At 5 their mind is made up for good, and you get a warning one push before. Zealots judge everything you choose, and two from opposite sides will never work together. The distance between people is counted in steps: a crew that stands far apart argues on a trip and can sink it, and a close crew does better. There is an election every 2 rounds now. First you see who leads each side and how far each of them stands from you, then people vote for the leader who stands closest to them. There is no luck in it: you can check every vote, and HALCYON breaks every tie. After that the whole country shifts. When you pick who gets hurt, you see how far each leader stands from you. Tap a shape, then Why?, to see what changed someone's mind."},
     {"date": "2026-12-22", "text": "The cards look like cards now, with a picture of each place, and there are 24 new ones with two colours. A two-colour card has two ends, each with its own place and its own cube. Tap the end you want to play. When everyone has played, the four cards are laid out so you can see what each leader chose."},
     {"date": "2026-12-22", "text": "Your people have faces now, and sending them is drag and drop. Everyone you can send sits in one row with their job, their strength and whose side they are on. Drag them to a building or a place, from one job to another, or back out. Tapping still works. While they sleep you see only their job and strength: you find out whose side they are on when they wake up. The other leaders can no longer peek either."},
@@ -147,6 +148,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "state-of-the-onion": [
+  {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
   {"date": "2026-12-22", "text": "Three event cards now count. Regional Spotlight: the State in that Region counts as 2 toward its Region bonus. Landslide Watch: the State with the most cards counts as 2. Media Frenzy: the party with the fewest votes wins every tie that round. The game tells you what each one means for you, and who won it."},
   {"date": "2026-12-22", "text": "The game explains itself. Under each card, tap a State to play it there: you see the most votes it can win and how good your odds are. Your votes and place are always on screen, with what tokens and Regions will add at the end. Results say what you won and why. Nudges and Debate moves show what they do to you before you pay. Tap any Why? and keep asking until it reaches how you win."},
   {
@@ -381,6 +383,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "legions-of-rome": [
+  {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you. A march shows the talents it pays and how your points and place change, and an attack adds your odds. So do battles, the shop, mercenaries, peace, deals and the Games. Each turn opens with what changed since your last one. Tap any Why? and keep asking until it reaches how you win. The tour no longer starts by itself: it is in the menu."},
   {
    "date": "2026-12-12",
@@ -535,4 +538,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":16,"treasure-chase":3,"frame-job":2,"state-of-the-onion":4,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":6,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":3,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":17,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":6,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":4,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

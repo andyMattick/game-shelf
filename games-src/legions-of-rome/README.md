@@ -517,8 +517,8 @@ the game's dice when deciding.
 the engine's: "+9 talents a turn · 26 → 29 points · 4th → 3rd". It covers marches (what he leaves empty too), battles, the
 shop, mercenaries, peace, every deal, table offers, breaking a treaty, promotions, the Games and the choices of simultaneous
 orders. Odds ("you win about 7 in 10") come from 100 fights with made-up dice, never the game's own; simultaneous orders
-give none, because rivals move too. Each line has a **Why?** (44 px): one small answer at a time, always ending at how you
-win. Your place is always in the top bar (by points, or by what your land pays in a war to the last Caesar). **Since your
+give none, because rivals move too. A choice or a surprise has a **Why?** (44 px); a plain fact has none. Each answer is one
+small step, the button under it is the next question a person would ask, 5 steps at most, always ending at how you win. Your place is always in the top bar (by points, or by what your land pays in a war to the last Caesar). **Since your
 last turn** says how your points and place changed. A cause is named only when the engine's events add up to the whole
 change; otherwise it says what changed and stops. The words never change a rule, a price or a bot.
 

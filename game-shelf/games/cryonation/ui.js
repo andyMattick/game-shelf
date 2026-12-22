@@ -96,8 +96,8 @@
   const tellL = l => `<span class="tl${l.good ? ' good' : l.bad ? ' bad' : ''}">${l.c ? `<i class="ti">${l.c}</i>` : ''}<span>${esc(l.t)}</span></span>`;
   // a choice: its name and what it does, in sentences; Why? sits beside it and lists each line with its own Why?
   function tellOpt(btnHtml, lines) {
-    const ls = lines.filter(l => l && l.why), k = U.whys.push(ls) - 1;
-    return `<div class="topt">${btnHtml}${ls.length ? `<button class="whyb side" data-a="whys" data-k="${k}">Why?</button>` : ''}</div>`;
+    const ls = lines.filter(l => l && l.t), k = U.whys.push(ls) - 1;
+    return `<div class="topt">${btnHtml}${ls.some(l => l.why) ? `<button class="whyb side" data-a="whys" data-k="${k}">Why?</button>` : ''}</div>`;
   }
   // chips as sentences: the chip's own picture, then what it means
   function chipLines(list) {
@@ -112,15 +112,15 @@
     const w = U.why, el = $('why'); if (!w) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
     if (w.lines) el.innerHTML = `<div class="whybox"><b class="wh">What this does</b>${w.lines.map(l => `<div class="wrow${l.good ? ' good' : l.bad ? ' bad' : ''}"><span>${esc(l.t)}</span>${whyB(l.why)}</div>`).join('')}<div class="wb"><button class="btn sm go" data-a="whyx">OK</button></div></div>`;
-    else { const more = w.n < w.chain.length; el.innerHTML = `<div class="whybox">${w.chain.slice(0, w.n).map((t, i) => `<p class="${i === w.n - 1 ? 'now' : ''}">${esc(t)}</p>`).join('')}<div class="wb">${more ? '<button class="btn sm why2" data-a="whymore">Why?</button>' : '<b class="wh">That is the whole game!</b>'}<button class="btn sm go" data-a="whyx">I get it</button></div></div>`; }
+    else { const more = w.n < w.chain.length; el.innerHTML = `<div class="whybox">${w.chain.slice(0, w.n).map((x, i) => `<p class="${i === w.n - 1 ? 'now' : ''}"><b>${esc(x.q)}</b>${esc(x.t)}</p>`).join('')}<div class="wb">${more ? '<button class="btn sm why2" data-a="whymore">' + esc(w.chain[w.n].q) + '</button>' : ''}<button class="btn sm go" data-a="whyx">I get it</button></div></div>`; }
     const b = el.querySelector('.whybox'); b.scrollTop = b.scrollHeight;
   }
   function tapWhy(el) {
     const a = el.dataset.a; Snd.play('tap');
     if (a === 'whyx') U.why = null;
     else if (a === 'whymore') U.why.n++;
-    else if (a === 'whys') { const ls = U.whys[+el.dataset.k] || []; U.why = ls.length === 1 ? { chain: Tl.chain(U.st, me(), ...ls[0].why), n: 1 } : { lines: ls }; }
-    else U.why = { chain: Tl.chain(U.st, me(), el.dataset.t, el.dataset.v), n: 1 };
+    else if (a === 'whys') { const ls = U.whys[+el.dataset.k] || []; U.why = ls.length === 1 && ls[0].why ? { chain: Tl.ladder(U.st, me(), ...ls[0].why), n: 1 } : { lines: ls }; }
+    else U.why = { chain: Tl.ladder(U.st, me(), el.dataset.t, el.dataset.v), n: 1 };
     whyDraw();
   }
   // the round just finished: what happened to you, what is coming, and why
@@ -1789,8 +1789,8 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   }
   U.pause = pause;
   $('lawBox').onclick = () => { const st = U.st; if (!st || !st.law) return; const l = lawDef(st.law.id); modal({ dismiss: 1, html: `<h2>⚖ ${esc(l.name)}</h2><p>${esc(l.text)}</p><p class="small muted">Passed by ${esc(nm(st.law.by))} in round ${st.law.round}, for ${esc(X.tracks[l.fac].name)}. Next election: round ${X.game.elections.find(r => r > st.round) || 'none'}.</p>`, ok: 'Close' }); };
-  $('rnd').onclick = () => { if (U.st) { U.why = { chain: Tl.chain(U.st, me(), 'best'), n: 1 }; whyDraw(); } };
-  $('pot').onclick = () => { if (U.st) { U.why = { chain: Tl.chain(U.st, me(), 'pot'), n: 1 }; whyDraw(); } };
+  $('rnd').onclick = () => { if (U.st) { U.why = { chain: Tl.ladder(U.st, me(), 'best'), n: 1 }; whyDraw(); } };
+  $('pot').onclick = () => { if (U.st) { U.why = { chain: Tl.ladder(U.st, me(), 'pot'), n: 1 }; whyDraw(); } };
   $('seesaw').onclick = () => {
     const st = U.st; if (!st) return;
     const L = st.lock === st.round, lean = st.doubt - X.doubt.max / 2;

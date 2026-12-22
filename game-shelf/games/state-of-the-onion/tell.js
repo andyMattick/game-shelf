@@ -243,58 +243,70 @@ function final(game, me) {
 }
 
 // ---- Why? one short answer, then the next question ----
-// ask(game, seat, { topic, ... }) -> { q, t, next } ; next is null once it has reached how you win
+// ask(game, seat, { topic, ... }) -> { q, t, next } ; next is null once it has reached how you win. `next.q` is the
+// question a person would ask after hearing this answer; it is written on the link, so an answer can only be followed by
+// something it makes you ask. If no question comes naturally, go straight to how you win.
+const VOTES = 'Why do votes matter?', SO = 'So how do I win?', TOKENS = 'What are tokens for?';
+const worth = (g, me, name) => { const r = region(g, me, name); return r.next ? `Win ${r.next.k} States in ${name} by the end for +${r.next.b} votes. You have ${r.have}.${g.event && g.event.targetRegion === name && g.event.type === 'doubleRegion' && O.stageOf(g) !== 'results' ? ' This one counts as 2.' : ''}` : `You have ${r.have} in ${name}: +${r.now} votes at the end.`; };
 const TOPIC = {
-  win: (g, me) => { const p = place(g, me); return { t: GOAL + (g.noMerge ? '' : ' Its member with the most votes is President.'), q: 'Why do votes matter?', next: null, p }; },
-  place: (g, me) => { const p = place(g, me); return { q: `Why am I ${p.text}?`, t: `${p.team ? `Your party has ${p.votes} votes; ${p.mine} are yours` : `You have ${n1(p.votes, 'vote')}`}. ${ahead(p)}`, next: { topic: 'endcount' } }; },
-  endcount: (g, me) => { const e = place(g, me).end; return { q: 'Is that all that counts?', t: `Tokens add ${e.tok} and Regions add ${e.reg} at the end. That makes ${e.votes}, ${e.text}.`, next: { topic: 'earn' } }; },
-  final: (g, me) => { const c = g.coalitions[g.results.winnerColor], tk = c.members.reduce((n, i) => n + (PL(g, i).leftoverTokens || 0), 0); return { q: 'How did they win?', t: `Votes ${c.total - tk}, tokens ${tk}, Regions ${c.finalTotal - c.total}: ${c.finalTotal} in all.`, next: { topic: 'mine' } }; },
-  mine: (g, me) => { const c = g.coalitions[PL(g, me).coalition], tk = c.members.reduce((n, i) => n + (PL(g, i).leftoverTokens || 0), 0); return { q: 'And my party?', t: `Your votes ${c.total - tk}, tokens ${tk}, Regions ${c.finalTotal - c.total}: ${c.finalTotal}.`, next: { topic: 'win' } }; },
-  earn: (g) => ({ q: 'Why votes?', t: 'You get votes by winning issues at States.', next: { topic: 'left', r: g.round } }),
-  left: (g) => { const k = 5 - g.round; return { q: 'Why now?', t: k ? `There ${k === 1 ? 'is' : 'are'} ${n1(k, 'round')} left after this one.` : 'This is the last round.', next: { topic: 'win' } }; },
-  token: (g, me) => ({ q: 'Why tokens?', t: `Tokens pay for nudges. Each one left at the end is 1 vote.`, next: { topic: 'win' } }),
+  win: (g, me) => { const p = place(g, me); return { t: GOAL + (g.noMerge ? '' : ' Its member with the most votes is President.'), q: 'How do I win?', next: null, p }; },
+  place: (g, me) => { const p = place(g, me); return { q: `Why am I ${p.text}?`, t: `${p.team ? `Your party has ${p.votes} votes; ${p.mine} are yours` : `You have ${n1(p.votes, 'vote')}`}. ${ahead(p)}`, next: { topic: 'endcount', q: 'Is that all that counts?' } }; },
+  endcount: (g, me) => { const e = place(g, me).end; return { q: 'Is that all that counts?', t: `Tokens add ${e.tok} and Regions add ${e.reg} at the end. That makes ${e.votes}, ${e.text}.`, next: { topic: 'win', q: 'Is that enough to win?' } }; },
+  final: (g, me) => { const c = g.coalitions[g.results.winnerColor], tk = c.members.reduce((n, i) => n + (PL(g, i).leftoverTokens || 0), 0); return { q: 'How did they win?', t: `Votes ${c.total - tk}, tokens ${tk}, Regions ${c.finalTotal - c.total}: ${c.finalTotal} in all.`, next: { topic: 'mine', q: 'And my party?' } }; },
+  mine: (g, me) => { const c = g.coalitions[PL(g, me).coalition], tk = c.members.reduce((n, i) => n + (PL(g, i).leftoverTokens || 0), 0); return { q: 'And my party?', t: `Your votes ${c.total - tk}, tokens ${tk}, Regions ${c.finalTotal - c.total}: ${c.finalTotal}.`, next: { topic: 'win', q: 'What was the rule again?' } }; },
+  token: () => ({ q: TOKENS, t: 'They pay for nudges. Each one left at the end is 1 vote.', next: { topic: 'win', q: VOTES } }),
+  // an issue: how it is won, and what a tie does
+  best: () => ({ q: 'How do I win an issue?', t: 'Have the best number on it. Some issues want low, some high, some near 5.', next: { topic: 'win', q: VOTES } }),
+  look: () => ({ q: 'What should I look for?', t: 'A card that names an issue there, with the kind of number it wants.', next: { topic: 'win', q: SO } }),
+  tie: (g, me, a) => (a.mine ? { q: 'What does a tie get me?', t: 'If your number is as good as theirs, you get all the votes for that issue.', next: { topic: 'win', q: VOTES } } : { q: 'What if I tie them?', t: 'They get all the votes for that issue, and you get none.', next: { topic: 'win', q: VOTES } }),
+  aim: () => ({ q: 'So what do I do?', t: 'Play for the other issues there, or go to another State.', next: { topic: 'win', q: SO } }),
   card: (g, me, a) => {
-    const c = card(g, me, a.cid, a.sid); if (c.blocked) return { q: 'Why not here?', t: c.blocked, next: { topic: 'win' } };
-    if (!c.issues.length) return { q: 'Why nothing here?', t: `This card names no issue ${c.region} cares about.`, next: { topic: 'earn' } };
+    const c = card(g, me, a.cid, a.sid); if (c.blocked) return { q: 'Why not here?', t: c.blocked, next: { topic: 'win', q: SO } };
+    if (!c.issues.length) return { q: 'Why nothing here?', t: `This card names no issue ${c.region} cares about.`, next: { topic: 'look', q: 'What should I look for?' } };
     const i = c.issues.slice().sort((x, y) => y.w - x.w)[0];
-    return { q: `Why +${c.up} at ${c.region}?`, t: `It names ${n1(c.issues.length, 'issue')} there. Win ${c.issues.length > 1 ? 'them all' : 'it'} for +${c.up} votes.`, next: { topic: 'issue', cid: a.cid, sid: a.sid, k: 0 } };
+    return { q: `Why +${c.up} at ${c.region}?`, t: `It names ${n1(c.issues.length, 'issue')} there. Win ${c.issues.length > 1 ? 'them all' : 'it'} for +${c.up} votes.`, next: { topic: 'issue', cid: a.cid, sid: a.sid, k: 0, q: c.issues.length > 1 ? 'Will the biggest one win?' : 'Will it win?' } };
   },
   issue: (g, me, a) => {
     const c = card(g, me, a.cid, a.sid), l = c.issues.slice().sort((x, y) => y.w - x.w), i = l[a.k];
-    return { q: a.k ? 'And the next one?' : 'Will it win?', t: `${i.name} wants ${WANT[i.mode]}. Yours is ${i.stance}.`, next: { topic: 'odds', cid: a.cid, sid: a.sid, k: a.k } };
+    return { q: 'Will it win?', t: `${i.name} wants ${WANT[i.mode]}. Yours is ${i.stance}.`, next: { topic: 'odds', cid: a.cid, sid: a.sid, k: a.k, q: `Is ${i.stance} good?` } };
   },
   odds: (g, me, a) => {
     const c = card(g, me, a.cid, a.sid), l = c.issues.slice().sort((x, y) => y.w - x.w), i = l[a.k];
     const t = i.beat ? `${i.beat} of the ${i.of} other cards that name it would beat ${i.stance}.${i.tie ? ` ${i.tie} would tie.` : ''}` : i.tie ? `No card can beat ${i.stance}. ${i.tie} could tie it.` : `No card can beat or tie ${i.stance}.`;
-    return { q: `Is ${i.stance} good?`, t, next: a.k + 1 < Math.min(l.length, 2) ? { topic: 'issue', cid: a.cid, sid: a.sid, k: a.k + 1 } : { topic: 'pays', cid: a.cid, sid: a.sid } };
+    return { q: `Is ${i.stance} good?`, t, next: { topic: 'pays', sid: a.sid, q: 'What if I get the most votes there?' } };
   },
-  pays: (g, me, a) => { const s = g.states.find((x) => x.id === a.sid); return { q: 'What else do I get?', t: 'Win the most votes there and you win the State: +1 token.', next: { topic: 'region', region: s.region } }; },
-  region: (g, me, a) => { const r = region(g, me, a.region); return { q: 'Why win the State?', t: r.next ? `Win ${r.next.k} States in ${a.region} by the end for +${r.next.b} votes. You have ${r.have}.${g.event && g.event.targetRegion === a.region && g.event.type === 'doubleRegion' && O.stageOf(g) !== 'results' ? ' This one counts as 2.' : ''}` : `You have ${r.have} here: +${r.now} votes at the end.`, next: { topic: 'win' } }; },
-  two: () => ({ q: 'What is counting as 2 worth?', t: '3 States in one Region pay +4 votes at the end. 4 pay +10. 5 pay +20.', next: { topic: 'win' } }),
-  hold: (g, me) => ({ q: 'Why keep a card?', t: `Cards you keep are there next round, up to 8.${g.round === 5 ? ' But this is the last round.' : ''}`, next: { topic: 'win' } }),
+  pays: (g, me, a) => { const s = g.states.find((x) => x.id === a.sid); return { q: 'What if I get the most votes there?', t: `You win the State: +1 token. ${worth(g, me, s.region)}`, next: { topic: 'win', q: SO } }; },
+  region: (g, me, a) => ({ q: 'What is a State worth?', t: worth(g, me, a.region), next: { topic: 'win', q: VOTES } }),
+  two: () => ({ q: 'What is counting as 2 worth?', t: '3 States in one Region pay +4 votes at the end. 4 pay +10. 5 pay +20.', next: { topic: 'win', q: VOTES } }),
+  hold: (g, me) => ({ q: 'Why keep a card?', t: `Cards you keep are there next round, up to 8.${g.round === 5 ? ' But this is the last round.' : ''}`, next: { topic: 'win', q: SO } }),
   state: (g, me, a) => {
     const s = g.states.find((x) => x.id === a.sid), r = resolveState(g, s), w = r.overallWinnerId && PL(g, r.overallWinnerId), mine = w && w.id === me;
     const v = r.winningGroup && r.groupTotals[r.winningGroup].votes;
-    return { q: `Why ${w ? (mine ? 'did I win' : `did ${w.name} win`) : 'did nobody win'} ${s.region}?`, t: !w ? 'Nobody won the most votes there, so nobody gets it.' : `${mine ? 'You' : w.name}${g.coalitions[w.coalition].members.length > 1 ? "'s party" : ''} won ${n1(v, 'vote')} there, the most.${r.stateTiebreak ? ' It was a tie, broken by color.' : ''}`, next: a.region === false ? { topic: 'win' } : { topic: 'region', region: s.region } };
+    return { q: `Why ${w ? (mine ? 'did I win' : `did ${w.name} win`) : 'did nobody win'} ${s.region}?`, t: !w ? 'Nobody won the most votes there, so nobody gets it.' : `${mine ? 'You' : w.name}${g.coalitions[w.coalition].members.length > 1 ? "'s party" : ''} won ${n1(v, 'vote')} there, the most.${r.stateTiebreak ? ' It was a tie, broken by color.' : ''}`, next: a.region === false ? { topic: 'win', q: VOTES } : { topic: 'region', region: s.region, q: 'What is a State worth?' } };
   },
-  nudge: (g, me, a) => { const n = nudges(g, me), o = n.list.find((x) => x.sid === a.sid && x.idx === a.idx && x.dir === a.dir); if (!o) return { q: 'Why nudge?', t: 'A nudge moves your number by 1.', next: { topic: 'token' } };
-    return { q: `Why nudge ${o.region}?`, t: `Your ${o.from} becomes ${o.to}, and that wins ${o.d > 0 ? n1(o.d, 'more vote') : 'you votes from your partner'}.`, next: { topic: 'risk', sid: a.sid, lose: o.lose, d: o.d } }; },
-  risk: (g, me, a) => { const n = nudges(g, me); return { q: 'What can go wrong?', t: `You roll a die. ${n.odds.t}, that's ${n.odds.f}.`, next: { topic: 'lose', lose: a.lose, sid: a.sid } }; },
-  lose: (g, me, a) => ({ q: 'And if I am caught?', t: a.lose > 0 ? `Pay more and roll again, or lose ${n1(a.lose, 'vote')} by pulling out.` : 'Pay more and roll again, or pull your card out.', next: { topic: 'token' } }),
-  quit: (g) => ({ q: 'Why pull out?', t: 'Your card leaves that State, so its votes go to others.', next: { topic: 'token' } }),
-  pass: (g, me) => { const n = nudges(g, me); return { q: 'Why pass?', t: !n.list.length ? 'No single nudge would win you more votes.' : !n.can ? `A nudge costs ${n.cost}. You have ${n1(n.tokens, 'token')}.` : 'You keep your tokens and take no risk.', next: { topic: 'token' } }; },
-  debate: (g, me) => { const d = O.DEBATE_MAP[g.debateActionId]; return { q: `Why ${d.name}?`, t: { swapstates: 'Two States trade cards. Move the big prize where you are strong.', votegrab: 'It is 3 votes for free.', lockout: 'Fewer cards can be played there, so yours is safer.', redraw: 'A new State card may suit your hand better.', rally: 'Each issue your party wins there pays 1 more.', tokengrab: 'It is a free token.' }[d.id], next: { topic: { votegrab: 'dfirst', tokengrab: 'token', rally: 'dcost', swapstates: 'dfirst', lockout: 'dfirst', redraw: 'dcost' }[d.id] } }; },
-  dfirst: (g, me) => ({ q: 'Why am I asked now?', t: 'Only one player gets this. Fewest votes goes first.', next: { topic: g.debateActionId === 'votegrab' ? 'left' : 'dcost' } }),
-  dcost: (g, me) => ({ q: 'Why does it cost that?', t: `${O.tokenMult(g) > 1 ? 'Costs are doubled this round. ' : ''}It's free at your own color, or where nobody has won yet. It costs most where you lead.`, next: { topic: 'token' } }),
-  merge: (g, me) => ({ q: 'Why do they join?', t: 'Last place joins the party just above, and their votes add up.', next: { topic: 'merge2' } }),
-  merge2: (g, me) => { const p = place(g, me); return { q: 'Is that good for me?', t: p.team || !g.consolidation1Done ? 'Partners share one total. Only the top vote-getter is President.' : 'You keep every vote you win. Small parties get extra help.', next: { topic: 'win' } }; },
-  event: (g, me) => ({ q: `Why does ${g.event.name} matter?`, t: event(g, me), next: g.event.type === 'doubleRegion' ? { topic: 'region', region: g.event.targetRegion } : g.event.type === 'landslide' ? { topic: 'two' } : { topic: /^vote|^remove|^tie/.test(g.event.type) ? 'earn' : /Token/.test(g.event.type) ? 'token' : 'win' } }),
-  help: (g, me) => ({ q: 'Why the extra help?', t: help(g, me) || 'No party gets help this round.', next: { topic: 'help2' } }),
-  help2: () => ({ q: 'Why only small parties?', t: 'Two people win more issues than one, so solo players get a boost.', next: { topic: 'win' } }),
+  nudge: (g, me, a) => { const n = nudges(g, me), o = n.list.find((x) => x.sid === a.sid && x.idx === a.idx && x.dir === a.dir); if (!o) return { q: 'Why nudge?', t: 'A nudge moves your number by 1.', next: { topic: 'token', q: 'What does it cost?' } };
+    return { q: `Why nudge ${o.region}?`, t: `Your ${o.from} becomes ${o.to}, and that wins ${o.d > 0 ? n1(o.d, 'more vote') : 'you votes from your partner'}.`, next: { topic: 'risk', sid: a.sid, lose: o.lose, d: o.d, q: 'What can go wrong?' } }; },
+  risk: (g, me, a) => { const n = nudges(g, me); return { q: 'What can go wrong?', t: `You roll a die. ${n.odds.t}, that's ${n.odds.f}.`, next: { topic: 'lose', lose: a.lose, sid: a.sid, q: 'And if I am caught?' } }; },
+  lose: (g, me, a) => ({ q: 'And if I am caught?', t: a.lose > 0 ? `Pay more and roll again, or lose ${n1(a.lose, 'vote')} by pulling out.` : 'Pay more and roll again, or pull your card out.', next: { topic: 'token', q: 'What else are tokens good for?' } }),
+  quit: () => ({ q: 'What happens if I pull out?', t: 'Your card leaves that State, so its votes go to others.', next: { topic: 'quit2', q: 'Then why would I?' } }),
+  quit2: () => ({ q: 'Then why would I?', t: 'You pay nothing more. Each token you keep is 1 vote at the end.', next: { topic: 'win', q: VOTES } }),
+  pass: (g, me) => { const n = nudges(g, me); return { q: 'Why pass?', t: !n.list.length ? 'No single nudge would win you more votes.' : !n.can ? `A nudge costs ${n.cost}. You have ${n1(n.tokens, 'token')}.` : 'You keep your tokens and take no risk.', next: { topic: 'token', q: TOKENS } }; },
+  debate: (g, me) => { const d = O.DEBATE_MAP[g.debateActionId]; return { q: `Why ${d.name}?`, t: { swapstates: 'Two States trade cards. Move the big prize where you are strong.', votegrab: 'It is 3 votes for free.', lockout: 'Fewer cards can be played there, so yours is safer.', redraw: 'A new State card may suit your hand better.', rally: 'Each issue your party wins there pays 1 more.', tokengrab: 'It is a free token.' }[d.id], next: d.id === 'tokengrab' ? { topic: 'token', q: TOKENS } : d.id === 'rally' || d.id === 'redraw' ? { topic: 'dcost', q: 'What does it cost?' } : { topic: 'dfirst', q: 'Why am I asked now?' } }; },
+  dfirst: (g, me) => ({ q: 'Why am I asked now?', t: 'Only one player gets this. Fewest votes goes first.', next: g.debateActionId === 'votegrab' ? { topic: 'win', q: VOTES } : { topic: 'dcost', q: 'What does it cost?' } }),
+  dcost: (g, me) => ({ q: 'What does it cost?', t: `${O.tokenMult(g) > 1 ? 'Costs are doubled this round. ' : ''}It's free at your own color, or where nobody has won yet. It costs most where you lead.`, next: { topic: 'token', q: TOKENS } }),
+  merge: (g, me) => ({ q: 'Why do they join?', t: 'Last place joins the party just above, and their votes add up.', next: { topic: 'merge2', q: 'Is that good for me?' } }),
+  merge2: (g, me) => { const p = place(g, me); return { q: 'Is that good for me?', t: p.team || !g.consolidation1Done ? 'Partners share one total. Only the top vote-getter is President.' : 'You keep every vote you win. Small parties get extra help.', next: { topic: 'win', q: SO } }; },
+  event: (g, me) => {
+    const e = g.event, t = event(g, me), d = g.coalitions[e.color], mine = (PL(g, me) || {}).coalition === e.color;
+    const next = /^Nothing changes|^It doesn't change/.test(t) ? null : { doubleRegion: { topic: 'region', region: e.targetRegion, q: 'What is that worth?' }, landslide: { topic: 'two', q: 'What is counting as 2 worth?' }, voteBonusZone: { topic: 'best', q: 'How do I win an issue?' }, removeIssue: { topic: 'aim', q: 'So what do I do?' }, tieLead: d && { topic: 'tie', mine, q: mine ? 'What does a tie get me?' : 'What if I tie them?' }, doubleTokenCost: { topic: 'token', q: TOKENS }, freeToken: { topic: 'token', q: TOKENS } }[e.type];
+    return { q: `What does ${e.name} do to me?`, t, next: next || { topic: 'win', q: SO } };
+  },
+  help: (g, me) => ({ q: 'Why the extra help?', t: help(g, me) || 'No party gets help this round.', next: { topic: 'help2', q: 'Why only small parties?' } }),
+  help2: () => ({ q: 'Why only small parties?', t: 'Two people win more issues than one, so solo players get a boost.', next: { topic: 'win', q: SO } }),
 };
 function ask(game, me, a) {
   const g = O.view(game, me), r = TOPIC[a.topic](g, me, a);
-  return { topic: a.topic, q: r.q, t: r.t, next: r.next };
+  return { topic: a.topic, q: a.q || r.q, t: r.t, next: r.next };
 }
 function ladder(game, me, a) { const out = []; for (let k = 0; a && k < 12; k++) { const r = ask(game, me, a); out.push(r); a = r.next; } return out; }
 
