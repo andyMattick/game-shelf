@@ -45,7 +45,8 @@ Names are shuffled from a pool of 150 each game.
    sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 5 and 9 there is an election. The AI sends the Systems Admin a private
    order: obey, change it, defy it, or expose it. A tied vote goes to a runoff on how many leaders lean each way,
    then the AI's vote for Zenith, then lots; the election sheet says which decided.
-2. **Work.** Each leader is dealt 4 of 24 cards. Each card has a colour (a job: ⛏ Mining brown, ⚙ Energy blue,
+2. **Work.** Each leader is dealt 4 of 48 cards: 24 of one colour and 24 mixed (two places of different colours,
+   one card for every such pair; whoever plays it picks an end, which sets the place and the cube). Each card has a colour (a job: ⛏ Mining brown, ⚙ Energy blue,
    ❀ Food green, ⛨ Soldiers red), one of 8 places (two per colour), a push on the seesaw (toward the AI, the planet,
    or none) and an extra, in plain words ("+2 metal, more danger"). Play one face down; when all have played, the
    plays are shown, each pushes the seesaw and drops a cube of its colour in the Volcano, and each hand passes to the
@@ -115,7 +116,7 @@ and upkeep; tap one for its chart.
   peeking, who the game waits on, a refresh, a leaver, an open modal not holding anyone up, the setup and lobby on
   phones, and no screen showing another's secret goal or side) and that one person's game is unchanged (`--engine` for
   the engine part only). The Volcano update: `tests/regress-volcano-round.js` (10 rounds, 12 cubes, the lock, please,
-  strength, gift), `tests/regress-volcano-cards.js` (24 cards, pools, gives, base share), `tests/regress-volcano-win.js`
+  strength, gift), `tests/regress-mixed-cards.js` (the 24 mixed cards, and what a card looks like), `tests/regress-volcano-cards.js` (the 24 of one colour, pools, gives, base share), `tests/regress-volcano-win.js`
   (control, payout, last colour, goals, scoring, retired saves), `tests/regress-volcano-standing.js` (where standing
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
   `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots).

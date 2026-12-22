@@ -129,12 +129,12 @@
     return v;
   }
   // ---------- the draft: play a card by lean, from what the bot can see (its own hand and crew, the tower so far) ----------
-  const LEAN_JOB = { baron: 'miner', green: 'farmer', loyal: 'engineer', smug: null };
+  const LEAN_JOB = { baron: 'miner', green: 'farmer', loyal: 'engineer', smug: 'soldier' };
   function cardValue(st, s, c, want) {
     const L = lean(st, s), mid = CG.locMission(st, c.loc), cd = CG.cardDef(c.id) || {}, side = st.P[s].side;
-    let v = (c.job === LEAN_JOB[L] ? 1.5 : 0) + missionValue(st, s, mid, 1) * 0.5;
+    let v = (c.job === LEAN_JOB[L] ? (L === 'smug' ? 2 : 1.5) : 0) + missionValue(st, s, mid, 1) * 0.5;
     // the cube: a colour this bot controls is worth more left in the tower at the end
-    v += want[c.job] * 1.2;
+    v += want[c.job] * (L === 'smug' ? 0.5 : 1.2);
     // the extra, and the push: toward the side its goal is on (the bar decides how hard the angry side bites)
     if (cd.fx) { if (cd.fx.res) v += Object.values(cd.fx.res).reduce((a, b) => a + b, 0) * 0.5; if (cd.fx.safe || cd.fx.danger < 0) v += 0.6; if (cd.fx.clear) v += CG.gridAeth(st, s) * 0.08; if (cd.fx.recruit || cd.fx.plot) v += 0.8; }
     if (cd.push && side) v += cd.push === side ? 0.5 : -0.2;

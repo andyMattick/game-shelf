@@ -575,7 +575,7 @@
     president: 'The President backs one place. Those who go gain on its track if it succeeds; skip it and you lose a point.',
     law: 'An election. The faction with the most combined standing rules, and its strongest leader becomes President and passes one of its laws. It holds for 4 rounds. A tie goes to a runoff on how many leaders lean each way, then the AI\'s vote for Zenith, then lots.',
     pitboss: 'The Pit Boss picks which missions run this round.',
-    draft: 'Play one card, pass the rest to the next leader; three times. The last card is thrown out. A card sends your people to its place, adds its extra to everyone\'s pool there, pushes the seesaw, and drops a cube of its colour in the Volcano. At the end the 3 biggest colours pay the leaders who control them.',
+    draft: 'Play one card, pass the rest to the next leader; three times. The last card is thrown out. A card with two colours has two ends: tap the end you want. A card sends your people to its place, adds its extra to everyone\'s pool there, pushes the seesaw, and drops a cube of its colour in the Volcano. At the end the 3 biggest colours pay the leaders who control them.',
     tower: 'Every card played drops a cube of its colour in the Volcano, and they stay. At round end 2 come out and name an event. The colours left in the Volcano at the end are what pays.',
     assign: 'Tap a colonist, then a building or one of your cards\' places: up to 4 a card. Everyone at a place shares its pool: all the cards played there, added up. Your crew brings home its share first; ⚖ shows who hands out the extras.',
     results: 'Results: missions roll, buildings pay out. Watch the numbers on your tiles.',

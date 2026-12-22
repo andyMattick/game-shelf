@@ -228,7 +228,7 @@
     else t = `You're ${NTH[p]} in ${w}: you get ${PART[p]}`;
     if (last && any) t += `, but ${w} pays 0 now`;
     // the same in a few words, for the narrow end of a mixed card
-    const brief = !p ? 'Pays you 0' : last && any ? 'Pays 0 now' : r.tied ? `Tied ${NTH[p]}` : `${NTH[p]}: ${PART[p]}`;
+    const brief = !p ? 'Pays you 0' : last && any ? 'Pays 0 now' : r.tied ? `Tied for ${NTH[p]}` : `${NTH[p]}: ${p === 1 ? 'one half' : PART[p]}`;
     return { t, brief, good: last && any ? Math.min(good, 1) : good, place: p, last: last && any };
   };
   T.card = function (st, me, id, loc) {

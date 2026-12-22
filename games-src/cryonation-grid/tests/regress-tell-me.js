@@ -70,8 +70,8 @@ async function play(b, w, h, seed) {
       return { k: mine && !U.modal && !/^…$/.test(q('#pbody').textContent.trim()) ? st.step.k : null, step: U.modal ? 'modal' : '', head: U.modal ? (box.querySelector('h2') || {}).textContent : '',
         recap: U.modal && /^Round \d+ of/.test((box.querySelector('h2') || {}).textContent || '') ? { t: box.textContent, why: box.querySelectorAll('.whyb').length } : null,
         story: q('#nowGoal').textContent, why: !!q('#nowGoal .whyb'), tut: !!q('#coach:not([hidden])') || !!q('#pbody .guide') || /How it works/.test(U.modal ? box.textContent : ''), ph: q('#phT').textContent,
-        opts: [...document.querySelectorAll('#pbody .opt:not(.dcard):not([data-a="pickb"]):not([data-a="withdraw"])')].map(o => ({ t: o.textContent.replace(/\s+/g, ' ').trim(), says: [...o.querySelectorAll('.tl')].some(x => x.textContent.trim().split(/\s+/).length >= 2) })),
-        cards: [...document.querySelectorAll('#pbody .dcard')].map(c => (c.querySelector('.cubet') || {}).textContent || '') };
+        opts: [...document.querySelectorAll('#pbody .opt:not(.dcard):not(.end):not([data-a="pickb"]):not([data-a="withdraw"])')].map(o => ({ t: o.textContent.replace(/\s+/g, ' ').trim(), says: [...o.querySelectorAll('.tl')].some(x => x.textContent.trim().split(/\s+/).length >= 2) })),
+        cards: [...document.querySelectorAll('#pbody .dcard:not(.mix), #pbody .dcard .end')].map(c => (c.querySelector('.cubet') || {}).textContent || '') };
     });
     if (L.tut) put('tut', 'round ' + I.r); if (/\b(1st|2nd|3rd|4th)\b/.test(L.ph)) place = L.ph;
     if (L.recap && !seen['r' + I.r]) { seen['r' + I.r] = 1; if (/points/.test(L.recap.t) && L.recap.why >= 1) n.recap++; }

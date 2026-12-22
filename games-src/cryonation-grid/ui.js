@@ -435,6 +435,8 @@
   const fearDef = id => { for (const k of Object.keys(X.fear)) { const c = X.fear[k].find(c => c.id === id); if (c) return c; } return null; };
   const lawDef = id => { for (const k of TR) { const l = X.laws[k].find(l => l.id === id); if (l) return Object.assign({ fac: k }, l); } return null; };
 
+  // the box scrolls: all of this round's lines are in it
+  const roundNotes = () => notesHtml(Math.max(phone() ? 30 : 14, U.notes.filter(n => !n.rv && n.r === U.st.round).length));
   function meHtml() {
     const st = U.st, p = Object.assign({}, P(me())), op = st.step; if (op && op.k === 'wake' && op.open && op.who === me()) { p.tr = Object.assign({}, p.tr); for (const id of op.cur) if (st.col[id]) p.tr[st.col[id].loyal]--; } // your picks are asleep: their sides don't show
     const mx = Math.max(12, ...SEATS.map(s => Math.max(...TR.map(k => P(s).tr[k]))));
@@ -451,7 +453,7 @@
     }
     if (phone()) h += `<div class="small" style="margin-top:6px">Stash: ${['metal', 'rare', 'art', 'goods', 'bps'].map(k => `${resIco(k)}${stashShown(k)}`).join(' ')}</div>`;
     if (p.plots) h += `<div class="small" style="margin-top:4px;color:#b9d98a">⊞ ${p.plots} plots to open</div>`;
-    h += notesHtml(Math.max(phone() ? 30 : 14, U.notes.filter(n => !n.rv && n.r === st.round).length)); // the box scrolls: all of this round's lines are in it
+    if (phone()) h += roundNotes(); // on a wide screen they go under the seats, so the seats stay in view
     if (p.perks.length) h += `<div class="tiny muted" style="margin-top:4px" title="Your blueprints: ${p.perks.map(k => esc(X.perks[k].name + ': ' + X.perks[k].text)).join('; ')}">${p.perks.map(() => '📜').join('')}</div>`;
     return h;
   }
@@ -532,7 +534,7 @@
   }
   function renderLeft() {
     if (phone()) return;
-    $('meBox').innerHTML = meHtml(); $('threatBox').innerHTML = threatsHtml(); $('czarBox').innerHTML = fcHtml();
+    $('meBox').innerHTML = meHtml(); $('threatBox').innerHTML = threatsHtml(); $('czarBox').innerHTML = fcHtml() + roundNotes();
   }
 
   // ---------- the grid ----------
@@ -764,7 +766,7 @@
     const j = assigningNow() ? U.plan[c.id] : c.job;
     if (!j || j === 'rest') return 'Free';
     if (/^b:/.test(j)) { const b = st.B[j.slice(2)]; return b ? '⌂' + B[b.id].short : 'Free'; }
-    if (/^m:/.test(j)) return '→' + CG.mdef(j.slice(2)).name.split(/[ :]/).filter(w => w.length > 3)[0];
+    if (/^m:/.test(j)) { const m = CG.mdef(j.slice(2)); return '→' + (m.loc ? X.locs[m.loc].name : m.name.split(/[ :]/).filter(w => w.length > 3)[0]); }
     return 'Free';
   }
   const assigningNow = () => { const s = U.st.step; return s && s.k === 'assign' && s.who === me(); };
@@ -772,7 +774,7 @@
   // a little person: the same face every time you meet them. Their coat is their side's colour (grey: not known)
   function faceSvg(c, col) {
     let h = 7; for (const x of c.id + c.name) h = (h * 31 + x.charCodeAt(0)) >>> 0;
-    const skin = ['#f3cfae', '#e2ab7f', '#c68863', '#96613f', '#6d4530'][h % 5], hair = ['#2a1d16', '#59371f', '#a86a2e', '#d9b45e', '#8b8b90', '#7a2f22'][(h >> 3) % 6], st = (h >> 6) % 4;
+    const skin = ['#f3cfae', '#e2ab7f', '#c68863', '#96613f', '#6d4530'][h % 5], hair = ['#2a1d16', '#59371f', '#a86a2e', '#d9b45e', '#8b8b90', '#7a2f22'][(h >>> 3) % 6], st = (h >>> 6) % 4;
     const top = ['M9 13 Q9 4 16 4 Q23 4 23 13 Q20 9 16 9 Q12 9 9 13Z', 'M8 19 Q7 4 16 4 Q25 4 24 19 L22 19 Q23 10 16 9 Q9 10 10 19Z', 'M10 11 Q11 5 16 5 Q21 5 22 11 Q16 8 10 11Z M13 5 a3.4 3 0 1 1 6 0Z', 'M9 12 L11 4 L14 7 L16 3 L18 7 L21 4 L23 12 Q16 8 9 12Z'][st];
     return `<svg class="pf" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 32 Q4 22 16 22 Q28 22 28 32Z" fill="${col}"/><rect x="13" y="18" width="6" height="6" fill="${skin}"/><ellipse cx="16" cy="13.5" rx="6.4" ry="7.4" fill="${skin}"/><path d="${top}" fill="${hair}"/><circle cx="13.6" cy="14" r="1" fill="#1b1512"/><circle cx="18.4" cy="14" r="1" fill="#1b1512"/><path d="M13.8 17.6 Q16 19 18.2 17.6" stroke="#5a2c20" stroke-width=".9" fill="none"/></svg>`;
   }
@@ -782,14 +784,14 @@
   function crewCard(c) {
     const lc = kn(c) ? X.tracks[c.loyal].color : '#6d6a62', can = CG.canWork(U.st, c), jl = jobLabel(c), as = assigningNow(), full = as || phone();
     const tr = c.tk && c.trait !== 'none' ? X.traits[c.trait].name : '';
-    return `<button class="cc${U.selC === c.id ? ' sel' : ''}${can ? '' : ' off'}${as && can && jl !== 'Free' ? ' busy' : ''}" data-a="selc" data-cid="${c.id}" style="--c:${lc}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, strength ${c.skill}${tr ? '. ' + esc(tr) + ': ' + esc(X.traits[c.trait].text) : ''}">${c.health < 2 ? '<span class="hp">♥ hurt</span>' : c.woke === U.st.round && U.st.round ? '<span class="newb">new</span>' : ''}${faceSvg(c, lc)}<b>${esc(c.name.split(' ')[0])}${tr ? ' <i title="' + esc(X.traits[c.trait].text) + '">✱</i>' : ''}</b><span class="sp">${X.specs[c.spec].icon}${full ? ' ' + X.specs[c.spec].name : ''}</span>${pipsH(c.skill)}${sideH(c, !full)}<span class="job">${jl === 'Free' ? '&nbsp;' : esc(jl)}</span></button>`;
+    return `<button class="cc${U.selC === c.id ? ' sel' : ''}${can ? '' : ' off'}${as && can && jl !== 'Free' ? ' busy' : ''}" data-a="selc" data-cid="${c.id}" style="--c:${lc}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, strength ${c.skill}${tr ? '. ' + esc(tr) + ': ' + esc(X.traits[c.trait].text) : ''}">${c.health < 2 ? '<span class="hp">♥ hurt</span>' : c.woke === U.st.round && U.st.round ? '<span class="newb">new</span>' : ''}${faceSvg(c, lc)}<b>${esc(c.name.split(' ')[0])}${tr ? ' <i title="' + esc(X.traits[c.trait].text) + '">✱</i>' : ''}</b><span class="sp">${X.specs[c.spec].icon}${full ? ' ' + X.specs[c.spec].name : ''}</span>${pipsH(c.skill)}${sideH(c, !full)}<span class="job">${jl === 'Free' ? '&nbsp;' : full ? esc(jl) : esc(jl.replace(/^([⌂→]).*/, '$1'))}</span></button>`;
   }
   function crewList() { const sp = U.st.step, hid = sp && sp.k === 'wake' && sp.open && sp.who === me() ? sp.opts : [], fr = c => assigningNow() && U.plan[c.id] && U.plan[c.id] !== 'rest' ? 0 : 1; return CG.awake(U.st, me()).filter(c => hid.indexOf(c.id) < 0).concat(Object.values(U.st.col).filter(c => c.owner === me() && c.state === 'away')).sort((a, b) => (CG.canWork(U.st, b) - CG.canWork(U.st, a)) || fr(b) - fr(a) || (a.id < b.id ? -1 : 1)); }
   function renderCrew() {
     if (phone()) return;
     const cs = crewList();
     const as = assigningNow(), free = as ? cs.filter(c => CG.canWork(U.st, c) && jobLabel(c) === 'Free').length : 0, el = $('crew'); el.classList.toggle('tray', !!as);
-    el.innerHTML = `<div id="crewHead"><b>${as ? 'Send them' : 'Crew'}</b><span>${as ? `${free} free: drag to a job` : cs.length}</span></div>` + cs.map(crewCard).join('');
+    el.innerHTML = `<div id="crewHead"><b>${as ? 'Send them' : 'Crew'}</b><span>${as ? `${free} free: drag them` : cs.length}</span></div>` + cs.map(crewCard).join('');
   }
 
   // ---------- rivals ----------
@@ -944,7 +946,7 @@
     const join = opts && opts.assign;
     if (join && m.job) { const cap = CG.cardCap(st, me(), mid); if (cap < Infinity) tgs.push(`<span class="tagx" title="${X.draft.crewMax} for each card you played here">${mineIds.length}/${cap}</span>`); }
     return `<button class="mcard${join && mineIds.length ? ' on' : ''}${opts && opts.off ? ' off' : ''}" style="--c:${col}" data-a="${opts && opts.a || 'mis'}" data-mid="${mid}" data-ck="${key}" title="Need ${m.tg + hard} on the dice (${m.gr + hard} for the full haul) · danger ${m.dg} · up to ${m.max} · best: ${m.specs.map(s => X.specs[s].name).join(', ')}">
-      <h4>${m.job ? `<span style="color:${X.jobs[m.job].color}">${X.jobs[m.job].icon}</span>` : ''}${esc(m.name)} ${tgs.join(' ')}<span class="sp">${m.specs.map(s => X.specs[s].icon).join('')}</span></h4>
+      <h4>${m.job ? `<span style="color:${X.jobs[m.job].color}">${X.jobs[m.job].icon}</span>` : ''}${esc(m.loc ? X.locs[m.loc].name : m.name)} ${tgs.join(' ')}<span class="sp">${m.specs.map(s => X.specs[s].icon).join('')}</span></h4>
       ${chipsH(cm || [{ t: 'res', s: me(), k: Object.keys(m.rew)[0], n: m.rew[Object.keys(m.rew)[0]] || 1, ok: 1 }], '')}${extra ? `<span class="chips">${extra}</span>` : ''}
       ${m.loc && opts && opts.assign ? poolH(m.loc) : ''}
       ${join && mineIds.length ? `<div class="who">${mineIds.map(c => `<span class="tagx w" data-cid="${c}" style="background:#2b2515">${X.specs[st.col[c].spec].icon}${esc(st.col[c].name.split(' ')[0])}</span>`).join('')}</div>` : ''}
@@ -994,7 +996,7 @@
     const ph = phaseKey(st);
     // a phone's draft: "Play 1/3", your move shown by the cards themselves
     const dr = phone() && mine && step.k === 'draft';
-    $('nowPh').innerHTML = `<b>${dr ? `Play ${step.pass}/${step.of}` : esc(PHNAME[step ? step.k : ph] || '')}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}…</span>` : mine && !dr ? (phone() && step.k === 'assign' && U.tab === 'do' ? ` <span style="color:var(--gilt)">${freeN()} free: drag up</span>` : ' <span style="color:var(--gilt)">your move</span>') : ''}`;
+    $('nowPh').innerHTML = `<b>${dr ? `Play ${step.pass}/${step.of}` : esc(PHNAME[step ? step.k : ph] || '')}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}…</span>` : mine && !dr ? (phone() && step.k === 'assign' && U.tab === 'do' ? ` <span style="color:var(--gilt)">${freeN()} free: drag</span>` : ' <span style="color:var(--gilt)">your move</span>') : ''}`;
     { const sy = mine && !st.over ? (step.k === 'assign' ? { t: advice(), why: ['building'] } : Tl.story(st, me())) : step && !st.over ? { t: `${P(step.who).name.split(' ').pop()} ${waitWhat(step)}`, why: Tl.waitWhy(step.k) } : { t: st.over ? 'The game is over.' : 'Watch the round.', why: ['win'] }; $('nowGoal').innerHTML = sy ? `<span class="adv">${esc(sy.t)}</span>${whyB(sy.why)}` : ''; }
     if (phone()) for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === U.tab);
     let h = ''; U.whys = [];
@@ -1042,7 +1044,7 @@
     const st = U.st, c = CG.cand(st, id); if (!c) return '';
     const k = kn(c), ch = (chipsNow()[id] || []).filter(x => x.t === 'res'), col = k ? X.tracks[c.loyal].color : '#7f8b92';
     return `<button class="wcard${sel ? ' on' : ''}${opts && opts.fixed ? ' fixed' : ''}" ${opts && opts.fixed ? '' : `data-a="wpick" data-cid="${id}"`} style="--k:${k ? col : '#53616a'}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, strength ${c.skill}">
-      ${faceSvg(c, col)}<b>${esc(c.name.split(' ')[0])}</b><span class="jb">${X.specs[c.spec].icon} ${X.specs[c.spec].name}</span><span class="str">Strength ${pipsH(c.skill)}</span>${k ? sideH(c) : ''}${opts && opts.tag ? `<span class="wt">${opts.tag}</span>` : ''}${opts && opts.fixed ? '' : `<span class="cubet tl">${esc(Tl.cand(st, me(), id))}</span>`}${ch.length ? chipsH(ch) : ''}</button>`;
+      ${faceSvg(c, col)}<b>${esc(c.name.split(' ')[0])}</b><span class="jb">${X.specs[c.spec].icon} ${X.specs[c.spec].name}</span><span class="str">Strength ${pipsH(c.skill)}</span>${k ? sideH(c) : ''}${opts && opts.tag ? `<span class="wt">${opts.tag}</span>` : ''}${opts && opts.fixed && !opts.tag ? '' : `<span class="cubet tl">${esc(Tl.cand(st, me(), id))}</span>`}${ch.length ? chipsH(ch) : ''}</button>`;
   }
   // they are up: now you learn whose side they are on
   const wokeHtml = cs => cs.map(c => `<div class="woke">${faceSvg(c, X.tracks[c.loyal].color)}<div><b>${esc(c.name.split(' ')[0])}</b> <span class="small">${X.specs[c.spec].icon} ${X.specs[c.spec].name} ${pipsH(c.skill)}</span><br>${sideH(c)} <span class="small">${esc(Tl.side(U.st, me(), c))}</span></div>${whyB(['side'])}</div>`).join('');
@@ -1210,7 +1212,7 @@
       const head = `<span class="top">${mix ? '' : cubeH(c.job, 'cube dc ji')}<span class="cn">${esc(cd.name || '')}</span></span>${CG_ART(...ends)}<span class="does">${chipsH(chs(c.loc).filter(own))}</span>`;
       const k = `--k:${J(ends[0]).color};--k2:${J(ends[ends.length - 1]).color}`;
       if (!mix) return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${why(c.loc)}">Why?</button><button class="dcard opt" ${play(c.loc)} data-job="${c.job}" style="${k}">${head}${end(c.loc)}</button></div>`;
-      return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${why(ends[0])}">Why?</button><div class="dcard mix" data-card="${c.id}" data-job="${c.job}" style="${k}">${head}<span class="ends">${ends.map(l => `<button class="end opt" ${play(l)} data-job="${X.locs[l].job}" style="--k:${J(l).color}">${end(l)}</button>`).join('<i class="or">or</i>')}</span></div></div>`;
+      return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${why(ends[0])}">Why?</button><div class="dcard mix" data-a="ends" data-card="${c.id}" data-job="${c.job}" style="${k}">${head}<span class="ends">${ends.map(l => `<button class="end opt" ${play(l)} data-job="${X.locs[l].job}" style="--k:${J(l).color}">${end(l)}</button>`).join('<i class="or">or</i>')}</span></div></div>`;
     }).join('');
     return `<div class="sec">${phone() ? '' : `<h3>Play ${step.pass}/${step.of}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">${phone() ? "" : "Rest "}→ ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
   }
@@ -1298,6 +1300,7 @@
       case 'order': act({ type: 'order', choice: el.dataset.c }); return;
       case 'rec': act({ type: 'recommend', mid: el.dataset.mid }); return;
       case 'draft': act({ type: 'draft', card: el.dataset.card, loc: el.dataset.loc }); return;
+      case 'ends': caption('This card has two ends: tap the one you want.'); el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); return; // the middle of a mixed card
       case 'dall': U.dAll = !U.dAll; render(); return;
       case 'towerinfo': modal({ dismiss: 1, html: towerFull(), ok: 'Close' }); return;
       case 'pb': { const m = el.dataset.mid; if (st.step.forced.indexOf(m) >= 0) { caption('That one must run.'); return; } const i = U.pbSel.indexOf(m); if (i >= 0) U.pbSel.splice(i, 1); else if (U.pbSel.length < X.runMax) U.pbSel.push(m); else caption(`At most ${X.runMax}.`); render(); return; }
@@ -1346,7 +1349,7 @@
     const ch = ck ? chipsNow()[ck] : null, tr = {}; let any = 0;
     if (ch) for (const c of ch) if (c.t === 'tr' && c.n) { (tr[c.s] = tr[c.s] || {})[c.k] = (tr[c.s][c.k] || 0) + c.n; any = 1; }
     U.fcHover = any ? { tr } : null;
-    $('czarBox').innerHTML = fcHtml();
+    $('czarBox').innerHTML = fcHtml() + roundNotes();
   });
 
   // ---------- playing back what happened ----------
@@ -1465,7 +1468,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
         case 'czar': czarNote(e); break;
         case 'stash': if (e.s === s0) mineS.push(e); break;
         case 'fear': beat(4.0, () => { showFear(e); renderTop(); }); break;
-        case 'reveal': beat(0.9, () => { caption(e.plays.map(t => `<span style="display:inline-block;text-align:center;color:${seatCol(t.s)}"><span class="mini" style="--k:${X.jobs[t.job].color}" title="${esc((CG.cardDef(t.id) || {}).name || '')}">${CG_ART(t.loc)}<i>${X.jobs[t.job].icon}</i></span><br>${esc(t.s === s0 ? 'You' : shortNm(t.s))}</span>`).join('')); renderTop(); }); break;
+        case 'reveal': beat(1.6, () => { caption(e.plays.map(t => `<span style="display:inline-block;text-align:center;color:${seatCol(t.s)}"><span class="mini" style="--k:${X.jobs[t.job].color}" title="${esc((CG.cardDef(t.id) || {}).name || '')}">${CG_ART(t.loc)}<i>${X.jobs[t.job].icon}</i></span><br>${esc(t.s === s0 ? 'You' : shortNm(t.s))}</span>`).join('')); renderTop(); }); break;
         case 'draw': beat(1.6, () => { renderTop(); caption(`▲ The Volcano draws ${cubeH(e.cubes[0], 'oc')}${cubeH(e.cubes[1], 'oc')} <b>${esc(e.name)}</b>${e.chooser ? ` · ${esc(X.czars[e.cz].name)} ${e.chooser === s0 ? '(you)' : esc(shortNm(e.chooser))} hands it out` : ''}`, 'bad'); Snd.play('threat'); }); break;
         case 'tevent': flushNotes(); beat(0, () => { modal({ html: teventHtml(e), ok: 'OK', cls: 'evmodal' }); if (e.to.indexOf(s0) >= 0) shake(); }); break;
         case 'election': beat(0, () => electionModal(e)); break;
