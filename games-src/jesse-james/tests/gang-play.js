@@ -2,7 +2,7 @@
 // Gang v Gang as a first-time player, in the browser, on a computer (1280x800), a phone (390x664) and a phone held
 // sideways (844x390), with touch on the phones:
 //   1. setup: pick Gang v Gang, the seats on one device (gang 1 and 2, posse 1 and 2), the map-marks option (off);
-//   2. the guided tour starts by itself on your side's first move; every step lights its target; the first ride is a
+//   2. no tour starts by itself; from the menu, every step lights its target; the first ride is a
 //      real tap ("Try it now"), then the tour moves on;
 //   3. the gang's side: the band box (ride together, untick to split), the safehouses on the gang's own map, a job's card
 //      with its crew, an escape ticket after a stash; the posse's side: the riders seen this round (unnamed), and the
@@ -42,7 +42,12 @@ const SIZES = { desktop: [1280, 800], phone: [390, 664], land: [844, 390] };
     await p.evaluate(() => { window.JJ_TEST_SPEED = 0.15; });
     await tap('#startBots');
     // 2. the tour on your first move
-    ok(await waitFor(p, () => { document.querySelectorAll('#overlayRoot .overlay:not(.curtain) [data-close]').forEach(b => b.click()); /* a first-round newspaper: the player reads it and closes it */ return !document.querySelector('#coach').classList.contains('hidden'); }, null, 40000), `${tag}: the guided tour starts by itself`);
+    // (Dec 22) every choice explains itself now (tell.js), so the tour no longer starts by itself: it waits in the menu
+    ok(await waitFor(p, () => { document.querySelectorAll('#overlayRoot .overlay:not(.curtain) [data-close]').forEach(b => b.click()); /* a first-round newspaper: the player reads it and closes it */ return __jj.canAct() && !__jj.R.busy(); }, null, 40000), `${tag}: your first move comes`); await sleep(2500);
+    ok(await p.evaluate(() => document.querySelector('#coach').classList.contains('hidden')), `${tag}: no tour starts by itself`);
+    await p.evaluate(() => document.querySelectorAll('#overlayRoot .overlay').forEach(o => o.remove())); await tap('#menuBtn'); await sleep(200);
+    await p.evaluate(() => [...document.querySelectorAll('#overlayRoot button')].find(b => /guided tour/i.test(b.textContent)).click());
+    ok(await waitFor(p, () => !document.querySelector('#coach').classList.contains('hidden'), null, 8000), `${tag}: the guided tour starts from the menu`);
     const steps = await p.evaluate(() => __jj.S.tour && __jj.S.tour.steps.length);
     ok(steps >= 7, `${tag}: ${steps} tour steps`);
     for (let i = 0; i < steps; i++) {
