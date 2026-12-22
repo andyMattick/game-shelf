@@ -251,7 +251,7 @@ function HowToPlayModal({ open, onClose }) {
               </div>
               <p style={{ fontSize: 13 }}>A GREEN State ties off GREEN › YELLOW › BLACK › BLUE › RED. For a State-level tie between coalitions, this is nearly always where it resolves — different coalitions always have different colors.</p>
               <p style={{ fontSize: 13 }}><b>3. Card Color</b> — still tied (teammates sharing a coalition, or identical Chaos colors)? Compare the actual color of the card each tied side played, same wheel.</p>
-              <p style={{ fontSize: 13 }}><b>4. Still tied after all three?</b> No winner. The value banks forward — to the same issue slot next round, or the next State in that region for a whole-State deadlock — stacking until someone finally claims it.</p>
+              <p style={{ fontSize: 13 }}><b>4. Still tied after all three?</b> No winner. The value banks forward — to the same issue slot next round, stacking until someone finally claims it. A whole State nobody wins counts for nobody.</p>
               <p style={{ fontSize: 13 }}><b>Independent Rule (step 4, last resort only):</b> if a tie is still unresolved even after Coalition Color and Card Color, a solo (never-merged) candidate in that final knot gets the nod over any coalition. An earlier version made this the very first tiebreak step — simulation showed ties are common enough in play that doing it first dominated the whole game almost entirely, so it's now deliberately the rarest, last-resort step instead.</p>
               <p style={{ fontSize: 13, opacity: 0.8 }}>State-level wins are decided coalition-first: each coalition's combined votes at that State are compared, not individuals. The highest-scoring member of the winning coalition personally takes the token and the credit — if two teammates tie there, Coalition Color can't help (same coalition), so it steps straight to Card Color, then cumulative personal votes as a last resort.</p>
             </div>
@@ -636,7 +636,7 @@ function RegionSpace({ game, region, children }) {
           <div className="region-name">{region}</div>
           {isTargeted && (
             <div className="badge" style={{ background: ev.type === "doubleRegion" ? "var(--gold)" : "var(--navy)", color: ev.type === "doubleRegion" ? "var(--ink)" : "#fff", marginBottom: 4 }}>
-              {ev.type === "doubleRegion" ? `⭐ ${ev.name} — States here count double toward control` : `❄ ${ev.name} — no Debate action may target here`}
+              {ev.type === "doubleRegion" ? `⭐ ${ev.name} — this State counts as 2` : `❄ ${ev.name} — no Debate action may target here`}
             </div>
           )}
           <RegionControlStrip game={game} region={region} />
@@ -1140,9 +1140,9 @@ function ResultsPanel({ game, myId, isHost, act, actChair, localMode }) {
               <div className="divider" />
               {winnerPlayer ? (
                 <div>
-                  <b>State winner: {winnerPlayer.name}</b> <ColorBadge color={winnerPlayer.coalition} /> (+1 token, regional credit for {s.region})
+                  <b>State winner: {winnerPlayer.name}</b> <ColorBadge color={winnerPlayer.coalition} /> (+1 token, {(game.event?.type === "doubleRegion" && game.event.targetRegion === s.region) || (game.event?.type === "landslide" && landslideState(game)?.id === s.id) ? "counts as 2 States" : "1 State"} toward the {s.region} bonus)
                 </div>
-              ) : <div>State unclaimed (deadlock) — its regional credit rolls into next round's State here.</div>}
+              ) : <div>Nobody won this State, so nobody counts it toward the Region bonus.</div>}
               <StateTiebreakNote tb={res.stateTiebreak} game={game} />
               {res.memberTiebreak && (
                 <div style={{ fontSize: 12, color: "var(--navy)", marginTop: 4 }}>
@@ -1182,12 +1182,12 @@ function StatesOverview({ game, myId }) {
 function RegionControlBar({ game, region, width }) {
   const breakdown = regionBreakdown(game);
   const entries = Object.entries(breakdown[region] || {}).sort((a, b) => b[1].count - a[1].count);
-  const total = entries.reduce((sum, e) => sum + e[1].count, 0);
+  const total = entries.reduce((sum, e) => sum + e[1].wins, 0);
   // 5 individual territory tiles, one per Round — filled in with whoever
   // won that Round's State here, not a proportional bar. Reads like an
   // actual map being colored in over the game, not a bar chart.
-  const colorByRound = {};
-  game.regionHistory.filter((h) => h.region === region).forEach((h) => { colorByRound[h.round] = h.color; });
+  const colorByRound = {}, twice = {}; // twice: won in a Spotlight or a Landslide, counts as 2
+  game.regionHistory.filter((h) => h.region === region).forEach((h) => { colorByRound[h.round] = h.color; if (h.extra) twice[h.round] = true; });
   const tileW = Math.max(16, Math.floor(((width || 128) - 16) / 5));
   return (
     <div style={{ width: width || 128 }}>
@@ -1210,7 +1210,7 @@ function RegionControlBar({ game, region, width }) {
                 outline: bonus > 0 ? "2px solid var(--gold)" : "none", outlineOffset: -2,
               }}
             >
-              {color ? color[0] : ""}
+              {color ? color[0] + (twice[r] ? "×2" : "") : ""}
             </div>
           );
         })}

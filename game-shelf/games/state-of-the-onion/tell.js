@@ -62,7 +62,7 @@ function card(game, me, cid, sid) {
   let score = 0, tot = 0;
   st.issues.forEach((it, idx) => {
     const e = c.issues.find((i) => i.issue === it.issue), ir = r.issueResults[idx]; if (!e || ir.skipped) return;
-    const f = field(g, me, st, idx, e.stance), share = f.of ? (f.lose + f.tie / 2) / f.of : 1;
+    const f = field(g, me, st, idx, e.stance), share = f.of ? (f.lose + f.tie * (st.lead ? (st.lead === PL(g, me).coalition ? 1 : 0.5) : 0.5)) / f.of : 1;
     issues.push(Object.assign({ idx, issue: it.issue, name: ISSUES[it.issue], stance: e.stance, mode: ir.mode, w: ir.weight, ir, share }, f));
     score += ir.weight * share; tot += ir.weight;
   });
@@ -89,9 +89,10 @@ function region(game, me, name, more) {
 // ---- the event, for you ----
 function event(game, me) {
   const ev = game.event, p = PL(game, me); if (!ev) return null;
+  const shown = O.stageOf(game) === 'results';
   if (ev.type === 'voteBonusZone') {
     const hits = []; game.states.forEach((s) => s.issues.forEach((it, i) => { if (zoneOf(it.stance) === ev.zone && s.removedIssueIdx !== i) hits.push(it.issue); }));
-    const mine = p && game.stage !== 'results' ? (p.hand || []).filter((c) => DECK_MAP[c].issues.some((i) => hits.includes(i.issue))).length : null;
+    const mine = p && !shown ? (p.hand || []).filter((c) => DECK_MAP[c].issues.some((i) => hits.includes(i.issue))).length : null;
     return `${n1(hits.length, 'issue')} pay${hits.length === 1 ? 's' : ''} +${ev.bonus} more.${mine == null ? '' : ` ${mine} of your cards name one.`}`;
   }
   if (ev.type === 'noDebate') return game.round === 1 ? 'Nothing changes for you. Round 1 never has a Debate.' : game.noDebate ? 'Nothing changes for you. Debate is off.' : 'Nobody gets a Debate move, you included.';
@@ -99,7 +100,17 @@ function event(game, me) {
   if (ev.type === 'freeToken') return 'You got 1 token, and so did everyone. Each is worth 1 vote.';
   if (ev.type === 'removeIssue') { const s = game.states.find((x) => x.removedIssueIdx != null); return s ? `${ISSUES[s.issues[s.removedIssueIdx].issue]} pays nobody at ${s.region}.` : null; }
   if (ev.type === 'frozenRegion') return game.round === 1 || game.noDebate ? 'Nothing changes for you. There is no Debate this round.' : `You can't use Debate on ${ev.targetRegion}. You can still play there.`;
-  // these three are marked on the map, but no rule turns them into votes
+  const two = (s) => { // the State that counts as 2, once the cards are up
+    const w = resolveState(game, s).overallWinnerId, m = w && PL(game, w); if (!m) return `Nobody won ${s.region}, so nobody gets the extra.`;
+    return m.coalition === (p || {}).coalition ? `Your party won ${s.region}. It counts as 2.` : `${m.name} won ${s.region}. It counts as 2 for them.`;
+  };
+  if (ev.type === 'doubleRegion') {
+    const s = game.states.find((x) => x.region === ev.targetRegion); if (shown) return two(s);
+    const r = p && region(game, me, ev.targetRegion, 2); return `${ev.targetRegion} counts as 2 for whoever wins it.${r ? ` You'd go from ${r.have} to ${r.have + 2} there${r.then > r.now ? `: +${r.then - r.now} votes at the end` : ''}.` : ''}`;
+  }
+  if (ev.type === 'landslide') { if (!shown) return 'Go where the crowd goes: win that State and it counts as 2.'; const s = O.landslideState(game); return `${s.region} got the most cards. ${two(s)}`; }
+  if (ev.type === 'tieLead') { const d = game.coalitions[ev.color]; if (!d) return "It doesn't change your votes this round."; const drawn = game.round === 1 ? 'All level, so one was drawn. ' : ''; return drawn + ((p || {}).coalition === ev.color ? 'You win every tie this round, in every State.' : `${d.members.map((i) => PL(game, i).name).join(' and ')} win${d.members.length > 1 ? '' : 's'} every tie this round. Beat them outright.`); }
+  // a game saved in the middle of the old Media Frenzy, which had no rule
   return "It doesn't change your votes this round.";
 }
 function help(game, me) {
@@ -258,7 +269,8 @@ const TOPIC = {
     return { q: `Is ${i.stance} good?`, t, next: a.k + 1 < Math.min(l.length, 2) ? { topic: 'issue', cid: a.cid, sid: a.sid, k: a.k + 1 } : { topic: 'pays', cid: a.cid, sid: a.sid } };
   },
   pays: (g, me, a) => { const s = g.states.find((x) => x.id === a.sid); return { q: 'What else do I get?', t: 'Win the most votes there and you win the State: +1 token.', next: { topic: 'region', region: s.region } }; },
-  region: (g, me, a) => { const r = region(g, me, a.region); return { q: 'Why win the State?', t: r.next ? `Win ${r.next.k} States in ${a.region} by the end for +${r.next.b} votes. You have ${r.have}.` : `You have ${r.have} here: +${r.now} votes at the end.`, next: { topic: 'win' } }; },
+  region: (g, me, a) => { const r = region(g, me, a.region); return { q: 'Why win the State?', t: r.next ? `Win ${r.next.k} States in ${a.region} by the end for +${r.next.b} votes. You have ${r.have}.${g.event && g.event.targetRegion === a.region && g.event.type === 'doubleRegion' && O.stageOf(g) !== 'results' ? ' This one counts as 2.' : ''}` : `You have ${r.have} here: +${r.now} votes at the end.`, next: { topic: 'win' } }; },
+  two: () => ({ q: 'What is counting as 2 worth?', t: '3 States in one Region pay +4 votes at the end. 4 pay +10. 5 pay +20.', next: { topic: 'win' } }),
   hold: (g, me) => ({ q: 'Why keep a card?', t: `Cards you keep are there next round, up to 8.${g.round === 5 ? ' But this is the last round.' : ''}`, next: { topic: 'win' } }),
   state: (g, me, a) => {
     const s = g.states.find((x) => x.id === a.sid), r = resolveState(g, s), w = r.overallWinnerId && PL(g, r.overallWinnerId), mine = w && w.id === me;
@@ -276,7 +288,7 @@ const TOPIC = {
   dcost: (g, me) => ({ q: 'Why does it cost that?', t: `${O.tokenMult(g) > 1 ? 'Costs are doubled this round. ' : ''}It's free at your own color, or where nobody has won yet. It costs most where you lead.`, next: { topic: 'token' } }),
   merge: (g, me) => ({ q: 'Why do they join?', t: 'Last place joins the party just above, and their votes add up.', next: { topic: 'merge2' } }),
   merge2: (g, me) => { const p = place(g, me); return { q: 'Is that good for me?', t: p.team || !g.consolidation1Done ? 'Partners share one total. Only the top vote-getter is President.' : 'You keep every vote you win. Small parties get extra help.', next: { topic: 'win' } }; },
-  event: (g, me) => ({ q: `Why does ${g.event.name} matter?`, t: event(g, me), next: { topic: /^vote|^remove/.test(g.event.type) ? 'earn' : /Token/.test(g.event.type) ? 'token' : 'win' } }),
+  event: (g, me) => ({ q: `Why does ${g.event.name} matter?`, t: event(g, me), next: g.event.type === 'doubleRegion' ? { topic: 'region', region: g.event.targetRegion } : g.event.type === 'landslide' ? { topic: 'two' } : { topic: /^vote|^remove|^tie/.test(g.event.type) ? 'earn' : /Token/.test(g.event.type) ? 'token' : 'win' } }),
   help: (g, me) => ({ q: 'Why the extra help?', t: help(g, me) || 'No party gets help this round.', next: { topic: 'help2' } }),
   help2: () => ({ q: 'Why only small parties?', t: 'Two people win more issues than one, so solo players get a boost.', next: { topic: 'win' } }),
 };

@@ -12,6 +12,14 @@ No rule, card, event, bot or balance changed. Only what the screens say.
 | Nudges are listed only when they win votes, with the cost, the odds and what being caught loses. | The three drop-downs let you pay for a nudge that couldn't change anything. |
 | The "New here?" page no longer opens by itself. It is still on the start screen. | The game now explains itself as it goes. |
 
-### Rules questions left for Andy (not changed)
-- **Regional Spotlight, Landslide Watch and Media Frenzy change no votes.** The first two add "regional credit", but the end bonus counts States won, not credit. Media Frenzy has no rule at all. The original is the same. The game now says "It doesn't change your votes this round."
-- A State nobody wins says its credit rolls over. That credit is never counted either.
+## Three event cards now count (Dec 22, 2026). Andy: "yes, make those three cards count"
+| Card | Rule now | Before |
+|---|---|---|
+| Regional Spotlight | The State in the spotlighted Region counts as 2 toward its Region bonus. | It added "credit" that nothing read. |
+| Landslide Watch | The State with the most cards counts as 2. If tied, the one worth more votes; still tied, the first in the row. | Same, and a tie always went to the first in the row. |
+| Media Frenzy | The party with the fewest votes wins every tie this round. If parties are level at the bottom, one is drawn, and it is shown before anyone plays. | No rule at all. |
+
+- Spotlight and Landslide do what the cards already said. Media Frenzy's rule is mine: it uses the card's own "tiebreak" wording and helps whoever is behind.
+- Balance over 1,200 to 1,500 bot games a side: each candidate's share of wins moved by under 2 points. The winner's Region bonus rose from 16.4 to 17.9 votes.
+- A game saved before this change still finishes.
+- **Whole State nobody wins:** the screen said its credit rolls over. It never did, so the screen no longer says so. The rule is unchanged.
