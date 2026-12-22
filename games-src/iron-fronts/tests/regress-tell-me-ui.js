@@ -43,8 +43,8 @@ async function ask(sel, name) {
   if (!await p.$('.whybox')) return ok(false, `${name}: Why? opens nothing`);
   const first = await p.$('.whybox .tellRow .whyb'); let rows = null; if (first) { rows = await look('.whybox .tellRow, .whybox .whyb'); await first.tap(); await sleep(80); }
   let steps = 1; while (steps < 9) { const m = await p.$('.whybox [data-why]'); if (!m) break; await m.tap(); await sleep(60); steps++; }
-  const s = await p.evaluate(() => { const I = window.__if, pw = I.myPw(), st = I.S.game, l = [...document.querySelectorAll('.whybox p')].map(q => q.textContent); return { l, end: !!st && l[l.length - 1] === I.Tell.win(I.E.fog(st, pw), pw) }; }), b = await look('.whybox p, .whybox .btn'), t = await look('.whybox .btn', true);
-  const bad = b.bad.concat(t.bad, rows ? rows.bad : []); ok(s.end && s.l.length >= 3 && s.l.length <= 6 && !bad.length, `${name}: Why? takes ${s.l.length} steps to how you win${bad.length ? ' ' + bad.join(' | ') : ''}${s.end ? '' : ' ' + s.l.join(' > ')}`);
+  const s = await p.evaluate(() => { const I = window.__if, pw = I.myPw(), st = I.S.game, l = [...document.querySelectorAll('.whybox p > span')].map(q => q.textContent); return { l, end: !!st && l[l.length - 1] === I.Tell.win(I.E.fog(st, pw), pw) }; }), b = await look('.whybox p, .whybox .btn'), t = await look('.whybox .btn', true);
+  const bad = b.bad.concat(t.bad, rows ? rows.bad : []); ok(s.end && s.l.length >= 1 && s.l.length <= 5 && !bad.length, `${name}: Why? takes ${s.l.length} steps to how you win${bad.length ? ' ' + bad.join(' | ') : ''}${s.end ? '' : ' ' + s.l.join(' > ')}`);
   await (await p.$('.whybox [data-close]')).tap(); await sleep(80);
 }
 async function kind(name, o, pred, extra) {

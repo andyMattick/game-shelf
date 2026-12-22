@@ -737,7 +737,7 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
   when everything hidden is shuffled, every checklist agreeing with `IFE.check` over 50 all-bot games, the money events'
   numbers, "while you were away" and the tour's steps.
 - `node tests/regress-tell-me.js [games]`: whole bot wars: what a choice says is what the engine does, every Why? ends at
-  how you win in 3 to 6 steps, hidden things never change a word, every recap line is checked against the board.
+  how you win in 5 steps or fewer with a real question on each, plain facts have none, hidden things never change a word, every recap line is checked against the board.
 - `NODE_PATH=$(npm root -g) node tests/regress-tell-me-ui.js [shots folder] [name]`: the same on a 393x672 phone, with taps.
 - `NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]`: the same in the browser (tour, advice line, cards and
   intents, a blocked action's checklist, the attack choices, the income beat and counter, while you were away, 44 px

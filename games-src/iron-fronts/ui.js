@@ -586,13 +586,13 @@
   function whyOpen(v, pw, what) {
     const o = overlay('<div class="sheet whybox"></div>'), box = o.firstChild; let ch = null, n = 1;
     const lines = Array.isArray(what) && what[0] && typeof what[0] === 'object' ? what : null;
-    const start = w => { ch = Tl.chain(v, pw, w[0], w[1]); n = 1; draw(); };
+    const start = w => { ch = Tl.steps(v, pw, w[0], w[1]); n = 1; draw(); };
     function draw() {
       box.innerHTML = ''; const ends = el('div', 'ends');
       if (!ch) { box.appendChild(el('h3', '', 'What this does to you')); for (const l of lines) box.appendChild(tellRow(l, () => start(l.why))); }
       else {
-        ch.slice(0, n).forEach((t, i) => box.appendChild(el('p', i === n - 1 ? 'now' : '', esc(t))));
-        if (n < ch.length) { const m = btn('Why?', '', () => { n++; Snd.pick && Snd.pick(); draw(); }); m.dataset.why = 'more'; ends.appendChild(m); } else ends.appendChild(el('span', 'fin', 'That is how you win.'));
+        ch.slice(0, n).forEach((x, i) => box.appendChild(el('p', i === n - 1 ? 'now' : '', `<b>${esc(x.q)}</b><span>${esc(x.t)}</span>`)));
+        if (n < ch.length) { const m = btn(esc(ch[n].q), 'askNext', () => { n++; Snd.pick && Snd.pick(); draw(); }); m.dataset.why = 'more'; ends.appendChild(m); }
         if (lines) ends.appendChild(btn('Back', 'ghost', () => { ch = null; draw(); }));
       }
       const x = btn('Got it', 'go', () => closeOverlay(o)); x.dataset.close = '1'; ends.appendChild(x); box.appendChild(ends);

@@ -1,6 +1,8 @@
 // node tests/regress-tell-me.js [games]: every choice says what it does to you, and Why? ends at how you win (tell.js).
 // Over whole bot wars, in both theaters, taking turns and in simultaneous rounds, short and to the finish, every seat:
-//  1. every Why? ladder takes 3 to 6 steps, ends at how that side wins, repeats no line, and no sentence is over 15 words;
+//  1. every Why? ladder takes 1 to 5 steps, ends at how that side wins, repeats no line, no sentence is over 15 words,
+//     and every step has its own question (written on the link, so it has to follow from the answer before it);
+//     plain facts (money spent, money in, rounds left) have no Why?;
 //  2. what a choice says it will do is what the engine then does: a capture's cities, income and owner, a purchase's
 //     price, a placement's and a move's new chance to fall, the round a unit can reach a city, and how the war ends;
 //  3. no leak: shuffle all the seat can't see (dice, deck, personalities, sealed orders and plans): no word changes;
@@ -11,13 +13,14 @@ let pass = 0; const bad = {}, n = {};
 const ok = (c, m, more) => { if (c) pass++; else { bad[m] = (bad[m] || 0) + 1; if (bad[m] <= 3) console.log('FAIL ' + m + (more ? ': ' + more : '')); } };
 const hit = k => { n[k] = (n[k] || 0) + 1; };
 const clone = x => JSON.parse(JSON.stringify(x));
+const pairs = new Set(), FACT = /^Your money goes|came in from what you hold|rounds left, with this one|^This is the last round|^Event cards|your friend\.$|no place to put it now/;
 const lens = {}, words = l => ok(T.count(l).every(c => c <= T.WORDS), 'a sentence is over 15 words', l);
 function ladder(v, pw, w) {
-  const c = T.chain(v, pw, w[0], w[1]), at = `${w[0]}: ${c.join(' > ')}`; lens[c.length] = (lens[c.length] || 0) + 1; hit('ladders');
-  ok(c.length >= 3 && c.length <= 6, 'a ladder is not 3 to 6 steps', at); ok(c[c.length - 1] === T.win(v, pw), 'a ladder does not end at how you win', at);
+  const Q = T.steps(v, pw, w[0], w[1]), c = Q.map(x => x.t), at = `${w[0]}: ${c.join(' > ')}`; lens[c.length] = (lens[c.length] || 0) + 1; hit('ladders');
+  ok(c.length >= 1 && c.length <= 5, 'a ladder is not 1 to 5 steps', at); ok(Q.every(x => /^[^?]{3,48}\?$/.test(x.q || '') && x.q !== 'Why?'), 'a step has no question of its own', JSON.stringify(Q)); ok(new Set(Q.map(x => x.q)).size === Q.length, 'a question is asked twice', JSON.stringify(Q)); Q.forEach(x => pairs.add(x.q + '  ' + x.t)); ok(c[c.length - 1] === T.win(v, pw), 'a ladder does not end at how you win', at);
   ok(new Set(c).size === c.length, 'a ladder repeats a line', at); c.forEach(words); ok(!/undefined|NaN|null|\[object/.test(c.join(' ')), 'a hole in the words', at); return c;
 }
-const say = (v, pw, ls) => { for (const l of ls) { if (!l) continue; words(l.t); ok(!/undefined|NaN|null|\[object/.test(l.t), 'a hole in the words', l.t); ok(l.why && T.topics.includes(l.why[0]), 'a line has no Why?', l.t); if (l.why) ladder(v, pw, l.why); } };
+const say = (v, pw, ls) => { for (const l of ls) { if (!l) continue; words(l.t); ok(!/undefined|NaN|null|\[object/.test(l.t), 'a hole in the words', l.t); ok(FACT.test(l.t) ? !l.why : l.why && T.topics.includes(l.why[0]), 'a choice has no Why?, or a plain fact has one', l.t); if (l.why) ladder(v, pw, l.why); } };
 // everything a seat can be told right now: buying, attacking, moving up, placing, the battle, the cracked orders, its place
 function all(v0, pw, talk) {
   const v = v0, out = [], b = E.board(v.th), add = ls => { out.push(ls.map(l => l.t)); if (talk) say(v, pw, ls); };
@@ -113,4 +116,5 @@ const seen = new Set(); for (const th of ['eastern', 'pacific']) for (const simu
 }
 for (const k of ['wars', 'ladders', 'attacks', 'moves', 'battles', 'cracked', 'buys', 'reach', 'placements', 'moved up', 'left behind', 'captures', 'capitals', 'recaps', 'recap cities', 'recap battles', 'peek checks']) ok(n[k] > 0, 'nothing checked: ' + k);
 console.log(JSON.stringify(n)); console.log('ladder lengths ' + JSON.stringify(lens));
+if (process.env.PAIRS) [...pairs].sort().forEach(x => console.log('   ', x));
 const nb = Object.values(bad).reduce((a, b) => a + b, 0); console.log(nb ? `${nb} FAILED ${JSON.stringify(bad)}` : `all passed (${pass} checks)`); process.exit(nb ? 1 : 0);

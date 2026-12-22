@@ -110,12 +110,12 @@
   const X = { fac: 'fac', hut: 'hut', cipher: 'cipher', stn: 'stn' };
   T.buy = function (v, pw, k, base) {
     base = base || v; const cost = X[k] ? E.XCOST[k] : K[k].cost, lines = []; let short;
-    const m = v.money[pw]; lines.push({ t: `Your money goes $${m} → $${m - cost}.`, why: ['price'], skip: m < cost });
+    const m = v.money[pw]; lines.push({ t: `Your money goes $${m} → $${m - cost}.`, skip: m < cost });
     if (k === 'fac') short = 'Makes new troops every ' + turnWord(v);
     else if (k === 'stn') short = 'One more die to crack their orders';
     else if (k === 'hut') short = 'Your codebreakers read a bit more';
     else if (k === 'cipher') short = 'They read less of your orders';
-    else if (ground(k) && !E.placeSpots(Object.assign({}, base, { placed: {} }), pw, k).length) lines.push({ t: (short = 'You have no place to put it now') + '.', why: ['unit', k], bad: 1 });
+    else if (ground(k) && !E.placeSpots(Object.assign({}, base, { placed: {} }), pw, k).length) lines.push({ t: (short = 'You have no place to put it now') + '.', bad: 1 });
     else if (ground(k)) {
       const r = T.reach(base, pw, k);
       short = !r ? (P(v)[pw].stay ? 'Guards China. No ★ city to walk to' : 'Needs a ship to get to a ★ city') : r.late ? 'Too late to reach a ★ city. Guards only' : `Can reach ★ ${nm(v, r.x)} by round ${r.at}`;
@@ -137,8 +137,8 @@
   T.attack = function (v, pw, from, u, o, base) {
     base = base || v; const x = o.to, sea = !!N(v)[x].sea, lines = [], out = { to: x, warn: '', lines };
     const troops = list(u).some(ground) || E.unitsAt(v, x).some(q => q.pw === pw && q.on == null && ground(q.k)), w = turnWord(v), sim = w === 'round';
-    if (o.empty) lines.push({ t: sea ? 'Only transports there. They can\'t fight back.' : sim ? 'Nobody guards it now. The enemy may still move in.' : 'Nobody guards it. You walk in.', why: ['odds', o] });
-    else if (troops || sea) lines.push({ t: `${pc(o.win)} chance to win${sim ? ' against what is there now' : ''}.`, why: ['odds', o], good: o.win >= 0.6, bad: o.win < 0.4 });
+    if (o.empty) lines.push({ t: sea ? 'Only transports there. They can\'t fight back.' : sim ? 'Nobody guards it now. The enemy may still move in.' : 'Nobody guards it. You walk in.', why: [sea ? 'sea' : N(v)[x].vc ? 'prize' : 'road', x] });
+    else if (troops || sea) lines.push({ t: `${pc(o.win)} chance to win${sim ? ' against what is there now' : ''}.`, why: ['odds', x], good: o.win >= 0.6, bad: o.win < 0.4 });
     if (sea) { out.gain = 'No city. Clears the sea'; lines.push({ t: `A win at sea takes no city. ${cap(still(base, pw))}.`, why: ['sea'] }); }
     else if (!troops) { out.gain = 'No troops, so you can\'t take it'; out.stuck = true; lines.push({ t: 'Send ground troops too. Planes and guns alone can\'t take land.', why: ['ground'], bad: 1 }); }
     else if (!E.isEnemy(base, base.own[x], pw)) out.gain = '';
@@ -147,7 +147,7 @@
       if (t.ends) { out.gain = `Hold it and you win the war`; lines.push({ t: `Hold ${nm(v, x)} when the ${w} ends and you win the war.`, why: ['prize', x], good: 1 }); }
       else if (t.n0 !== t.n1) { out.gain = `Win: ${T.cities(base, pw, t.n0, t.n1)}`; lines.push({ t: `Win and ${T.cities(base, pw, t.n0, t.n1)}.`, why: ['prize', x], good: 1 }); }
       else { out.gain = up > 0 ? `Win: no city, +$${up} a ${w}` : 'Win: no city'; lines.push({ t: `It has no ★, so ${T.cities(base, pw, t.n0, t.n1)}.`, why: ['road', x] }); }
-      if (t.to !== pw) lines.push({ t: `It goes back to ${P(v)[t.to].name}, your friend.`, why: ['troops'] });
+      if (t.to !== pw) lines.push({ t: `It goes back to ${P(v)[t.to].name}, your friend.` });
       else if (up > 0) lines.push({ t: `Win and you get $${up} more a ${w}: $${t.inc0} → $${t.inc1}.`, why: ['land', x], good: 1 });
       if (t.loot) lines.push({ t: `You also grab all their money: $${t.loot}.`, why: ['money'], good: 1 });
     }
@@ -241,84 +241,92 @@
       let a = 0, d = 0; for (const f of bs) { a += worth(my.has(f.A) ? f.aLost : f.dLost); d += worth(my.has(f.A) ? f.dLost : f.aLost); }
       H.push({ t: `${bs.length} battle${s(bs.length)}: you lost $${a} of troops, they lost $${d}.`, why: ['losses'], good: d > a, bad: a > d, a, d });
     }
-    const inc = fxs.filter(f => f.kind === 'income' && my.has(f.pw)); if (inc.length) { const t = inc.reduce((q, f) => q + f.n, 0), none = inc.filter(f => f.capLost); H.push(none.length && !t ? { t: 'No money came in: your capital is lost.', why: ['income'], bad: 1, inc: 0 } : { t: `$${t} came in from what you hold.`, why: ['income'], good: 1, inc: t }); }
+    const inc = fxs.filter(f => f.kind === 'income' && my.has(f.pw)); if (inc.length) { const t = inc.reduce((q, f) => q + f.n, 0), none = inc.filter(f => f.capLost); H.push(none.length && !t ? { t: 'No money came in: your capital is lost.', why: ['income'], bad: 1, inc: 0 } : { t: `$${t} came in from what you hold.`, good: 1, inc: t }); }
     for (const f of fxs) if (f.kind === 'raid' && my.has(f.def) && f.dmg) H.push({ t: `Bombers cost you $${f.dmg} in ${nm(v, f.at)}.`, why: ['raid'], bad: 1 });
-    const cards = fxs.filter(f => f.kind === 'money' && my.has(f.pw) && f.n).reduce((q, f) => q + f.n, 0); if (cards) H.push({ t: `Event cards ${cards > 0 ? 'gave' : 'cost'} you $${Math.abs(cards)}.`, why: ['card'], good: cards > 0, bad: cards < 0, cards });
+    const cards = fxs.filter(f => f.kind === 'money' && my.has(f.pw) && f.n).reduce((q, f) => q + f.n, 0); if (cards) H.push({ t: `Event cards ${cards > 0 ? 'gave' : 'cost'} you $${Math.abs(cards)}.`, good: cards > 0, bad: cards < 0, cards });
     out.happened = H.slice(0, 7);
     // what is coming, from the open board only
     const left = g.last - v.round + 1, X2 = out.next;
-    if (g.short) X2.push({ t: left === 1 ? 'This is the last round. The ★ cities are counted after it.' : `${left} rounds left, with this one.`, why: ['rounds'] });
+    if (g.short) X2.push({ t: left === 1 ? 'This is the last round. The ★ cities are counted after it.' : `${left} rounds left, with this one.` });
     const wk = T.weak(v, pws, 1, E.board(v.th).vcs)[0]; if (wk) X2.push({ t: `★ ${nm(v, wk.x)} may fall: ${pc(wk.p)} if ${wk.att === 1 ? 'the 1 enemy nearby comes' : `all ${wk.att} enemies nearby come`}.`, why: ['danger', wk.x], bad: 1 });
     let near = null; for (const x of mine(v, pws)) { if (!E.unitsAt(v, x).some(u => my.has(u.pw) && ground(u.k))) continue; const c = nearCity(v, v.own[x], x); if (c && (!near || c.d < near.d)) near = c; }
     if (near) { const h = E.unitsAt(v, near.x).filter(u => E.fights(u.k) && u.on == null && !E.isSea(u.k)).length; X2.push({ t: `★ ${nm(v, near.x)} is ${near.d} step${s(near.d)} from your troops. ${h ? `${h} unit${s(h)}` : 'Nobody'} guard${h < 2 ? 's' : ''} it.`, why: ['prize', near.x], good: 1 }); }
     return out;
   };
 
-  // ---------- why, why, why: each topic says one small thing and names the next one down ----------
+  // ---------- why, why, why ----------
+  // Each topic is one small answer, and `next` is [topic, arg, the question a person would ask after hearing it]. The
+  // question is written on the link, so an answer can only be followed by something it makes you ask. If no question
+  // comes naturally, go straight to how you win. `ask` is the first question, for whoever taps Why?.
   const die = n => n <= 0 ? 'never' : n === 1 ? 'on a 1' : `on ${n} or less`;
+  const STARS = 'Why do ★ cities matter?', FOR = 'What do I need troops for?', it = (v, x) => N(v)[x].vc || N(v)[x].name;
   const WHY = {
-    win: (v, pw) => ({ t: T.win(v, pw) }),
-    city: v => ({ t: `Only ★ cities are counted. There are ${E.board(v.th).vcs.length} on this map.`, next: ['win'] }),
-    place: (v, pw) => { const g = T.goal(v, pw), ax = cap(axisName(v)); return { t: `${g.axis ? 'You hold' : ax + ' holds'} ${g.n} ★ cities now. ${g.axis ? 'You need' : 'It needs'} ${g.need}.`, next: ['city'] }; },
-    rounds: (v, pw) => { const g = T.goal(v, pw); return { t: g.short ? `The war stops when round ${g.last} ends.` : `The war stops when a side wins, or when round ${g.last} ends.`, next: ['place'] }; },
-    prize: (v, pw, x) => { const c = P(v).find(p => E.capitalOf(v, p.id) === x && p.capWin !== false && p.team !== team(v, pw)); return c ? { t: `${nm(v, x)} is the home city of ${c.name}. Without it, ${c.name} is beaten.`, next: ['city'] } : { t: `${nm(v, x)} is a ★ city. ${cap(oneFoe(v, pw))} holds it now.`, next: ['city'] }; },
-    mycity: (v, pw, x) => ({ t: `${nm(v, x)} is a ★ city. It counts for the side that holds it.`, next: ['city'] }),
-    lostcity: (v, pw, x) => ({ t: `They hold ${nm(v, x)} now. You can still take it back.`, next: ['city'] }),
-    road: (v, pw, x) => { const c = nearCity(v, pw, x), t = c && E.isEnemy(v, v.own[x], pw) ? c : null; return { t: t && t.d ? `${N(v)[x].name} is on the way: ★ ${nm(v, t.x)} is ${t.d} step${s(t.d)} from it.` : `${N(v)[x].name} is not a ★ city. It only pays money.`, next: t && t.d ? ['troops'] : ['money'] }; },
-    land: (v, pw, x) => ({ t: x != null ? `Land pays whoever holds it. ${N(v)[x].name} pays $${N(v)[x].value} a ${turnWord(v)}.` : `Land pays whoever holds it, every ${turnWord(v)}.`, next: ['money'] }),
-    income: (v, pw) => { const i = E.incomeOf(v, pw); return { t: i.capLost ? 'Without your capital you get no money at all.' : `Land pays whoever holds it. ${P(v)[pw].name} would get $${i.total} with what it holds now.`, next: ['money'] }; },
-    price: () => ({ t: 'Money you keep is still yours later.', next: ['money'] }),
-    money: () => ({ t: 'Money buys new troops.', next: ['troops'] }),
-    troops: () => ({ t: 'Troops take ★ cities. They also stop the enemy taking yours.', next: ['city'] }),
-    odds: (v, pw, o) => ({ t: o && o.empty ? 'There is nothing there that can shoot at you.' : 'We fought this battle 120 times with practice dice. That is how often you won.', next: ['luck'] }),
-    luck: v => ({ t: turnWord(v) === 'round' ? 'The enemy moves at the same time, so it can still change.' : 'The real dice can be kinder, or meaner.', next: ['troops'] }),
-    losses: () => ({ t: 'That is what those troops cost to buy.', next: ['money'] }),
-    ground: () => ({ t: 'Only a ground unit can take a place for you.', next: ['troops'] }),
-    danger: (v, pw, x) => { const own = E.friendly(v, v.own[x], pw) ? v.own[x] : pw, f = T.fall(v, own, x); return { t: `${f.att} enemy unit${s(f.att)} ${f.att === 1 ? 'is' : 'are'} close enough to reach ${nm(v, x)}. ${f.hold} hold${f.hold === 1 ? 's' : ''} it.`, next: ['worst', x] }; },
-    worst: (v, pw, x) => ({ t: 'We pretend they all come at once. We can\'t know if they will.', next: N(v)[x].vc ? ['mycity', x] : ['troops'] }),
-    empty: (v, pw, x) => ({ t: `With nobody in ${nm(v, x)}, one enemy soldier can walk in.`, next: N(v)[x].vc ? ['mycity', x] : ['land', x] }),
-    unit: (v, pw, k) => k === 'aa' ? { t: 'It shoots at planes that attack here. It never attacks.', next: ['guard'] } : k === 'tpt' ? { t: 'It carries 2 ground units, and it can\'t fight.', next: ['sea'] }
-      : { t: `When it attacks, it hits ${die(K[k].att)}. When it defends, ${die(K[k].def)}.`, next: E.isAir(k) ? ['ground'] : E.isSea(k) ? ['sea'] : ['walk', k] },
-    walk: (v, pw, k) => { const r = T.reach(v, pw, k); return { t: r ? `★ ${nm(v, r.x)} is ${r.steps} step${s(r.steps)} away. It walks ${K[k].mv} a ${turnWord(v)}.` : 'No ★ city can be reached on foot from where it starts.', next: ['troops'] }; },
-    sea: () => ({ t: 'Ships can\'t take a city. A clear sea lets transports bring troops.', next: ['troops'] }),
-    fac: () => ({ t: 'A factory makes as many new units as its land is worth.', next: ['troops'] }),
-    stn: () => ({ t: `Each station rolls one die a round. It can crack enemy orders.`, next: ['codes'] }),
-    hut: () => ({ t: 'Codebreakers with more points read more of each order.', next: ['codes'] }),
-    cipher: () => ({ t: 'A new secret code is harder for them to read.', next: ['surprise'] }),
-    codes: () => ({ t: 'A cracked order tells you something about what they will do.', next: ['guard'] }),
-    hidden: () => ({ t: 'Your codebreakers read only part of this order.', next: ['codes'] }),
-    guard: () => ({ t: 'Then you can put more guards where you need them.', next: ['city'] }),
-    surprise: () => ({ t: 'If they don\'t know where you go, they can\'t get ready.', next: ['troops'] }),
-    labels: () => ({ t: '✅ is a promise. ❔ can still change. 🎭 is a trick and never happens.', next: ['surprise'] }),
-    pull: () => ({ t: 'Troops that get away can fight again later.', next: ['troops'] }),
-    cas: () => ({ t: 'You pick who is lost. Cheap ones first keeps your strong ones fighting.', next: ['ground'] }),
-    pick: () => ({ t: `You won enough battles, so ${E.WINS.keep} units are free.`, next: ['troops'] }),
-    raid: () => ({ t: 'Bombs on a factory cost its owner money.', next: ['money'] }),
-    card: (v, pw, id) => { const c = E.board(v.th).cards[id || (v.ev && v.ev.card)]; return { t: `Each round brings one card from real history.${c ? ` This one helps ${c.side === team(v, pw) ? 'your side' : 'the other side'}.` : ''}`, next: ['troops'] }; },
-    wire: () => ({ t: 'Wire stops the first hit when they attack here.', next: ['guard2'] }),
-    guard2: () => ({ t: 'More of your guards stay standing.', next: ['city'] }),
-    mines: () => ({ t: 'Mines can sink ships that sail in. Yours too!', next: ['sea'] }),
-    clash: () => ({ t: 'Two groups met on the way. Only the winner may go on.', next: ['troops'] }),
-    closer: () => ({ t: 'The closer they are, the sooner they can take it.', next: ['troops'] }),
+    win: (v, pw) => ({ ask: 'How do I win?', t: T.win(v, pw) }),
+    place: (v, pw) => { const g = T.goal(v, pw), ax = cap(axisName(v)); return { ask: 'How am I doing?', t: `${g.axis ? 'You hold' : ax + ' holds'} ${g.n} ★ cities now. ${g.axis ? 'You need' : 'It needs'} ${g.need}.`, next: ['win', null, 'So when do I win?'] }; },
+    rounds: (v, pw) => { const g = T.goal(v, pw); return { ask: 'When does the war end?', t: g.short ? `It stops when round ${g.last} ends.` : `It stops when a side wins, or when round ${g.last} ends.`, next: ['win', null, 'Who wins then?'] }; },
+    prize: (v, pw, x) => { const c = P(v).find(p => E.capitalOf(v, p.id) === x && p.capWin !== false && p.team !== team(v, pw)); return c ? { ask: `Why take ${it(v, x)}?`, t: `${nm(v, x)} is the home city of ${c.name}. Without it, ${c.name} is beaten.`, next: ['win', null, 'So do I win?'] } : { ask: `Why take ${it(v, x)}?`, t: `${nm(v, x)} is a ★ city. ${cap(oneFoe(v, pw))} holds it now.`, next: ['win', null, STARS] }; },
+    mycity: (v, pw, x) => ({ ask: `Why keep ${it(v, x)}?`, t: `${nm(v, x)} is a ★ city. It counts for the side that holds it.`, next: ['win', null, STARS] }),
+    gone: (v, pw, x) => { const own = E.friendly(v, v.own[x], pw) ? v.own[x] : pw, c = Object.assign({}, v, { own: v.own.slice() }); c.own[x] = own; const l = T.lose(c, own, x), $ = l.inc0 - l.inc1; return l.ends ? { t: 'Then your side loses the war.', next: ['win', null, 'So how do I win?'] } : l.n0 !== l.n1 ? { t: `Then ${T.cities(v, pw, l.n0, l.n1)}.`, next: ['win', null, STARS] } : $ > 0 ? { t: `Then they get the $${$} a ${turnWord(v)} it pays, and money buys troops.`, next: ['troops', null, 'What do troops do?'] } : { t: 'They get one step closer to your ★ cities.', next: ['win', null, STARS] }; },
+    lostcity: (v, pw, x) => ({ ask: `Can I get ${it(v, x)} back?`, t: `Yes. They hold ${nm(v, x)} now, but you can still take it back.`, next: ['win', null, STARS] }),
+    road: (v, pw, x) => { const c = nearCity(v, pw, x), t = c && E.isEnemy(v, v.own[x], pw) && c.d ? c : null; return { ask: 'Why take it, then?', t: t ? `${N(v)[x].name} is on the way: ★ ${nm(v, t.x)} is ${t.d} step${s(t.d)} from it.` : N(v)[x].value ? `It pays $${N(v)[x].value} a ${turnWord(v)}, and money buys troops.` : 'It pays nothing. It only gives you a place to stand.', next: t || !N(v)[x].value ? ['win', null, STARS] : ['troops', null, FOR] }; },
+    land: (v, pw, x) => ({ ask: x != null ? `What is ${it(v, x)} good for?` : 'What are they good for?', t: x != null && !N(v)[x].value ? `${N(v)[x].name} pays nothing. It is only a place to stand.` : `${x != null ? `${N(v)[x].name} pays $${N(v)[x].value}` : 'Land pays you'} a ${turnWord(v)}, and money buys troops.`, next: ['troops', null, FOR] }),
+    income: (v, pw) => { const i = E.incomeOf(v, pw); return { ask: 'Why no money?', t: i.capLost ? 'Without your capital you get no money at all.' : 'Your capital was lost when the money came in.', next: ['money', null, 'What do I need money for?'] }; },
+    money: () => ({ ask: 'What is money for?', t: 'Money buys new troops.', next: ['troops', null, FOR] }),
+    troops: () => ({ ask: FOR, t: 'Troops take ★ cities. They also stop the enemy taking yours.', next: ['win', null, STARS] }),
+    odds: (v, pw, x) => ({ ask: 'How do you know?', t: 'We fought this battle 120 times with practice dice. That is how often you won.', next: ['luck', x, 'So will that happen?'] }),
+    luck: (v, pw, x) => ({ t: turnWord(v) === 'round' ? 'Maybe not. The enemy moves at the same time, so it can still change.' : 'Maybe not. The real dice can be kinder, or meaner.', next: N(v)[x].sea ? ['sea', null, 'Then why fight at all?'] : [N(v)[x].vc ? 'prize' : 'road', x, 'Then why fight at all?'] }),
+    losses: () => ({ ask: 'Why count it in money?', t: 'That is what it costs to buy those troops again.', next: ['troops', null, FOR] }),
+    ground: () => ({ ask: 'Why do I need ground troops?', t: 'Only ground troops can take a place for you.', next: ['win', null, 'Why do I want to take places?'] }),
+    danger: (v, pw, x) => { const own = E.friendly(v, v.own[x], pw) ? v.own[x] : pw, f = T.fall(v, own, x); return { ask: `Why might ${it(v, x)} fall?`, t: `${f.att} enemy unit${s(f.att)} ${f.att === 1 ? 'is' : 'are'} close enough to reach ${nm(v, x)}. ${f.hold} hold${f.hold === 1 ? 's' : ''} it.`, next: ['worst', x, 'Will they all come?'] }; },
+    worst: (v, pw, x) => ({ t: 'We can\'t know. This is the worst that could happen.', next: ['gone', x, 'What if I lose it?'] }),
+    empty: (v, pw, x) => ({ ask: 'Why is that a risk?', t: `With nobody in ${nm(v, x)}, one enemy soldier can walk in.`, next: ['gone', x, 'What if they do?'] }),
+    unit: (v, pw, k) => k === 'aa' ? { ask: 'What does it do?', t: 'It shoots at planes that attack here. It never attacks.', next: ['wire2', null, 'How does that help?'] } : k === 'tpt' ? { ask: 'What does it do?', t: 'It carries 2 ground units over the sea. It can\'t fight.', next: ['troops', null, 'What do they do over there?'] }
+      : { ask: 'How good is it?', t: `When it attacks, it hits ${die(K[k].att)}. When it defends, ${die(K[k].def)}.`, next: E.isAir(k) ? ['ground', null, 'Can it take a place?'] : E.isSea(k) ? ['sea', null, 'Can it take a city?'] : ['walk', k, 'How soon can it get to a ★ city?'] },
+    walk: (v, pw, k) => { const r = T.reach(v, pw, k); return { t: r ? `★ ${nm(v, r.x)} is ${r.steps} step${s(r.steps)} away. It walks ${K[k].mv} a ${turnWord(v)}.` : 'It can\'t walk to one from where it starts.', next: r ? ['win', null, STARS] : ['troops', null, 'Then what is it for?'] }; },
+    sea: () => ({ ask: 'Why fight at sea?', t: 'Ships can\'t take a city. But a clear sea lets your transports carry troops across.', next: ['troops', null, 'What do the troops do there?'] }),
+    fac: () => ({ ask: 'Why build a factory?', t: 'It makes as many new units as its land is worth.', next: ['troops', null, FOR] }),
+    stn: () => ({ ask: 'What does a station do?', t: 'It rolls one die a round, and can crack an enemy order.', next: ['codes', null, 'What is a cracked order?'] }),
+    hut: () => ({ ask: 'What do codebreakers do?', t: 'They read enemy orders. With more points, they read more of each one.', next: ['guard', null, 'What good is that?'] }),
+    cipher: () => ({ ask: 'What does a new code do?', t: 'It makes your orders harder for them to read.', next: ['surprise', null, 'What if they read one?'] }),
+    codes: () => ({ ask: 'Why show me this?', t: 'It is an enemy order your side has read, all of it or a part.', next: ['guard', null, 'What good is that?'] }),
+    hidden: () => ({ ask: 'Why is it hidden?', t: 'Your codebreakers read only part of this order.', next: ['guard', null, 'What good is a part?'] }),
+    guard: () => ({ ask: 'What can I do about it?', t: 'If you know what is coming, you can put more guards in the way.', next: ['win', null, 'Why do I have to hold on?'] }),
+    surprise: () => ({ ask: 'Why hide my orders?', t: 'They would send more guards to the place you want.', next: ['win', null, 'Why do I want it?'] }),
+    labels: () => ({ ask: 'What do these marks mean?', t: '✅ is a promise. ❔ can still change. 🎭 is a trick and never happens.', next: ['trick', null, 'Why would I trick them?'] }),
+    trick: () => ({ t: 'They may send their guards to the wrong place.', next: ['win', null, 'Why do I want that?'] }),
+    pull: () => ({ ask: 'Why pull back?', t: 'Troops that get away can fight again later.', next: ['troops', null, 'What would they fight for?'] }),
+    cas: () => ({ ask: 'Which ones should I lose?', t: 'Cheap ones first keeps your strong ones fighting.', next: ['ground', null, 'Is there a kind I must keep?'] }),
+    pick: () => ({ ask: 'Why are they free?', t: `You won enough battles, so ${E.WINS.keep} units are free.`, next: ['troops', null, FOR] }),
+    raid: () => ({ ask: 'Why bomb a factory?', t: 'Bombs cost its owner money.', next: ['money', null, 'What does money do?'] }),
+    card: (v, pw, id) => { const c = E.board(v.th).cards[id || (v.ev && v.ev.card)]; return { ask: 'Where does this card come from?', t: `Each round brings one card from real history.${c ? ` This one helps ${c.side === team(v, pw) ? 'your side' : 'the other side'}.` : ''}`, next: ['place', null, 'So how am I doing?'] }; },
+    wire: () => ({ ask: 'What does wire do?', t: 'Wire stops the first hit when they attack here.', next: ['wire2', null, 'How does that help?'] }),
+    wire2: () => ({ t: 'More of your guards stay standing, so the place is harder to take.', next: ['win', null, 'Why do I have to hold on?'] }),
+    mines: () => ({ ask: 'What do mines do?', t: 'Mines can sink ships that sail in. Yours too!', next: ['ships', null, 'Why stop their ships?'] }),
+    ships: () => ({ t: 'Their ships can bring troops to land you hold.', next: ['win', null, 'Why do I have to hold it?'] }),
+    clash: () => ({ ask: 'What happened here?', t: 'Two groups met on the way. Only the winner may go on.', next: ['win', null, 'Why do I want to go on?'] }),
+    closer: () => ({ ask: 'Why move closer?', t: 'The closer they are, the sooner they can take the city.', next: ['win', null, STARS] }),
     // the step you are in
-    buy: () => ({ t: 'Now you turn money into troops.', next: ['troops'] }),
-    plan: () => ({ t: 'You tell your troops where to go. Then every side moves at once.', next: ['secret'] }),
-    secret: () => ({ t: 'Nobody sees your plan, except orders their codebreakers crack.', next: ['surprise'] }),
-    revise: () => ({ t: 'The codebreakers are done. You may change your plan one last time.', next: ['codes'] }),
-    reinf: (v, pw) => { const g = T.goal(v, pw); return g.short && v.round >= g.last ? { t: 'The war ends after this step. Moving up now takes no new city.', next: ['city'] } : { t: 'Troops that did not move or fight may move up now.', next: ['closer'] }; },
-    orders: () => ({ t: 'You write your attacks first. The enemy may read some of them.', next: ['surprise'] }),
-    react: () => ({ t: 'You read part of their plan before they attack.', next: ['guard'] }),
-    combat: () => ({ t: 'Now your troops may attack. A won fight can take land.', next: ['troops'] }),
-    battle: () => ({ t: 'Both sides roll dice. Each hit takes out one unit.', next: ['left'] }),
-    left: () => ({ t: 'The side with troops left gets the place.', next: ['city'] }),
-    noncombat: () => ({ t: 'The fighting is over. Move troops up, and land your planes.', next: ['closer'] }),
-    placing: () => ({ t: 'New troops guard the place you put them, right away.', next: ['troops'] })
+    buy: () => ({ ask: 'What do I do now?', t: 'You turn money into troops.', next: ['troops', null, FOR] }),
+    plan: () => ({ ask: 'What do I do now?', t: 'You tell your troops where to go. Then every side moves at once.', next: ['secret', null, 'Can the enemy see my plan?'] }),
+    secret: () => ({ t: 'No, except orders their codebreakers crack.', next: ['surprise', null, 'What if they crack one?'] }),
+    revise: () => ({ ask: 'What do I do now?', t: 'The codebreakers are done. You may change your plan one last time.', next: ['guard', null, 'Why would I change it?'] }),
+    reinf: (v, pw) => { const g = T.goal(v, pw); return g.short && v.round >= g.last ? { ask: 'What do I do now?', t: 'The war ends after this step. Moving up now takes no new city.', next: ['win', null, 'Then who wins?'] } : { ask: 'What do I do now?', t: 'Troops that did not move or fight may move up now.', next: ['closer', null, 'Why move them up?'] }; },
+    orders: () => ({ ask: 'What do I do now?', t: 'You write your attacks first. The enemy may read some of them.', next: ['surprise', null, 'What if they read one?'] }),
+    react: () => ({ ask: 'What do I do now?', t: 'You read part of their plan before they attack.', next: ['guard', null, 'What can I do about it?'] }),
+    combat: () => ({ ask: 'What do I do now?', t: 'Your troops may attack. Win a fight, and they can take the land.', next: ['win', null, 'Which land do I want?'] }),
+    battle: () => ({ ask: 'How does a battle work?', t: 'Both sides roll dice. Each hit takes out one unit.', next: ['left', null, 'How does it end?'] }),
+    left: () => ({ t: 'The side with troops left wins the place.', next: ['win', null, 'Why do I want it?'] }),
+    noncombat: () => ({ ask: 'What do I do now?', t: 'The fighting is over. Move troops up, and land your planes.', next: ['closer', null, 'Why move them up?'] }),
+    placing: () => ({ ask: 'What do I do now?', t: 'You put your new troops on the map.', next: ['where', null, 'Where should they go?'] }),
+    where: () => ({ t: 'Where the enemy is close, or near a ★ city you want.', next: ['win', null, STARS] })
   };
-  T.chain = function (v, pw, topic, arg) {
-    const out = [], seen = {}; let q = [topic, arg];
-    while (q && WHY[q[0]] && !seen[q[0]] && out.length < 9) { seen[q[0]] = 1; const w = WHY[q[0]](v, pw, q[1]); out.push(w.t); q = w.next; }
+  // the questions and answers behind one Why?: [{ q, t }], the last is always how you win
+  T.steps = function (v, pw, topic, arg) {
+    const out = [], seen = {}; let q = [topic, arg, null];
+    while (q && WHY[q[0]] && !seen[q[0]] && out.length < 9) { seen[q[0]] = 1; const w = WHY[q[0]](v, pw, q[1]); out.push({ q: q[2] || w.ask, t: w.t }); q = w.next; }
     return out;
   };
+  T.chain = (v, pw, topic, arg) => T.steps(v, pw, topic, arg).map(x => x.t);
   T.topics = Object.keys(WHY);
   T.stepTopic = st => ({ buy: 'buy', sbuy: 'buy', orders: 'orders', react: 'react', combat: 'combat', noncombat: 'noncombat', place: 'placing', battle: 'battle', sbattle: 'battle', splan: 'plan', srevise: 'revise', sreinf: 'reinf' })[st.step] || 'place';
   // the words in each sentence of a line, for the test
