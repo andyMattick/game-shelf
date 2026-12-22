@@ -455,6 +455,23 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
 .note.dbl{flex-basis:100%;font-size:14px;line-height:1.35;background:#fff6dc;border:2px solid #c9a24a;border-radius:10px;padding:6px 10px;margin:4px 0}
 .note.dbl .combos{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.note.dbl .combo{padding:3px 9px;border-radius:12px;background:#efe3c4;border:1.5px solid #8a6a2e;font-weight:700;font-size:13px;color:#2b1d12}.note.dbl .combo.no{background:#f6d6cc;border-color:#a8382c;color:#7a1e14}
 .chip.foot{background:#f6d6cc;border-color:#a8382c;color:#5a140c}.chip.cops{background:#26334a;color:#fff;border-color:#26334a}
+/* (Dec 22) the game explains itself: how you stand, what each choice does, and a Why? on it (tell.js) */
+#place{flex:none;display:flex;align-items:center;gap:6px;padding:0 0 0 10px;min-height:44px;background:#2b1d12;color:#fff3dc}
+#place .pt{flex:1;min-width:0}#place b{display:block;font-size:14px;line-height:1.2;color:#ffe9a8}#place small{display:block;font-size:12.5px;line-height:1.25;font-weight:600}
+.whyb{appearance:none;flex:none;min-width:52px;min-height:44px;padding:0 9px;border:2px solid #7a5200;border-radius:10px;background:#ffe9a8;color:#3a2408;font:inherit;font-weight:800;font-size:14px;line-height:1;cursor:pointer}
+#place .whyb{border-width:0 0 0 2px;border-radius:0;align-self:stretch}
+.bh.why,#choiceBox .ct{display:flex;align-items:center;gap:8px;flex-basis:100%}.bh.why>span,#choiceBox .ct>span{flex:1;min-width:0}.bh.why{margin-bottom:4px}
+.eff{flex-basis:100%;font-size:13.5px;line-height:1.25;font-weight:600;padding:1px 0 1px 8px;border-left:4px solid #b9a67c}.eff.good{border-color:var(--green)}.eff.bad{border-color:var(--red)}
+#choiceBox .effs{display:flex;flex-direction:column;gap:3px;flex-basis:100%;margin:2px 0 4px}
+.ropts button small{display:block;font-size:12.5px;font-weight:600;color:var(--ink2);margin-top:2px}
+.whySheet .wrow{display:flex;align-items:center;gap:8px;margin:6px 0}.whySheet .wrow .eff{flex:1;font-size:15px;line-height:1.3;padding:4px 0 4px 10px}
+.whySheet p{font-size:15px;margin:8px 0;color:var(--ink2)}.whySheet p.now{font-size:18px;line-height:1.35;font-weight:700;color:var(--ink)}
+.whySheet p b{display:block;font-size:15px;font-weight:800;color:#7a5200;margin-bottom:2px}.whySheet .ends #whyMore{white-space:normal}
+.whySheet h3{margin:10px 0 2px}.whySheet h2{margin:0 0 6px}
+#game.gangMode #away h5{gap:6px}#game.gangMode #away h5>span{flex:1}#game.gangMode #away h5 button{margin-left:0}#game.gangMode #away h5 button.whyb{width:auto;border:2px solid #7a5200;background:#ffe9a8}#game.gangMode #away .eff{margin:3px 0}
+@media (max-width:900px) and (orientation:portrait){#game.gangMode #side{max-height:calc(38vh + 44px)}}
+/* a phone held upright: while you pick how to go, the choice takes the advice line's room, so the map keeps its size */
+@media (max-width:640px) and (orientation:portrait){#game.gangMode #side{max-height:calc(35vh + 44px)}#game.gangMode.choosing #coachLine,#game.gangMode.lawPick #riders{display:none}#game.gangMode.choosing #side{max-height:calc(35vh + 44px + var(--coachH,0px))}}
 </style>
 </head>
 <body>
@@ -526,22 +543,23 @@ button,.chip,.lc{-webkit-touch-callout:none;-webkit-user-select:none;user-select
   <div id="coachLine" class="hidden"></div>
   <div id="camBar" aria-label="Camera"><button class="camBtn" id="camHome" aria-label="Reset the view" title="Reset the view">🎯</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camL" aria-label="Turn left" title="Turn left">⟲</button><button class="camBtn" id="camR" aria-label="Turn right" title="Turn right">⟳</button><button class="camBtn" id="camT" aria-label="Tilt" title="Tilt">◢</button><span class="sep" aria-hidden="true"></span><button class="camBtn" id="camIn" aria-label="Zoom in" title="Zoom in">+</button><button class="camBtn" id="camOut" aria-label="Zoom out" title="Zoom out">−</button></div>
   <div id="capBar"><div id="capText" aria-live="polite"></div><button class="btn small hidden" id="skipBtn">Skip ▸▸</button></div>
-  <aside id="side"><div id="riders" aria-label="Riders"></div><section id="sideLog" aria-label="Reports"><div class="repHead"><b>📜 Reports</b><span class="repNew hidden" id="repNew"></span><button id="repFold" aria-expanded="true" aria-label="Fold the reports">▾</button><button class="repBack" id="repBack">◂ Back to my move</button></div><div class="repBody"><div class="logTabs" role="tablist"><button data-lt="news" aria-pressed="true">Reports</button><button data-lt="log" aria-pressed="false">Game log</button></div><div class="repChips" id="repChips"></div><div id="news"></div></div></section><div id="dock"><div id="away" class="hidden"></div><div id="ckey" class="hidden"></div><div id="hint"></div><div id="panel"></div></div></aside>
+  <aside id="side"><div id="place" class="hidden" aria-label="How you stand"></div><div id="riders" aria-label="Riders"></div><section id="sideLog" aria-label="Reports"><div class="repHead"><b>📜 Reports</b><span class="repNew hidden" id="repNew"></span><button id="repFold" aria-expanded="true" aria-label="Fold the reports">▾</button><button class="repBack" id="repBack">◂ Back to my move</button></div><div class="repBody"><div class="logTabs" role="tablist"><button data-lt="news" aria-pressed="true">Reports</button><button data-lt="log" aria-pressed="false">Game log</button></div><div class="repChips" id="repChips"></div><div id="news"></div></div></section><div id="dock"><div id="away" class="hidden"></div><div id="ckey" class="hidden"></div><div id="hint"></div><div id="panel"></div></div></aside>
 </div>
 <div id="overlayRoot"></div>
 
 <script src="config.js"></script>
-<script src="net.js?v=20261221a"></script>
-<script src="save.js?v=20261221a"></script>
-<script src="map.js?v=20261221a"></script>
-<script src="engine.js?v=20261221a"></script>
-<script src="help.js?v=20261221a"></script>
-<script src="gang.js?v=20261221a"></script>
-<script src="gang-help.js?v=20261221a"></script>
-<script src="sound.js?v=20261221a"></script>
-<script src="render3d.js?v=20261221a"></script>
-<script src="ui.js?v=20261221a"></script>
+<script src="net.js?v=20261222a"></script>
+<script src="save.js?v=20261222a"></script>
+<script src="map.js?v=20261222a"></script>
+<script src="engine.js?v=20261222a"></script>
+<script src="help.js?v=20261222a"></script>
+<script src="gang.js?v=20261222a"></script>
+<script src="gang-help.js?v=20261222a"></script>
+<script src="tell.js?v=20261222b"></script>
+<script src="sound.js?v=20261222a"></script>
+<script src="render3d.js?v=20261222a"></script>
+<script src="ui.js?v=20261222b"></script>
 <script src="../../arcade-report.js"></script>
-<script src="lobby.js?v=20261221a"></script>
+<script src="lobby.js?v=20261222a"></script>
 </body>
 </html>
