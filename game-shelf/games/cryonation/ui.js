@@ -1,7 +1,7 @@
 /* CryoNation: the screen. Your 6x6 grid is the main screen: buildings sit on their tiles with their crews, and pay
  * out on the tile every round. Around it: HALCYON (the ship's AI) and its voice, your four tracks and AI meter, the
  * planet's threats board, the Czars, the shared pot, the colony's Trust-Doubt seesaw and the law in force. Below: your
- * crew and the three rival leaders' grids, small but readable. Missions run on the shared planet map (map.js).
+ * crew and the three rival leaders' grids (bots, or people online), small but readable. Missions run on the shared planet map (map.js).
  * The screen only reads the state and sends actions through CG.apply; bots take their steps one beat at a time, and
  * st.ev is played back as beats (numbers ticking up, dice, strikes, the AI's lines). */
 (function (G) {
@@ -23,10 +23,14 @@
   try { const sp = +localStorage.getItem('cg:speed'); U.speed = [1, 2, 4].indexOf(sp) >= 0 ? sp : 1; U.fastBots = localStorage.getItem('cg:fast') === 'on'; } catch (e) { /* storage blocked */ }
   const pace = () => U.speed * (U.fastBots ? 2.5 : 1); // Fast bots shortens every beat of the rivals' turns
   if (TEST) U.speed = 4;
-  const me = () => U.st.player;
+  // your seat: online, this screen's own seat; one person, the player's seat as always
+  const me = () => U.net ? U.net.seat : U.st.player;
+  U.me = () => U.st ? me() : null;
   const P = s => U.st.P[s];
-  const lead = s => P(s).lead ? X.leaders[P(s).lead] : null;
-  const seatCol = s => s === me() ? '#e0bd6a' : X.tracks[lead(s).lean].color;
+  // a person at another screen has no bot leader: their card reads as a person, in their seat's colour
+  const PERSON = { s0: '#7fd1c7', s1: '#d39be0', s2: '#e6b35c', s3: '#9fb8f0' };
+  const lead = s => P(s).lead ? X.leaders[P(s).lead] : { name: P(s).name, title: 'a person', blurb: 'Another person, playing from their own screen.', lean: CG.leanOf(U.st, s) || 'zenith', person: 1 };
+  const seatCol = s => s === me() ? '#e0bd6a' : P(s).lead ? X.tracks[lead(s).lean].color : PERSON[s];
   const nm = s => s === me() ? 'You' : P(s).name;
   const poss = s => s === me() ? 'your' : P(s).name + '\'s';
   const nmL = s => s === me() ? 'you' : P(s).name;
@@ -254,6 +258,7 @@
   // ---------- acting ----------
   function act(a) {
     const st = U.st; if (!st || !st.step || st.step.who !== me()) return false;
+    if (U.net) return netAct(me(), a);
     const n = CG.apply(st, me(), a);
     if (n.lastRefused) { caption('✕ ' + esc(n.lastRefused.why), 'bad'); Snd.play('bad'); return false; }
     U.st = n; Snd.play('pick');
@@ -271,6 +276,7 @@
   }
   function tickBots() {
     const st = U.st; if (!st || U.ended) return;
+    if (U.net) return netTick();
     if (st.over) { if (!busy()) endGame(); return; }
     if (busy() || !st.step || st.step.who === me()) return;
     const t = now();
@@ -673,7 +679,8 @@
     $('rivals').innerHTML = rv.map(s => {
       const L = lead(s), z = st.reckoned ? null : X.zones.find(x => x.id === CG.aiZone(st, s)), cz = CG.czarsOf(st, s);
       const rg = CG.relOf(st, s, me()), rgH = rg ? `<span class="tiny" style="color:${rg > 0 ? '#9be39b' : '#ff9a7a'}" title="${esc(P(s).name)} ${rg > 0 ? 'likes you' : 'holds a grudge against you'} (${sgn(rg)}): it tips tied seats and votes">${rg > 0 ? '♥' : '☠'}${sgn(rg)}</span>` : '';
-      return `<div class="rv${who === s ? ' turn' : ''}" data-a="rival" data-s="${s}" style="border-top:3px solid ${seatCol(s)}" title="${esc(P(s).name)}, ${esc(L.title)}"><canvas data-mini="${s}"></canvas><div class="inf"><b style="color:${seatCol(s)}">${esc(shortNm(s))}</b><span class="sc" title="score">${CG.total(st, s)}</span> ${rgH}${phone() ? '' : `<br><span class="tiny trs">${TR.map(k => `<span style="color:${X.tracks[k].color};opacity:${P(s).tr[k] >= Math.max(...TR.map(t => P(s).tr[t])) ? 1 : 0.35}" title="${X.tracks[k].name} ${P(s).tr[k]}">${X.tracks[k].icon}</span>`).join('')}</span>`}<br>${z ? `<span class="tiny" style="color:${z.color}" title="the AI's view: ${z.name}">${z.icon}</span>` : ''}${cz.length ? `<span class="tiny" title="${cz.map(c => X.czars[c].name).join(', ')}"> ${cz.map(c => X.czars[c].icon).join('')}</span>` : ''}${who === s ? ' <span class="tiny" style="color:var(--gilt)">…</span>' : ''}</div></div>`;
+      const tag = CG.isHuman(st, s) ? `<span class="tiny pp" title="a person">👤${phone() ? '' : ' person'}</span>` : P(s).left ? `<span class="tiny pp" title="left the colony: a bot plays">${phone() ? '🤖' : 'left the colony: a bot plays'}</span>` : '';
+      return `<div class="rv${who === s ? ' turn' : ''}" data-a="rival" data-s="${s}" style="border-top:3px solid ${seatCol(s)}" title="${esc(P(s).name)}, ${esc(L.title)}"><canvas data-mini="${s}"></canvas><div class="inf"><b style="color:${seatCol(s)}">${esc(shortNm(s))}</b><span class="sc" title="score">${CG.total(st, s)}</span> ${rgH}${tag}${phone() ? '' : `<br><span class="tiny trs">${TR.map(k => `<span style="color:${X.tracks[k].color};opacity:${P(s).tr[k] >= Math.max(...TR.map(t => P(s).tr[t])) ? 1 : 0.35}" title="${X.tracks[k].name} ${P(s).tr[k]}">${X.tracks[k].icon}</span>`).join('')}</span>`}<br>${z ? `<span class="tiny" style="color:${z.color}" title="the AI's view: ${z.name}">${z.icon}</span>` : ''}${cz.length ? `<span class="tiny" title="${cz.map(c => X.czars[c].name).join(', ')}"> ${cz.map(c => X.czars[c].icon).join('')}</span>` : ''}${who === s ? ' <span class="tiny" style="color:var(--gilt)">…</span>' : ''}</div></div>`;
     }).join('');
     for (const cv of $('rivals').querySelectorAll('canvas')) drawMini(cv, cv.dataset.mini, phone() ? 46 : 112);
   }
@@ -862,6 +869,13 @@
   function waitHtml() {
     const st = U.st, step = st.step;
     let h = ''; // the line above already says who is deciding what
+    if (U.net && step && CG.isHuman(st, step.who) && step.who !== me()) {
+      // online: who the game is waiting on, and (after a long wait) a way to hand their seat to a bot
+      const k = st.round + ':' + step.k + ':' + step.who; if (U.waitKey !== k) { U.waitKey = k; U.waitSince = Date.now(); }
+      const long = Date.now() - U.waitSince > 60e3;
+      h += `<div class="sec" id="waitOn"><b>Waiting on <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}</span></b><br><span class="small muted">${esc(P(step.who).name)} ${esc(waitWhat(step))}</span>${long ? `<br><button class="btn sm" data-a="tobot" data-s="${step.who}" style="margin-top:6px">Give ${esc(P(step.who).name)}'s seat to a bot</button>` : ''}</div>`;
+      if (!long) setTimeout(() => { if (U.waitKey === k && !busy()) renderPanel(); }, 61e3);
+    } else if (U.net && step && step.who !== me()) h += `<div class="sec small muted" id="waitOn">${esc(P(step.who).name)} (a bot) ${esc(waitWhat(step))}</div>`;
     h += `<div class="row" style="margin:0 0 10px"><button class="btn sm" data-a="skip">Skip ▸▸</button><button class="btn sm ghost" data-a="log">Log</button></div>`;
     const lines = phone() ? [] : st.log.filter(l => l.r === st.round && l.big).slice(-4).reverse(); // a phone has Log for these
     if (lines.length) h += `<div class="sec">${lines.map(l => `<div class="small" style="margin:3px 0;color:#f0e6cc;${l.s ? `border-left:3px solid ${seatCol(l.s)};padding-left:6px` : ''}">${esc(clip(l.text, phone() ? 10 : 14))}</div>`).join('')}</div>`;
@@ -869,7 +883,7 @@
   }
   const clip = (t, n) => { const w = String(t).split(/\s+/); return w.length > n ? w.slice(0, n).join(' ') + '…' : t; };
   function waitWhat(step) {
-    return ({ place: 'is placing their starting buildings.', law: 'is choosing a law.', order: 'is reading the AI\'s private order.', recommend: 'is picking a mission to back.', draft: 'is playing a card.', pitboss: 'is choosing which missions run.', assign: 'is sending their people.', hurt: 'is choosing who gets hurt.', sabotage: 'is out doing night work.', find: 'found something.', meet: 'met survivors out on the ice.', grant: 'is handing out land.', perk: 'is choosing a blueprint.', build: 'is building.', approve: 'is weighing a metal request.', foodcut: 'is deciding on a food cut.', energycut: 'is deciding on a power cut.', punish: 'is picking who to blame for the shortage.', aim: 'is aiming the planet\'s next strike.', rep: 'is deciding whether to hold a strike back.' })[step.k] || 'is deciding.';
+    return ({ wake: step.open ? 'is choosing who wakes with them.' : 'is choosing who wakes.', place: 'is placing their starting buildings.', law: 'is choosing a law.', order: 'is reading the AI\'s private order.', recommend: 'is picking a mission to back.', draft: 'is playing a card.', pitboss: 'is choosing which missions run.', assign: 'is sending their people.', hurt: 'is choosing who gets hurt.', sabotage: 'is out doing night work.', find: 'found something.', meet: 'met survivors out on the ice.', grant: 'is handing out land.', perk: 'is choosing a blueprint.', build: 'is building.', approve: 'is weighing a metal request.', foodcut: 'is deciding on a food cut.', energycut: 'is deciding on a power cut.', punish: 'is picking who to blame for the shortage.', aim: 'is aiming the planet\'s next strike.', rep: 'is deciding whether to hold a strike back.' })[step.k] || 'is deciding.';
   }
   const btn = (a, t, extra, cls) => `<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" ${extra || ''}>${t}</button>`;
   // an option button: its name, and its chips (what it does, by the rules); hover shows its seat forecast
@@ -1077,6 +1091,7 @@
       case 'log': logSheet(); return;
       case 'skip': U.speed = 4; skipBeats(); caption('Skipping ahead at 4×. Tap the speed button to slow down.'); try { localStorage.setItem('cg:speed', '4'); } catch (er) { /* blocked */ } render(); return;
       case 'endsheet': U.ended = false; endGame(); return;
+      case 'tobot': if (U.net) { const s2 = el.dataset.s; modal({ dismiss: 1, html: `<h2>Give ${esc(P(s2).name)}'s seat to a bot?</h2><p>${esc(P(s2).name)} has been quiet a long while. A bot plays their colony from here on, so the game goes on. They can't take it back.</p>`, btns: [{ id: 'no', t: 'Wait longer' }, { id: 'yes', t: 'A bot takes it', go: 1 }], on: { yes: () => netToBot(s2) } }); } return;
       case 'pause': pause(); return;
       case 'tourNext': tourStep(1); return;
       case 'tourEnd': endTour(); return;
@@ -1290,6 +1305,7 @@
         case 'award': flushNotes(); awardNote(e); break;
         case 'rel': if (e.to === s0) mineR.push({ o: e.from, dir: 1, n: e.n, why: e.why }); else if (e.from === s0) mineR.push({ o: e.to, dir: 0, n: e.n, why: e.why }); break;
         case 'picked': break;
+        case 'tobot': beat(1.0, () => { caption(`<b>${esc(P(e.s).name)}</b> has left the colony: a bot takes the seat.`); note(curR, `${esc(P(e.s).name)} left the colony; a bot plays their seat.`); }); break;
         case 'acted': if (direct) { flushNotes(true); direct = false; } break;
         case 'hurt': if (e.s === s0) beat(0.7, () => { const c = U.st.col[e.cid]; caption(`${esc(c.name)} is wounded.`, 'bad'); Snd.play('bad'); }); break; // a rival's wounded show on their card and in the log
         case 'dead': beat(1.4, () => { const c = U.st.col[e.cid]; caption(`<b>${esc(c.name)}</b> of ${esc(nm(e.s))} is ${e.harvest ? 'taken below and never comes back' : 'killed'}.`, 'bad'); if (e.s === s0) { Snd.play('bad'); shake(); } }); break;
@@ -1459,7 +1475,7 @@
     ['#forecast', 'Seats: who holds each Czar seat next round, and who wins the next vote. It moves as you plan; point at a choice to see what it would change.'],
     ['#tabs [data-t="seats"]', 'Seats: who holds each Czar seat next round, and who wins the next vote, as you plan.'],
     ['#threatBox', 'The planet\'s threats: what is coming, where, how many rounds away, and what stops it. Tap one for its card.'],
-    ['#rivals', 'Your three rivals, each with a strong lean. Tap a grid to see it full size.'],
+    ['#rivals', 'Your three rivals: bots with a strong lean, or people playing online. Tap a grid to see it full size.'],
     ['#now', 'The 💡 line says what to do next. Each choice below carries chips: green helps you, red costs you, dashed is the shared pot, ⚄ is the odds.']
   ];
   function startTour() { U.tourAt = 0; tourStep(0); }
@@ -1486,6 +1502,7 @@
     modal({ dismiss: 1, html: `<h2>How to play</h2>
       <p><b>Your grid.</b> Your colony is a 6×6 grid; the middle 4×4 starts open. Each round you place buildings on it. Bigger buildings take more room, so space runs out. Each corner of the grid collects Aether (waste) from the buildings there; at 6 it turns poison.</p>
       <p><b>Where you build matters.</b> A building beside a Power Relay pays 1 less power upkeep; one beside a Waste Vault is shielded from quakes; the planet aims its strikes at your dirtiest corner, and passes over a corner under 3 Aether. Pick a building and point at a plot: the outline says what that spot will do. To make room, scrap or replace an old building from the Build step (half its metal back).</p>
+      <p><b>Alone or online.</b> Alone, the three rivals are bots. Online, 2 to 4 people share a room, each on their own screen, and bots take the empty seats; every person makes every choice a lone player makes, and sees only their own hand and line-up. The game names who it is waiting on.</p>
       <p><b>Your goal.</b> Climb all four tracks: ${trI('zenith')} (the AI), ${trI('dusk')} (black market), ${trI('verdant')} (the planet), ${trI('forge')} (industry). Your score is the sum, changed by how the story ends.</p>
       <p><b>Each round:</b> 1 the AI wakes colonists and the mood card comes into play; 2 play cards, then send your people to work your buildings or to the places your cards name; 3 missions roll on the planet map and staffed buildings pay out on their tiles; 4 build the next thing in your tech lines, then the colony breathes, eats and burns power from the shared pot, and the tower draws.</p>
       <p><b>Cards.</b> Each leader is dealt 4. Play one, pass the rest to the next leader, three times; the last card is thrown out. A card's colour is a job (⛏ Mining, ⚙ Energy, ❀ Food, ⛨ Soldiers) and it names one of 8 places, two per job. You may send up to 4 people for each card you played to that place. Your people come first: each leader's crew brings home 1 of each thing the place pays for every 2 who went, straight to their stash; the colony's pot gets the rest; only the bonus (a full success and extras) is split by a Czar.</p>
@@ -1500,13 +1517,14 @@
       <p><b>The planet</b> strikes the dirtiest corners. The threats board shows what is coming, where, when, and what stops it.</p>` , ok: 'Close' });
   }
   function menu() {
-    modal({ dismiss: 1, html: `<h2>Menu</h2><p class="small muted">Seed ${U.st.seed} · round ${U.st.round}</p>`, btns: [{ id: 'how', t: 'How to play' }, { id: 'tour', t: 'Show me around' }, { id: 'log', t: 'What happened' }, { id: 'fast', t: 'Fast bots: ' + (U.fastBots ? 'on' : 'off') }, { id: 'snd', t: 'Sound: ' + (Snd.on ? 'on' : 'off') }, { id: 'quit', t: 'Save and quit' }, { id: 'ok', t: 'Back to the game', go: 1 }],
-      on: { how: howTo, tour: () => startTour(), log: logSheet, fast: () => { U.fastBots = !U.fastBots; try { localStorage.setItem('cg:fast', U.fastBots ? 'on' : 'off'); } catch (e) { /* blocked */ } caption('Fast bots: ' + (U.fastBots ? 'on' : 'off')); }, snd: () => { Snd.set(!Snd.on); }, quit: () => { saveNow(); toTitle(); } } });
+    modal({ dismiss: 1, html: `<h2>Menu</h2><p class="small muted">Seed ${U.st.seed} · round ${U.st.round}</p>`, btns: [{ id: 'how', t: 'How to play' }, { id: 'tour', t: 'Show me around' }, { id: 'log', t: 'What happened' }, { id: 'fast', t: 'Fast bots: ' + (U.fastBots ? 'on' : 'off') }, { id: 'snd', t: 'Sound: ' + (Snd.on ? 'on' : 'off') }, ...(U.net ? [{ id: 'away', t: 'Leave for now' }, { id: 'leave', t: 'Leave for good' }] : [{ id: 'quit', t: 'Save and quit' }]), { id: 'ok', t: 'Back to the game', go: 1 }],
+      on: { how: howTo, tour: () => startTour(), log: logSheet, fast: () => { U.fastBots = !U.fastBots; try { localStorage.setItem('cg:fast', U.fastBots ? 'on' : 'off'); } catch (e) { /* blocked */ } caption('Fast bots: ' + (U.fastBots ? 'on' : 'off')); }, snd: () => { Snd.set(!Snd.on); }, quit: () => { saveNow(); toTitle(); }, away: () => { netAway(); }, leave: () => leaveConfirm() } });
   }
   $('menuBtn').onclick = () => { if (U.st) menu(); };
   function pause() {
     if (!U.st || !GS || !GS.pauseSheet) return;
     U.paused = true; saveNow();
+    if (U.net) return GS.pauseSheet({ title: 'Paused on this screen', text: 'The others play on, and the bots keep their turns: the colony waits only when it is your move. Leave now and come back from Continue on the start screen.', resume: () => { U.paused = false; }, quit: () => { U.paused = false; netAway(); }, quitLabel: 'Leave for now' });
     GS.pauseSheet({ title: 'Paused', text: 'Your colony is saved after every move. HALCYON will wait.', resume: () => { U.paused = false; }, quit: () => { U.paused = false; saveNow(); toTitle(); }, quitLabel: 'Save and quit' });
   }
   U.pause = pause;
@@ -1522,15 +1540,16 @@
 
   // ---------- saving ----------
   function saveInfo() { const st = U.st; return { label: `CryoNation · round ${st.round}`, detail: `Score ${CG.total(st, me())}` }; }
-  function payload() { return U.st && !U.st.over && !U.ended ? { st: U.st, guide: U.guide, notes: U.notes.slice(-150) } : null; }
+  function payload() { return U.st && !U.net && !U.st.over && !U.ended ? { st: U.st, guide: U.guide, notes: U.notes.slice(-150) } : null; }
   function saveNow() { const p = payload(); if (p && GS) GS.saveLocal(p, saveInfo()); }
   U.saveNow = saveNow;
-  if (GS) { GS.whoMoves = () => []; GS.autosave(payload, () => saveInfo(), 10000); }
+  // who an online game is waiting on (the shelf's "your turn" alerts): the person whose step it is
+  if (GS) { GS.whoMoves = d => { const g = d && d.game, w = g && !g.over && g.step && g.step.who; const p = w && (d.people || []).find(x => x.seat === w && !x.gone); return p ? [p.cid] : []; }; GS.autosave(payload, () => saveInfo(), 10000); }
   function cycleSpeed() { U.speed = U.speed === 1 ? 2 : U.speed === 2 ? 4 : 1; try { localStorage.setItem('cg:speed', String(U.speed)); } catch (e) { /* blocked */ } $('spd').textContent = U.speed + '×'; caption(`Speed ${U.speed}×`); }
   $('spd').onclick = e => { e.stopPropagation(); cycleSpeed(); Snd.play('tap'); };
 
   // ---------- start, continue, end ----------
-  function toTitle() { U.st = null; U.ended = false; U.mq = []; U.modal = null; U.beats = []; $('modal').classList.remove('on'); $('title').style.display = 'flex'; document.body.classList.remove('reck'); if (U.card) U.card.render && U.card.render(); }
+  function toTitle() { if (U.net) netStop(); U.st = null; U.ended = false; U.mq = []; U.modal = null; U.beats = []; $('modal').classList.remove('on'); $('title').style.display = 'flex'; document.body.classList.remove('reck'); if (U.card) U.card.render && U.card.render(); }
   function start(st, opts) {
     opts = opts || {};
     U.st = st; U.ended = false; U.mq = []; U.modal = null; U.beats = []; U.beatUntil = 0; U.plan = {}; U.planKey = null; U.selC = null; U.bsel = null; U.disp = {}; U.out = {}; U.dice = []; U.pbSel = null; U.crowd = new CM.Crowd(); U.notes = (opts.notes || []).slice(); U.sshow = null; U.sdelta = null; U.replacing = null; U.presWhy = null;
@@ -1540,16 +1559,22 @@
     if (U.guide && opts.fresh) try { localStorage.setItem('cg:guide', 'done'); } catch (e) { /* blocked */ }
     setMap(false);
     requestAnimationFrame(() => { render(); aiSay('round'); });
-    if (opts.fresh && st.step && st.step.k === 'wake' && st.step.open) {
+    if (opts.fresh) openSheet();
+    saveNow();
+  }
+  // the opening sheet: who wakes with you (one person: at the start; online: when your line-up's turn comes)
+  function openSheet() {
+    const st = U.st;
+    if (st.step && st.step.k === 'wake' && st.step.open && st.step.who === me() && U.openShown !== st.seed + ':' + me()) {
+      U.openShown = st.seed + ':' + me();
       const step = st.step; U.wsel = step.cur.slice(); U.wselKey = st.round + ':' + step.opts.join();
-      modal({ cls: 'ai', wake: 1, html: `<h2>Good morning.</h2><p style="font-family:var(--serif);font-style:italic">“I am HALCYON. You are home. Choose who wakes with you.”</p><div id="wopen">${openBody(step)}</div><p class="small">12 rounds. Rivals: ${SEATS.filter(x => x !== me()).map(x => { const ln = CG.leanOf(st, x); return `${who(x)}${ln ? ' ' + trI(ln) : ''}`; }).join(' · ')}</p>`, ok: 'Wake up',
+      modal({ cls: 'ai', wake: 1, html: `<h2>Good morning.</h2><p style="font-family:var(--serif);font-style:italic">“I am HALCYON. You are home. Choose who wakes with you.”</p><div id="wopen">${openBody(step)}</div><p class="small">12 rounds. Rivals: ${SEATS.filter(x => x !== me()).map(x => { const ln = CG.leanOf(st, x); return `${who(x)}${CG.isHuman(st, x) ? ' 👤' : ''}${ln ? ' ' + trI(ln) : ''}`; }).join(' · ')}</p>`, ok: 'Wake up',
         on: { ok: () => { act({ type: 'wake', ids: (U.wsel && U.wsel.length === step.n ? U.wsel : step.cur).slice() }); U.wsel = null; let toured = false; try { toured = !!localStorage.getItem('cg:toured'); } catch (e) { /* blocked */ } if (!toured && !TEST) setTimeout(startTour, 300); } } });
     }
-    saveNow();
   }
   U.start = start;
   $('tNew').onclick = () => {
-    Snd.unlock();
+    Snd.unlock(); if (U.net) netStop();
     const sv = GS && GS.loadLocal && GS.loadLocal();
     if (sv && sv.payload && !TEST && !confirm('Start a new colony? Your saved one will be replaced.')) return;
     const seed = +(qs.get('seed') || 0) || ((Date.now() ^ (Math.random() * 1e9)) >>> 0);
@@ -1557,8 +1582,8 @@
   };
   $('tSound').onclick = () => { Snd.set(!Snd.on); $('tSound').textContent = 'Sound: ' + (Snd.on ? 'on' : 'off'); };
   $('tSound').textContent = 'Sound: ' + (Snd.on ? 'on' : 'off');
-  function resume(sv) { const p = sv && sv.payload; if (!p || !p.st || p.st.game !== 'cryonation-grid') return; start(p.st, { guide: p.guide || null, notes: p.notes || [] }); if (p.st.reckoned) document.body.classList.add('reck'); }
-  if (GS && GS.mountContinue) U.card = GS.mountContinue($('tMenu'), { local: resume });
+  function resume(sv) { const p = sv && sv.payload; if (!p || !p.st || p.st.game !== 'cryonation-grid') return; if (U.net) netStop(); start(p.st, { guide: p.guide || null, notes: p.notes || [] }); if (p.st.reckoned) document.body.classList.add('reck'); }
+  if (GS && GS.mountContinue) U.card = GS.mountContinue($('tMenu'), { local: resume, room: code => { showOnline(true); joinRoom(code); } });
   if (onShelf) $('back').hidden = false;
   $('titleGrid').innerHTML = Array.from({ length: 36 }, (_, i) => { const x = i % 6, y = Math.floor(i / 6), open = x >= 1 && x <= 4 && y >= 1 && y <= 4; const cols = { 8: LINE_COL.o2, 9: LINE_COL.food, 14: LINE_COL.energy, 15: LINE_COL.energy, 20: LINE_COL.metal, 21: LINE_COL.metal, 27: LINE_COL.waste }; return `<i style="background:${cols[i] || (open ? '#2c3d46' : '#16202a')}"></i>`; }).join('');
 
@@ -1572,14 +1597,204 @@
       <div class="bars">${fin.map(x => `<div class="b"><span style="color:${seatCol(x.s)};font-weight:700">${esc(nm(x.s))}${P(x.s).collab ? ' (collaborator)' : ''}</span><i style="width:${Math.max(3, 100 * Math.max(0, x.score) / mx)}%;background:${seatCol(x.s)}"></i><b>${x.score}</b></div>`).join('')}</div>
       <div class="score"><h3>Your score: ${(fin.find(x => x.s === me()) || {}).score}</h3>${CG.scoreParts(st, me()).map(x => `<div class="sl"><span>${esc(x.t)}</span><b>${x.n > 0 ? '+' : x.n < 0 ? '−' : ''}${Math.abs(x.n)}</b></div>`).join('')}</div>
       <p class="small">You came ${['', 'first', 'second', 'third', 'fourth'][place]}. The colony built ${S.built} buildings; ${S.killed} died, ${S.hurt} were wounded; the planet struck ${S.strikes} times and missed ${S.fizzled}. ${CG.living(st).length} are alive.</p>`,
-      btns: [{ id: 'log', t: 'What happened' }, { id: 'again', t: 'New colony' }, { id: 'title', t: 'Title', go: 1 }],
-      on: { log: () => { logSheet(); }, again: () => { start(CG.newGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, {}), { fresh: true }); }, title: toTitle } });
-    if (GS) GS.clearLocal();
+      btns: [{ id: 'log', t: 'What happened' }, { id: 'again', t: U.net ? 'Leave the room' : 'New colony' }, { id: 'title', t: 'Title', go: 1 }],
+      on: { log: () => { logSheet(); }, again: () => { if (U.net) { netAway(true); return; } start(CG.newGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, {}), { fresh: true }); }, title: () => { if (U.net) netAway(true); else toTitle(); } } });
+    if (U.net) { if (GS) GS.forgetRoom(U.net.code); try { sessionStorage.removeItem('cg:room'); } catch (e) { /* blocked */ } }
+    else if (GS) GS.clearLocal();
     let name = 'You', cid = 'local'; try { name = (JSON.parse(localStorage.getItem('arcade:profile') || '{}').name) || 'You'; cid = localStorage.getItem('arcade:cid') || 'local'; } catch (e) { /* blocked */ }
-    const detail = { type: 'arcade:result', v: 1, game: 'cryonation-grid', matchId: 'local-' + st.seed, mode: 'bots', rounds: st.round,
-      players: fin.map((x, i) => x.s === me() ? { name, cid, bot: false, local: true, place: i + 1, won: x.s === st.winner, score: x.score } : { name: P(x.s).name, cid: 'bot-' + P(x.s).lead, bot: true, place: i + 1, won: x.s === st.winner, score: x.score }) };
+    const people = U.net && U.net.room.doc ? U.net.room.doc.people || [] : [];
+    const detail = { type: 'arcade:result', v: 1, game: 'cryonation-grid', matchId: U.net ? 'room-' + U.net.code + '-' + st.seed : 'local-' + st.seed, mode: U.net ? 'online' : 'bots', rounds: st.round,
+      players: fin.map((x, i) => U.net && CG.isHuman(st, x.s) ? { name: P(x.s).name, cid: (people.find(q => q.seat === x.s) || {}).cid || x.s, bot: false, local: x.s === me(), place: i + 1, won: x.s === st.winner, score: x.score } : x.s === me() ? { name, cid, bot: false, local: true, place: i + 1, won: x.s === st.winner, score: x.score } : { name: P(x.s).name, cid: 'bot-' + P(x.s).lead, bot: true, place: i + 1, won: x.s === st.winner, score: x.score }) };
     try { if (G.parent && G.parent !== G) G.parent.postMessage(detail, '*'); } catch (e) { /* no parent */ }
     G.dispatchEvent(new CustomEvent('arcade:result', { detail }));
+  }
+
+  // ---------- online rooms: 2 to 4 people, each on their own screen; bots take the empty seats ----------
+  // The room document (GameNet.Room) holds the whole game: d.game is the state, d.seq counts the moves, d.evlog keeps
+  // the last moves' events so every screen plays the same beats, and d.people maps each person to a seat. Every move
+  // is checked here first, shown at once, then written with room.edit (in order, one at a time). The host's screen
+  // moves the bots; if the host goes quiet, the next person's screen takes over. Hiding is on screen only: the room
+  // document holds the full state, as in the other shelf games.
+  const Net = G.GameNet, adapter = Net && Net.detect();
+  const ON = { cid: Net ? Net.clientId(adapter.kind === 'local') : 'me', room: null, doc: null };
+  const MAXP = SEATS.length;
+  const myName = () => { let n = ''; try { n = ($('onName') && $('onName').value.trim()) || localStorage.getItem('cg:name') || (JSON.parse(localStorage.getItem('arcade:profile') || '{}').name) || ''; } catch (e) { /* blocked */ } return (n || 'Colonist').slice(0, 16); };
+  const strip = g => { const o = Object.assign({}, g); o.ev = []; o.lastRefused = null; return o; };
+  function netToast(t) { const el = $('onMsg'); if (el) { el.textContent = t; el.hidden = false; } else caption(esc(t)); }
+  function showOnline(on) {
+    $('tMenu').hidden = !!on; $('online').hidden = !on;
+    if (on) { $('onName').value = myName() === 'Colonist' ? '' : myName(); $('onMsg').hidden = true; if (!ON.room) { $('lobby').hidden = true; $('onlineStart').hidden = false; } }
+  }
+  function enterRoom(room) {
+    if (ON.room && ON.room !== room) ON.room.stop();
+    ON.room = room; ON.doc = null;
+    try { sessionStorage.setItem('cg:room', room.code); } catch (e) { /* blocked */ }
+    room.start(700); onDoc(room.doc);
+  }
+  async function createRoom() {
+    Snd.unlock(); saveName();
+    for (let i = 0; i < 5; i++) {
+      const code = Net.newCode(), room = Net.Room(adapter, code, onDoc);
+      const ok = await room.edit(d => { if (d.rev > 0) return false; Object.assign(d, { code, host: ON.cid, status: 'lobby', game: null, seats: [{ cid: ON.cid, name: myName(), bot: false }] }); });
+      if (ok) return enterRoom(room);
+      room.stop();
+    }
+    netToast('Could not reach the server. Try again in a moment.');
+  }
+  async function joinRoom(code) {
+    Snd.unlock(); saveName();
+    code = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) return netToast('Type the 5-letter room code.');
+    const room = Net.Room(adapter, code, onDoc), doc = await room.refresh();
+    if (!doc) { room.stop(); return netToast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
+    if (doc.status === 'play') {
+      if ((doc.people || []).some(p => p.cid === ON.cid && !p.gone)) return enterRoom(room);
+      room.stop(); return netToast('That colony has already woken. Ask for a new room.');
+    }
+    if (!doc.seats.some(x => x.cid === ON.cid)) {
+      const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= MAXP) return false; if (d.seats.some(x => x.cid === ON.cid)) return; d.seats.push({ cid: ON.cid, name: myName(), bot: false }); });
+      if (!ok) { room.stop(); return netToast('That room is full or already playing.'); }
+    }
+    enterRoom(room);
+  }
+  function saveName() { try { const n = $('onName').value.trim(); if (n) localStorage.setItem('cg:name', n.slice(0, 16)); } catch (e) { /* blocked */ } }
+  async function leaveLobby() {
+    const room = ON.room; if (!room) return;
+    await room.edit(d => { if (d.status !== 'lobby') return false; d.seats = d.seats.filter(x => x.cid !== ON.cid); if (d.host === ON.cid) { if (d.seats.length) d.host = d.seats[0].cid; else d.status = 'closed'; } });
+    netStop(); $('lobby').hidden = true; $('onlineStart').hidden = false;
+  }
+  function netStop() { if (ON.room) ON.room.stop(); ON.room = null; ON.doc = null; U.net = null; try { sessionStorage.removeItem('cg:room'); } catch (e) { /* blocked */ } }
+  function startOnline() {
+    if (!ON.room) return;
+    ON.room.edit(d => {
+      if (d.status !== 'lobby' || d.host !== ON.cid || !d.seats.length) return false;
+      const people = d.seats.slice(0, MAXP).map((x, i) => ({ cid: x.cid, name: x.name, seat: SEATS[i] })), names = {};
+      for (const p of people) names[p.seat] = p.name;
+      const g = CG.newGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, { humans: people.map(p => p.seat), names });
+      Object.assign(d, { status: 'play', open: false, people, game: strip(g), seq: 1, evlog: [] });
+    });
+  }
+  function renderLobby(doc) {
+    $('onlineStart').hidden = true; $('lobby').hidden = false; $('lobbyCode').textContent = doc.code;
+    const host = doc.host === ON.cid, n = doc.seats.length;
+    $('lobbySeats').innerHTML = doc.seats.map(x => `<div class="lseat"><b>👤 ${esc(x.name)}</b><small>${x.cid === doc.host ? 'host' : ''}${x.cid === ON.cid ? (x.cid === doc.host ? ' · ' : '') + 'you' : ''}</small></div>`).join('')
+      + Array.from({ length: MAXP - n }, () => '<div class="lseat open"><b>🤖 A bot</b><small>unless someone joins</small></div>').join('');
+    $('startOnline').hidden = !host;
+    $('lobbyNote').textContent = host ? `${n} ${n === 1 ? 'person' : 'people'} here. Share the code; start when everyone is in. Bots take the empty seats.` : 'Waiting for the host to start. Bots take the empty seats.';
+  }
+  function onDoc(doc) {
+    if (!doc || !ON.room || doc.code !== ON.room.code) return;
+    ON.doc = doc;
+    if (doc.status === 'closed') { netStop(); $('lobby').hidden = true; $('onlineStart').hidden = false; return netToast('The room was closed.'); }
+    if (doc.status === 'lobby') {
+      if (!doc.seats.some(x => x.cid === ON.cid)) { netStop(); $('lobby').hidden = true; $('onlineStart').hidden = false; return; }
+      return renderLobby(doc);
+    }
+    if (doc.status !== 'play' || !doc.game) return;
+    const mine = (doc.people || []).find(p => p.cid === ON.cid);
+    if (!mine || mine.gone) { netStop(); showOnline(true); return netToast(mine ? 'You left that colony: a bot plays your seat.' : 'That colony has already woken.'); }
+    if (!U.net || U.net.code !== doc.code || !U.st) {
+      // into the game (a fresh start or a rejoin after a refresh)
+      U.net = { code: doc.code, room: ON.room, seat: mine.seat, seq: doc.seq, q: Promise.resolve(), pending: 0, seen: new Set((doc.evlog || []).map(e => e.nonce)) };
+      $('online').hidden = true; $('tMenu').hidden = false;
+      start(doc.game, {});
+      openSheet();
+      if (GS && !doc.game.over) GS.rememberRoom(doc.code, { label: 'CryoNation online', detail: `round ${doc.game.round} · ${(doc.people || []).filter(p => !p.gone).map(p => p.name).join(', ')}` });
+      return;
+    }
+    const N = U.net;
+    if (doc.seq > N.seq) {
+      const fresh = (doc.evlog || []).filter(e => e.n > N.seq && !N.seen.has(e.nonce));
+      U.st = doc.game; N.seq = doc.seq;
+      for (const e of fresh) { N.seen.add(e.nonce); play(e.ev || [], false); }
+      if (N.seen.size > 400) N.seen = new Set((doc.evlog || []).map(e => e.nonce));
+      if (!busy()) render(); else { U.needRender = true; renderPanel(); } // (who the game waits on is never stale)
+      openSheet();
+      if (GS && !doc.game.over && doc.game.round !== N.lastR) { N.lastR = doc.game.round; GS.rememberRoom(doc.code, { label: 'CryoNation online', detail: `round ${doc.game.round}` }); }
+    } else if (doc.seq < N.seq && !N.pending) { U.st = doc.game; N.seq = doc.seq; render(); } // a move of ours that never landed
+  }
+  // a move: checked and shown here at once, then written to the room in order
+  function netAct(seat, a, takeover) {
+    const N = U.net, st = U.st; if (!N || !st.step || st.step.who !== seat) return false;
+    const n = CG.apply(st, seat, a);
+    if (n.lastRefused) { if (seat === me()) { caption('✕ ' + esc(n.lastRefused.why), 'bad'); Snd.play('bad'); } else console.error('bot refused', seat, a, n.lastRefused); return false; }
+    const base = N.seq, nonce = ON.cid + ':' + Math.random().toString(36).slice(2, 8);
+    U.st = n; N.seq = base + 1; N.seen.add(nonce);
+    if (seat === me()) Snd.play('pick');
+    play(n.ev, seat === me()); render();
+    N.pending++;
+    N.q = N.q.then(() => N.room.edit(d => {
+      if (d.status !== 'play' || !d.game) return false;
+      let res = n;
+      if (d.seq !== base) { const g = d.game; if (!g.step || g.step.who !== seat || (d.seq || 0) > base + 1) return false; res = CG.apply(g, seat, a); if (res.lastRefused) return false; }
+      d.game = strip(res); d.seq = (d.seq || 0) + 1;
+      d.evlog = (d.evlog || []).concat([{ n: d.seq, nonce, s: seat, ev: res.ev }]).slice(-60);
+      if (takeover) d.host = ON.cid;
+    })).then(ok => { N.pending--; if (!ok && !N.pending && N.room.doc) { U.st = N.room.doc.game; N.seq = N.room.doc.seq; render(); } }, () => { N.pending--; });
+    return true;
+  }
+  // the bots' moves: the host's screen makes them (if the host goes quiet, the next person's screen takes over);
+  // a modal or the beats on this screen hold them back a little, never for long
+  function netTick() {
+    const N = U.net, st = U.st, doc = N && N.room.doc; if (!doc) return;
+    if (st.over) { if (!busy()) endGame(); return; }
+    const w = st.step && st.step.who; if (!w || CG.isHuman(st, w) || N.pending) { N.botAt = 0; return; }
+    let drive = doc.host === ON.cid, takeover = false;
+    if (!drive) {
+      const others = (doc.people || []).filter(p => !p.gone && p.cid !== doc.host), i = others.findIndex(p => p.cid === ON.cid);
+      if (i >= 0 && Date.now() - (doc.at || 0) > 8000 * (i + 1)) drive = takeover = true;
+    }
+    if (!drive) return;
+    const t = now();
+    if (!N.botAt) { N.botAt = t + 0.45 / pace(); N.botWait = t + 3; return; }
+    if (t < N.botAt || (busy() && t < N.botWait)) return;
+    N.botAt = 0;
+    netAct(w, CG.botAction(st, w), takeover);
+  }
+  // a person leaves for good (or the others give a long-quiet person's seat away): a bot takes the seat
+  function netToBot(seat) {
+    const N = U.net; if (!N) return Promise.resolve(false);
+    N.pending++;
+    const p = N.q = N.q.then(() => N.room.edit(d => {
+      if (d.status !== 'play' || !d.game || !CG.isHuman(d.game, seat)) return false;
+      const g = JSON.parse(JSON.stringify(d.game)); g.ev = [];
+      CG.toBot(g, seat);
+      const nonce = ON.cid + ':' + Math.random().toString(36).slice(2, 8);
+      d.seq = (d.seq || 0) + 1; d.evlog = (d.evlog || []).concat([{ n: d.seq, nonce, s: seat, ev: g.ev }]).slice(-60); d.game = strip(g);
+      const pp = d.people.find(x => x.seat === seat); if (pp) pp.gone = 1;
+      if (d.host === (pp && pp.cid)) { const h = d.people.find(x => !x.gone); if (h) d.host = h.cid; }
+    })).then(ok => { N.pending--; return ok; }, () => { N.pending--; return false; });
+    return p;
+  }
+  function leaveConfirm() {
+    modal({ dismiss: 1, html: '<h2>Leave this colony for good?</h2><p>A bot takes your seat and the others play on. You can\'t come back to it.</p>', btns: [{ id: 'no', t: 'Stay' }, { id: 'yes', t: 'Leave', go: 1 }], on: { yes: () => leaveGame() } });
+  }
+  async function leaveGame() {
+    const N = U.net; if (!N) return;
+    const code = N.code; await netToBot(N.seat);
+    if (GS) GS.forgetRoom(code);
+    netStop(); toTitle();
+  }
+  U.leaveGame = leaveGame;
+  // a screen that is not in front gets few frames: the bots' moves and the room keep going on a timer as well
+  setInterval(() => { try { if (U.net && U.st && !U.ended) netTick(); } catch (e) { console.error(e); } }, 400);
+  // leave the screen but keep the seat: come back from Continue (or the room code)
+  function netAway(done) { const code = U.net && U.net.code; netStop(); if (done && GS && code) GS.forgetRoom(code); toTitle(); }
+  if (Net && $('tOnline')) {
+    $('tOnline').onclick = () => { Snd.unlock(); showOnline(true); };
+    $('onBack').onclick = () => { if (ON.room && ON.doc && ON.doc.status === 'lobby') leaveLobby(); else netStop(); showOnline(false); };
+    $('createRoom').onclick = createRoom;
+    $('joinRoom').onclick = () => joinRoom($('joinCode').value);
+    $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinRoom').click(); });
+    $('leaveRoom').onclick = leaveLobby;
+    $('startOnline').onclick = startOnline;
+    $('copyLink').onclick = async () => { const url = location.origin + location.pathname + '?room=' + ON.room.code + '&join=1'; try { await navigator.clipboard.writeText(url); netToast('Invite link copied.'); } catch (e) { netToast(url); } };
+    $('netLabel').textContent = adapter.kind === 'local' ? 'Rooms here work between tabs of this browser only (online rooms are not set up on this copy).' : '';
+    // a refresh mid-game, or a link with a room code: back into the room
+    let back = null; try { back = sessionStorage.getItem('cg:room'); } catch (e) { /* blocked */ }
+    const qr = qs.get('room');
+    if (back) setTimeout(() => { showOnline(true); joinRoom(back); }, 0);
+    else if (qr) { showOnline(true); $('joinCode').value = qr.toUpperCase(); }
   }
 
   // ---------- each frame ----------

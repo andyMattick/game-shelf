@@ -358,6 +358,22 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
 #titleGrid i{width:28px;height:28px;border-radius:5px;background:#26353d}
 #back{position:absolute;left:10px;top:max(8px,env(safe-area-inset-top));color:#e6dcc4;font-size:15px;padding:12px 8px;min-height:44px}
 #tabs{display:none}
+/* online rooms (setup and lobby) */
+#title [hidden]{display:none!important}
+#title{justify-content:safe center}
+#online h2{font-size:30px;color:#f3e6c4;font-family:var(--serif)}
+#online .field{width:100%;min-height:44px;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:#0e161a;color:var(--ink);font-size:16px;box-sizing:border-box}
+#online .lbl{font-size:12.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+#online .jrow{display:flex;gap:8px;margin-top:8px;align-items:center}
+#online .jrow .field{flex:1;min-width:0;text-transform:uppercase;letter-spacing:.2em}
+#online #createRoom,#online #startOnline{width:100%}
+#online .code{font-size:38px;letter-spacing:.22em;text-align:center;color:#f3e6c4;font-weight:700;font-family:var(--serif)}
+#lobby{display:flex;flex-direction:column;gap:6px}
+.lseat{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.lseat.open{opacity:.6}.lseat small{color:var(--dim);font-size:12px}
+#onMsg{color:var(--bad)}
+.rv .pp{display:block;color:var(--dim)}
+#waitOn{border-left:3px solid var(--gilt);padding-left:8px}
 /* phone */
 @media (max-width:760px){
   :root{--cell:calc((100vw - 16px)/6)}
@@ -433,22 +449,44 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
     <h1>CryoNation</h1>
     <div class="sub">Build your colony on the ice. HALCYON, the ship's AI, will help.</div>
     <div class="by">A game by Jeremy Mattick</div>
-    <p class="muted small">You and three rival colony leaders each build on a 6×6 grid, staff it with colonists who wake from the pods, and climb a tech tree from survival to Tier 3. Twelve rounds. The AI is always watching.</p>
-    <div class="row"><button class="btn go big" id="tNew">Wake the colony</button></div>
+    <p class="muted small">Four colony leaders each build on a 6×6 grid, staff it with colonists who wake from the pods, and climb a tech tree from survival to Tier 3. Play alone against three bots, or online with up to three friends (bots take the empty seats). Twelve rounds. The AI is always watching.</p>
+    <div class="row"><button class="btn go big" id="tNew">Wake the colony</button><button class="btn big" id="tOnline">Play online</button></div>
     <div class="row"><button class="btn ghost" id="tHow">How to play</button><button class="btn ghost" id="tSound">Sound: on</button></div>
+  </div>
+  <div class="tbox" id="online" hidden>
+    <h2>Play online</h2>
+    <p class="muted small">2 to 4 people, each on their own phone or computer. Bots take the empty seats.</p>
+    <label class="lbl" for="onName">Your name</label>
+    <input class="field" id="onName" maxlength="16" placeholder="Your name" autocomplete="off">
+    <div id="onlineStart">
+      <button class="btn go big" id="createRoom">Create a room</button>
+      <div class="jrow"><input class="field" id="joinCode" maxlength="8" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="btn" id="joinRoom">Join</button></div>
+    </div>
+    <div id="lobby" hidden>
+      <span class="lbl">Room code</span>
+      <div class="code" id="lobbyCode">-----</div>
+      <button class="btn go big" id="startOnline">Start</button>
+      <div id="lobbySeats"></div>
+      <p class="small muted" id="lobbyNote"></p>
+      <div class="jrow"><button class="btn sm" id="copyLink">Copy invite link</button><button class="btn sm" id="leaveRoom">Leave the room</button></div>
+    </div>
+    <p class="small" id="onMsg" hidden></p>
+    <p class="tiny muted" id="netLabel"></p>
+    <div class="row"><button class="btn ghost" id="onBack">‹ Back</button></div>
   </div>
 </div>
 <div id="coach" hidden></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
-<script src="config.js?v=bag1"></script>
-<script src="net.js?v=bag1"></script>
-<script src="save.js?v=bag1"></script>
-<script src="data.js?v=bag1"></script>
-<script src="engine.js?v=bag1"></script>
-<script src="bots.js?v=bag1"></script>
-<script src="map.js?v=bag1"></script>
-<script src="sound.js?v=bag1"></script>
-<script src="ui.js?v=bag1"></script>
+<script src="config.js?v=online1"></script>
+<script src="net.js?v=online1"></script>
+<script src="save.js?v=online1"></script>
+<script src="data.js?v=online1"></script>
+<script src="engine.js?v=online1"></script>
+<script src="bots.js?v=online1"></script>
+<script src="map.js?v=online1"></script>
+<script src="sound.js?v=online1"></script>
+<script src="ui.js?v=online1"></script>
 <script src="../../arcade-report.js"></script>
+<script src="lobby.js?v=online1"></script>
 </body>
 </html>

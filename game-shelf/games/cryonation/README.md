@@ -3,10 +3,20 @@
 A game by **Jeremy Mattick**.
 
 You wake from cryo on an ice planet with four other colonists. HALCYON, the ship's mind, says good morning and
-promises to keep you safe. You and three rival colony leaders each build a colony on your own 6×6 grid, staff it with
+promises to keep you safe. Four colony leaders each build a colony on their own 6×6 grid, staff it with
 the colonists the AI wakes for you, and climb a tech tree from survival buildings to Tier 3. Every colonist is secretly
 loyal to one of four factions, and that loyalty changes what they do in each building. The planet strikes the
 dirtiest corners. And the AI wants something.
+
+Play alone against three bot leaders, or online: 2 to 4 people in a room, each on their own phone or computer, with
+bots in the empty seats. One person creates a room (Play online, then Create a room) and the others join with its
+5-letter code or the invite link (`?room=CODE&join=1`); the host starts. Every person gets the same choices a lone
+player gets (their own wake line-up, placement, cards, crews, awards, tower choices and votes). The host's screen moves
+the bots; if the host goes quiet, the next person's screen takes over. A refresh, or Continue on the start screen,
+puts you back in your seat. Leave for good from the menu and a bot takes your seat; if someone goes quiet for a
+minute on their move, the others can hand their seat to a bot. The room document holds the full game state, so hiding
+is on-screen only, same as the other shelf games: your hand, line-up and plans are never drawn on another screen.
+Without the shelf's online settings, rooms work between the tabs of one browser.
 
 This is a prototype built beside the other CryoNation versions. It is not on the shelf.
 
@@ -64,11 +74,11 @@ and upkeep; tap one for its chart.
 
 ## Files
 
-- `data.js` every number and line of text; `engine.js` the rules (pure, seeded); `bots.js` the three rival leaders.
+- `data.js` every number and line of text; `engine.js` the rules (pure, seeded); `bots.js` the bot leaders (in every seat without a person).
 - `ui.js` the screen; `map.js` the planet map; `sound.js` synthesised sound; `save.js`, `net.js`, `config.js` the
   shelf's shared pieces; `api.js` the shelf hook.
 - `PROPOSAL.md` and `CHARTS.md` the design; `DECISIONS.md` the calls made on the gaps.
-- `lobby.js` the shelf's online lobby, carried for the kit check and not loaded (this game is single-player).
+- `lobby.js` the shelf's open-games list on the online setup (rooms waiting for people, and `?room=CODE&join=1`).
 - `tests/rules.js` engine checks; `tests/sim.js` bot-only games (`node tests/sim.js --strict`); `tests/nopeek.js` bots
   never read what they cannot see. Browser tests (need Playwright and the server above on port 8731, or `CG_URL`):
   `tests/smoke.js` whole games by clicking at 1280×800 and 390×844; `tests/save-test.js` pause, save and quit,
@@ -81,4 +91,7 @@ and upkeep; tap one for its chart.
   both sizes, and the words on screen per step against `tests/words-baseline.json` (at most 60%); `tests/regress-draft.js` the deal,
   passes, crews, shared missions, bots' colours and old saves (`tests/fixtures/`);
   `tests/regress-tower-bag.js` the tower's bag, draws, events, columns, choosers and the event card;
-  `tests/regress-mine-first.js` the crew's guaranteed share, bonus-only splits and the chip order; `tests/regress-draft-ui.js` the cards, the tower and the seat marks on screen at both sizes.
+  `tests/regress-mine-first.js` the crew's guaranteed share, bonus-only splits and the chip order; `tests/regress-draft-ui.js` the cards, the tower and the seat marks on screen at both sizes;
+  `tests/regress-online.js` 2, 3 and 4 people in online rooms as separate tabs on the local adapter (whole games, no
+  peeking, who the game waits on, a refresh, a leaver, an open modal not holding anyone up, the setup and lobby on
+  phones) and that one person's game is unchanged (`--engine` for the engine part only).

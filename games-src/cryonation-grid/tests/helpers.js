@@ -2,7 +2,7 @@
 const { chromium } = require('playwright');
 const URL = process.env.CG_URL || 'http://localhost:8731/cryonation-grid/index.html';
 async function launch() { return chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); }
-const info = pg => pg.evaluate(() => { const U = window.__cg, st = U && U.st; return st ? { r: st.round, over: st.over, k: st.step && st.step.k, who: st.step && st.step.who, me: st.player, modal: !!U.modal, busy: U.busy() || U.needRender, ended: U.ended } : null; });
+const info = pg => pg.evaluate(() => { const U = window.__cg, st = U && U.st; return st ? { r: st.round, over: st.over, k: st.step && st.step.k, who: st.step && st.step.who, me: U.me ? U.me() : st.player, modal: !!U.modal, busy: U.busy() || U.needRender, ended: U.ended } : null; });
 // one move by clicking: a modal's main button, a guide note, then the step on the right
 async function move(pg, mobile) {
   const I = await info(pg); if (!I) return null;
