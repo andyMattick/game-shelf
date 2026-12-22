@@ -71,6 +71,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "cryonation": [
+    {"date": "2026-12-22", "text": "Missions are now a card draft: you are dealt 4 cards, play 3 to send people to 8 places, and everyone who goes to the same place works together. Your own crew always brings home its share; the Czars only split the bonus. Every card drops a coloured cube in the World Tower, and 2 are drawn each round for one of 10 events, from Iron Curfew to Overload. The AI and the planet decide how bad it is; a Czar or the President picks who takes it."},
   {
    "date": "2026-12-21",
    "text": "CryoNation shows more and says less. You pick 3 of 6 colonists to wake, seeing each one's loyalty and job, and HALCYON adds one for its mission. Every choice has +/- chips showing what it does. The Seats box forecasts the next Czars and President as you plan. Mission crews add up, then the Czar or President splits the haul: fairly, to a favourite or all for themselves, and colonists remember. A mood box shows how the colony feels about the AI. Building tiles show output, upkeep and who works them, with a chart for each. Cards stay up longer"
@@ -520,4 +521,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":13,"unconventional-thief":1,"dead-reckoning":2,"cryonation":9,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":13,"unconventional-thief":1,"dead-reckoning":2,"cryonation":10,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
