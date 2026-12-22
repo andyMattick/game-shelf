@@ -67,7 +67,7 @@ async function play(b, w, h, seed, tag) {
         seenKey[key] = 1;
         (words[k] = words[k] || []).push(await pg.evaluate(WORDS));
         if (!MK) {
-          if (k === 'opening') ui.open = await pg.evaluate(() => { const cs = [...document.querySelectorAll('#mbox .wcard')]; return { n: cs.length, loy: cs.filter(c => c.querySelector('.loy')).length, pips: cs.filter(c => c.querySelector('.pips')).length, chips: cs.filter(c => c.querySelector('.chip')).length }; });
+          if (k === 'opening') ui.open = await pg.evaluate(() => { const cs = [...document.querySelectorAll('#mbox .wcard')]; return { n: cs.length, loy: cs.filter(c => !c.classList.contains('fixed') && c.querySelector('.side, .loy')).length, pips: cs.filter(c => c.querySelector('.pips')).length, chips: cs.filter(c => c.querySelector('.chip')).length }; });
           if (k !== 'opening' && k !== 'election') {
             const mv = await pg.evaluate(() => { const el = document.getElementById('mood'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 20 && r.height > 10 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== 'hidden'; });
             ui.mood[0]++; if (!mv) ui.mood[1].push(key);
@@ -79,7 +79,7 @@ async function play(b, w, h, seed, tag) {
             ui.chips[0] += r.n; ui.chips[1].push(...r.bare.map(x => k + ': ' + x));
           }
           if (k === 'build') { const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#tree .tb')]; return { n: els.length, bare: els.filter(e => !(e.querySelector('.o') && e.querySelector('.u') && e.querySelector('.cost') && e.querySelectorAll('.fl i').length === 4)).map(e => e.textContent.trim().slice(0, 20)) }; }); ui.build[0] += r.n; ui.build[1].push(...r.bare); }
-          if (k === 'wake') { const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#pbody .wcard')]; return { n: els.length, bare: els.filter(e => !(e.querySelector('.loy') && e.querySelector('.pips') && e.querySelector('.chip'))).length }; }); ui.wake[0] += r.n; if (r.bare) ui.wake[1].push(key); }
+          if (k === 'wake') { const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#pbody .wcard')]; return { n: els.length, bare: els.filter(e => !(!e.querySelector('.side, .loy') && e.querySelector('.pips') && e.querySelector('.chip'))).length }; }); ui.wake[0] += r.n; if (r.bare) ui.wake[1].push(key); }
           if (k === 'assign' && !ui.fc) {
             if (mobile) { await pg.tap('#tabs [data-t="seats"]').catch(() => {}); await pg.waitForTimeout(200); }
             const txt = async () => pg.evaluate(() => { const el = document.getElementById('forecast'); return el && el.getClientRects().length ? el.textContent.replace(/\s+/g, ' ').trim() : null; });
@@ -142,13 +142,13 @@ async function play(b, w, h, seed, tag) {
   }
   for (const key of Object.keys(UI)) {
     const u = UI[key], phone = /phone/.test(key);
-    ok(u.open && u.open.n >= 6 && u.open.loy === u.open.n && u.open.pips === u.open.n && u.open.chips === u.open.n, `${key}: the opening line-up shows each candidate's loyalty, skill and chips (${JSON.stringify(u.open)})`);
+    ok(u.open && u.open.n >= 6 && u.open.loy === 0 && u.open.pips === u.open.n, `${key}: the opening line-up shows each candidate's strength, and no sleeper's side (${JSON.stringify(u.open)})`);
     ok(u.mood[0] > 5 && !u.mood[1].length, `${key}: the mood card is on screen at every step (${u.mood[0] - u.mood[1].length}/${u.mood[0]}${u.mood[1].length ? ', missing at ' + u.mood[1].slice(0, 4).join(' ') : ''})`);
     if (!phone) ok(u.fcSeen > 5 && !(u.fcMiss || []).length, `${key}: the seat forecast is on screen (${u.fcSeen} steps${(u.fcMiss || []).length ? ', missing at ' + u.fcMiss.slice(0, 4).join(' ') : ''})`);
     ok(u.fc && u.fc.t0 && (u.fc.t0 !== u.fc.t1 || u.fc.t1 !== u.fc.t2), `${key}: the forecast${phone ? ' (Seats tab)' : ''} changes with the plan: ${u.fc ? JSON.stringify([u.fc.t0, u.fc.t1, u.fc.t2].map(x => (x || '').slice(0, 60))) : 'no assign step'}`);
     ok(u.chips[0] > 10 && !u.chips[1].length, `${key}: options carry chips or a sentence (${u.chips[0]} options, ${u.chips[1].length} bare${u.chips[1].length ? ': ' + u.chips[1].slice(0, 3).join(' | ') : ''})`);
     ok(u.build[0] > 10 && !u.build[1].length, `${key}: build-list entries show output, upkeep, cost and faction lines (${u.build[0]} entries, ${u.build[1].length} missing${u.build[1].length ? ': ' + u.build[1].slice(0, 3).join(' | ') : ''})`);
-    ok(u.wake[0] > 0 && !u.wake[1].length, `${key}: wake candidates show loyalty, skill and chips (${u.wake[0]} cards)`);
+    ok(u.wake[0] > 0 && !u.wake[1].length, `${key}: wake candidates show strength and chips, and no side (${u.wake[0]} cards)`);
     ok(u.tile && !u.tile.err && /[◌✿ϟ▣Æ]/.test(u.tile.out || '') && /ϟ/.test(u.tile.upk || '') && u.tile.chart >= 4, `${key}: a tile shows output and upkeep icons, and opens a chart with faction rows (${JSON.stringify(u.tile)})`);
     if (!phone) ok(u.latest.length > 0 && u.latest.every(n => n <= 14), `${key}: Latest lines are short (${u.latest.length} lines, longest ${Math.max(0, ...u.latest)} words)`);
   }

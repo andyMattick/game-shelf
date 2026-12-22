@@ -99,13 +99,14 @@ async function browser() {
     const r = await pg.evaluate(() => {
       const st = window.__cg.st, X = window.CG_DATA, box = document.getElementById('mbox');
       const crew = Object.values(st.col).filter(c => c.owner === st.player && c.woke === 0).map(c => c.name);
-      const tr = X.TR.map(k => [X.tracks[k].name, st.P[st.player].tr[k]]);
+      const asleep = st.step && st.step.open ? st.step.opts : [], up = Object.values(st.col).filter(c => c.owner === st.player && c.woke === 0 && asleep.indexOf(c.id) < 0); // the picks are asleep: their side is not told yet (Andy, Dec 22)
+      const tr = X.TR.map(k => [X.tracks[k].name, X.start.base + up.filter(c => c.loyal === k).length]);
       return { text: box ? box.textContent.replace(/\s+/g, ' ') : '', crew, tr };
     });
     const missing = r.crew.filter(n => r.text.indexOf(n) < 0);
     ok(r.crew.length === 5 && !missing.length, `${w}x${h}: the opening names your five starting colonists${missing.length ? ' (missing ' + missing.join(', ') + ')' : ''}`);
     const noNum = r.tr.filter(([n, v]) => r.text.indexOf(`${n} ${v}`) < 0);
-    ok(!noNum.length, `${w}x${h}: the opening gives each track's starting number ("${r.tr.map(x => x.join(' ')).join(', ')}")${noNum.length ? ', missing ' + noNum.map(x => x[0]).join(', ') : ''}`);
+    ok(!noNum.length, `${w}x${h}: the opening gives each track's number from the people already up ("${r.tr.map(x => x.join(' ')).join(', ')}")${noNum.length ? ', missing ' + noNum.map(x => x[0]).join(', ') : ''}`);
     ok(/loyal/i.test(r.text) && /standing/i.test(r.text), `${w}x${h}: the opening says the standing comes from who is loyal to what`);
   }
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs[0] : ''));

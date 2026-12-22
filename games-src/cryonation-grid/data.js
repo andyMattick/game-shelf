@@ -481,7 +481,7 @@
     vaultplus: { name: 'Sealed vaults', text: 'Your Waste Vaults store +1 Aether a round.' },
     prefab: { name: 'Prefab frames', text: 'Your buildings cost 1 less metal.' },
     surveyor: { name: 'Surveyors', text: 'Open 4 plots now.' },
-    reader: { name: 'Personnel files', text: 'Learn every one of your colonists\' loyalty, now and as they wake.' },
+    reader: { name: 'Personnel files', text: 'See whose side people are on while they still sleep, before you pick who wakes.' },
     salvager: { name: 'Salvage crews', text: 'Your missions bring back +1 metal.' },
     relayplus: { name: 'Long relays', text: 'Your buildings cost no energy upkeep in a zone with a Relay.' },
     skip: { name: 'Shortcut', text: 'A blueprint: build one building without one of its prerequisites.' }
@@ -539,7 +539,7 @@
   // ---------- the guided first round ----------
   X.guide = {
     place: 'This is your grid: your colony on the ice. Place your two starting buildings. Tap one in the list, then tap a lit plot. The preview shows what it makes and the Aether it adds to that corner.',
-    wake: 'Each round the pods open: pick who wakes from a short line-up. HALCYON wakes more for leaders it likes. A ? on loyalty is a guess. People of a colour, awake at the end, count toward controlling that colour.',
+    wake: 'Each round the pods open: pick who wakes from a short line-up. HALCYON wakes more for leaders it likes. You see their job and strength; you learn whose side they are on when they wake. People of a colour, awake at the end, count toward controlling that colour.',
     give: 'Your seat hands out the extras of the cards played here. Each crew already has its share; the extras go to one leader who sent people, or you keep them. Giving wins regard (♥); keeping one while others went costs it (☠).',
     side: 'Your secret goal has two sides: one helps the AI, one helps the planet. Pick one now. Only you see it, and it pays at the end at its steps.',
     please: 'The seesaw is locked and 2 cubes are out. Please the planet and the AI bites; please the AI and the planet bites. The further the seesaw leans one way, the harder the other side bites. The pleased side gives a small gift. Then you pick who takes it.',

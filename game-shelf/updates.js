@@ -71,6 +71,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "cryonation": [
+    {"date": "2026-12-22", "text": "Your people have faces now, and sending them is drag and drop. Everyone you can send sits in one row with their job, their strength and whose side they are on. Drag them to a building or a place, from one job to another, or back out. Tapping still works. While they sleep you see only their job and strength: you find out whose side they are on when they wake up. The other leaders can no longer peek either."},
     {"date": "2026-12-22", "text": "The Volcano is now a real volcano. It has its name on it, it fills up with every cube you play, and at the end of the round it erupts and throws out the two that count. On phones it used to be a thin row of dots."},
     {"date": "2026-12-22", "text": "The game now explains itself. Every move opens with what is happening. Every choice says what it does to you and to the others: what each leader would lose, what they have, and who is winning. Every card says what its colour pays you. Tap Why? on anything, and keep asking why until you reach how you win. Each round starts with what happened to you and what comes next, and your place is always on screen. The pop-up tutorial is gone."},
     {"date": "2026-12-22", "text": "Fixed on phones: the bottom of the screen was cut off, so your choices had no room. The board now shrinks to fit when you need it and steps aside when you don't, the top bar is one row, and the tabs are always on screen."},

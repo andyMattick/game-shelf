@@ -242,7 +242,7 @@
     }
     shuffle(st, specs);
     const sure = newColonist(st, s, S.first, true, wpick(st, lw)); sure.lk = true; sure.guess = sure.loyal; st.P[s].tr[sure.loyal]++;
-    const ids = specs.map(sp => { const c = newColonist(st, s, sp, true, wpick(st, lw), true); c.lk = true; c.guess = c.loyal; return c.id; });
+    const ids = specs.map(sp => { const c = newColonist(st, s, sp, true, wpick(st, lw), true); c.guess = c.loyal; return c.id; }); // asleep: nobody knows whose side they are on yet
     const mid = aiFirstMission(st), m = mdef(mid), aspec = m.specs[Math.floor(rand(st) * m.specs.length)];
     const ac = newColonist(st, s, aspec, true, rand(st) < S.aiZenith ? 'zenith' : pick(st, TR.filter(k => k !== 'zenith'))); ac.lk = true; ac.guess = ac.loyal; ac.aiPick = 1; st.P[s].tr[ac.loyal]++;
     const ai = { cid: ac.id, mid, why: `wants ${/^[AEIOU]/.test(X.specs[aspec].name) ? 'an' : 'a'} ${X.specs[aspec].name} for ${m.name}` };
@@ -253,7 +253,7 @@
   // the default picks: an engineer and a miner if offered (the Extractor and metal), then the lean's loyal, then skill
   function autoPicks(st, s, ids, n, lean) {
     const cs = ids.map(id => st.cands[id]), out = [];
-    const loy = c => c.lk ? c.loyal : c.guess;
+    const loy = c => c.lk ? c.loyal : null; // a sleeper's side is unknown
     for (const sp of ['engineer', 'miner']) { const c = cs.find(c => c.spec === sp && out.indexOf(c.id) < 0); if (c && out.length < n) out.push(c.id); }
     const rest = cs.filter(c => out.indexOf(c.id) < 0).sort((a, b) => ((loy(b) === lean) - (loy(a) === lean)) || b.skill - a.skill || (a.id < b.id ? -1 : 1));
     for (const c of rest) if (out.length < n) out.push(c.id);
@@ -269,9 +269,12 @@
   }
   function dropLineup(st, s) {
     const L = st.P[s].lineup; if (!L) return;
+    if (L.open) for (const id of L.cur) if (st.col[id]) st.col[id].lk = true; // the first crew know each other
     for (const id of L.ids) { if (!st.col[id] && st.cands[id]) (st.sleep = st.sleep || []).push(st.cands[id]); delete st.cands[id]; }
     st.P[s].lineup = null;
   }
+  // whose side someone is on: everybody knows (lk), or they are awake and theirs. Asleep: nobody but Personnel files
+  CG.knows = (st, c, s) => { if (!c) return false; if (c.lk) return true; const L = st.P[s] && st.P[s].lineup; return c.owner === s && !!st.col[c.id] && !(L && L.open && L.ids.indexOf(c.id) >= 0); };
   CG.cand = (st, cid) => (st.cands && st.cands[cid]) || st.col[cid] || null;
   // why a leader's standing starts where it does, for the opening: per track, the number and who is loyal to it
   CG.startWhy = function (st, s) {
@@ -2126,9 +2129,8 @@
       const w = wakeCost(st, s);
       for (const id of sp.opts) {
         const c = CG.cand(st, id); if (!c) continue;
-        const ch = [{ t: 'spec', k: c.spec }, { t: 'skill', n: c.skill }, { t: 'loy', k: c.lk ? c.loyal : c.guess, sure: c.lk ? 1 : 0 }];
-        if (sp.open) ch.push({ t: 'tr', s, k: c.loyal, n: 1 });
-        else for (const k of Object.keys(w)) if (w[k]) ch.push({ t: 'res', s, k, n: -w[k], pot: 1 });
+        const ch = [{ t: 'spec', k: c.spec }, { t: 'skill', n: c.skill }]; if (c.lk) ch.push({ t: 'loy', k: c.loyal, sure: 1 });
+        if (!sp.open) for (const k of Object.keys(w)) if (w[k]) ch.push({ t: 'res', s, k, n: -w[k], pot: 1 });
         put(id, null, ch);
       }
       return out;

@@ -34,8 +34,8 @@ happening, every choice says in a sentence what it does to you and to them, and 
 is one small step and can be asked Why? again, down to how you win. There is no pop-up tutorial (a tour is in the menu). Saves after every move.
 
 Each leader wakes with five colonists: a farmer, one HALCYON adds for its first mission, and three the leader picks
-from a line-up of six (job, skill and loyalty on each card). Each track's standing starts at 2, +1 for each of them
-loyal to it, so the picks decide the round-1 vote; the opening sheet shows your standing and seats move as you pick.
+from a line-up of six (job and strength on each card; whose side they are on shows when they wake). Each track's
+standing starts at 2, +1 for each of them loyal to it, so the picks sway the round-1 vote without you knowing how yet.
 Names are shuffled from a pool of 150 each game.
 
 ## A round
@@ -103,7 +103,7 @@ and upkeep; tap one for its chart.
   rivals shown one beat at a time, Skip ahead, Fast bots; `tests/regress-varied-start.js` the drawn starting crew, standing, names and the round-1 vote over 200 games, and
   the opening's explanation in the browser (`--engine` for the engine part only); `tests/regress-tell-why.js` a whole game checking that every
   change to your standing, stash and Czar seats, and every wake-up, is shown with its reason, plus Scrap, Replace and
-  the placement preview; `tests/regress-volcano-look.js` checks the Volcano is drawn, named and filled on every screen; `tests/regress-clarity.js` gives, regard, the seat forecast, wake line-ups, chips (each
+  the placement preview; `tests/regress-people.js` checks that sleepers give nothing away, that everyone you can send is on screen, and drag and drop by finger and mouse; `tests/regress-volcano-look.js` checks the Volcano is drawn, named and filled on every screen; `tests/regress-clarity.js` gives, regard, the seat forecast, wake line-ups, chips (each
   checked against what applying the choice does) and mood cards; `tests/regress-tell-me.js` every Why? ends at how you win, what is told is what happens, nothing hidden leaks,
   and the screens say it (`--engine` for the first part);
   `tests/regress-clarity-ui.js` the same on screen at

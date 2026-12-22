@@ -46,6 +46,7 @@
     cube: (st, me, j) => ({ t: `Every card you play drops a cube of its colour in the Volcano. More ${word(j)} cubes make ${word(j)} worth more.`, next: ['control', j] }),
     best: (st, me) => { const C = CG.control(st, me), j = X.JOBS.slice().sort((a, b) => C.ctl[b][me].n - C.ctl[a][me].n)[0]; return { t: `Each of your people who is awake counts 1 for their colour. Each building one of them runs counts 1 more.`, next: ['control', j] }; },
     people: () => ({ t: 'More people means more hands: to run buildings and to go on trips.', next: ['best'] }),
+    side: () => ({ t: 'Everybody follows one side. While they are awake, they count 1 for that side\'s colour.', next: ['best'] }),
     building: () => ({ t: 'A building only works when someone works in it. Then it makes things, and it counts for that person\'s colour.', next: ['best'] }),
     metal: () => ({ t: 'Metal is what you build with.', next: ['building'] }),
     rare: () => ({ t: 'The biggest buildings need a rare metal.', next: ['building'] }),
@@ -235,10 +236,17 @@
   };
 
   // someone asleep: whose colour they would count for, and where that puts you
+  // a sleeper: what their job is good for here. Whose side they are on shows only when they wake (or Personnel files)
   T.cand = function (st, me, id) {
-    const c = CG.cand(st, id), f = c.lk ? c.loyal : c.guess, j = jobOf(f), C = CG.control(st, me), n = C.ctl[j][me].n + 1;
-    const p = 1 + SEATS.filter(s => s !== me && C.ctl[j][s].n > n).length;
-    return `${c.lk ? cap(word(j)) : 'Maybe ' + word(j)}: you'd have ${n}, ${NTH[p]}`;
+    const c = CG.cand(st, id), bs = CG.blds(st, me).filter(b => B[b.id].slots.indexOf(c.spec) >= 0), idle = bs.find(b => !(b.crew || []).length);
+    if (idle) return `Fits your empty ${B[idle.id].short}`;
+    if (bs.length) return `Fits your ${B[bs[0].id].short}`;
+    return { engineer: 'Runs power', farmer: 'Grows food', miner: 'Digs metal', soldier: 'Good at danger' }[c.spec] || '';
+  };
+  // someone awake: whose side they are on, and what that does for you
+  T.side = function (st, me, c) {
+    const j = jobOf(c.loyal), C = CG.control(st, me), n = C.ctl[j][me].n, p = 1 + SEATS.filter(s => s !== me && C.ctl[j][s].n > n).length;
+    return `They count for ${word(j)}: you have ${n} there now, ${NTH[p]}`;
   };
 
   // every line of a card in your hand (its Why?): what you bring home, the danger, the extra, the seesaw, the cube

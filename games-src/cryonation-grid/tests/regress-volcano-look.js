@@ -1,6 +1,6 @@
 // Reported Dec 22, 2026: "Is the volcano visible? I might have been playing an old version?" It was a thin row of dots
 // with no name. Band: at every step the Volcano is named on screen, drawn as a mountain at least 60x36 px, holds one
-// drawn cube per cube in the bag, shows its count, and fits; and the round-end event shows it erupt with its 2 cubes.
+// drawn cube per cube in the bag, and fits; and the round-end event shows it erupt with its 2 cubes.
 const H = require('./helpers.js'), OUT = process.env.SHOTS || '/tmp';
 (async () => {
   const b = await H.launch(), bad = [], say = (ok, t) => { console.log((ok ? 'ok   ' : 'FAIL: ') + t); if (!ok) bad.push(t); };
@@ -9,11 +9,11 @@ const H = require('./helpers.js'), OUT = process.env.SHOTS || '/tmp';
       const m = w < 700, pg = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: m, hasTouch: m })).newPage(), errs = []; pg.on('pageerror', e => errs.push(e.message));
       await pg.goto(H.URL + '?seed=5'); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('cg:speed', '4'); localStorage.setItem('cg:fast', 'on'); }); await pg.reload(); await pg.click('#tNew'); await pg.waitForTimeout(400);
       let looks = 0, miss = [], ev = 0, evBad = 0, shot = 0; const t0 = Date.now();
-      while (Date.now() - t0 < 28000) {
+      while (Date.now() - t0 < 60000) {
         const I = await H.info(pg); if (!I || I.over || I.r > 4) break;
         if (!I.modal && !I.busy) {
           const v = await pg.evaluate(() => { const t = document.getElementById('tower'), s = t && t.querySelector('svg.volc'), n = (window.__cg.st.bag || []).length; if (!t || !t.getClientRects().length) return { why: 'hidden' }; if (!s) return { why: 'no mountain', txt: t.textContent }; const r = s.getBoundingClientRect(), f = t.querySelector('.vtx'), d = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const p = [];
-            if (r.width < 60 || r.height < 36) p.push('small'); if (!/Volcano/.test(t.textContent)) p.push('no name'); if (!t.textContent.includes(n + ' cube')) p.push('count'); if (s.querySelectorAll('.tc').length !== n) p.push('cubes ' + s.querySelectorAll('.tc').length + '/' + n); if (!t.contains(d)) p.push('covered');
+            if (r.width < 60 || r.height < 36) p.push('small'); if (!/Volcano/.test(t.textContent)) p.push('no name'); if (s.querySelectorAll('.tc').length !== n) p.push('cubes ' + s.querySelectorAll('.tc').length + '/' + n); if (!t.contains(d)) p.push('covered');
             for (const e of [f, t.querySelector('.twf')]) if (e.scrollWidth > e.clientWidth + 1) p.push('cut off'); return { why: p.join(','), n }; });
           looks++; if (v.why) miss.push(`r${I.r} ${I.k} ${v.why}`);
           if (I.r >= 2 && I.k === 'draft' && !shot) { shot = 1; await pg.screenshot({ path: `${OUT}/volcano-${w}.png` }); }

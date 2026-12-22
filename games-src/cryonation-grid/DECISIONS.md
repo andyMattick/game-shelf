@@ -630,3 +630,12 @@ its gaps, and every number moved is listed.
   sides pleased, goal sides, last colour); regress-online.js (the 'side' step for every person, no screen shows a
   rival's goal or side, the solo fingerprint re-recorded for the new rules). New: regress-volcano-round, -cards,
   -win, -standing, -balance, -ui.
+
+## Dec 22, 2026: who you send, and what a sleeper gives away
+- **Asleep, only job and strength show.** Andy: "when we wake them up, all I should see is strength. I shouldn't know
+  what their political affiliation is until they wake up." The job stays, since it is what the strength is for. The side
+  shows in a sheet when they wake. `CG.knows` is the one rule for who knows what; bots and Suggest follow it at wake-up.
+- **Personnel files** now show a sleeper's side before you pick (it used to show your own people's, which you now know).
+- **Sending is drag and drop,** with a tray of faces. Tap, then tap, still works.
+- **Balance:** without the peek, Oduya's bot won 34%. It no longer leans to Soldier cards (1.5 to 0) or to sabotage
+  missions (2 to 0), and wins 27%.

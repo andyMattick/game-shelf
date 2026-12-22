@@ -4,7 +4,7 @@
  *   green (Imani Ost, the planet sympathiser)  builds clean, shares finds, defies and exposes the AI
  *   loyal (Merit Vane, the AI loyalist)        obeys, builds heavy, buries finds, does the AI's missions
  *   smug  (Jax Oduya, the smuggler)            keeps and sells finds, trades, sabotages the leader
- * A bot never reads what its seat could not know: rivals' plans, hidden loyalties (it uses the guess) or the order
+ * A bot never reads what its seat could not know: rivals' plans, hidden loyalties (it uses the guess, and for a sleeper nothing) or the order
  * text of another seat. Coins are a hash of the bots' own seed (st.botSeed, fixed at the start), the seat, round and step, so bots never
  * touch the game's dice: changing st.seed or st.rng never changes a bot's choice. */
 (function (G) {
@@ -117,7 +117,7 @@
     if (m.find) v += L === 'smug' ? 3.5 : L === 'green' ? 3.5 : 1.5;
     if (m.land) v += 1.5 + (CG.openable(st, s).length ? 0 : -2);
     if (m.clear) v += CG.gridAeth(st, s) / 4;
-    if (m.sabotage) v += L === 'smug' ? 2 : -1;
+    if (m.sabotage) v += L === 'smug' ? 0 : -1;
     v -= m.dg * 0.6;
     return v;
   }
@@ -129,7 +129,7 @@
     return v;
   }
   // ---------- the draft: play a card by lean, from what the bot can see (its own hand and crew, the tower so far) ----------
-  const LEAN_JOB = { baron: 'miner', green: 'farmer', loyal: 'engineer', smug: 'soldier' };
+  const LEAN_JOB = { baron: 'miner', green: 'farmer', loyal: 'engineer', smug: null };
   function cardValue(st, s, c, want) {
     const L = lean(st, s), mid = CG.locMission(st, c.loc), cd = CG.cardDef(c.id) || {}, side = st.P[s].side;
     let v = (c.job === LEAN_JOB[L] ? 1.5 : 0) + missionValue(st, s, mid, 1) * 0.5;
