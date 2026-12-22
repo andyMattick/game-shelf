@@ -4,7 +4,7 @@
  *   green (Imani Ost, the planet sympathiser)  builds clean, shares finds, defies and exposes the AI
  *   loyal (Merit Vane, the AI loyalist)        obeys, builds heavy, buries finds, does the AI's missions
  *   smug  (Jax Oduya, the smuggler)            keeps and sells finds, trades, sabotages the leader
- * A bot never reads what its seat could not know: rivals' plans, hidden loyalties (it uses the guess) or the order
+ * A bot never reads what its seat could not know: rivals' plans, hidden loyalties (it uses the guess, and for a sleeper nothing) or the order
  * text of another seat. Coins are a hash of the bots' own seed (st.botSeed, fixed at the start), the seat, round and step, so bots never
  * touch the game's dice: changing st.seed or st.rng never changes a bot's choice. */
 (function (G) {
@@ -117,7 +117,7 @@
     if (m.find) v += L === 'smug' ? 3.5 : L === 'green' ? 3.5 : 1.5;
     if (m.land) v += 1.5 + (CG.openable(st, s).length ? 0 : -2);
     if (m.clear) v += CG.gridAeth(st, s) / 4;
-    if (m.sabotage) v += L === 'smug' ? 2 : -1;
+    if (m.sabotage) v += L === 'smug' ? 0 : -1;
     v -= m.dg * 0.6;
     return v;
   }
@@ -132,9 +132,9 @@
   const LEAN_JOB = { baron: 'miner', green: 'farmer', loyal: 'engineer', smug: 'soldier' };
   function cardValue(st, s, c, want) {
     const L = lean(st, s), mid = CG.locMission(st, c.loc), cd = CG.cardDef(c.id) || {}, side = st.P[s].side;
-    let v = (c.job === LEAN_JOB[L] ? 1.5 : 0) + missionValue(st, s, mid, 1) * 0.5;
+    let v = (c.job === LEAN_JOB[L] ? (L === 'smug' ? 2 : 1.5) : 0) + missionValue(st, s, mid, 1) * 0.5;
     // the cube: a colour this bot controls is worth more left in the tower at the end
-    v += want[c.job] * 1.2;
+    v += want[c.job] * (L === 'smug' ? 0.5 : 1.2);
     // the extra, and the push: toward the side its goal is on (the bar decides how hard the angry side bites)
     if (cd.fx) { if (cd.fx.res) v += Object.values(cd.fx.res).reduce((a, b) => a + b, 0) * 0.5; if (cd.fx.safe || cd.fx.danger < 0) v += 0.6; if (cd.fx.clear) v += CG.gridAeth(st, s) * 0.08; if (cd.fx.recruit || cd.fx.plot) v += 0.8; }
     if (cd.push && side) v += cd.push === side ? 0.5 : -0.2;
@@ -146,9 +146,10 @@
   }
   function draftPick(st, s) {
     const hand = st.draft.hands[s], want = wantCol(st, s);
-    let best = hand[0], bv = -1e9;
-    for (const c of hand) { const v = cardValue(st, s, c, want); if (v > bv) { bv = v; best = c; } }
-    return { type: 'draft', card: best.id };
+    let best = null, bv = -1e9;
+    // every end of every card (a mixed card has two)
+    for (const h of hand) for (const loc of X.ends(CG.cardDef(h.id) || h)) { const c = { id: h.id, loc, job: X.locs[loc].job }, v = cardValue(st, s, c, want); if (v > bv) { bv = v; best = c; } }
+    return { type: 'draft', card: best.id, loc: best.loc };
   }
   // send people where the bot's cards say: the buildings keep their workers, the spare go out, some to each place
   function assignDraft(st, s, step) {

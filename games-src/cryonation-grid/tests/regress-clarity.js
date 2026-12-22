@@ -92,7 +92,9 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
         else {
           seatChecks++;
           const real = {}; for (const cz of D.CZ) real[cz] = n.cz[cz] || null;
-          if (JSON.stringify(real) !== JSON.stringify(fc.seats)) seatBad.push(`g${g} r${n.round}: forecast ${JSON.stringify(fc.seats)} vs ${JSON.stringify(real)}`);
+          // the decision itself can make a grudge that tips a tied seat: the forecast is told of it, as the choice's chips are
+          const acted = n.ev.findIndex(e => e.t === 'acted'), fr = CG.forecast(st, { rel: n.ev.slice(0, Math.max(0, acted)).filter(e => e.t === 'rel') });
+          if (JSON.stringify(real) !== JSON.stringify(fr.seats)) seatBad.push(`g${g} r${n.round}: forecast ${JSON.stringify(fc.seats)} vs ${JSON.stringify(real)}`);
           if (st.rel && SEATS.some(x => SEATS.some(y => st.rel[x][y]))) { const t = clone(st); for (const x of SEATS) for (const y of SEATS) t.rel[x][y] = 0; if (JSON.stringify(CG.forecast(t).seats) !== JSON.stringify(fc.seats)) relShown++; }
         }
       }

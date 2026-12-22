@@ -630,3 +630,23 @@ its gaps, and every number moved is listed.
   sides pleased, goal sides, last colour); regress-online.js (the 'side' step for every person, no screen shows a
   rival's goal or side, the solo fingerprint re-recorded for the new rules). New: regress-volcano-round, -cards,
   -win, -standing, -balance, -ui.
+
+## Dec 22, 2026: who you send, and what a sleeper gives away
+- **Asleep, only job and strength show.** Andy: "when we wake them up, all I should see is strength. I shouldn't know
+  what their political affiliation is until they wake up." The job stays, since it is what the strength is for. The side
+  shows in a sheet when they wake. `CG.knows` is the one rule for who knows what; bots and Suggest follow it at wake-up.
+- **Personnel files** now show a sleeper's side before you pick (it used to show your own people's, which you now know).
+- **Sending is drag and drop,** with a tray of faces. Tap, then tap, still works.
+- **Balance:** without the peek, Oduya's bot won 34%. It leans a little more to its own Soldier cards
+  now (1.5 to 2), minds less about which cubes it already leads (1.2 to 0.5), and has no pull to sabotage missions (2 to
+  0). With the mixed cards in, 300 games: 24, 21, 28 and 27%.
+
+## Dec 22, 2026: cards that look like cards, and 24 mixed ones
+Andy: "let's make the cards look more like cards.... and maybe make another 24 that are mixed colors?"
+- **The look:** cream card, a frame in its colour, a picture of the place (cardart.js, drawn in code), the name, then
+  what it does. On a phone the rivals' strip steps aside while you pick, so the whole hand fits. When a pass ends the
+  four plays are shown as small cards.
+- **A mixed card has two ends.** Eight places in four colours make exactly 24 pairs of different colours, so there is one
+  card for each pair. You pick an end: your people go there and that one cube drops. It stays one cube a card, so the
+  Volcano still gets 12 a round and the scoring is unchanged. The extra and the push are the same at either end.
+- Four are dealt from 48 now, so a given card turns up half as often as it did.

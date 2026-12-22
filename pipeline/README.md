@@ -77,6 +77,14 @@ Measure how much of a game one player spends only watching, then cut it by letti
 skipping or fast-forwarding what others do.
 **Gate:** the README's "Waiting" numbers before and after; tests for every overlapping action; pacing and no-peek pass.
 
+### 6c. Why, why, why
+Brief: `briefs/14-why-why-why.md`. Who: builder. Asked for by Andy on Dec 22, 2026.
+For any game with layers (several resources, rivals or event cards): every choice says what it does to **you** and to
+your place in the game, and every choice, number and piece of news has a **Why?** that keeps answering until it reaches
+how you win. As if to a 5 year old who can't stop asking.
+**Gate:** `tests/regress-tell-me.js` passes; a fresh player can say what each option would have done to them. The
+explain check notes a game with no Why? (a warning: short simple games don't need one).
+
 ### 7. Fresh-eyes playtest
 Brief: `briefs/07-fresh-eyes-playtest.md`. Who: fresh reviewer.
 A new agent that never saw the build plays one whole game in the browser as a first-timer, using only what the screen

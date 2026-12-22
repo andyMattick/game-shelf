@@ -5,7 +5,8 @@
 // first, then the colony second". Holds:
 //   1. X.cards: 24 cards, one copy each, 3 per place (8 places, 2 per colour): one pushes toward the AI, one toward
 //      the planet, one neither, with the names in the spec; each has an extra (fx) and words for it (text)
-//   2. the deal uses that deck: 16 of the 24 dealt each round (4 a leader), no id twice
+//      (Dec 22, later: 24 mixed cards joined them; tests/regress-mixed-cards.js checks those)
+//   2. the deal uses the whole deck: 16 dealt each round (4 a leader), no id twice
 //   3. a card's push applies when it is played, success or not: the bar moves 1 toward its side (a 'doubt' event
 //      naming the card) when the plays are shown
 //   4. CG.pool(st, loc): the place's played cards, push totals, danger (+1 Blast the Seam, -1 Shore It Up), Melt It
@@ -32,7 +33,7 @@ const SPEC = {
 };
 // 1. the cards
 {
-  const C = D.cards || [], bad = [];
+  const C = (D.cards || []).filter(c => !c.loc2), bad = []; // the mixed cards: tests/regress-mixed-cards.js
   if (C.length !== 24) bad.push(`${C.length} cards`);
   if (new Set(C.map(c => c.id)).size !== C.length) bad.push('an id twice');
   for (const loc of Object.keys(SPEC)) for (const [name, push] of SPEC[loc]) {
@@ -81,15 +82,15 @@ for (let g = 1; g <= 6; g++) {
             }
           }
           if (e.t === 'mission' && !e.empty) {
-            const m = CG.mdef(e.mid), loc = m.loc ? Object.keys(D.locs).find(l => CG.locMission(st, l) === e.mid || D.locs[l].mid === e.mid) : null;
+            const m = CG.mdef(e.mid), loc = m.loc ? m.loc : null;
             if (!loc) continue;
             const P = fn('pool') ? CG.pool(prev, loc) : null;
             if (!P) { R.poolBad.push('CG.pool missing'); continue; }
             R.pools++; pools[loc] = P;
             const ids = P.cards.map(c => c.id);
-            const wantDg = m.dg + (e.ok ? 0 : 1) + ids.filter(i => i === 'blast').length - ids.filter(i => i === 'shore').length;
+            const cardDg = ids.reduce((a, i) => a + (D.cards.find(c => c.id === i).fx.danger || 0), 0), wantDg = m.dg + (e.ok ? 0 : 1) + cardDg;
             R.dg++;
-            if (e.dgBase == null || e.dgBase !== m.dg + ids.filter(i => i === 'blast').length - ids.filter(i => i === 'shore').length) R.dgBad.push(`r${st.round} ${loc}: hazard base ${e.dgBase}, want ${m.dg}+cards (${ids})`);
+            if (e.dgBase == null || e.dgBase !== m.dg + cardDg) R.dgBad.push(`r${st.round} ${loc}: hazard base ${e.dgBase}, want ${m.dg}+cards (${ids})`);
             if (ids.indexOf('melt') >= 0) { R.melt++; if (st.ev.some(x => (x.t === 'hurt' || x.t === 'dead') && x.mid === e.mid)) R.meltBad.push(`r${st.round}: hurt at ${loc} under Melt It Slowly`); if (!P.safe) R.meltBad.push('pool.safe not set'); }
             if (!e.ok && st.todo.some(t => /^give:/.test(t) && t.indexOf(e.mid) >= 0)) R.noGiveFail.push(`r${st.round} ${loc}: extras on a failure`);
             const rw = st.ev.find(x => x.t === 'reward' && x.mid === e.mid);
@@ -103,7 +104,7 @@ for (let g = 1; g <= 6; g++) {
   } catch (e) { R.err.push(`g${g}: ${String(e.message || e).slice(0, 160)}`); }
 }
 ok(!R.err.length, 'the games play through' + (R.err.length ? ': ' + R.err.slice(0, 2).join(' | ') : ''));
-ok(R.deals >= 50 && !R.dealBad.length, `each deal: 16 of the 24 cards, one copy each (${R.deals} deals; ${R.dealBad.slice(0, 2).join(' | ')})`);
+ok(R.deals >= 50 && !R.dealBad.length, `each deal: 16 of the ${D.cards.length} cards, one copy each (${R.deals} deals; ${R.dealBad.slice(0, 2).join(' | ')})`);
 ok(R.push >= 50 && !R.pushBad.length, `a card's push moves the bar 1 toward its side when it is played (${R.push} pushes; ${R.pushBad.slice(0, 3).join(' | ')})`);
 ok(R.pools >= 50 && !R.poolBad.length, `CG.pool gives each place's played cards (${R.pools}; ${R.poolBad.slice(0, 2).join(' | ')})`);
 ok(R.dg >= 50 && !R.dgBad.length, `danger cards apply to everyone there, before the roll (${R.dgBad.slice(0, 3).join(' | ')})`);

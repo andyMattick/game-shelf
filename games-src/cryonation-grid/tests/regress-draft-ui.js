@@ -72,7 +72,8 @@ async function play(b, w, h, seed, tag) {
         R.words.push(await pg.evaluate(WORDS));
         if (R.shots < 6) { await pg.screenshot({ path: `${OUT}/${tag}-draft-${key.replace(':', '-')}.png` }); R.shots++; }
         const before = hand.n;
-        const el = await pg.$('#pbody .dcard'); if (el) { if (mobile) await el.tap().catch(() => {}); else await el.click().catch(() => {}); }
+        const el = await pg.$('#pbody .dcard.opt, #pbody .dcard .end.opt'); if (el) // (a mixed card, Dec 22, is played by one of its two ends)
+          { if (mobile) await el.tap().catch(() => {}); else await el.click().catch(() => {}); }
         await pg.waitForTimeout(150);
         const after = await pg.evaluate(() => { const st = window.__cg.st; return st.draft && st.draft.hands ? (st.draft.pend && st.draft.pend[st.player] ? st.draft.hands[st.player].length - 1 : st.draft.hands[st.player].length) : -1; });
         if (after === before - 1 || after < before) R.played++;

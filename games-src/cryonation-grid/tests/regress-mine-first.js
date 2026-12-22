@@ -113,10 +113,13 @@ async function browser() {
           const out = { cards: 0, bad: [] };
           for (const c of document.querySelectorAll('.dcard')) {
             out.cards++;
-            const ch = [...c.querySelectorAll('.chip')], cls = ch.map(x => x.classList.contains('fx') || x.classList.contains('push') ? -1 : x.classList.contains('tw') ? 3 : x.classList.contains('pot') ? 1 : x.classList.contains('mine') ? 0 : 2);
+            // a mixed card (Dec 22) has two ends: each reads as a card of its own after the shared words
+            for (const part of c.querySelector('.end') ? [...c.querySelectorAll('.end')] : [c]) {
+            const ch = (part === c ? [] : [...c.querySelectorAll('.does .chip')]).concat([...part.querySelectorAll('.chip')]), cls = ch.map(x => x.classList.contains('fx') || x.classList.contains('push') ? -1 : x.classList.contains('tw') ? 3 : x.classList.contains('pot') ? 1 : x.classList.contains('mine') ? 0 : 2);
             for (let i = 1; i < cls.length; i++) if (cls[i] < cls[i - 1]) { out.bad.push(cls.join('')); break; }
             if (cls[0] !== -1 || cls.indexOf(0) < 0) out.bad.push('the card\'s words, then yours: ' + cls.join(''));
-            if (!c.querySelector('.cube[data-job]')) out.bad.push('no cube on the card');
+            if (!part.querySelector('.cube[data-job]')) out.bad.push('no cube on the card');
+            }
           }
           return out;
         });
