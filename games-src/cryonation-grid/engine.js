@@ -1786,7 +1786,8 @@
     return out;
   }
   CG.scoreParts = scoreParts;
-  CG.standings = st => SEATS.map(s => ({ s, score: st.over ? finalScore(st, s) : total(st, s) })).sort((a, b) => b.score - a.score || st.prio.indexOf(a.s) - st.prio.indexOf(b.s));
+  // mid-game: the Volcano points each would score now, as the viewer can tell (secret goals left out)
+  CG.standings = (st, viewer) => { const C = st.over ? null : control(st, viewer); return SEATS.map(s => ({ s, score: st.over ? finalScore(st, s) : X.JOBS.reduce((a, j) => a + (C.pay[s][j] || 0), 0) })).sort((a, b) => b.score - a.score || st.prio.indexOf(a.s) - st.prio.indexOf(b.s)); };
   function finish(st) {
     if (st.over) return;
     st.over = true; st.step = null; st.todo = [];

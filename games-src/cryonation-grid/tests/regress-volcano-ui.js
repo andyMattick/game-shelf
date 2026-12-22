@@ -1,7 +1,7 @@
 // Regression (Andy, 2026-12-22, the Volcano update): the screen shows the new round. "Not more words, just better
 // info." Andy: "the seesaw is what is affected with cards played, buildings, missions, etc, NOT at the end of the
 // round. at that points, its locked in, cubes drawn, choices made". Playing as a person, at 1280x800 and 390x844:
-//   1. the draft hand: each card shows its place, its colour cube, its push (AI / planet / none) and its extra
+//   1. the draft hand: each card shows its place, its colour cube, its push (AI or planet; a card with no push shows no push chip) and its extra
 //      (.dcard .push and .dcard .fx)
 //   2. the send screen lists each place's pooled extras, danger, push total and who hands them out (.pool per place)
 //   3. after the build the bar shows it is locked (#doubt.locked) and the draw is shown; when it is the player's
@@ -33,7 +33,7 @@ async function run(b, w, h, seed) {
       break;
     }
     if (!seen.hand && !I.modal && I.who === I.me && I.k === 'draft' && await pg.$('.dcard')) {
-      seen.hand = await pg.evaluate(() => [...document.querySelectorAll('.dcard')].map(c => ({ push: !!c.querySelector('.push'), fx: ((c.querySelector('.fx') || {}).textContent || '').trim(), cube: !!c.querySelector('.cube, [data-job]') })));
+      seen.hand = await pg.evaluate(() => [...document.querySelectorAll('.dcard')].map(c => ({ push: !!c.querySelector('.push') === !!((window.CG_DATA.cards.find(x => c.textContent.indexOf(x.name) >= 0) || {}).push), fx: ((c.querySelector('.fx') || {}).textContent || '').trim(), cube: !!c.querySelector('.cube, [data-job]') })));
       await shot('1-draft-hand');
     }
     if (!seen.send && !I.modal && I.who === I.me && I.k === 'assign' && await pg.$('.pool')) {
@@ -46,7 +46,7 @@ async function run(b, w, h, seed) {
       await shot('3-please');
     }
     if (!seen.ctl && I.r >= 2 && await pg.$('#ctl [data-job]')) {
-      seen.ctl = await pg.evaluate(() => ({ rows: document.querySelectorAll('#ctl .cr[data-job]').length, last: !!document.querySelector('#ctl .last'), txt: document.getElementById('ctl').textContent }));
+      seen.ctl = await pg.evaluate(() => ({ rows: document.querySelectorAll('#ctl .cr[data-job]').length, pts: (() => { const st = window.__cg.st, C = window.CG.control(st, window.__cg.me()), f = document.querySelector('#ctl .kf'); if (!f) return null; const sum = s => Object.values(C.pay[s]).reduce((x, y) => x + y, 0) + (s === window.__cg.me() ? window.CG.goalProgress(st, s).pts : 0), me = window.__cg.me(), o = window.CG.SEATS.slice().sort((x, y) => (y === me) - (x === me)); return [...f.querySelectorAll('.kc')].map(e => +e.textContent).join() === o.map(sum).join(); })(), last: !!document.querySelector('#ctl .last'), txt: document.getElementById('ctl').textContent }));
       await shot('4-control');
     }
     if (!seen.goal && I.r >= 2 && mobile && !I.modal && !(await pg.$('#goal'))) { const t = await pg.$('#tabs [data-t="colony"]'); if (t) { await t.tap({ timeout: 1500 }).catch(() => {}); await pg.waitForTimeout(250); } } // a phone keeps it under You
@@ -71,6 +71,7 @@ async function run(b, w, h, seed) {
   for (const [w, h, seed] of [[1280, 800, 30], [390, 844, 27]]) { // seeds where the player often holds a chooser's seat
     const R = await run(b, w, h, seed), t = `${w}x${h}`, S = R.seen;
     ok(S.hand && S.hand.length && S.hand.every(c => c.push && c.fx && c.cube), `${t}: each card shows its cube, push and extra`);
+    ok(S.ctl && (/^390/.test(t) ? S.ctl.pts === null : S.ctl.pts === true), `${t}: the tally's points are the Volcano points each leader would score now`);
     ok(S.send && S.send.length && S.send.every(x => x.length > 3), `${t}: the send screen lists each place's pooled extras (${(S.send || []).slice(0, 2).join(' | ')})`);
     ok(S.lock, `${t}: the bar shows it is locked after the build`);
     ok(S.please ? S.please.indexOf('planet') >= 0 && S.please.indexOf('ai') >= 0 : true, `${t}: the please choice offers both sides (${S.please ? S.please.join(', ') : 'never my choice in this game'})`);

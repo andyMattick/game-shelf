@@ -15,7 +15,7 @@
   // metal a bot leaves in the pot so the colony can brace against a strike due soon (the smuggler leaves none)
   const keep = (st, s) => lean(st, s) === 'smug' ? 0 : st.threats.some(t => !t.gone && t.land - st.round <= 2) ? 6 : 5;
   const LEAN_TR = { baron: 'forge', green: 'verdant', loyal: 'zenith', smug: 'dusk' };
-  const leader = (st, not) => CG.standings(st).map(x => x.s).find(x => x !== not);
+  const leader = (st, not) => CG.standings(st, not).map(x => x.s).find(x => x !== not);
   const loyalOf = c => c.lk ? c.loyal : c.guess;
   const CG_DATA = X, CG_DATA_goal = (st, s) => X.goals[st.P[s].goal];
   // which colours a bot wants big at the end: those it holds most control in (its own count, by what it knows)
@@ -257,7 +257,7 @@
       // who takes the tower's event: the loyalist hands it to whoever doubts HALCYON most, the baron to the richest, the
       // green to the dirtiest grid, the smuggler to whoever it likes least; a grudge (regard) always counts
       const rg = x => CG.relOf(st, s, x), r = coin(st, s, 'hit');
-      const lead = CG.standings(st)[0].s;
+      const lead = CG.standings(st, s)[0].s;
       const sc = x => -rg(x) + (x === lead ? 0.8 : 0) + (L === 'loyal' ? -st.P[x].meter * 0.6 : L === 'baron' ? CG.total(st, x) * 0.05 : L === 'green' ? CG.gridAeth(st, x) * 0.3 : (coin(st, x, 'hit' + s) - 0.5) * 2) + r * 0.01;
       const best = step.opts.map(o => ({ o, v: o.split('.').reduce((a, x) => a + sc(x), 0) })).sort((a, b) => b.v - a.v || (a.o < b.o ? -1 : 1))[0];
       return { type: 'hit', to: best.o };
@@ -292,7 +292,7 @@
     if (k === 'grant') { const open = x => st.P[x].open.filter(Boolean).length; const to = SEATS.slice().sort((a, b) => open(a) - open(b) || ((b === s) - (a === s)))[0]; return { type: 'grant', to }; }
     if (k === 'perk') { const pr = PERKS[L]; return { type: 'perk', id: step.opts.slice().sort((a, b) => (pr.indexOf(a) < 0 ? 99 : pr.indexOf(a)) - (pr.indexOf(b) < 0 ? 99 : pr.indexOf(b)))[0] }; }
     if (k === 'build') return buildTurn(st, s);
-    if (k === 'approve') { const top = leader(st, null); return { type: 'approve', ok: !(step.for === top && st.pot.metal < 8) && st.pot.metal >= 2 + keep(st, s) }; }
+    if (k === 'approve') { const top = CG.standings(st, s)[0].s; return { type: 'approve', ok: !(step.for === top && st.pot.metal < 8) && st.pot.metal >= 2 + keep(st, s) }; }
     if (k === 'foodcut' || k === 'energycut') { const r = coin(st, s, k), top = leader(st, s); const p = L === 'smug' ? 0.7 : L === 'green' ? 0.4 : 0.3; return { type: 'cut', target: r < p ? top : null }; }
     if (k === 'punish') { const pk = step.low === s ? 'high' : step.high === s ? 'low' : CG.total(st, step.high) > CG.total(st, step.low) ? 'high' : 'low'; return { type: 'punish', pick: pk }; }
     if (k === 'aim') return { type: 'aim', s: step.opts[0] === s ? step.opts[1] : step.opts[1] === s ? step.opts[0] : (CG.total(st, step.opts[0]) >= CG.total(st, step.opts[1]) ? step.opts[0] : step.opts[1]) };

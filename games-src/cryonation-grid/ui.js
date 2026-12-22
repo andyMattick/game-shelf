@@ -142,7 +142,7 @@
     const bd = CG.band(st), c = st.fear ? fearDef(st.fear.id) : null;
     const push = (U.pushes || []).slice(-3).reverse().map(p => `<i class="chip ${p.n > 0 ? 'pl' : 'ai'}" title="${esc(p.why)}">${p.n > 0 ? '▶'.repeat(Math.min(3, p.n)) : '◀'.repeat(Math.min(3, -p.n))}</i>`).join('');
     const ph = phone();
-    return `<span class="face" title="${esc(bd.name)}">${FACE[bd.side] || '😐'}</span><div class="mtx">${ph && c ? '' : `<b>${esc(bd.name)}</b>`}${c ? `${ph ? '' : ' · '}<span class="card" title="${esc(c.text)} “${esc(c.say)}”">${esc(c.name)}: ${esc(c.short)}</span>` : ''}${push && !ph ? `<div class="push">${push}</div>` : ''}</div>`;
+    return `<span class="face" title="${esc(bd.name)}">${FACE[bd.side] || '😐'}</span><div class="mtx">${c ? '' : `<b>${esc(bd.name)}</b>`}${c ? `<span class="card" title="${esc(c.text)} “${esc(c.say)}”">${esc(c.name)}: ${esc(c.short)}</span>` : ''}${push && !ph ? `<div class="push">${push}</div>` : ''}</div>`;
   }
 
   // ---------- the Volcano: a bag of cubes, one for every card played; 2 come out at each round's end ----------
@@ -168,12 +168,12 @@
       const tip = `${esc(J.name)} (${J.word}): ${C.in[j]} in, ${C.out[j]} drawn out, ${C.left[j]} left${last ? '. The fewest: pays nothing at the end' : ''}. Control: ${order.map(s => nm(s) + ' ' + C.ctl[j][s].n).join(', ')}`;
       const own = place(s0);
       if (ph) return `<div class="cr${last ? ' last' : ''}" data-job="${j}" style="--k:${J.color}" title="${tip}">${cubeH(j, 'oc')}<b>${C.left[j]}</b><span class="${last ? 'x' : 'pl'}">${last ? 'last' : own ? PL[own - 1] : '–'}</span></div>`;
-      const who = order.map(s => { const k = place(s), q = C.ctl[j][s]; return `<span class="cc p${k}" style="--s:${seatCol(s)}" title="${esc(nm(s))}: ${q.people} ${esc(X.tracks[J.fac].name)} people awake + ${q.runs} buildings they run${k ? '. ' + PL[k - 1] + ' in control' : ''}">${q.n}</span>`; }).join('');
-      return `<div class="cr${last ? ' last' : ''}" data-job="${j}" style="--k:${J.color}" title="${tip}">${cubeH(j, 'oc')}<span class="cl"><b>${C.left[j]}</b><small>${C.in[j]}−${C.out[j]}</small></span>${who}</div>`;
+      const who = order.map(s => { const k = place(s), q = C.ctl[j][s]; return `<span class="kc p${k}" style="--s:${seatCol(s)}" title="${esc(nm(s))}: ${q.people} ${esc(X.tracks[J.fac].name)} people awake + ${q.runs} buildings they run${k ? '. ' + PL[k - 1] + ' in control' : ''}">${q.n}</span>`; }).join('');
+      return `<div class="cr${last ? ' last' : ''}" data-job="${j}" style="--k:${J.color}" title="${tip}">${cubeH(j, 'oc')}<span class="kl"><b>${C.left[j]}</b><small>${C.in[j]}−${C.out[j]}</small></span>${who}</div>`;
     }).join('');
-    const head = ph ? '' : `<div class="cr ch"><span class="cl" title="cubes left in the Volcano: in − drawn out">Cubes</span>${order.map(s => `<b class="cc" style="color:${seatCol(s)}" title="${esc(nm(s))}'s control">${s === s0 ? 'You' : esc(shortNm(s))}</b>`).join('')}</div>`;
-    const top = Math.max(...SEATS.map(s => CG.total(st, s)));
-    const foot = ph ? '' : `<div class="cr cf" title="Points if the game ended now, before secret goals"><span class="cl">Points now</span>${order.map(s => `<b class="cc${top > 0 && CG.total(st, s) === top ? ' lead' : ''}" style="color:${seatCol(s)}">${CG.total(st, s)}</b>`).join('')}</div>`;
+    const head = ph ? '' : `<div class="cr kh"><span class="kl" title="cubes left in the Volcano: in − drawn out">Cubes</span>${order.map(s => `<b class="kc" style="color:${seatCol(s)}" title="${esc(nm(s))}'s control">${s === s0 ? 'You' : esc(shortNm(s))}</b>`).join('')}</div>`;
+    const top = Math.max(...SEATS.map(s => proj(s)));
+    const foot = ph ? '' : `<div class="cr kf" title="points if the game ended now. Yours count your secret goal; theirs are hidden"><span class="kl">Points</span>${order.map(s => `<b class="kc${top > 0 && proj(s) === top ? ' lead' : ''}" style="color:${seatCol(s)}">${proj(s)}</b>`).join('')}</div>`;
     return `<div id="ctl" title="Each number is control: your awake people of that colour + buildings they run. At the end the 3 biggest colours pay their cubes 1/2, 1/3, 1/6 to the top 3; the smallest pays nothing.${tie}">${head}${rows}${foot}</div>`;
   }
   function towerFull() {
@@ -411,7 +411,7 @@
     const st = U.st, s0 = me(), g = CG.goalProgress(st, s0), G = X.goals[g.goal];
     // one short line a side: what counts, how many now, and the next step (the full steps in the tooltip); once a
     // side is picked only it shows
-    const side = sd => { const S = G[sd], n = g.n[sd], k = g.step[sd], nx = S.steps[k]; return `<div class="gs${g.side === sd ? ' on' : ''}" title="${esc(S.text)}: ${S.steps.map((t, i) => t + ' for ' + X.goalPts[i]).join(', ')} points"><b>${sd === 'ai' ? '◉' : '🌍'}</b> ${esc(S.text)}: <b>${n}</b>${nx != null ? `<span class="tiny">/${nx} for ${X.goalPts[k]} pts</span>` : ' <span class="ok">✓</span>'}</div>`; };
+    const side = sd => { const S = G[sd], n = g.n[sd], k = g.step[sd], nx = S.steps[k]; return `<div class="gs${g.side === sd ? ' on' : ''}" title="${esc(S.text)}: ${S.steps.map((t, i) => t + ' for ' + X.goalPts[i]).join(', ')} points"><b>${sd === 'ai' ? '◉' : '🌍'}</b> ${esc(S.text)}: <b>${n}</b>${nx != null ? `<span class="tiny">/${nx} (+${X.goalPts[k]})</span>` : ' <span class="ok">✓</span>'}</div>`; };
     const peek = (P(s0).peek || []).map(o => `<div class="tiny muted">${esc(nm(o))}: ${esc(X.goals[P(o).goal].name)} goal</div>`).join('');
     return `<div id="goal" data-goal="${g.goal}" title="Your secret goal. Only you see it. It pays ${X.goalPts.join(', ')} points at its steps; the side is picked after round ${X.goalSideAt - 1}."><h3>🎯 ${esc(G.name)} <small>${g.side ? '+' + g.pts : ''}</small></h3>${g.side ? side(g.side) : side('ai') + side('planet')}${peek}</div>`;
   }
@@ -858,7 +858,7 @@
   // that played"), its danger, its pushes, and who hands the extras out
   function poolH(loc) {
     const st = U.st, P0 = CG.pool(st, loc); if (!P0.cards.length) return '';
-    const give = P0.give.map(c => esc(c.text)).join(' · '), before = [P0.danger ? `danger ${P0.danger > 0 ? '+' : ''}${P0.danger}` : '', P0.safe ? 'nobody hurt' : '', P0.reroll ? 'reroll the lowest die' : ''].filter(Boolean).join(', ');
+    const give = P0.give.map(c => esc(c.text.replace(', more danger', ''))).join(' · '), before = [P0.danger ? `danger ${P0.danger > 0 ? '+' : ''}${P0.danger}` : '', P0.safe ? 'nobody hurt' : '', P0.reroll ? 'reroll the lowest die' : ''].filter(Boolean).join(', ');
     const push = [P0.push.ai ? '◉' + P0.push.ai : '', P0.push.planet ? '🌍' + P0.push.planet : ''].filter(Boolean).join(' ');
     return `<div class="pool" data-loc="${loc}" title="${P0.cards.map(c => esc(c.name) + ' (' + esc(nm(c.s)) + ')').join(', ')}"><b title="${P0.cards.length} card${P0.cards.length > 1 ? 's' : ''} played here, pooled">${P0.cards.length} card${P0.cards.length > 1 ? 's' : ''}</b> ${give ? `<span title="paid only if it succeeds, handed out by the Czar">if it works: ${give}</span>` : 'no extras'}${before ? `; <span title="for everyone there, before the roll">${before}</span>` : ''}${push ? '; ' + push : ''}</div>`;
   }
@@ -880,7 +880,7 @@
       ensurePlan();
       const idle = CG.blds(st, s0).filter(b => !CG.isDark(st, b) && !Object.values(U.plan).some(x => x === 'b:' + b.iid));
       const free = CG.awake(st, s0).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest'));
-      if (idle.length && free.length) return `Staff your ${B[idle[0].id].short}: it makes nothing empty.`;
+      if (idle.length && free.length) return `Staff your ${B[idle[0].id].short}: it does nothing while idle.`;
       if (free.length >= 2) return `${free.length} free: send them on a mission.`;
       return 'Everyone has a job. Send them.';
     }
