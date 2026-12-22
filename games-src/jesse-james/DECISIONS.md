@@ -19,3 +19,21 @@ past about 27%. Fewer posse horse tickets in the short chase (4 instead of 7) re
 for that mode, not a fund tuning, so it was left for Andy.
 
 - **One-gang mode stays hidden** (Andy, Dec 21, 2026: "Leave it hidden"). Setup offers rival gangs only. The one-gang mode is kept for old saves and the tests, so the weekly report should read its numbers as background, not as a problem players see.
+
+## Gang v Gang explains itself, Dec 22, 2026 (`tell.js`)
+
+| Call | Why |
+|---|---|
+| Every choice says what it does to you, and has a **Why?** that ends at how you win. Rules, odds and bots are unchanged. | Played as a first-time player on a phone: rides said how safe they were, but not what a stop did to the stash, the fund or the way out. Neither side saw how it stood on its own turn. |
+| The posse is told "could be here", "nobody can be here" and "best guess", never a percentage. | The old numbers were wrong where it matters: over 60 bot games, stops a lawman could reach that showed about 76% held a rider 10% of the time. Careful riders keep out of reach. "Nobody" was never wrong. |
+| A job says its posted pay and how often jobs pay it, not what this one will pay. A way out never names its place before it is bought. | Those are drawn when they happen, so telling them would leak what is to come. |
+| The Gang v Gang tour no longer starts by itself, and the pop-up notes are off in that mode. Both sides' tours are in the ☰ menu. Classic is as it was. | They covered the choices, which now say the same things where you make them. |
+| The words are made from the seat's own view each time and kept nowhere, and an open Why? closes when a curtain goes up. | On one device the next player must not read the last one's. |
+
+**Found, not changed:**
+- One device with *three* people (both gangs and the posse) stops at the first curtain. After "We're the gang: show us",
+  the second curtain never comes and nobody can move. `curtain()` calls `refresh()`, but only `onState()` raises the rival one.
+- On one device, the card after your robbery opens on top of the curtain and is still there for the next player. It
+  shows the stop you robbed and what your riders carry.
+- `ui.js` has two functions named `bribeRow`; the Gang v Gang one replaces the classic one, so the hidden classic chase
+  crashes on Jesse's own turn.

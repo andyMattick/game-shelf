@@ -24,8 +24,8 @@ async function run(cfg, tag) {
   await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:fast', 'true'); localStorage.setItem('jj:tour', JSON.stringify('done')); }); await A.reload();
   for (const p of tabs.slice(1)) await p.goto(URL);
   for (const p of tabs) { await p.bringToFront(); await p.fill('#myName', NAMES[p.__i]); await p.evaluate(() => { window.JJ_TEST_SPEED = 0.03; }); await p.click('.tabs [data-mode=online]'); }
-  await A.bringToFront(); await A.click('#modePick [data-g=gang]'); await A.click('#rivalPick [data-r=rivals]'); await A.click('#lenPick [data-l=short]');
-  ok(await A.evaluate(() => !document.querySelector('#rivalRow').classList.contains('hidden')), `${tag}: the Online tab offers rival gangs`);
+  await A.bringToFront(); /* (Dec 20) setup is rival gangs only: the other modes' buttons are hidden */ await A.evaluate(() => { document.querySelector('#modePick [data-g=gang]').click(); document.querySelector('#rivalPick [data-r=rivals]').click(); }); await A.click('#lenPick [data-l=short]');
+  ok(await A.evaluate(() => document.querySelector('#rivalPick [data-r=rivals]').getAttribute('aria-pressed') === 'true'), `${tag}: the Online tab is rival gangs`);
   await A.click('#createRoom'); await A.waitForSelector('#lobbyCode:not(:empty)'); const code = await A.textContent('#lobbyCode');
   for (const p of tabs.slice(1)) { await p.bringToFront(); await p.fill('#joinCode', code); await p.click('#joinRoom'); await p.waitForSelector('#lobby:not(.hidden)'); await sleep(700); }
   const roomKey = 'jj-room-' + code, doc = () => A.evaluate(k => JSON.parse(localStorage.getItem(k) || '{}'), roomKey);
@@ -67,7 +67,7 @@ async function run(cfg, tag) {
     const pub = new Set([...g.sightings.map(s => s.stop), ...g.captures.map(c => c.at), ...g.captures.map(c => c.jesseAt).filter(x => x != null), ...g.jobs.map(j => j.stop), ...(g.closedSafe || []).map(c => c.at), ...g.pieces.slice(1).map(x => x.pos), ...g.log.flatMap(e => [...(e.stole || []), ...(e.jailed || []).map(x => x.at), ...(e.released || []).map(x => x.at), ...(e.brk || []).map(x => x.at)]), ...(g.witness || []).map(w => w.at), ...g.plog.flatMap(e => e.init || (e.l ? [e.to] : [])), ...Object.keys(window.JJG.EXIT_OF).map(Number)]); // exits are on the map for everyone
     const own = new Set(F.secret.safe || []); for (const r of F.secret.mine) { const a = F.secret.pos[r]; own.add(a); for (const k2 of ['h', 's', 't', 'r']) for (const y of (JJ.ADJ[k2][a] || [])) own.add(y); for (const y of JJ.H2[a].keys()) own.add(y); for (const y of JJ.BACK[a]) own.add(y);
       for (const kind of ['store', 'stables']) { let bst = null; for (const x of JJ.MAP.stops) if (x[kind] && x.id !== a && (!bst || JJ.DW[a][x.id] < bst.d)) bst = { id: x.id, d: JJ.DW[a][x.id] }; if (bst) own.add(bst.id); } } // the nearest store and stables its own help names
-    const text = ['#riders', '#news', '#sideLog', '#panel', '#hint', '#capText', '#away', '#coachLine'].map(q => (document.querySelector(q) || {}).textContent || '').join(' | ');
+    const text = ['#riders', '#news', '#sideLog', '#panel', '#hint', '#capText', '#away', '#coachLine', '#place'].map(q => (document.querySelector(q) || {}).textContent || '').join(' | ');
     return stops.filter(s => !pub.has(s) && !own.has(s) && new RegExp('\\b' + JJ.STOP[s].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(text)).map(s => { const nm = JJ.STOP[s].name, i = text.indexOf(nm); return nm + ' «' + text.slice(Math.max(0, i - 70), i + nm.length + 20).replace(/\s+/g, ' ') + '»'; }); }, stops);
   async function pass() {
     for (const p of tabs) {
