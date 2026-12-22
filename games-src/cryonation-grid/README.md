@@ -29,7 +29,9 @@ cd games-src && python3 -m http.server 8822
 # then open http://localhost:8822/cryonation-grid/index.html   (options: ?seed=N, ?resume=1)
 ```
 
-Plays at 1280×800 and on a phone (390×844). The first game explains each step once. Saves after every move.
+Plays at 1280×800 and on a phone (390×844). The game explains itself as it goes: every move opens with what is
+happening, every choice says in a sentence what it does to you and to them, and anything it says has a Why?. Each answer
+is one small step and can be asked Why? again, down to how you win. There is no pop-up tutorial (a tour is in the menu). Saves after every move.
 
 Each leader wakes with five colonists: a farmer, one HALCYON adds for its first mission, and three the leader picks
 from a line-up of six (job, skill and loyalty on each card). Each track's standing starts at 2, +1 for each of them
@@ -88,6 +90,8 @@ and upkeep; tap one for its chart.
 ## Files
 
 - `data.js` every number and line of text; `engine.js` the rules (pure, seeded); `bots.js` the bot leaders (in every seat without a person).
+- `tell.js` the game explaining itself (pure): what is happening, each chip as a sentence, what a bite or a blame really
+  costs, a card's worth to you, the round's recap, and the Why? ladders.
 - `ui.js` the screen; `map.js` the planet map; `sound.js` synthesised sound; `save.js`, `net.js`, `config.js` the
   shelf's shared pieces; `api.js` the shelf hook.
 - `PROPOSAL.md` and `CHARTS.md` the design; `DECISIONS.md` the calls made on the gaps.
@@ -100,8 +104,10 @@ and upkeep; tap one for its chart.
   the opening's explanation in the browser (`--engine` for the engine part only); `tests/regress-tell-why.js` a whole game checking that every
   change to your standing, stash and Czar seats, and every wake-up, is shown with its reason, plus Scrap, Replace and
   the placement preview; `tests/regress-clarity.js` gives, regard, the seat forecast, wake line-ups, chips (each
-  checked against what applying the choice does) and mood cards; `tests/regress-clarity-ui.js` the same on screen at
-  both sizes, and the words on screen per step against `tests/words-baseline.json` (at most 60%); `tests/regress-draft.js` the deal,
+  checked against what applying the choice does) and mood cards; `tests/regress-tell-me.js` every Why? ends at how you win, what is told is what happens, nothing hidden leaks,
+  and the screens say it (`--engine` for the first part);
+  `tests/regress-clarity-ui.js` the same on screen at
+  both sizes, and the words on screen per step against `tests/words-baseline.json` (at most 60%; 110% on the steps that say each choice in sentences); `tests/regress-draft.js` the deal,
   passes, crews, shared missions, bots' colours and old saves being retired (`tests/fixtures/`);
   `tests/regress-tower-bag.js` the tower's bag, draws, events, columns, choosers and the event card;
   `tests/regress-mine-first.js` the crew's guaranteed share, gives that never take a share, and the chip order; `tests/regress-draft-ui.js` the cards, the tower and the seat marks on screen at both sizes;

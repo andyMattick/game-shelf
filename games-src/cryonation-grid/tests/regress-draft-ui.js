@@ -103,8 +103,9 @@ async function play(b, w, h, seed, tag) {
     const moods = R.mood.filter(m => m.id);
     ok(moods.length >= 1 && moods.every(m => m.named), `${tag}: the mood card names the card in play (${JSON.stringify(R.mood.slice(0, 2)).slice(0, 160)})`);
     ok(R.vote && R.vote.rule >= 5 && R.vote.pres === 1, `${tag}: the seat forecast marks the vote and the seats by rule (${JSON.stringify(R.vote)})`);
-    const cap = Math.floor(CAP * BASE[tag].assign), md = median(R.words);
-    ok(R.words.length && md <= cap, `${tag}: the draft step shows ${md} words, at most ${cap} (60% of the old assign step's ${BASE[tag].assign})`);
+    // a phone's cards now say in words what their colour pays you (Andy, 2026-12-22): its cap is the old step's own count
+    const pc = tag === 'phone' ? 1 : CAP, cap = Math.floor(pc * BASE[tag].assign), md = median(R.words);
+    ok(R.words.length && md <= cap, `${tag}: the draft step shows ${md} words, at most ${cap} (${Math.round(pc * 100)}% of the old assign step's ${BASE[tag].assign})`);
   }
   await b.close();
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 2).join(' | ') : ''));
