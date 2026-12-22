@@ -51,13 +51,13 @@ for (let g = 1; g <= N; g++) {
   while (!st.over && st.round <= 1) {
     const who = st.step.who; CG.applyInPlace(st, who, CG.botAction(st, who));
     for (const x of st.ev || []) { if (x.t === 'election' && !e) e = x; if (x.t === 'czar' && x.cz === 'president' && x.how === 'elected' && !presWhy) presWhy = x.why; }
-    if (st.ruling && !e && st.round === 1) e = { fac: st.ruling, sums: null };
+    if (st.ruling && !e && st.round === 1) e = { fac: st.ruling, votes: null };
     if (++acts > 5000) throw new Error('runaway ' + g);
   }
   if (!e) { tieBad.push(g + ': no election in round 1'); continue; }
   winner[e.fac] = (winner[e.fac] || 0) + 1;
-  if (e.sums) {
-    const mx = Math.max(...TR.map(k => e.sums[k])), top = TR.filter(k => e.sums[k] === mx);
+  if (e.votes) { // votes go to leaders now (Dec 22), not to sides
+    const mx = Math.max(...Object.values(e.votes)), top = Object.keys(e.votes).filter(s => e.votes[s] === mx);
     if (top.length > 1) {
       ties++;
       if (!e.tie || !e.tie.rule || !e.tie.text) tieBad.push(`${g}: tie between ${top.join('/')} with no rule on the event`);

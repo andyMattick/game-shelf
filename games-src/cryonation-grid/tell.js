@@ -58,10 +58,11 @@
       const c = st.col[cid], nm = c.name.split(' ')[0], l = c.hist.slice(-3).reverse(), N = k => X.tracks[k].name;
       return { t: `What moved ${nm}: ${l.map(h => `round ${h.r}, ${h.why} (+${h.n} ${N(h.k)}${h.from !== h.to ? `, so they left ${N(h.from)} for ${N(h.to)}` : ''})`).join('; ')}.`, next: ['sway'] };
     },
-    argue: () => ({ t: `Zenith and Verdant want opposite things. So do Dusk and Forge. Opposites argue on a trip: the roll is ${X.beliefs.argue} lower for each pair, up to ${X.beliefs.argueMax}. Friends don't argue. A crew all on one side rolls ${X.beliefs.agree} higher.`, next: ['sway'] }),
-    apart: () => ({ t: 'Every leader stands somewhere too: the middle of all their people\'s beliefs. Some stand on your side of the compass, some across from you. Leaders like to hurt the ones who stand far away, and the far ones think the same of you.', next: ['sway'] }),
-    zealot: () => ({ t: `Someone with ${X.beliefs.hard} or more for their side is a zealot. Only a friend can pull them away. They feel sorry for nobody else, and cheer when you cut another side's food or power.`, next: ['vote'] }),
-    vote: () => ({ t: 'In a vote, everybody awake gives 2 votes to the side they are closest to, and 1 to their second side.', next: ['law'] }),
+    argue: () => ({ t: `People who believe different things argue on a trip. We measure how many steps apart everyone is, two at a time, and take the average. Under ${X.beliefs.crew[0][0]} steps they roll 1 higher. From ${X.beliefs.crew[1][0]} steps on they roll lower, and it gets worse. Friends count as half as far.`, next: ['sway'] }),
+    apart: () => ({ t: 'A leader stands in the middle of what all their people believe. The steps between two leaders say how much they disagree. Leaders like to hurt the ones who stand far away.', next: ['sway'] }),
+    leads: () => ({ t: 'The dashed lines cut the compass into four quarters, one for each side. The leader deepest in a quarter leads that side: far out along its line, and not drifting toward the next side.', next: ['apart'] }),
+    zealot: () => ({ t: `Someone with ${X.beliefs.hard} or more for their side is a zealot. Only a friend can pull them away. They feel sorry for nobody else, and cheer when you hurt another side.`, next: ['vote'] }),
+    vote: () => ({ t: 'Everybody awake votes for the leader who stands closest to what they believe: 2 votes, and 1 for the next closest. So if you want votes, stand near a lot of people.', next: ['apart'] }),
     building: () => ({ t: 'A building only works when someone works in it. Then it makes things, and it counts for that person\'s colour.', next: ['best'] }),
     metal: () => ({ t: 'Metal is what you build with.', next: ['building'] }),
     rare: () => ({ t: 'The biggest buildings need a rare metal.', next: ['building'] }),
@@ -90,7 +91,7 @@
     strike: () => ({ t: 'The planet hits the dirtiest corners. A hit can break buildings and hurt people.', next: ['building'] }),
     land: () => ({ t: 'You can only build on open land.', next: ['building'] }),
     goal: (st, me) => { const g = CG.goalProgress(st, me), G2 = X.goals[g.goal]; return { t: `You have a secret goal: ${G2.name}. Only you can see it. It can pay up to ${X.goalPts[2]} points at the end.`, next: ['win'] }; },
-    law: () => ({ t: 'The side with the most votes wins. The leader that side trusts most becomes President and makes one rule for all.', next: ['best'] }),
+    law: () => ({ t: 'The leader with the most votes becomes President. They make one rule for all, from the side they stand on.', next: ['boss'] }),
     order: () => ({ t: 'The AI is asking you in secret. The others do not know, unless you tell them.', next: ['meter'] }),
     find: () => ({ t: 'Finds are special things from under the ice. You can hide one, sell one, or show everyone.', next: ['seesaw'] }),
     trip: (st, me) => ({ t: 'People you send on a trip bring things home, for you first and then for the pot.', next: ['metal'] }),
@@ -158,7 +159,7 @@
       case 'threat': return { t: `The ${X.threats[c.kind].name.toLowerCase()} goes to ${mine ? 'you' : who}`, why: ['strike'] };
       case 'risk': return { t: `${Math.min(6, c.n)} in 6 chance someone gets hurt`, why: ['danger', c.n] };
       case 'odds': return { t: `${Math.round(c.p * 100)}% chance it works`, why: ['trip'] };
-      case 'mood': { const f = id => st.col[id].name.split(' ')[0], p = c.pairs[0]; return c.n > 0 ? { t: `All on one side: they get along, +${c.n}`, why: ['argue'] } : { t: `${f(p[0])} and ${f(p[1])}${c.pairs.length > 1 ? ` (and ${c.pairs.length - 1} more)` : ''} argue: −${-c.n}`, why: ['argue'] }; }
+      case 'mood': { const f = id => st.col[id].name.split(' ')[0]; return c.n > 0 ? { t: `They stand ${c.d} steps apart: they get along, +${c.n}`, why: ['argue'] } : { t: `They stand ${c.d} steps apart, ${f(c.far[0])} and ${f(c.far[1])} the most: they argue, −${-c.n}`, why: ['argue'] }; }
       case 'aeth': return !c.n ? null : { t: `+${c.n} dirty air on your ice`, why: ['aether'] };
       case 'clean': return { t: `${c.n} dirty air cleaned up`, why: ['aether'] };
       case 'goal': return c.n ? { t: 'Helps your secret goal', why: ['goal'] } : null;
@@ -271,10 +272,11 @@
     for (const m of Object.keys(by)) for (const c of by[m]) { const w = CG.company(st, c, by[m]), p = w && CG.pulled(st, c, w.k, w.n); if (p) out[c.id] = { k: w.k, by: w.by, fr: w.fr, to: p.to, flip: p.to !== c.loyal ? 1 : 0 }; }
     return out;
   };
-  // how another leader stands to you, in a word or two
-  T.apart = (st, me, s) => ['near you', 'a bit apart', 'far from you'][CG.apart(st, me, s, me)];
-  // a person's two votes, in words
-  T.votes = (st, c) => { const v = CG.votes(st, c); return `Votes: 2 ${X.tracks[v.first].name}${v.second ? `, 1 ${X.tracks[v.second].name}` : ''}`; };
+  // how another leader stands to you: a word, and the steps
+  T.steps = n => (Math.round(n * 10) / 10).toString();
+  T.apart = (st, me, s) => ['near', 'apart', 'far'][CG.apart(st, me, s, me)] + ' ' + T.steps(CG.gap(st, me, s, me));
+  // the leaders by how close they stand to a person: the first gets 2 of their votes, the second 1
+  T.closest = (st, me, c) => SEATS.map(s => ({ s, d: CG.steps(CG.bel(st, c), CG.leaderBel(st, s, me)) })).sort((a, b) => a.d - b.d || (b.s === c.owner) - (a.s === c.owner));
   T.side = function (st, me, c) {
     const j = jobOf(c.loyal), C = CG.control(st, me), n = C.ctl[j][me].n, p = 1 + SEATS.filter(s => s !== me && C.ctl[j][s].n > n).length;
     return `They count for ${word(j)}: you have ${n} there now, ${NTH[p]}`;

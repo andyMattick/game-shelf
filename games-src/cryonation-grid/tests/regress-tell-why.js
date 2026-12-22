@@ -86,7 +86,7 @@ async function checkStashShown(pg) {
         }
         const k = me.filter(e => e.t === 'wake').length;
         if (k) { out.wake[0]++; if (!shownRe(A.t, new RegExp('\\b' + k + ' colonists? woke'))) out.wake[1].push(`r${A.a.round}: ${k} woke, not shown with the count`); }
-        else if (A.ev.some(e => e.t === 'round') && !A.a.over) { out.wake[0]++; if (!shownRe(A.t, /no colonists woke/)) out.wake[1].push(`r${A.a.round}: none woke, and the screen did not say so`); }
+        else if (me.some(e => e.t === 'wakes' && !e.n) && !A.a.over) { /* your wake-up came and nobody was there (a round can open with others waking first) */ out.wake[0]++; if (!shownRe(A.t, /no colonists woke/)) out.wake[1].push(`r${A.a.round}: none woke, and the screen did not say so`); }
         const keys = ['metal', 'rare', 'art', 'goods', 'food', 'o2', 'energy', 'bps'];
         for (const r of keys) {
           const d = (r === 'bps' ? A.a.bps - A.b.bps : A.a.stash[r] - A.b.stash[r]);
