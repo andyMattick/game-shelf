@@ -40,3 +40,29 @@ async function layout(pg, scope) {
   }, scope);
 }
 module.exports = { SIZES, launch, page, newFarm, toMyTurn, press, text, layout };
+// ---- what a person really sees: a browser driver scrolls hidden buttons into view by itself, which a person can't do
+// is this element on the screen, not under a bar and not cut off, and big enough to tap?
+const seen = (pg, sel) => pg.evaluate(s => {
+  const e = typeof s === 'string' ? document.querySelector(s) : s; if (!e) return { there: false, on: false };
+  const r = e.getBoundingClientRect(), hit = (x, y) => { const q = document.elementFromPoint(x, y); return !!q && (e === q || e.contains(q)); };
+  return { there: true, on: r.width > 0 && r.top >= -1 && r.bottom <= innerHeight + 1 && r.left >= -1 && r.right <= innerWidth + 1 && hit(r.left + r.width / 2, r.top + 4) && hit(r.left + r.width / 2, r.bottom - 4), h: Math.round(r.height), y: Math.round(r.top), b: Math.round(r.bottom), text: (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim() };
+}, sel);
+// tap it only where it can be seen, scrolling as a thumb does: { ok, swipes }
+async function thumb(pg, sel) {
+  let swipes = 0, v = await seen(pg, sel);
+  while (v.there && !v.on && swipes < 25) {
+    await pg.evaluate(s => { const e = document.querySelector(s); let p = e.parentElement; while (p && !(p.scrollHeight > p.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(p).overflowY))) p = p.parentElement; if (!p) return; const r = e.getBoundingClientRect(), q = p.getBoundingClientRect(); if (r.top >= q.top && r.bottom <= q.bottom) { p.scrollTop -= 60; return; }   /* under a bar that stays at the top */ p.scrollTop += (r.top < q.top ? -1 : 1) * Math.min(p.clientHeight * 0.7, Math.max(20, r.top < q.top ? q.top - r.top + 10 : r.bottom - q.bottom + 10)); }, sel);
+    swipes++; v = await seen(pg, sel);
+  }
+  if (!v.on) return { ok: false, swipes, v };
+  const b = await (await pg.$(sel)).boundingBox(); await pg.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await pg.waitForTimeout(150);
+  return { ok: true, swipes, v };
+}
+// change my farm by hand, then draw it: fn(st, F, CM, arg) runs in the page
+const stage = (pg, fn, arg) => pg.evaluate(([f, a]) => { const st = CM_UI.S.st; (0, eval)('(' + f + ')')(st, st.farms[0], CM, a); CM_UI.render(); }, [fn.toString(), arg]);
+// a hen with n young of her own in her coop
+const FAMILY = (st, F, CM, o) => {
+  const h = F.birds.find(b => b.s === 'h' && !b.br); h.a = 4; h.nm = 'Clover'; F.cash = o.cash == null ? 80 : o.cash;
+  for (let i = 0; i < o.n; i++) { st.nid++; F.birds.push(Object.assign({ id: st.nid, nm: ['Pip', 'Dot', 'Bean', 'Fern', 'Moss', 'Jory'][i], b: 'red', s: 'c', a: 0, h: h.h, m: h.id, c: 2, q: [], lk: { col: 0, comb: 0, mark: 0 }, gs: 0, fam: { m: h.nm }, log: [[st.t, 'hatched']], eg: 0, rb: [], pt: -9 }, o.grown ? { s: 'h', a: 1, m: undefined, fm: h.id } : {})); }
+};
+Object.assign(module.exports, { seen, thumb, stage, FAMILY });

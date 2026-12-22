@@ -10,7 +10,9 @@
 //   2. A listed bird keeps who it is when it is bought: same id and name, now on the buyer's farm, its story says
 //      where it was bred and who sold it.
 //   3. A bird listed and unsold at the night is warned ("Nobody bought X. If ... doesn't sell next season, ...
-//      processed"); unsold a second night, it is processed for its process value, with a story line.
+//      processed"); unsold a second night, it leaves for money, with a story line.
+//      (Dec 22, 2026: "I'm spending most of my time selling chickens that no one wants and processing them a season
+//      later": the second night the dealer now collects it at his price, counted as sold, instead of processing.)
 //   4. A player's listing can be bought by a bot, at the asking price.
 //   5. A suggested price comes with its working ("$6 ... = $5").
 //   6. Every farm's worth is cash + birds at today's prices + half the buildings − owed, and it adds up: in the
@@ -85,20 +87,21 @@ tryIt('unsold', () => {
   const b1 = st.farms[0].birds.find(x => x.id === b.id);
   if (!b1) { fail(`${b.nm} at $99 was gone after one night`); return; }
   const warn = st.ev.filter(e => e.n > n0 && e.f === 0).map(e => e.txt).join(' ');
-  if (!new RegExp(`Nobody bought ${b.nm}`).test(warn) || !/processed/.test(warn)) fail(`no warning after the first unsold night: ${warn.slice(0, 300)}`); else ok(`warned: "${(warn.match(new RegExp(`Nobody bought ${b.nm}[^.]*\\.[^.]*\\.`)) || [''])[0]}"`);
+  if (!new RegExp(`Nobody bought ${b.nm}`).test(warn) || !/dealer takes/.test(warn)) fail(`no warning after the first unsold night: ${warn.slice(0, 300)}`); else ok(`warned: "${(warn.match(new RegExp(`Nobody bought ${b.nm}[^.]*\\.[^.]*\\.`)) || [''])[0]}"`);
   if (!b1.lw) fail('the bird carries no warning (b.lw)');
-  const c0 = st.farms[0].cash, p0 = st.farms[0].stats.processed, v = CM.processValue(b1), n1 = st.evN;
+  const c0 = st.farms[0].cash, p0 = st.farms[0].stats.processed, n9 = st.farms[0].stats.sold, v = CM.dealerPrice(st, b1), n1 = st.evN;
   // pay nothing else this night, to see the process money
   const t0 = st.t; let k = 0;
   while (st.t === t0 && k++ < 3000) { const pid = CM.actor(st); if (pid === 0) { st.farms[0].dens = []; st.farms[0].next = null; st = CM.apply(st, 0, { t: 'end', skip: CM.bills(st, st.farms[0]).map(x => x.id) }); } else st = CM.apply(st, pid, Bot.act(st, pid)); }
   const gone = !st.farms[0].birds.some(x => x.id === b.id);
-  const line = st.ev.filter(e => e.n > n1 && e.f === 0 && e.txt.indexOf(b.nm) >= 0 && /processed/.test(e.txt)).map(e => e.txt).join(' ');
+  const line = st.ev.filter(e => e.n > n1 && e.f === 0 && e.txt.indexOf(b.nm) >= 0 && /dealer/.test(e.txt)).map(e => e.txt).join(' ');
   if (!gone) fail(`${b.nm} was still on the farm after a second unsold night`);
-  else if (!line) fail(`${b.nm} went, with no story line that she was processed`);
-  else if (st.farms[0].stats.processed !== p0 + 1) fail('processing wasn\'t counted');
-  else ok(`second night: "${line.slice(0, 120)}" (process value $${v}; cash ${c0} → ${st.farms[0].cash})`);
+  else if (!line) fail(`${b.nm} went, with no story line that the dealer took her`);
+  else if (st.farms[0].stats.processed !== p0) fail('the dealer\'s bird was counted as processed');
+  else if (st.farms[0].stats.sold !== n9 + 1) fail('the dealer\'s sale wasn\'t counted');
+  else ok(`second night: "${line.slice(0, 120)}" (dealer price $${v}; cash ${c0} → ${st.farms[0].cash})`);
   const g = (st.farms[0].graves || []).find(x => x.id === b.id);
-  if (g) fail(`${b.nm} was processed but rests in the graveyard as if she died`);
+  if (g) fail(`${b.nm} was sold but rests in the graveyard as if she died`);
 });
 
 tryIt('bot buys mine', () => {
@@ -126,7 +129,7 @@ tryIt('bot buys mine', () => {
     // is a new listing, logged after the sale, not the old flag surviving it)
     const soldAt = r2.log.map(l => l[1]).lastIndexOf(r2.log.map(l => l[1]).find(x => /^bought by/.test(x)));
     if (r2.fs && !r2.log.slice(soldAt + 1).some(l => /put up for sale/.test(l[1]))) fail('the bought bird is still marked for sale');
-    const sold = st.ev.find(e => e.n > n0 && e.f === 0 && e.txt.indexOf(roo.nm) >= 0 && e.txt.indexOf(G.name) >= 0 && e.txt.indexOf('$' + sp.p) >= 0);
+    const sold = st.ev.find(e => e.n > n0 && e.f === 0 && e.txt.indexOf(` bought ${roo.nm} from you`) >= 0 && e.txt.indexOf('$' + sp.p) >= 0);   // (the first buyer may have sold him on since)
     if (!sold) fail(`no news that ${G.name} bought ${roo.nm} for $${sp.p}`);
     else if (bought === 1) ok(`a bot bought my listing: "${sold.txt}"`);
   }

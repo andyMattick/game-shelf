@@ -26,7 +26,8 @@ with a picture of what's for sale.
 
 A **broody** hen sits on eggs. A **Motherly** hen raises up to 6 chicks in her own coop instead of a brooder (bought,
 from the brooder, or hatched): they start a heart happier and she keeps snakes and the cold off them, but she lays
-half while she has chicks and each chick takes half a place in her coop.
+half while she has chicks and each chick takes a quarter of a place in her coop. One tap moves her and all her young to a coop
+with room or to a **brood pen** ($12). A bird grows over three seasons: chick (¼ place), pullet or cockerel (½), hen (1).
 
 Two chores, each a short mini game or a fee. The night's eggs wait in the **nest boxes**: tap the basket on a coop and
 tap each pile into your basket before it wobbles and cracks (shoo the hen off the one she sits on), or collect all at
@@ -53,7 +54,7 @@ games each add 0 to 2 to one entry: **Guess the rooster** (his weight), **Egg hu
 hide and seek**. Skip one and its points are lost; the other farms play too. After the judging each placing says why,
 in numbers.
 
-**Contracts**: each Spring a board of 3 (4 with 4 farms) goes up on the Rivals tab, the same for every farm: a school
+**Contracts**: each Spring a board of 3 (4 with 4 farms) goes up on the Board tab, the same for every farm: a school
 trip, a petting zoo, wedding photos, a corn maze, a film crew, a restaurant, a market stand, a wildlife survey. Each card shows what it
 needs as chips, its deadline season and its money (🏆 prize · fee). Sign up for up to 2 a year (free); at the deadline
 the signed farm with the most points that meets every minimum wins the prize, any other that meets it gets the fee, and
@@ -101,7 +102,7 @@ Every design call, with its reason, is in `DECISIONS.md`.
 | `guide.js` | The first-game guide (`CMGuide`): one note at a time when a thing matters, and which buttons wait until it is pointed out. |
 | `chores.js` | The chores as mini games (`Chores`): collecting the eggs and cleaning out a coop. Each only reads the state and sends one action when it ends (`collect` or `clean`), like any other tap. |
 | `sound.js` | Sound (`CMSound`): synthesised cues and the yard's ambience. It only listens: `ui.js` hands it each new state and each news line it shows, and it hears taps on birds itself. Each cue has a minimum gap and at most 4 sound at once. `CMSound.count[cue]` counts cue calls for the tests; `CMSound.render(cue)` renders one offline. |
-| `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair and Rivals tabs (the contract board on top); bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
+| `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair, Board (contracts, farms for sale) and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
 | `save.js`, `net.js`, `lobby.js`, `config.js` | The arcade kit, unchanged (there is no online play). |
 
 ## Tests
@@ -128,7 +129,14 @@ node tests/regress-group-chores.js URL   # time with the birds, feed, moving bir
 node tests/regress-farmhands.js URL      # the farm kid, chore hand and night watch; wages; bots hire (needs the browser)
 node tests/regress-for-sale.js URL       # marking birds for sale; one pet a coop; old saves with two pets (needs the browser)
 node tests/regress-names.js              # names differ from game to game, stay the same for a seed, never repeat on a farm
-node tests/regress-farm-market.js URL    # birds come from other farms' listings; warned, then processed; the trader fills gaps (needs the browser)
+node tests/new-player.js 40              # a new player's first 6 seasons: crowding, sales and worth for three plans
+node tests/regress-growing-up.js URL     # places by age, no surprise crowding, stages on screen (needs the browser)
+node tests/regress-brood-move.js URL     # a mother and her chicks move, settle or sell in one tap (needs the browser)
+node tests/regress-egg-chick-plan.js URL # eggs and chicks as a paying plan; hatching off (needs the browser)
+node tests/regress-demand.js URL         # who wants a bird, before listing; group sales (needs the browser)
+node tests/regress-board.js URL          # contracts and farms for sale are easy to find (needs the browser)
+node tests/regress-phone-fit.js URL      # 393x672 and 375x505: nothing important cut off (needs the browser)
+node tests/regress-farm-market.js URL    # birds come from other farms' listings; warned, then the dealer takes them; the trader fills gaps (needs the browser)
 node tests/regress-prices.js URL         # prices move with supply and demand; history, reasons and charts (needs the browser)
 node tests/regress-market-hover.js URL   # hover or tap a bird at market for its card (needs the browser)
 node tests/regress-egg-collect.js URL    # eggs wait in the nest boxes; by hand, all at once, the collector, bots; old saves (red first, Dec 21)
