@@ -4,6 +4,12 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'stick-pilot', prefix: 'sp', name: 'Stick Pilot', players: '1 player', time: 'about 3 minutes a flight, a long career', band: '#e2382c',
+    blurb: 'Pass your pilot\'s license, then run an air taxi with one bad plane. Fight the wind, ice, fog and storms, listen to a tower that keeps changing its mind, and try to land softly enough to get paid. Check the parts yourself at inspections: a crack you miss flies with you. Save up for better planes, win over five contacts, and climb from Nobody to Legend. Pilots die. The company hires another one.',
+    how: 'Phone or computer. Power makes you climb, the nose sets your speed. It is hard at first, on purpose. Saves after every flight.',
+    added: '2026-12-22'
+  },
+  {
     id: 'chicken-math', prefix: 'cm', name: 'Chicken Math', players: '1 player vs 2 or 3 rival farms', time: 'about 20 to 40 minutes', band: '#6a9a3a',
     blurb: 'Run a one-acre chicken farm next to an open field. Every bird has a name, a look, quirks and a life story. Build coops, runs, fences and traps on your lot, where space is tight, and watch the fox come down from the field at night. Spend time with your hens, breed chicks that take after their parents, pay the bills when money runs short, and walk your best bird into the ring at the county fair.',
     how: 'Tap to play, on a phone or a computer. A short tour on your first game. Saves after every move.',

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#6cc5ea">
+<title>Stick Pilot</title>
+<meta name="description" content="A side-view stick figure flying game. Pass the license test, then run a one-plane air taxi through wind, storms and bad advice from the tower.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%236cc5ea'/%3E%3Cpath d='M8 26l8 2 4 6h34q6 0 6 5t-8 5H22Q12 42 8 26z' fill='%23e2382c' stroke='%231b2430' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=20261222a">
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f5f5"/><stop offset=".45" stop-color="#c3ccce"/><stop offset="1" stop-color="#7e8c90"/></linearGradient><linearGradient id="mh"><stop offset="0" stop-color="#8b999c"/><stop offset=".35" stop-color="#eef2f2"/><stop offset="1" stop-color="#8a979a"/></linearGradient><linearGradient id="dk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d5c61"/><stop offset="1" stop-color="#1d292d"/></linearGradient><linearGradient id="rust" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d2b79c"/><stop offset=".5" stop-color="#a37e60"/><stop offset="1" stop-color="#624635"/></linearGradient><linearGradient id="blade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9eeee"/><stop offset=".5" stop-color="#b1bcbf"/><stop offset="1" stop-color="#6d7b7f"/></linearGradient></defs></svg>
+<div id="app">
+ <div id="view"><canvas id="c"></canvas>
+  <div id="radio" role="status" hidden><b id="who"></b><span id="msg"></span></div>
+  <div id="top" hidden><button id="pause">Pause</button><button id="mute">Sound on</button></div>
+  <div id="goal" hidden><span id="goalt"></span></div>
+  <div id="panel"></div>
+ </div>
+ <div id="dash" hidden>
+  <div class="pair"><button data-k="up">Nose up<small>Up arrow</small></button><button data-k="down">Nose down<small>Down arrow</small></button></div>
+  <div id="g">
+   <div id="gs">Airspeed<b></b><i><u></u></i></div><div id="ga">Height<b></b><i><u></u></i></div><div id="gv">Climb<b></b><i><u></u></i></div>
+   <div id="gt">Throttle<b></b><i><u></u></i></div><div id="gf">Fuel<b></b><i><u></u></i></div><div id="gw">Wind<b></b><i><u></u></i></div>
+  </div>
+  <div class="pair"><button data-k="more">Power up<small>W</small></button><button data-k="less">Power down<small>S</small></button></div>
+  <div class="pair"><button data-k="turn" style="flex:1">Turn round<small>Space</small></button></div>
+ </div>
+</div>
+<!-- the Game Shelf kit: settings, rooms (unused, one player), save and continue -->
+<script src="config.js"></script>
+<script src="net.js"></script>
+<script src="save.js?v=20261222a"></script>
+<!-- the workshop's parts and drawings, then the game -->
+<script src="bench.js?v=20261222a"></script>
+<script src="ui.js?v=20261222a"></script>
+<script src="../../arcade-report.js"></script>
+<script src="lobby.js"></script>
+</body></html>
