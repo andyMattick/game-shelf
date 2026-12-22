@@ -75,8 +75,9 @@ for (let g = 1; g <= 6; g++) {
               R.push++;
               const d = st.ev.find(x => x.t === 'doubt' && x.card === c.id);
               const want = c.push === 'ai' ? -1 : 1;
-              if (!d && !(prev.doubt === (want < 0 ? 0 : D.doubt.max))) R.pushBad.push(`r${st.round}: ${c.name} played, no push`);
-              else if (d && Math.sign(d.n) !== want) R.pushBad.push(`r${st.round}: ${c.name} pushed ${d.n}`);
+              // (a push at the bar's end moves it 0, and says so: n 0, to the end)
+              if (!d) R.pushBad.push(`r${st.round}: ${c.name} played, no push`);
+              else if (Math.sign(d.n) !== want && !(d.n === 0 && d.to === (want < 0 ? 0 : D.doubt.max))) R.pushBad.push(`r${st.round}: ${c.name} pushed ${d.n}`);
             }
           }
           if (e.t === 'mission' && !e.empty) {
