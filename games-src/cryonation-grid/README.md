@@ -82,8 +82,13 @@ Forge). The shape's centroid is where they fall. The nearest arm is their side, 
 the other axis is where they lean next. A good trip pulls each of the crew 1 toward the side of who they went with;
 after 2 good trips together they are friends, and a friend pulls 2. A pull also takes 1 from the opposite belief. When a
 side is hurt, or its leader is cut, blamed or bitten, one person on each grid who leans that way feels sorry and is
-pulled 1, once a round. At 5 or more for their own side they are a zealot: only a friend moves them, by 1, they pity
-nobody, and they cheer (+1 standing, once a round) when their leader hurts another side.
+pulled 1, once a round.
+
+**Zealots.** At 5 in a direction a mind is made up for good: that belief never falls and the opposite one stays at 0. A
+person can be set in none, one or two directions, and some wake that way (about 70%, 24% and 7%). The screen warns when
+someone is one push away. Zealots taint every choice: on a trip each adds 1 at their own side's place and takes 1 off at
+the opposite side's; two from opposite sides on one trip always cost 3; they never vote for a leader across the middle;
+and whenever their leader helps their side or hurts its opposite they cheer (+1 standing), or the other way round boo (-1).
 
 **Distance.** Two people (or leaders) are as many steps apart as the distance between their places on the compass. A
 trip's roll changes with the average over every pair who goes, friends counting half: under 2 steps +1, under 4 nothing,
@@ -91,8 +96,11 @@ under 6 -1, under 8 -2, then -3. A leader stands at the average of their people.
 far each leader stands from you, and bots lean toward the far ones.
 
 **Elections**, in rounds 1, 3, 5, 7 and 9. First you see who leads each side (the leader deepest in its quarter: steps out along its line, less steps off it) and how far
-each stands from you. Then everyone awake gives 2 votes to the leader closest to them and 1 to the next closest. The
-winner is President and passes a law of the side they stand on; HALCYON breaks a tie for whoever is closer to Zenith.
+each stands from you. Then everyone awake gives 2 votes to the leader closest to them and 1 to the next closest, by steps to a tenth. There is
+no luck in it, and "Check every vote" lists every ballot. HALCYON breaks every tie: closer to Zenith, then the leader it
+likes more, then the seat order. The winner is President and passes a law of the side they stand on. Then the country
+shifts: if the side is new to power, the winner's voters are pulled 1 toward it and its opposite digs in by 1; if it won
+the last vote too, everyone who voted against it is pulled 2 away.
 Why? on a person tells what moved them and when. Numbers: `X.beliefs` in data.js; checks: `tests/regress-beliefs.js`.
 
 Everything that happens to you is told on screen as it happens, with its reason: standing gained or lost, metal and

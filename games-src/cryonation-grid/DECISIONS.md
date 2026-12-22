@@ -669,7 +669,13 @@ the other 2 quadrants"; and "telling people why the beliefs have shifted".
   who agree unless they are friends. That gave 30 changes a game and still over half zealots, so it was dropped.
 - **Trips go by the crew's average distance** (Andy: "the aggregate average distance between people will affect success").
   A first draft took points off for each pair of opposite sides; distance is smoother and can be shown as a number.
-- **Zealots cheer once a round**, whoever you hurt that is not their side.
+- **5 is the end of the road** (Andy: "no chances of heart once you cross the 5 line"). A set belief never falls. It
+  replaced "only a friend moves a zealot". People still wrestle on the axis that is not set.
+- **Zealots judge every choice,** not once a round, so a crew set against Zenith makes every gift to the AI cost standing.
+- **Elections swing.** A first try pulled voters 2 toward every winner: 9 of 24 people were set after the first vote, and the
+  ruling side changed 0.4 times a game. Pulling 1, and turning people against a side that wins twice running, gives 1.7
+  changes in 4 chances. The three laws on offer are no longer drawn at random: the least used come first.
+- **Votes are public.** Everyone's beliefs are known after an election, or nobody could check the count.
 - **Who leads a side:** the leader deepest in its quarter, steps out along its line less steps off it. Closest to the line
   came first, but someone barely off the middle could then lead a side; Andy suggested measuring from the diagonal.
-- Balance, 300 games: baron 22, green 24, loyal 26, smug 28; the planet is pleased 58%; the last colour is 39/19/19/24.
+- Balance, 300 games: baron 25, green 18, loyal 27, smug 30; the planet is pleased 60%; the last colour is 43/17/23/18.

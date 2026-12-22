@@ -19,7 +19,7 @@ const LINE = { energy: 'zenith', food: 'verdant', o2: 'verdant', metal: 'forge' 
   for (const j of JOBS) if ((D.tracks[FAC[j]].color || '').toLowerCase() !== (D.jobs[j].color || '').toLowerCase()) bad.push(`${D.tracks[FAC[j]].name} ${D.tracks[FAC[j]].color} vs ${D.jobs[j].name} ${D.jobs[j].color}`);
   ok(!bad.length, `each faction's colour is its job's colour (${bad.join(' | ')})`);
 }
-const OKWHY = [/^\+?1? ?.*'s crew|sent to|mission (paid|succeeded)/i, /runs the most of your buildings|runs most/i, /^built /, /skipped the President's mission/, /split .* fairly|fair split/i, /kept a find|shared a find|sold a find/, /^zealots cheered: /];
+const OKWHY = [/^\+?1? ?.*'s crew|sent to|mission (paid|succeeded)/i, /runs the most of your buildings|runs most/i, /^built /, /skipped the President's mission/, /split .* fairly|fair split/i, /kept a find|shared a find|sold a find/, /^zealots (cheered|booed): /];
 const R = { ev: 0, bad: [], mis: 0, misBad: [], bld: 0, bldBad: [], err: [] };
 for (let g = 1; g <= 6; g++) {
   try {

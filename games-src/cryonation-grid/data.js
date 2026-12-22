@@ -64,7 +64,7 @@
   // beliefs: everybody holds four, 0 to max, one per faction, as arms of a shape. Zenith sits opposite Verdant and Dusk
   // opposite Forge. The middle (centroid) of the shape picks their side: the arm it sits nearest is their side, the arm
   // on the other axis is where they lean next. home: how strong the first belief starts, by weight.
-  X.beliefs = { max: 10, hard: 5, axes: [['zenith', 'verdant'], ['dusk', 'forge']], home: { 3: 3, 4: 4, 5: 2, 6: 1 }, votes: [2, 1], pull: 1, friendPull: 2, friendAt: 2,
+  X.beliefs = { max: 10, hard: 5, axes: [['zenith', 'verdant'], ['dusk', 'forge']], home: { 3: 3, 4: 4, 5: 2, 6: 1 }, both: 4, votes: [2, 1], vote: { won: 1, lost: 1, again: 2 }, pull: 1, friendPull: 2, friendAt: 2,
     near: 2, far: 4, // how far another leader stands, in steps
     crew: [[2, 1], [4, 0], [6, -1], [8, -2], [99, -3]] }; // a trip's roll, by the crew's average distance: under 2 steps +1, and so on
   X.loyalMiss = 1 / 6; // about 1 in 6 turn out loyal to a faction you didn't expect

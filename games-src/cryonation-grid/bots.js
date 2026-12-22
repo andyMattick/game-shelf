@@ -167,7 +167,7 @@
     const send = (mid, n) => {
       // the best hands first, then those who won't argue with the ones already going
       const m = CG.mdef(mid), pool = free.filter(c => CG.mayGo(st, c)), crew = [];
-      const val = c => (m.specs.indexOf(c.spec) >= 0 ? 1.5 : 0) + c.skill + CG.mood(st, crew.concat([c]).map(x => x.id), s).n;
+      const val = c => (m.specs.indexOf(c.spec) >= 0 ? 1.5 : 0) + c.skill + CG.mood(st, crew.concat([c]).map(x => x.id), s, m).n;
       while (crew.length < n && pool.length) { pool.sort((a, b) => val(b) - val(a) || (a.id < b.id ? -1 : 1)); crew.push(pool.shift()); }
       for (const c of crew) { plan[c.id] = 'm:' + mid; free = free.filter(x => x !== c); } return crew.length; };
     for (let i = 0; i < locs.length && spare > 0; i++) {
