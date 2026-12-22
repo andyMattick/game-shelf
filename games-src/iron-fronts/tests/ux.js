@@ -1,13 +1,13 @@
 // NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]: the game explains itself, in the browser.
-// A first war against a bot (Eastern Front, Germany, the default options):
-//   1. the guided tour starts by itself on the first turn and highlights each step's target (on a phone the card never
+// A first war against a bot (Eastern Front, Germany, taking turns):
+//   1. no tour starts by itself; from the menu it highlights each step's target (on a phone the card never
 //      covers its target); Back works; "Try it now" moves on by itself when you buy; Skip ends it for good;
 //   2. the 💡 advice line shows, flies to its place when tapped, turns off with ✕ and back on from the menu; the
 //      enemy's plans show on its stacks' cards ("Next Soviet Union turn:");
 //   3. a blocked action shows its checklist (a tank with $4: "✗ $4 of $6"; a place the selected stack can't reach);
 //   4. the combat move lists every target in reach with its odds, side by side;
 //   5. a resource beat: income at the end of the turn shows its toast with the numbers and the treasury counter ticks;
-//   6. "While you were away" at the start of the next turn; the tour replays from the menu and from How to play.
+//   6. the round recap at the start of the next turn; the tour replays from the menu and from How to play.
 // Tap targets in the new UI are at least 44 px; no page errors. Screenshots: tests/shots/ux-<size>-*.jpg.
 // It serves the game folder itself on a free port (or uses IF_URL).
 const { chromium } = require('playwright');
@@ -36,12 +36,15 @@ async function run(kind, url) {
     const ctx = await b.newContext(SIZES[kind]), p = await ctx.newPage(); p.setDefaultTimeout(120000);
     p.on('pageerror', e => errs.push(`${kind} PAGEERR ${e.message} ${(e.stack || '').split('\n')[1] || ''}`));
     p.on('console', m => { if (m.type() === 'error' && !/fonts|ERR_|Failed to load|net::/.test(m.text())) errs.push(`${kind} CONSOLE ${m.text()}`); });
-    await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('if:th', '"eastern"'); localStorage.setItem('if:side', '"axis"'); localStorage.setItem('if:fast', 'true'); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); });
+    await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('if:th', '"eastern"'); localStorage.setItem('if:side', '"axis"'); localStorage.setItem('if:opts', JSON.stringify({ turns: true })); localStorage.setItem('if:fast', 'true'); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); });
     await p.reload(); await p.addInitScript(() => { window.IF_TEST_SPEED = 0.25; }); await p.evaluate(() => { window.IF_TEST_SPEED = 0.25; });
     await p.click('#startBots');
 
-    // ---- 1. the guided tour starts by itself in a first game ----
-    ok(await waitFor(p, () => { const c = document.getElementById('coach'); return !c.classList.contains('hidden') && c.dataset.step === 'goal'; }, null, 60000), `${kind}: the guided tour starts by itself in a first game`);
+    // ---- 1. no tour by itself; the guided tour from the menu ----
+    await waitFor(p, () => { const I = window.__if; return !!I.S.game && !!I.R && !I.R.busy(); }, null, 60000); await sleep(1500);
+    ok(await p.evaluate(() => document.getElementById('coach').classList.contains('hidden') && !document.querySelector('.overlay')), `${kind}: a first game starts no tour by itself`);
+    await p.click('#menuBtn'); await p.click('#mTour');
+    ok(await waitFor(p, () => { const c = document.getElementById('coach'); return !c.classList.contains('hidden') && c.dataset.step === 'goal'; }, null, 60000), `${kind}: the guided tour starts from the menu`);
     ok(await p.evaluate(() => window.__if.S.game.step === 'buy' && !!document.querySelector('#meterBox.coachHi')), `${kind}: step 1 highlights the victory-cities bar`);
     await sleep(600); await p.screenshot({ path: SHOT(`${kind}-1-tour-start`), type: 'jpeg', quality: 80 });
     const seen = [], covered = [];
@@ -64,7 +67,7 @@ async function run(kind, url) {
     const sm0 = await small(p, '#coach button');
     ok(!sm0.length, `${kind}: tour buttons are at least 44 px${sm0.length ? ' ' + JSON.stringify(sm0) : ''}`);
     await p.click('#coach [data-skip]'); await sleep(200);
-    ok(await p.evaluate(() => document.getElementById('coach').classList.contains('hidden') && localStorage.getItem('if:tour') === '"done"'), `${kind}: Skip tour ends it, and it won't start again`);
+    ok(await p.evaluate(() => document.getElementById('coach').classList.contains('hidden') && localStorage.getItem('if:tour') === '"done"'), `${kind}: Skip tour ends it`);
 
     // ---- 2. the advice line and the enemy's plans ----
     const line = await p.evaluate(() => { const c = document.getElementById('coachLine'); return !c.classList.contains('hidden') && c.textContent; });
@@ -127,12 +130,13 @@ async function run(kind, url) {
 
     // ---- 6. while you were away; the tour comes back from the menu and How to play ----
     ok(await playUntil(p, "st.turn === 0 && st.step === 'buy' && st.round === 2", 300000), `${kind}: back to my turn`);
-    const away = await p.evaluate(() => { const a = document.getElementById('away'); return !a.classList.contains('hidden') && a.textContent; });
-    ok(!!away && /While you were away/.test(away) && /\$\d+/.test(away), `${kind}: "While you were away" sums up the Soviet turn: "${(away || '').slice(19, 200)}"`);
-    await p.screenshot({ path: SHOT(`${kind}-6-while-you-were-away`), type: 'jpeg', quality: 80 });
-    const sm2 = await small(p, '#away button, #coachLine button');
-    ok(!sm2.length, `${kind}: its close button is at least 44 px${sm2.length ? ' ' + JSON.stringify(sm2) : ''}`);
-    await p.click('#away h5 button'); await sleep(150); ok(await p.evaluate(() => document.getElementById('away').classList.contains('hidden')), `${kind}: ✕ closes it`);
+    const came = await waitFor(p, () => !!document.querySelector('.recap'), null, 30000), rec = came && await p.evaluate(() => document.querySelector('.recap').textContent);
+    ok(!!rec && /Round 2/.test(rec) && /What happened/.test(rec) && /\$\d+/.test(rec), `${kind}: the recap sums up the round: "${(rec || '').slice(0, 260)}"`);
+    await p.screenshot({ path: SHOT(`${kind}-6-recap`), type: 'jpeg', quality: 80 });
+    const sm2 = await small(p, '.recap button, #coachLine button');
+    ok(!sm2.length, `${kind}: its buttons are at least 44 px${sm2.length ? ' ' + JSON.stringify(sm2) : ''}`);
+    ok(await p.evaluate(() => document.getElementById('away').classList.contains('hidden')), `${kind}: and nothing says it twice`);
+    if (came) await p.click('.recap [data-close]'); await sleep(150); ok(await p.evaluate(() => !document.querySelector('.recap')), `${kind}: Go! closes it`);
     await p.click('#menuBtn'); await p.click('#mTour'); await sleep(250);
     ok(await p.evaluate(() => !document.getElementById('coach').classList.contains('hidden') && document.getElementById('coach').dataset.step === 'goal'), `${kind}: the tour replays from the ☰ menu`);
     await p.click('#coach [data-skip]'); await sleep(150);
