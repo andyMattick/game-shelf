@@ -377,6 +377,7 @@
     // the board; on any other choice of yours, and on the other tabs, the board steps aside. Set before the grid is drawn.
     const myMove = !!st.step && st.step.who === me() && !busy() && !st.over, onBoard = ['place', 'build', 'assign'].indexOf((st.step || {}).k) >= 0;
     document.body.classList.toggle('handup', phone() && (U.tab !== 'do' || (myMove && !onBoard)));
+    document.body.classList.toggle('dealt', phone() && U.tab === 'do' && !U.st.over && !!U.st.step && U.st.step.k === 'draft' && U.st.step.who === me());
     document.body.classList.toggle('sending', phone() && U.tab === 'do' && assigningNow());
     document.body.classList.toggle('boardup', phone() && U.tab === 'do' && myMove && onBoard);
     renderTop(); renderLeft(); renderGrid(); renderCrew(); renderRivals(); renderPanel();
@@ -1192,15 +1193,25 @@
   // that mission pays. Play one; the rest of your hand goes to the next leader.
   function draftHtml(step) {
     const st = U.st, hand = st.draft.hands[me()] || [], cm = chipsNow(); // every chip, on a phone too
-    const cards = hand.map(c => { const J = X.jobs[c.job], L = X.locs[c.loc], ch = cm[c.id] || [];
-      const cd = CG.cardDef(c.id) || {}, tc = Tl.card(st, me(), c.id);
-      // on the card, in words: its name, its extra and its push; as chips only what matters most (your share, the
-      // danger, who hands out the extras). The rest (standing, the pot's part, the cube) is in the tooltip, or all of
-      // it with "Show everything"
-      const key = x => x.t === 'fx' || x.t === 'push' || x.t === 'risk' || x.t === 'awarder' || (x.t === 'res' && !x.pot);
-      const shown = U.dAll ? ch : ch.filter(key), rest = ch.filter(x => !key(x));
-      const tip = rest.map(x => (chipsH([x], '').match(/title="([^"]*)"/) || [])[1]).filter(Boolean).join('; ');
-      return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${U.whys.push(Tl.cardLines(st, me(), c.id, chipLines(ch).out)) - 1}">Why?</button><button class="dcard opt" data-a="draft" data-card="${c.id}" data-job="${c.job}" style="--k:${J.color}" title="${esc(cd.name || '')}: ${esc(J.name)} (${J.word}) at ${esc(L.name)}${tip ? '. Also: ' + tip : ''}"><span class="top">${cubeH(c.job, 'cube dc ji')}<span class="cn">${esc(cd.name || '')}</span></span><span class="loc">${esc(L.name)}</span>${chipsH(shown)}<span class="cubet${tc.cube.good === 2 ? ' good' : tc.cube.last ? ' bad' : ''}">${esc(tc.cube.t)}${tc.low.length ? `. <b>The pot needs this!</b>` : ''}</span></button></div>`; }).join('');
+    // a card, like a card: its colour and name on top, a picture of the place, then what it does. What matters most is on
+    // it in words and chips (its extra and push, your share, the danger, who hands out the extras, the cube); the rest is
+    // in the tooltip and behind Why?, or all of it with "Show everything". A mixed card has two ends: tap one to play it.
+    const key = x => x.t === 'risk' || x.t === 'awarder' || (x.t === 'res' && !x.pot), own = x => x.t === 'fx' || x.t === 'push';
+    const cards = hand.map(c => {
+      const cd = CG.cardDef(c.id) || {}, ends = X.ends(cd), J = l => X.jobs[X.locs[l].job], mix = ends.length > 1;
+      const chs = l => cm[l === c.loc ? c.id : c.id + '@' + l] || [];
+      const end = l => {
+        const ch = chs(l), rest = ch.filter(x => !own(x)), tc = Tl.card(st, me(), c.id, l), q = tc.cube;
+        return `<span class="loc">${mix ? cubeH(X.locs[l].job, 'cube dc ji') : ''}${esc(X.locs[l].name)}</span>${chipsH(U.dAll ? rest : rest.filter(x => key(x) && !(mix && x.t === 'awarder')))}<span class="cubet${q.good === 2 ? ' good' : q.last ? ' bad' : ''}">${esc(mix ? q.brief : q.t)}${tc.low.length && !mix ? '. <b>The pot needs this!</b>' : ''}</span>`;
+      };
+      const tip = l => { const t = chs(l).filter(x => !key(x) && !own(x)).map(x => (chipsH([x], '').match(/title="([^"]*)"/) || [])[1]).filter(Boolean).join('; '); return `${esc(cd.name || '')}: ${esc(J(l).name)} (${J(l).word}) at ${esc(X.locs[l].name)}${t ? '. Also: ' + t : ''}`; };
+      const why = l => U.whys.push(Tl.cardLines(st, me(), c.id, chipLines(chs(l)).out, l)) - 1;
+      const play = l => `data-a="draft" data-card="${c.id}" data-loc="${l}" title="${tip(l)}"`;
+      const head = `<span class="top">${mix ? '' : cubeH(c.job, 'cube dc ji')}<span class="cn">${esc(cd.name || '')}</span></span>${CG_ART(...ends)}<span class="does">${chipsH(chs(c.loc).filter(own))}</span>`;
+      const k = `--k:${J(ends[0]).color};--k2:${J(ends[ends.length - 1]).color}`;
+      if (!mix) return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${why(c.loc)}">Why?</button><button class="dcard opt" ${play(c.loc)} data-job="${c.job}" style="${k}">${head}${end(c.loc)}</button></div>`;
+      return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${why(ends[0])}">Why?</button><div class="dcard mix" data-card="${c.id}" data-job="${c.job}" style="${k}">${head}<span class="ends">${ends.map(l => `<button class="end opt" ${play(l)} data-job="${X.locs[l].job}" style="--k:${J(l).color}">${end(l)}</button>`).join('<i class="or">or</i>')}</span></div></div>`;
+    }).join('');
     return `<div class="sec">${phone() ? '' : `<h3>Play ${step.pass}/${step.of}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">${phone() ? "" : "Rest "}→ ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
   }
   function buildHtml(step) {
@@ -1286,7 +1297,7 @@
       case 'scrub': act({ type: 'scrub' }); return;
       case 'order': act({ type: 'order', choice: el.dataset.c }); return;
       case 'rec': act({ type: 'recommend', mid: el.dataset.mid }); return;
-      case 'draft': act({ type: 'draft', card: el.dataset.card }); return;
+      case 'draft': act({ type: 'draft', card: el.dataset.card, loc: el.dataset.loc }); return;
       case 'dall': U.dAll = !U.dAll; render(); return;
       case 'towerinfo': modal({ dismiss: 1, html: towerFull(), ok: 'Close' }); return;
       case 'pb': { const m = el.dataset.mid; if (st.step.forced.indexOf(m) >= 0) { caption('That one must run.'); return; } const i = U.pbSel.indexOf(m); if (i >= 0) U.pbSel.splice(i, 1); else if (U.pbSel.length < X.runMax) U.pbSel.push(m); else caption(`At most ${X.runMax}.`); render(); return; }
@@ -1454,7 +1465,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
         case 'czar': czarNote(e); break;
         case 'stash': if (e.s === s0) mineS.push(e); break;
         case 'fear': beat(4.0, () => { showFear(e); renderTop(); }); break;
-        case 'reveal': beat(0.9, () => { caption(e.plays.map(t => `<span style="color:${seatCol(t.s)}">${esc(t.s === s0 ? 'You' : shortNm(t.s))}</span> <span style="color:${X.jobs[t.job].color}">${X.jobs[t.job].icon}</span>${esc(X.locs[t.loc].name)}`).join(' · ')); renderTop(); }); break;
+        case 'reveal': beat(0.9, () => { caption(e.plays.map(t => `<span style="display:inline-block;text-align:center;color:${seatCol(t.s)}"><span class="mini" style="--k:${X.jobs[t.job].color}" title="${esc((CG.cardDef(t.id) || {}).name || '')}">${CG_ART(t.loc)}<i>${X.jobs[t.job].icon}</i></span><br>${esc(t.s === s0 ? 'You' : shortNm(t.s))}</span>`).join('')); renderTop(); }); break;
         case 'draw': beat(1.6, () => { renderTop(); caption(`▲ The Volcano draws ${cubeH(e.cubes[0], 'oc')}${cubeH(e.cubes[1], 'oc')} <b>${esc(e.name)}</b>${e.chooser ? ` · ${esc(X.czars[e.cz].name)} ${e.chooser === s0 ? '(you)' : esc(shortNm(e.chooser))} hands it out` : ''}`, 'bad'); Snd.play('threat'); }); break;
         case 'tevent': flushNotes(); beat(0, () => { modal({ html: teventHtml(e), ok: 'OK', cls: 'evmodal' }); if (e.to.indexOf(s0) >= 0) shake(); }); break;
         case 'election': beat(0, () => electionModal(e)); break;

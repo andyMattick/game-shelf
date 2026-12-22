@@ -195,7 +195,7 @@
   X.haul = { per: 2 };
   X.draft = { hand: 4, plays: 3, crewMax: 4 };
   // ---------- the cards (the Volcano update) ----------
-  // One copy of each; 4 dealt to each leader a round. A card = a place (its colour cube) + a push on the seesaw (toward
+  // 24 of one colour (3 a place) and 24 mixed. One copy of each; 4 dealt to each leader a round. A card = a place (its colour cube) + a push on the seesaw (toward
   // the AI, toward the planet, or none) + an extra. Andy: "the results are the aggregate of the cards that played":
   // every card played at a place adds its extra to that place's pool. A push applies when the card is played. Danger
   // and protection (danger, safe, reroll) apply to everyone there, before the roll; every other extra is paid only on
@@ -227,9 +227,37 @@
     { id: 'crate', loc: 'wreck', name: 'Smuggler\'s Crate', push: null, fx: { res: { goods: 1 } }, text: '+1 trade good' },
     { id: 'march', loc: 'training', name: 'March Them Out', push: 'ai', fx: { plot: 1 }, text: '+1 plot of land' },
     { id: 'breakcamp', loc: 'training', name: 'Break Camp', push: 'planet', fx: { shield: 1 }, text: 'Shield one building' },
-    { id: 'recruit', loc: 'training', name: 'Recruit', push: null, fx: { recruit: 1 }, text: 'Wake 1 extra colonist' }
+    { id: 'recruit', loc: 'training', name: 'Recruit', push: null, fx: { recruit: 1 }, text: 'Wake 1 extra colonist' },
+    // the mixed cards (Andy: "maybe make another 24 that are mixed colors?"): one for each pair of places of different
+    // colours. Whoever plays one picks an end: that place, that colour's cube. The extra is the same either way
+    { id: 'radio', loc: 'caves', loc2: 'spire', name: 'Crystal Radio', push: 'ai', fx: { res: { metal: 1, energy: 1 } }, text: '+1 metal, +1 energy' },
+    { id: 'mirrormelt', loc: 'caves', loc2: 'heliostat', name: 'Melt by Mirror', push: 'planet', fx: { res: { energy: 1 }, clear: 1 }, text: '+1 energy, clear 1 Aether' },
+    { id: 'echo', loc: 'hole', loc2: 'spire', name: 'Deep Echo', push: null, fx: { listen: 1 }, text: 'See where the next strike lands' },
+    { id: 'shaft', loc: 'hole', loc2: 'heliostat', name: 'Light the Shaft', push: 'ai', fx: { res: { energy: 1 }, danger: -1 }, text: '+1 energy, less danger' },
+    { id: 'icefarm', loc: 'caves', loc2: 'food', name: 'Ice Water Farm', push: 'planet', fx: { res: { food: 1 }, clear: 1 }, text: '+1 food, clear 1 Aether' },
+    { id: 'airpocket', loc: 'caves', loc2: 'vents', name: 'Air Pocket', push: 'ai', fx: { res: { metal: 1, o2: 1 } }, text: '+1 metal, +1 oxygen' },
+    { id: 'cellar', loc: 'hole', loc2: 'food', name: 'Mushroom Cellar', push: 'planet', fx: { res: { food: 1, o2: 1 } }, text: '+1 food, +1 oxygen' },
+    { id: 'masks', loc: 'hole', loc2: 'vents', name: 'Gas Masks', push: null, fx: { safe: 1 }, text: 'Nobody there can be hurt' },
+    { id: 'sled', loc: 'caves', loc2: 'wreck', name: 'Salvage Sled', push: 'ai', fx: { res: { metal: 1, goods: 1 } }, text: '+1 metal, +1 trade good' },
+    { id: 'icefort', loc: 'caves', loc2: 'training', name: 'Ice Fort', push: 'planet', fx: { shield: 1 }, text: 'Shield one building' },
+    { id: 'graves', loc: 'hole', loc2: 'wreck', name: 'Grave Robbers', push: null, fx: { res: { rare: 1 }, danger: 1 }, text: '1 rare metal, more danger' },
+    { id: 'rescue', loc: 'hole', loc2: 'training', name: 'Rescue Drill', push: null, fx: { heal: 1, danger: -1 }, text: 'Heal 1 colonist, less danger' },
+    { id: 'rain', loc: 'spire', loc2: 'food', name: 'Rain Signal', push: 'planet', fx: { res: { food: 1 }, listen: 1 }, text: '+1 food, see where the next strike lands' },
+    { id: 'fans', loc: 'spire', loc2: 'vents', name: 'Fan Motors', push: 'ai', fx: { res: { energy: 1, o2: 1 } }, text: '+1 energy, +1 oxygen' },
+    { id: 'lamps', loc: 'heliostat', loc2: 'food', name: 'Grow Lamps', push: 'ai', fx: { res: { energy: 1, food: 1 } }, text: '+1 energy, +1 food' },
+    { id: 'skies', loc: 'heliostat', loc2: 'vents', name: 'Clear Skies', push: null, fx: { clear: 2 }, text: 'Clear 2 Aether' },
+    { id: 'blackbox', loc: 'spire', loc2: 'wreck', name: 'Black Box', push: null, fx: { tap: 1 }, text: 'Peek at one rival\'s secret goal' },
+    { id: 'radiodrill', loc: 'spire', loc2: 'training', name: 'Radio Drill', push: 'ai', fx: { res: { energy: 1 }, reroll: 1 }, text: '+1 energy, reroll the lowest die' },
+    { id: 'patch', loc: 'heliostat', loc2: 'wreck', name: 'Patch the Panels', push: 'planet', fx: { relight: 1 }, text: 'A dark building back on' },
+    { id: 'stories', loc: 'heliostat', loc2: 'training', name: 'Campfire Stories', push: 'planet', fx: { regard: 1 }, text: 'Every rival\'s regard +1' },
+    { id: 'vault', loc: 'food', loc2: 'wreck', name: 'Seed Vault', push: null, fx: { res: { food: 1, goods: 1 } }, text: '+1 food, +1 trade good' },
+    { id: 'garden', loc: 'food', loc2: 'training', name: 'Victory Garden', push: 'planet', fx: { res: { food: 1 }, heal: 1 }, text: '+1 food, heal 1 colonist' },
+    { id: 'airline', loc: 'vents', loc2: 'wreck', name: 'Cut the Air Lines', push: 'ai', fx: { res: { o2: 2 }, danger: 1 }, text: '+2 oxygen, more danger' },
+    { id: 'breaths', loc: 'vents', loc2: 'training', name: 'Deep Breaths', push: null, fx: { res: { o2: 1 }, reroll: 1 }, text: '+1 oxygen, reroll the lowest die' }
   ];
-  for (const c of X.cards) c.job = X.locs[c.loc].job;
+  for (const c of X.cards) { c.job = X.locs[c.loc].job; if (c.loc2) c.job2 = X.locs[c.loc2].job; }
+  // the ends of a card: one place, or two on a mixed card
+  X.ends = c => c.loc2 ? [c.loc, c.loc2] : [c.loc];
   // the extras a Czar hands out (the rest apply to everyone there, before the roll)
   X.cardBefore = ['danger', 'safe', 'reroll'];
 

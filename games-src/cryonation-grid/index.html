@@ -194,8 +194,6 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 #ctl .cr.last{opacity:.6}#ctl .cr.last .kl b{text-decoration:line-through}
 #ctl .pl{color:#e0bd6a}#ctl .x{color:#ff8a6a;font-weight:700}
 #pool,.pool{display:block;font-size:11.5px;line-height:1.3;color:#f3d98a;text-align:left;margin-top:3px;white-space:normal}
-.dcard .top .cube{font-style:normal;display:inline-block;width:22px;height:22px;line-height:20px;text-align:center;border-radius:5px;background:var(--k);border:1px solid #10161a88;color:#10161a;font-size:15px;box-shadow:0 1px 0 #0006}
-.dcard .top .cn{font-size:12px;font-weight:800;color:#10171b;margin-left:4px;white-space:normal;line-height:1.1}
 #goal{border:1px solid #e0bd6a55;border-radius:8px;padding:4px 6px;margin-bottom:6px}#goal h3{margin:0 0 2px}#goal .gs{font-size:12px;line-height:1.3}#goal .gs.on{color:#f3d98a}#goal .gs.off{opacity:.5}#goal .ok{color:#9be39b;font-weight:700}
 #tower .vrow{display:flex;gap:8px;align-items:center}
 .volc{display:block;flex:none;width:96px;height:58px;overflow:visible}
@@ -215,11 +213,6 @@ table.evt{width:100%;border-collapse:collapse;font-size:12px}table.evt td,table.
 .chip.tw{color:var(--k);border-color:var(--k)}
 .chip.mine{opacity:1;border-style:solid;font-weight:700;border-width:1.5px}
 .dhand{display:flex;flex-wrap:wrap;gap:7px}
-.dcard{flex:1 1 46%;display:flex;flex-direction:column;align-items:stretch;gap:4px;text-align:left;padding:0 0 6px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);overflow:hidden;font-weight:400;cursor:pointer;color:var(--ink)}
-.dcard:hover{border-color:var(--k)}
-.dcard .top{display:flex;align-items:center;background:var(--k);color:#10161a;font-size:18px;line-height:1;padding:5px 8px}
-.dcard .loc{font-weight:700;font-size:13.5px;padding:0 8px}
-.dcard .chips{padding:0 6px}
 .passto{margin:6px 0 0}
 /* building chart */
 .chart h4{margin:0 0 4px;font-size:15px}
@@ -412,8 +405,28 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
 .tl{display:flex;gap:5px;align-items:flex-start;font-size:12.5px;line-height:1.3;font-weight:400;white-space:normal}.tl .chip{flex:none}.tl .ti,.wrow .ti{flex:none;font-style:normal;width:17px;text-align:center}
 .tl.good,.wrow.good{color:#a6e0a0}.tl.bad,.wrow.bad{color:#f5b39d}
 #nowGoal{display:flex;align-items:center;gap:8px}#nowGoal .adv{flex:1}
-.dcw{position:relative;flex:1 1 46%;display:flex}.dcw .dcard{flex:1;min-width:0}.whyb.corner{position:absolute;right:5px;top:31px;z-index:2;background:#10161a;padding:5px 7px;min-height:26px;font-size:11px}
-.dcard.opt{padding:0 0 5px;gap:3px}.dcard .loc{padding-right:50px}.wcard.on .cubet{color:#10161a}.wcard .cubet{padding:0 2px;font-size:11.5px}.topt .opt .t+.tl{padding-right:54px}.whybox .wrow.good{color:#1f5c1b}.whybox .wrow.bad{color:#8a2a12}.cubet{font-size:12px;line-height:1.25;padding:0 8px;color:var(--ink)}.cubet.good{color:#a6e0a0}.cubet.bad{color:#f5b39d}
+/* the cards: cream stock, a coloured frame, a picture. A mixed card has both colours and two ends */
+.dhand{justify-content:center;padding:3px 0}
+.dcw{position:relative;flex:0 1 calc(50% - 4px);max-width:210px;display:flex}
+.dcard{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:left;font:inherit;font-weight:400;color:#1d1a14;cursor:pointer;overflow:hidden;min-height:var(--ch,226px);padding:0 0 5px;border:5px solid transparent;border-radius:14px;background:linear-gradient(#f8f0da,#eaddb9) padding-box,linear-gradient(135deg,var(--k) 0 50%,var(--k2) 50%) border-box;box-shadow:0 0 0 1px #0a0e10,0 5px 12px #000a;transition:transform .12s,box-shadow .12s}
+.dcw:nth-child(odd) .dcard{transform:rotate(-.7deg)}.dcw:nth-child(even) .dcard{transform:rotate(.7deg)}
+@media (hover:hover){.dcw:hover .dcard{transform:translateY(-5px);box-shadow:0 0 0 1px #0a0e10,0 12px 20px #000c}}
+.dcard:active{transform:scale(.97)}
+.dcard .top{display:flex;align-items:center;gap:5px;min-height:24px;padding:2px 5px}
+.dcard .cn{font:700 13.5px/1.1 var(--serif,Georgia,serif);color:#1d1a14}
+.dcard .cube{flex:none;font-style:normal;display:inline-block;width:20px;height:20px;line-height:19px;text-align:center;border-radius:5px;background:var(--k);border:1px solid #10161a88;color:#10161a;font-size:14px}
+.dcard .art{display:block;flex:1 0 var(--art,56px);width:100%;height:var(--art,56px);border-block:2px solid #3a2f1c}.dcard.mix .art{flex-basis:var(--artm,44px);height:var(--artm,44px)}
+.dcard .does{display:block;padding:1px 5px 2px;border-bottom:1px dashed #a8956a}
+.dcard .does .chip{white-space:normal;font-size:12px}
+.dcard .loc{display:flex;align-items:center;gap:4px;font-weight:800;font-size:13px;line-height:1.15;padding:0 5px}
+.dcard .chips{padding:0 5px;gap:3px}.dcard .chip{background:#182127}
+.dcard .cubet{font-size:11.5px;line-height:1.2;padding:0 5px;color:#3b3322}.dcard .cubet.good{color:#1f5c1b;font-weight:700}.dcard .cubet.bad{color:#8a2a12}
+.dcard .ends{flex:none;display:flex;align-items:stretch;gap:0}.dcard .ends .or{align-self:center;font:italic 700 11px/1 Georgia,serif;color:#7a6a45;margin:0 -5px;z-index:1;background:#f1e6c8;border-radius:8px;padding:2px 3px}
+.dcard .end{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:3px;text-align:left;font:inherit;font-weight:400;color:inherit;cursor:pointer;border:0;border-top:4px solid var(--k);background:color-mix(in srgb,var(--k) 22%,transparent);padding:4px 0 3px}
+.dcard .end:hover{background:color-mix(in srgb,var(--k) 42%,transparent)}.dcard .end .loc{font-size:11.5px;padding:0 4px;gap:3px;letter-spacing:-.2px;white-space:nowrap}.dcard .end .loc .cube{width:16px;height:16px;line-height:15px;font-size:11px}.dcard .end .chips,.dcard .end .cubet{padding:0 4px}
+.whyb.corner{position:absolute;right:8px;top:8px;z-index:2;background:#2a2418;padding:4px 6px;min-height:22px;font-size:11px}.dcard .top{padding-right:46px}.whyb.corner::after{content:'';position:absolute;inset:-9px}
+.mini{display:inline-block;vertical-align:middle;width:46px;height:58px;border:3px solid var(--k);border-radius:6px;overflow:hidden;background:#f4ead0;margin:0 3px;animation:deal .3s ease-out}.mini .art{display:block;width:100%;height:34px}.mini i{display:block;font-style:normal;color:#1d1a14;font-size:13px;line-height:17px;text-align:center}
+@keyframes deal{from{transform:translateY(20px) rotate(-12deg);opacity:0}}.wcard.on .cubet{color:#10161a}.wcard .cubet{padding:0 2px;font-size:11.5px}.topt .opt .t+.tl{padding-right:54px}.whybox .wrow.good{color:#1f5c1b}.whybox .wrow.bad{color:#8a2a12}.cubet{font-size:12px;line-height:1.25;padding:0 8px;color:var(--ink)}.cubet.good{color:#a6e0a0}.cubet.bad{color:#f5b39d}
 #why{position:fixed;inset:0;z-index:90;background:rgba(4,7,9,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px}#why[hidden]{display:none}
 .whybox{width:min(460px,100%);max-height:80vh;overflow:auto;background:#f1e3bd;color:#1b160c;border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.6);font-size:15px;line-height:1.35}
 .whybox p{margin:0 0 8px;opacity:.6}.whybox p.now{opacity:1;font-weight:600}.whybox .wb{display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-top:8px}.whybox .wh{flex:1}
@@ -455,10 +468,11 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
   #pbody .tray .cc{width:86px;padding:3px 3px 2px;border-top-width:3px;gap:0}#pbody .tray .pf{width:28px;height:28px;margin-right:30px}#pbody .tray .pips{position:absolute;right:7px;top:10px}
   .sendrow{margin:4px 0 8px}.sendrow .btn{min-height:40px;padding:4px 9px}
   body.handup #mid{display:none}
+  body.dealt #bottom,body.dealt #nowGoal{display:none}body.dealt #now{padding:1px 9px}body.dealt #pbody{padding:2px 6px}body.dealt{--ch:0px;--art:38px;--artm:26px}body.dealt .dhand{gap:6px;padding:2px 0;height:calc(100% - 22px);min-height:384px;align-content:stretch}body.dealt .passto{margin:2px 0 0}
   body.boardup #bottom{display:none}
 }
 @media (max-width:760px) and (min-height:760px){:root{--room:500px}body.sending{--cell:clamp(30px,calc((100vh - 500px)/6),calc((100vw - 16px)/6))}}
-@media (max-width:760px) and (max-height:600px){:root{--room:352px}#tower .volc{width:58px;height:35px}#tower .vtx{line-height:16px}body:not(.handup) :is(#tower,#mood,#bottom){display:none}#now .goal .adv{font-size:12.5px;line-height:1.2}#now{padding:2px 9px}body.sending{--cell:30px}body.sending #gridHead{display:none}body.sending #mid{padding-top:6px;height:calc(var(--cell)*6 + 14px)}body.sending #seesaw{display:none}body.sending .mdrop{min-height:38px;padding:1px 6px}body.sending #tabs{padding:2px 6px}body.sending .sendrow .btn{min-height:38px}body.boardup #now .whyb{min-height:22px;padding:4px 8px}}
+@media (max-width:760px) and (max-height:600px){:root{--room:352px}#tower .volc{width:58px;height:35px}#tower .vtx{line-height:16px}body:not(.handup) :is(#tower,#mood,#bottom){display:none}#now .goal .adv{font-size:12.5px;line-height:1.2}#now{padding:2px 9px}body.dealt #mood{display:none}body.dealt{--art:14px;--artm:14px}body.dealt .dhand{min-height:0;height:auto;gap:4px}body.dealt .dcard{gap:1px;border-width:4px;padding-bottom:2px}body.sending{--cell:30px}body.sending #gridHead{display:none}body.sending #mid{padding-top:6px;height:calc(var(--cell)*6 + 14px)}body.sending #seesaw{display:none}body.sending .mdrop{min-height:38px;padding:1px 6px}body.sending #tabs{padding:2px 6px}body.sending .sendrow .btn{min-height:38px}body.boardup #now .whyb{min-height:22px;padding:4px 8px}}
 @media (max-width:760px) and (max-height:759px){.bt{padding:1px 2px;gap:0}.bt .gl{position:absolute;left:2px;top:0;font-size:10px;line-height:12px}.bt .crew{margin-top:9px;gap:1px;flex-wrap:nowrap}.bt .crew i{width:12px;height:12px;font-size:7px;border-width:1.5px;flex:none}.bt .out{font-size:9px;line-height:11px}.bt .out *{padding:0 1px;margin:0}.bt{container-type:size}.bt .upk{top:1px;bottom:auto;right:1px;font-size:8.5px;line-height:11px;padding:0 2px}.bt .out .upk{background:rgba(0,0,0,.6)}.zwarn em{font-size:10px;padding:0 4px}.zlab{font-size:9px;padding:0 3px;transform:translate(-3px,-9px)}#gridHead{padding-right:0;font-size:12px;white-space:nowrap}}
 @container (max-height:36px){.bt .gl{display:none}.bt .crew{margin-top:1px}}
 @container (max-height:36px) and (max-width:36px){.bt .upk{display:none}}
@@ -535,16 +549,17 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
 <div id="coach" hidden></div>
 <div id="why" hidden></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
-<script src="config.js?v=ppl16"></script>
-<script src="net.js?v=ppl16"></script>
-<script src="save.js?v=ppl16"></script>
-<script src="data.js?v=ppl16"></script>
-<script src="engine.js?v=ppl16"></script>
-<script src="tell.js?v=ppl16"></script>
-<script src="bots.js?v=ppl16"></script>
-<script src="map.js?v=ppl16"></script>
-<script src="sound.js?v=ppl16"></script>
-<script src="ui.js?v=ppl16"></script>
-<script src="lobby.js?v=ppl16"></script>
+<script src="config.js?v=crd17"></script>
+<script src="net.js?v=crd17"></script>
+<script src="save.js?v=crd17"></script>
+<script src="data.js?v=crd17"></script>
+<script src="engine.js?v=crd17"></script>
+<script src="tell.js?v=crd17"></script>
+<script src="bots.js?v=crd17"></script>
+<script src="map.js?v=crd17"></script>
+<script src="sound.js?v=crd17"></script>
+<script src="cardart.js?v=crd17"></script>
+<script src="ui.js?v=crd17"></script>
+<script src="lobby.js?v=crd17"></script>
 </body>
 </html>

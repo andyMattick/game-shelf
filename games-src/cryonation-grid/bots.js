@@ -146,9 +146,10 @@
   }
   function draftPick(st, s) {
     const hand = st.draft.hands[s], want = wantCol(st, s);
-    let best = hand[0], bv = -1e9;
-    for (const c of hand) { const v = cardValue(st, s, c, want); if (v > bv) { bv = v; best = c; } }
-    return { type: 'draft', card: best.id };
+    let best = null, bv = -1e9;
+    // every end of every card (a mixed card has two)
+    for (const h of hand) for (const loc of X.ends(CG.cardDef(h.id) || h)) { const c = { id: h.id, loc, job: X.locs[loc].job }, v = cardValue(st, s, c, want); if (v > bv) { bv = v; best = c; } }
+    return { type: 'draft', card: best.id, loc: best.loc };
   }
   // send people where the bot's cards say: the buildings keep their workers, the spare go out, some to each place
   function assignDraft(st, s, step) {

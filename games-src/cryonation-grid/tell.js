@@ -227,12 +227,14 @@
     else if (r.tied) t = `You're tied ${NTH[p]} in ${w}`;
     else t = `You're ${NTH[p]} in ${w}: you get ${PART[p]}`;
     if (last && any) t += `, but ${w} pays 0 now`;
-    return { t, good: last && any ? Math.min(good, 1) : good, place: p, last: last && any };
+    // the same in a few words, for the narrow end of a mixed card
+    const brief = !p ? 'Pays you 0' : last && any ? 'Pays 0 now' : r.tied ? `Tied ${NTH[p]}` : `${NTH[p]}: ${PART[p]}`;
+    return { t, brief, good: last && any ? Math.min(good, 1) : good, place: p, last: last && any };
   };
-  T.card = function (st, me, id) {
-    const cd = CG.cardDef(id), L = X.locs[cd.loc], m = CG.mdef(L.mid), rew = Object.keys(m.rew).filter(k => m.rew[k] > 0), n = needs(st);
+  T.card = function (st, me, id, loc) {
+    const cd = CG.cardDef(id), L = X.locs[loc || cd.loc], m = CG.mdef(L.mid), rew = Object.keys(m.rew).filter(k => m.rew[k] > 0), n = needs(st);
     const low = rew.filter(k => n[k] != null && st.pot[k] < n[k]);
-    return { place: L.name, get: rew, low, cube: T.cube(st, me, cd.job), why: ['cube', cd.job] };
+    return { place: L.name, get: rew, low, cube: T.cube(st, me, L.job), why: ['cube', L.job] };
   };
 
   // someone asleep: whose colour they would count for, and where that puts you
@@ -250,12 +252,12 @@
   };
 
   // every line of a card in your hand (its Why?): what you bring home, the danger, the extra, the seesaw, the cube
-  T.cardLines = function (st, me, id, chips) {
-    const cd = CG.cardDef(id), c = T.card(st, me, id), cz = X.jobs[cd.job].czar, L = X.locs[cd.loc];
+  T.cardLines = function (st, me, id, chips, loc) {
+    const cd = CG.cardDef(id), c = T.card(st, me, id, loc), L = X.locs[loc || cd.loc], cz = X.jobs[L.job].czar;
     const out = [{ t: `You may send up to ${X.draft.crewMax} people to ${L.name}`, why: ['trip'] }, { t: `Extra: ${cd.text}`, good: 1, why: ['extra', cz] }].concat(chips.filter(x => x.why[0] !== 'seesaw' && x.why[0] !== 'pot'));
     if (cd.push === 'ai' || cd.push === 'planet') out.push({ t: `The seesaw tips 1 to ${cd.push === 'ai' ? 'the AI' : 'the planet'}`, why: ['seesaw'] });
     if (c.low.length) out.push({ t: `The shared pot is short of ${list(c.low.map(k => RES[k]))}, and this brings some`, good: 1, why: ['pot'] });
-    out.push({ t: c.cube.t, good: c.cube.good === 2, why: ['cube', cd.job] });
+    out.push({ t: c.cube.t, good: c.cube.good === 2, why: ['cube', L.job] });
     return out;
   };
   // a cut: what that leader really loses

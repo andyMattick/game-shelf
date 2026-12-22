@@ -818,7 +818,7 @@
   CG.cardDef = cardDef;
   PH.deal = st => {
     if (st.draft && st.draft.r === st.round) return null;
-    const deck = X.cards.filter(c => !(c.loc === 'hole' && hitOn(st, 'holeShut'))).map(c => ({ id: c.id, loc: c.loc, job: c.job }));
+    const deck = X.cards.filter(c => !(X.ends(c).indexOf('hole') >= 0 && hitOn(st, 'holeShut'))).map(c => ({ id: c.id, loc: c.loc, job: c.job }));
     shuffle(st, deck);
     const hands = {}, played = {}; for (const s of SEATS) { hands[s] = deck.splice(0, X.draft.hand); played[s] = []; }
     st.draft = { r: st.round, hands, pend: {}, played, disc: [], pass: 1 };
@@ -1834,7 +1834,10 @@
         if (t !== 'draft') return refuse('play one of your cards');
         const d = st.draft, c = d && (d.hands[who] || []).find(x => x.id === a.card);
         if (!c) return refuse('play a card from your hand');
-        d.pend[who] = c; ev(st, { t: 'drafted', s: who }); break;
+        // a mixed card: the end you play (a.loc) names the place and the cube
+        const ends = X.ends(cardDef(c.id) || c), loc = a.loc || c.loc;
+        if (ends.indexOf(loc) < 0) return refuse('pick one end of the card');
+        d.pend[who] = { id: c.id, loc, job: X.locs[loc].job }; ev(st, { t: 'drafted', s: who }); break;
       }
       case 'recommend': if (t !== 'recommend' || s.opts.indexOf(a.mid) < 0) return refuse('recommend one of the missions'); st.recPres = a.mid; log(st, `The President recommends ${mdef(a.mid).name}.`, { s: who }); break;
       case 'pitboss': {
@@ -2055,8 +2058,8 @@
       // a card, in Andy's order: your people first (your crew's share, 1 of each thing for every X.haul.per who go;
       // your standing; land; a clean-up; a find), then the colony (the rest of the haul, to the pot), then the danger
       // and who splits the bonus, and the cube it drops in the tower last
-      for (const c of st.draft.hands[s] || []) {
-        const mid = locMission(st, c.loc), m = mdef(mid), ch = [], cd = cardDef(c.id) || { fx: {} }, aw0 = awarderOf(st, mid);
+      for (const h of st.draft.hands[s] || []) for (const loc of X.ends(cardDef(h.id) || h)) {
+        const c = { id: h.id, loc, job: X.locs[loc].job }, mid = locMission(st, c.loc), m = mdef(mid), ch = [], cd = cardDef(c.id) || { fx: {} }, aw0 = awarderOf(st, mid);
         // the card's own extra (pooled with every card played here) and its push, first: they are what this card adds
         ch.push({ t: 'fx', text: cd.text, before: Object.keys(cd.fx).every(k => X.cardBefore.indexOf(k) >= 0) ? 1 : 0, cz: aw0 ? X.czars[aw0.cz].name : null });
         ch.push({ t: 'push', k: cd.push || null });
@@ -2070,7 +2073,7 @@
         { const dg = cd.fx.safe ? 0 : m.dg + (cd.fx.danger || 0); if (dg > 0) ch.push({ t: 'risk', n: dg }); } // the danger with this card's own effect counted
         const aw = awarderOf(st, mid); if (aw) ch.push({ t: 'awarder', s: aw.s, cz: aw.cz });
         ch.push({ t: 'tower', k: c.job, n: 1 });
-        put(c.id, { type: 'draft', card: c.id }, ch);
+        put(loc === h.loc ? c.id : c.id + '@' + loc, { type: 'draft', card: c.id, loc }, ch); // a mixed card's other end: id@place
       }
       return out;
     }
