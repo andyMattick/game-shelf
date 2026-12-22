@@ -1,6 +1,7 @@
 // The words that say what a choice does, and Why? (pipeline brief 14; Andy, 2026-12-22: "explaining the game to a 5 year
 // old who can't stop asking why, why, why"). Whole bot games through the engine, checking tell.js at every step:
-//   1. every Why? ladder ends at how you win, repeats nothing, and no sentence is over 15 words
+//   1. every Why? ladder ends at how you win in 5 steps or fewer, repeats nothing, no sentence is over 15 words, and
+//      every step has its own question (written on the link, so it has to follow from the answer before it)
 //   2. what a choice says is what happens: nudges, pulling out, the merge, Debate gains, a card's most votes, the results
 //   3. no leak: shuffle everything the seat can't see (hands, face-down cards, the dice) and no word changes
 //   4. Good / Fair / Long shot means something: cards called Good win more of their votes than Fair, and Fair than Long shot
@@ -34,6 +35,7 @@ function mixed(g, me) {
   return t;
 }
 const votes = (g, me) => T.place(g, me).votes;
+const chains = new Map(); // CHAINS=1 prints one of each, to read aloud
 const grade = [[0, 0], [0, 0], [0, 0]];
 for (let i = 0; i < N; i++) {
   const names = ['You', 'Auto-Artichoke', 'Radbot', 'Cybercelery', 'Spud Bot'];
@@ -47,7 +49,7 @@ for (let i = 0; i < N; i++) {
       ok('leak', JSON.stringify(A) === JSON.stringify(all(mixed(g, me), me)), `${s} r${g.round}`);
       A.ask.forEach((a) => {
         const L = T.ladder(g, me, a), last = L[L.length - 1]; ok('ends', last.topic === 'win' && last.t.startsWith(T.GOAL), JSON.stringify(a) + ' ' + L.map((x) => x.topic).join('>'));
-        ok('repeat', new Set(L.map((x) => x.t)).size === L.length, L.map((x) => x.t).join(' | ')); ok('steps', L.length <= 9, L.map((x) => x.topic).join('>')); L.forEach((x) => { say(x.t); say(x.q); });
+        ok('repeat', new Set(L.map((x) => x.t)).size === L.length, L.map((x) => x.t).join(' | ')); ok('steps', L.length <= 5, L.map((x) => x.topic).join('>')); ok('question', L.every((x) => /^[^?]{3,60}\?$/.test(x.q || '')) && new Set(L.map((x) => x.q)).size === L.length && L.slice(0, -1).every((x) => x.next.q), JSON.stringify(L.map((x) => x.q))); if (process.env.CHAINS) { const k = L.map((x) => x.topic).join('>') + (a.topic === 'event' ? g.event.type : a.topic === 'debate' ? g.debateActionId : ''); if (!chains.has(k)) chains.set(k, L.map((x) => `[${x.q}] ${x.t}`).join(' ')); } L.forEach((x) => { say(x.t); say(x.q); });
       });
     }
     let a = B.botAction(g, w);
@@ -77,4 +79,5 @@ const pc = grade.map(([a, b]) => Math.round(100 * a / b));
 ok('grade', pc[0] > pc[1] + 5 && pc[1] > pc[2] + 5, `Good wins ${pc[0]}% of its votes, Fair ${pc[1]}%, Long shot ${pc[2]}%`);
 console.log(`cards: Good wins ${pc[0]}% of its votes, Fair ${pc[1]}%, Long shot ${pc[2]}%`);
 let f = 0; Object.keys(cnt).forEach((k) => { const b = [...new Set(bad[k] || [])]; if (b.length) f++; console.log(`${b.length ? 'FAIL' : 'ok  '} ${k} (${cnt[k]} checked)${b.length ? ': ' + (bad[k].length) + '\n     ' + b.slice(0, 6).join('\n     ') : ''}`); });
+for (const c of chains.values()) console.log('  ' + c);
 console.log(f ? `FAIL: ${f} check(s)` : 'ok'); process.exit(f ? 1 : 0);

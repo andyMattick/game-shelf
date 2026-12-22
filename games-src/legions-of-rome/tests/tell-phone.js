@@ -31,7 +31,7 @@ async function look(p, name, text, why, re) {
   ok(!r.small && r.top && r.chip, `${name}: Why? is at least 44 px and on top, your place is on screen${r.small ? ` (${r.small} small)` : ''}${r.top ? '' : ' (covered)'}${r.chip ? '' : ' (no place)'}`);
   await p.touchscreen.tap(r.x, r.y); await sleep(250);
   if (name === 'marching') { await p.screenshot({ path: SHOT('marching-why') }); }
-  const end = await p.evaluate(() => { let l = [...document.querySelectorAll('.whySheet')].pop(); if (!l) return 'no sheet'; if (!l.querySelector('.whys')) { const e = l.querySelector('.effL'); if (!e) return 'no lines'; e.click(); l = [...document.querySelectorAll('.whySheet')].pop(); } let n = 0; while (l.querySelector('#whyMore') && n++ < 12) l.querySelector('#whyMore').click(); return [...l.querySelectorAll('li')].map(x => x.textContent).join(' > '); });
+  const end = await p.evaluate(() => { let l = [...document.querySelectorAll('.whySheet')].pop(); if (!l) return 'no sheet'; if (!l.querySelector('.whys')) { const e = l.querySelector('button.effL'); if (!e) return 'no lines'; e.click(); l = [...document.querySelectorAll('.whySheet')].pop(); } let n = 0; while (l.querySelector('#whyMore') && n++ < 12) l.querySelector('#whyMore').click(); return [...l.querySelectorAll('li')].map(x => x.textContent).join(' > '); });
   if (name === 'marching') await p.screenshot({ path: SHOT('marching-why-end') });
   ok(/ wins\.[^>]*$/.test(end), `${name}: Why? ends at how you win: ${end.slice(-150)}`);
   await p.evaluate(() => document.querySelectorAll('.whySheet').forEach(e => e.closest('.overlay').remove()));

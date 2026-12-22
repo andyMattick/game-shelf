@@ -3,7 +3,8 @@
 // you what's happening mentality" "I want it to feel like I'm explaining the game to a 5 year old who can't stop asking
 // why, why, why until I understand it myself (turn off tutorial)".
 // Engine (every topic, whole bot games):
-//   1. every Why? ladder ends at how you win, in short sentences, with no blanks (undefined, NaN)
+//   1. every Why? ladder ends at how you win in 5 steps or fewer, in short sentences, with no blanks (undefined, NaN),
+//      and every step has its own question (Andy, Dec 22: "does why always make sense?"). Plain facts have no Why?
 //   2. what a bite is said to cost a leader is what it does cost them
 //   3. nothing told gives away what a rival hides (their secret goal)
 // Screen (393x672 and 375x505 phones, 1280x800), playing by tapping:
@@ -17,22 +18,22 @@ const { API, CG, D: X } = require('../tools/load.cjs')();
 const END = /most points after round \d+ wins/, JUNK = /undefined|NaN|null|\[object/;
 function engine() {
   if (!CG.tell) return ok(false, 'the game can explain itself (CG.tell)');
-  const T = CG.tell, bad = { end: [], junk: [], long: [], bite: [], leak: [], cause: [] }; let chains = 0, bites = 0, recaps = 0, leaks = 0;
+  const T = CG.tell, FACT = /^You have .* (more|less)$|^You have \d+ (more|fewer) (person|people)|^Nothing changes$/, bad = { ask: [], end: [], junk: [], long: [], bite: [], leak: [], cause: [] }; let chains = 0, bites = 0, recaps = 0, leaks = 0;
   const put = (k, s) => { if (bad[k].indexOf(s) < 0 && bad[k].length < 5) bad[k].push(s); };
-  const chk = (st, me, w, from) => { const c = T.chain(st, me, w[0], w[1]); chains++; if (!END.test(c[c.length - 1] || '')) put('end', from + ' ' + w); for (const t of c) { if (JUNK.test(t)) put('junk', t); for (const s of t.split(/[.!:] /)) if (s.split(/\s+/).length > 24) put('long', s); } };
+  const chk = (st, me, w, from, fact) => { if (!w) { if (!FACT.test(fact || '')) put('end', `no Why? on ${from}: ${fact}`); return; } const Q = T.ladder(st, me, w[0], w[1]), c = Q.map(x => x.t); chains++; if (FACT.test(fact || '')) put('ask', 'a Why? on a plain fact: ' + fact); if (Q.length > 5 || !Q.every(x => /^[^?]{3,60}\?$/.test(x.q || '') && x.q !== 'Why?') || new Set(Q.map(x => x.q)).size < Q.length) put('ask', `${from} ${w}: ${Q.map(x => x.q).join(' / ')}`); if (!END.test(c[c.length - 1] || '')) put('end', from + ' ' + w); for (const t of c) { if (JUNK.test(t)) put('junk', t); for (const s of t.split(/[.!:] /)) if (s.split(/\s+/).length > 24) put('long', s); } };
   for (let seed = 1; seed <= 8; seed++) {
     let st = CG.newGame(seed, {}), was = null, r = 0;
     for (let i = 0; i < 4000 && !st.over; i++) {
       const sp = st.step; if (!sp) break; const me = sp.who;
       if (i % 40 === 0) for (const t of T.topics) for (const a of t === 'control' || t === 'cube' ? X.JOBS : t === 'standing' ? Object.keys(X.tracks) : t === 'extra' ? X.CZ : [undefined]) chk(st, me, [t, a], 'topic');
       const sy = T.story(st, me); if (sy) { chk(st, me, sy.why, 'story ' + sp.k); if (JUNK.test(sy.t)) put('junk', sy.t); } else if (sp.k !== 'pitboss') put('end', 'no story for ' + sp.k);
-      if (/^(please|hit|give|draft|law|order|find|meet|hurt|punish|aim|rep|grant|approve)$/.test(sp.k)) for (const o of CG.chips(st, me)) for (const c of o.chips) { const l = T.chip(st, me, c); if (l) { chk(st, me, l.why, 'chip ' + c.t); if (JUNK.test(l.t)) put('junk', l.t); } }
-      if (sp.k === 'draft') for (const c of st.draft.hands[me]) for (const l of T.cardLines(st, me, c.id, [])) { chk(st, me, l.why, 'card'); if (JUNK.test(l.t)) put('junk', l.t); }
-      if (sp.k === 'please') for (const sd of ['ai', 'planet']) for (const l of T.bite(st, me, sp, sd)) { chk(st, me, l.why, 'bite'); if (JUNK.test(l.t)) put('junk', l.t); }
-      if (sp.k === 'punish') for (const p of ['low', 'high']) { const ls = T.blame(st, me, sp, p); if (!ls.length && !CG.chips(st, me).find(o => o.key === p).chips.some(c => c.t === 'hurt' || c.t === 'dark')) put('end', 'nothing said about the blame'); for (const l of ls) { chk(st, me, l.why, 'blame'); if (JUNK.test(l.t)) put('junk', l.t); } }
+      if (/^(please|hit|give|draft|law|order|find|meet|hurt|punish|aim|rep|grant|approve)$/.test(sp.k)) for (const o of CG.chips(st, me)) for (const c of o.chips) { const l = T.chip(st, me, c); if (l) { chk(st, me, l.why, 'chip ' + c.t, l.t); if (JUNK.test(l.t)) put('junk', l.t); } }
+      if (sp.k === 'draft') for (const c of st.draft.hands[me]) for (const l of T.cardLines(st, me, c.id, [])) { chk(st, me, l.why, 'card', l.t); if (JUNK.test(l.t)) put('junk', l.t); }
+      if (sp.k === 'please') for (const sd of ['ai', 'planet']) for (const l of T.bite(st, me, sp, sd)) { chk(st, me, l.why, 'bite', l.t); if (JUNK.test(l.t)) put('junk', l.t); }
+      if (sp.k === 'punish') for (const p of ['low', 'high']) { const ls = T.blame(st, me, sp, p); if (!ls.length && !CG.chips(st, me).find(o => o.key === p).chips.some(c => c.t === 'hurt' || c.t === 'dark')) put('end', 'nothing said about the blame'); for (const l of ls) { chk(st, me, l.why, 'blame', l.t); if (JUNK.test(l.t)) put('junk', l.t); } }
       if (sp.k === 'hit') for (const to of sp.opts) {
         const ls = T.hit(st, me, sp, to), pv = CG.preview(st, me, { type: 'hit', to }), txt = ls.map(l => l.t).join(' | '); bites++;
-        for (const l of ls) { chk(st, me, l.why, 'hit'); if (JUNK.test(l.t)) put('junk', l.t); }
+        for (const l of ls) { chk(st, me, l.why, 'hit', l.t); if (JUNK.test(l.t)) put('junk', l.t); }
         for (const s of to.split('.')) {   // the food, oxygen, power and metal it says they lose is what leaves their stash; the same for people hurt
           const nm = st.P[s].name.split(' ').pop(), own = ls.filter(l => l.t.indexOf(nm + ' ') === 0).map(l => l.t).join(' ');
           for (const e of pv.ev) if (e.t === 'hitfx' && e.s === s && e.n > 0 && ['food', 'o2', 'energy', 'metal'].indexOf(e.what) >= 0) { const d = pv.ev.filter(x => x.t === 'stash' && x.s === s && x.k === e.what).reduce((a, x) => a - x.n, 0); if (own.indexOf(`loses ${d} `) < 0 && own.indexOf(` ${d} `) < 0) put('bite', `${txt} (really ${e.what} ${d})`); }
@@ -46,11 +47,12 @@ function engine() {
         c.P[o].goal = Object.keys(X.goals).find(g => g !== c.P[o].goal); c.P[o].side = c.P[o].side === 'ai' ? 'planet' : 'ai'; leaks++;
         if (tell(c) !== a) put('leak', `seed ${seed} round ${st.round} ${sp.k}`);
       }
-      if (st.round !== r) { r = st.round; if (was) { const R = T.recap(st, st.player, was); recaps++; if (JUNK.test(JSON.stringify(R))) put('junk', JSON.stringify(R).slice(0, 120)); for (const l of R.happened.concat(R.next)) chk(st, st.player, l.why, 'recap'); for (const l of R.happened) { const m = /pays you (\d+) now, was (\d+): (.*)/.exec(l.t); if (m && (+m[1] > +m[2] ? /smallest now|came out|not in the top/ : /went in|any more|dropped/).test(m[3])) put('cause', l.t); } } was = T.snap(st, st.player); }
+      if (st.round !== r) { r = st.round; if (was) { const R = T.recap(st, st.player, was); recaps++; if (JUNK.test(JSON.stringify(R))) put('junk', JSON.stringify(R).slice(0, 120)); for (const l of R.happened.concat(R.next)) chk(st, st.player, l.why, 'recap', l.t); for (const l of R.happened) { const m = /pays you (\d+) now, was (\d+): (.*)/.exec(l.t); if (m && (+m[1] > +m[2] ? /smallest now|came out|not in the top/ : /went in|any more|dropped/).test(m[3])) put('cause', l.t); } } was = T.snap(st, st.player); }
       st = CG.apply(st, me, CG.botAction(st, me));
     }
   }
   ok(chains > 5000 && !bad.end.length, `${chains} Why? ladders all end at how you win${bad.end.length ? ': not ' + bad.end.join(' | ') : ''}`);
+  ok(!bad.ask.length, `every step has its own question, 5 at most, and plain facts have none ${bad.ask.join(' | ')}`);
   ok(!bad.junk.length, `no blanks in what is told ${bad.junk.join(' | ')}`);
   ok(!bad.long.length, `sentences are short (24 words at most) ${bad.long.join(' | ')}`);
   ok(bites > 50 && !bad.bite.length, `${bites} bites: the loss told is the loss that lands ${bad.bite.join(' || ')}`);

@@ -31,7 +31,8 @@ cd games-src && python3 -m http.server 8822
 
 Plays at 1280×800 and on a phone (390×844). The game explains itself as it goes: every move opens with what is
 happening, every choice says in a sentence what it does to you and to them, and anything it says has a Why?. Each answer
-is one small step and can be asked Why? again, down to how you win. There is no pop-up tutorial (a tour is in the menu). Saves after every move.
+is one small step, and the button under it is the next question a person would ask, 5 steps at most, down to how you
+win. Plain facts have no Why?. There is no pop-up tutorial (a tour is in the menu). Saves after every move.
 
 Each leader wakes with five colonists: a farmer, one HALCYON adds for its first mission, and three the leader picks
 from a line-up of six (job and strength on each card; whose side they are on shows when they wake). Each track's

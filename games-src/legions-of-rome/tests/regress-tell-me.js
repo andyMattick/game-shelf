@@ -1,5 +1,6 @@
 // node tests/regress-tell-me.js [games]: the game explains itself (tell.js), checked over whole bot games, no browser.
-// - every "Why?" ladder ends at how you win, repeats no line, has 2 to 8 steps, and no sentence over 15 words;
+// - every "Why?" ladder ends at how you win, repeats no line, has 5 steps or fewer, no sentence over 15 words, and its own
+//   question on every step (written on the link, so it has to follow from the answer before it); plain facts have no Why?;
 // - what a march, a purchase, a deal or a battle says it does to you is what happens when it is played;
 // - battle odds agree with fights rolled from other dice, and nothing changes the game or reads what a seat can't see;
 // - the round's recap adds up to your real change, and every cause it names is in the engine's own events.
@@ -13,16 +14,18 @@ const words = t => t.replace(/[→·]/g, ' ').split(/\s+/).filter(w => /[\w×+�
 const sentences = t => t.split(/(?<=[.!?])\s+/).filter(Boolean);
 let longest = '', maxW = 0;
 const said = (t, where) => { ok(typeof t === 'string' && t && !/undefined|NaN|null|\[object/.test(t), 'text', `${where}: ${t}`); for (const s of sentences(String(t))) { const n = words(s); if (n > maxW) { maxW = n; longest = s; } ok(n <= LIMIT, 'words', `${where}: ${n} words: ${s}`); } };
+const FACT = /^Nothing changes for you now|^Your points stay the same today|^You stay \d\w\w with|^Say no, and nothing changes|rounds are left\.$|^This is the last round|slows the next march/;
 let ladders = 0; const lens = {};
 function ladder(v, me, why, where) {
-  const c = T.chain(v, me, why[0], why[1]); ladders++; lens[c.length] = (lens[c.length] || 0) + 1;
+  const Q = T.steps(v, me, why[0], why[1]), c = Q.map(x => x.t); ladders++;
+  ok(Q.every(x => /^[^?]{3,48}\?$/.test(x.q || '') && x.q !== 'Why?') && new Set(Q.map(x => x.q)).size === Q.length, 'question', `${why[0]}: ${JSON.stringify(Q)}`); lens[c.length] = (lens[c.length] || 0) + 1;
   ok(T.topics.includes(why[0]), 'topic', `${where}: unknown topic ${why[0]}`);
-  ok(c.length >= 1 && c.length <= 8 && (why[0] === 'win' || c.length > 1), 'length', `${where} ${why[0]}: ${c.length} steps`);
+  ok(c.length >= 1 && c.length <= 5 && (why[0] === 'win' || c.length > 1), 'length', `${where} ${why[0]}: ${c.length} steps`);
   ok(new Set(c).size === c.length, 'repeat', `${where} ${why[0]}: ${c.join(' | ')}`);
   ok(/ wins\./.test(c[c.length - 1]), 'ends', `${where} ${why[0]}: ${c[c.length - 1]}`);
   c.forEach(t => said(t, `why ${why[0]}`));
 }
-const lines = (v, me, ls, where, deep) => { ok(ls.length > 0, 'empty', where); ls.forEach(l => { said(l.t, where); ok(Array.isArray(l.why), 'nowhy', `${where}: ${l.t}`); if (deep) ladder(v, me, l.why, where); }); };
+const lines = (v, me, ls, where, deep) => { ok(ls.length > 0, 'empty', where); ls.forEach(l => { said(l.t, where); ok(FACT.test(l.t) ? !l.why : Array.isArray(l.why), 'nowhy', `${where}: ${l.t}`); if (deep && l.why) ladder(v, me, l.why, where); }); };
 const rowsOf = (st, me) => T.tab(st, me);
 const noTribute = (t, me) => { const f = t.fxq.filter(x => x.kind === 'tribute' && x.pid === me).pop(), s = clone(t); if (f) s.players[me].gold -= f.amount; return s; };
 const same = (d, st, me) => { const r = rowsOf(st, me).my; return r && d.to === r.n && d.p1 === r.place && d.land1 === r.land; };

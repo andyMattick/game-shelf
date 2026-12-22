@@ -5,6 +5,7 @@ No rule, card, event, bot or balance changed. Only what the screens say.
 
 | Call | Why |
 |---|---|
+| The button in a Why? is the next question a person would ask, written on the link from the answer that raises it. 5 steps at most. | Andy asked "does why always make sense?" It didn't: "You win every tie" was followed by "Why votes?". Chains ran to 9 steps. |
 | Each card lists the States that want it as buttons: "Kale Coast, up to +9, Good". Tap to play it there, tap again to take it back. This replaces the drop-down list. | A new player couldn't tell what a card would win. The number is the engine's own score if nobody else played there. |
 | Good / Fair / Long shot compares your number with every other card in the deck that names the issue. | It can be worked out without seeing anyone's hand. In 40 test games Good won 52% of its votes, Fair 29%, Long shot 16%. |
 | A strip under the top bar always shows your party's votes, place and tokens. From Round 3 it also shows the end count. | Tokens and Regions only count at the end, so a player shown as 1st could finish 4th with no warning. |
