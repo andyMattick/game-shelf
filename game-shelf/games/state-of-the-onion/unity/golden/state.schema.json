@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "shelf state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "title": "state-of-the-onion state (draft, inferred from 3 all-bot games: review and tighten by hand)",
  "type": "object",
  "additionalProperties": {
   "type": [
@@ -219,10 +219,10 @@
      "voteBonusZone",
      "frozenRegion",
      "noDebate",
-     "none",
-     "freeToken",
+     "tieLead",
+     "landslide",
      "removeIssue",
-     "doubleRegion"
+     "freeToken"
     ]
    },
    "zone": {
@@ -372,7 +372,8 @@
      "RED",
      "BLUE",
      "YELLOW",
-     "BLACK"
+     "BLACK",
+     "GREEN"
     ]
    },
    "issues": {
@@ -481,8 +482,8 @@
     "type": "string",
     "enum": [
      "RED",
-     "BLUE",
-     "YELLOW"
+     "BLACK",
+     "BLUE"
     ]
    },
    "coalitionBoard": {
@@ -533,16 +534,11 @@
        "enum": [
         "bot-3",
         "bot-4",
-        "bot-2"
+        "bot-0"
        ]
       },
       "name": {
-       "type": "string",
-       "enum": [
-        "Cybercelery",
-        "Mecha-Marrow",
-        "Radbot"
-       ]
+       "type": "string"
       },
       "isBot": {
        "type": "boolean"
@@ -550,20 +546,7 @@
       "hand": {
        "type": "array",
        "items": {
-        "type": "string",
-        "enum": [
-         "GREEN-7",
-         "BLACK-8",
-         "GREEN-1",
-         "YELLOW-9",
-         "YELLOW-2",
-         "RED-11",
-         "BLUE-5",
-         "BLACK-3",
-         "BLACK-9",
-         "RED-10",
-         "RED-3"
-        ]
+        "type": "string"
        }
       },
       "played": {
@@ -583,8 +566,8 @@
        "type": "string",
        "enum": [
         "RED",
-        "BLUE",
-        "YELLOW"
+        "BLACK",
+        "BLUE"
        ]
       },
       "personalVotes": {
@@ -655,7 +638,7 @@
    "issueWinnerBefore": {
     "type": "string",
     "enum": [
-     "Mecha-Marrow"
+     "Radbot"
     ]
    },
    "issueWinnerAfter": {
@@ -667,7 +650,7 @@
    "stateWinnerBefore": {
     "type": "string",
     "enum": [
-     "Mecha-Marrow"
+     "Cybercelery"
     ]
    },
    "stateWinnerAfter": {
@@ -852,6 +835,9 @@
         "adjustments": {
          "type": "object",
          "properties": {
+          "0": {
+           "type": "integer"
+          },
           "1": {
            "type": "integer"
           },
@@ -875,9 +861,6 @@
         "adjustments": {
          "type": "object",
          "properties": {
-          "0": {
-           "type": "integer"
-          },
           "1": {
            "type": "integer"
           }
@@ -923,6 +906,9 @@
     "credit": {
      "type": "integer"
     },
+    "extra": {
+     "type": "integer"
+    },
     "n": {
      "type": "integer"
     },
@@ -957,11 +943,11 @@
       "s4-2",
       "s4-0",
       "s5-4",
-      "s5-1",
       "s3-4",
       "s3-2",
       "s4-1",
-      "s5-2"
+      "s5-3",
+      "s2-4"
      ]
     },
     "roll": {
@@ -988,7 +974,7 @@
         "type": "string",
         "enum": [
          "Radbot",
-         "Auto-Artichoke"
+         "Cybercelery"
         ]
        },
        "roll": {
@@ -1011,6 +997,13 @@
     },
     "leftoverTokens": {
      "type": "integer"
+    },
+    "lead": {
+     "type": "string",
+     "enum": [
+      "BLACK",
+      "RED"
+     ]
     }
    }
   }

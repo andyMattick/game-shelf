@@ -1,0 +1,1011 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "state-of-the-onion state (draft, inferred from 3 all-bot games: review and tighten by hand)",
+ "type": "object",
+ "additionalProperties": {
+  "type": [
+   "integer",
+   "string",
+   "boolean",
+   "array",
+   "object",
+   "null"
+  ],
+  "properties": {
+   "BLUE": {
+    "type": [
+     "object",
+     "array"
+    ],
+    "properties": {
+     "members": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "bot-0",
+        "bot-4",
+        "bot-3"
+       ]
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "finalTotal": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "members",
+     "total"
+    ],
+    "items": {
+     "type": "object",
+     "properties": {
+      "region": {
+       "type": "string"
+      },
+      "count": {
+       "type": "integer"
+      },
+      "bonus": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "region",
+      "count",
+      "bonus"
+     ]
+    }
+   },
+   "YELLOW": {
+    "type": [
+     "object",
+     "array"
+    ],
+    "properties": {
+     "members": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "bot-1",
+        "bot-3",
+        "bot-2"
+       ]
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "finalTotal": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "members",
+     "total"
+    ],
+    "items": {
+     "type": "object",
+     "properties": {
+      "region": {
+       "type": "string"
+      },
+      "count": {
+       "type": "integer"
+      },
+      "bonus": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "region",
+      "count",
+      "bonus"
+     ]
+    }
+   },
+   "GREEN": {
+    "type": [
+     "object",
+     "array"
+    ],
+    "properties": {
+     "members": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "bot-2",
+        "bot-1",
+        "bot-0"
+       ]
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "finalTotal": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "members",
+     "total"
+    ],
+    "items": {
+     "type": "object",
+     "properties": {
+      "region": {
+       "type": "string"
+      },
+      "count": {
+       "type": "integer"
+      },
+      "bonus": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "region",
+      "count",
+      "bonus"
+     ]
+    }
+   },
+   "RED": {
+    "type": [
+     "object",
+     "array"
+    ],
+    "properties": {
+     "members": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "bot-3",
+        "bot-4",
+        "bot-1"
+       ]
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "finalTotal": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "members",
+     "total"
+    ],
+    "items": {
+     "type": "object",
+     "properties": {
+      "region": {
+       "type": "string"
+      },
+      "count": {
+       "type": "integer"
+      },
+      "bonus": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "region",
+      "count",
+      "bonus"
+     ]
+    }
+   },
+   "id": {
+    "type": "string"
+   },
+   "name": {
+    "type": "string"
+   },
+   "desc": {
+    "type": "string"
+   },
+   "type": {
+    "type": "string",
+    "enum": [
+     "voteBonusZone",
+     "frozenRegion",
+     "noDebate",
+     "tieLead",
+     "landslide",
+     "removeIssue",
+     "freeToken"
+    ]
+   },
+   "zone": {
+    "type": "string",
+    "enum": [
+     "anti",
+     "neutral"
+    ]
+   },
+   "bonus": {
+    "type": "integer"
+   },
+   "bot-2": {
+    "type": [
+     "integer",
+     "boolean"
+    ]
+   },
+   "Cornfield Corridor": {
+    "type": [
+     "object",
+     "integer"
+    ],
+    "properties": {
+     "0": {
+      "type": "integer"
+     },
+     "1": {
+      "type": "integer"
+     },
+     "2": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "0",
+     "1",
+     "2"
+    ]
+   },
+   "Beet Belt": {
+    "type": [
+     "object",
+     "integer"
+    ],
+    "properties": {
+     "0": {
+      "type": "integer"
+     },
+     "1": {
+      "type": "integer"
+     },
+     "2": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "0",
+     "1",
+     "2"
+    ]
+   },
+   "Kale Coast": {
+    "type": [
+     "object",
+     "integer"
+    ],
+    "properties": {
+     "0": {
+      "type": "integer"
+     },
+     "1": {
+      "type": "integer"
+     },
+     "2": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "0",
+     "1",
+     "2"
+    ]
+   },
+   "Pepper Flats": {
+    "type": [
+     "object",
+     "integer"
+    ],
+    "properties": {
+     "0": {
+      "type": "integer"
+     },
+     "1": {
+      "type": "integer"
+     },
+     "2": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "0",
+     "1",
+     "2"
+    ]
+   },
+   "Onion Ring District": {
+    "type": [
+     "object",
+     "integer"
+    ],
+    "properties": {
+     "0": {
+      "type": "integer"
+     },
+     "1": {
+      "type": "integer"
+     },
+     "2": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "0",
+     "1",
+     "2"
+    ]
+   },
+   "bot-0": {
+    "type": "boolean"
+   },
+   "bot-1": {
+    "type": [
+     "boolean",
+     "integer"
+    ]
+   },
+   "bot-3": {
+    "type": [
+     "boolean",
+     "integer"
+    ]
+   },
+   "color": {
+    "type": "string",
+    "enum": [
+     "RED",
+     "BLUE",
+     "YELLOW",
+     "BLACK",
+     "GREEN"
+    ]
+   },
+   "issues": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "issue": {
+       "type": "integer"
+      },
+      "stance": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "issue",
+      "stance"
+     ]
+    }
+   },
+   "checkpoint": {
+    "type": "string"
+   },
+   "peerMerge": {
+    "type": "boolean"
+   },
+   "losingColor": {
+    "type": "string",
+    "enum": [
+     "BLACK",
+     "YELLOW"
+    ]
+   },
+   "receivingColor": {
+    "type": "string",
+    "enum": [
+     "RED",
+     "BLACK",
+     "GREEN"
+    ]
+   },
+   "losingMemberNames": {
+    "type": "string"
+   },
+   "receivingMemberNames": {
+    "type": "string"
+   },
+   "forfeitedStates": {
+    "type": "integer"
+   },
+   "bot-4": {
+    "type": "boolean"
+   },
+   "targetRegion": {
+    "type": "string"
+   },
+   "BLACK": {
+    "type": [
+     "object",
+     "array"
+    ],
+    "properties": {
+     "members": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "bot-4",
+        "bot-0",
+        "bot-3"
+       ]
+      }
+     },
+     "total": {
+      "type": "integer"
+     },
+     "finalTotal": {
+      "type": "integer"
+     }
+    },
+    "required": [
+     "members",
+     "total"
+    ],
+    "items": {
+     "type": "object",
+     "properties": {
+      "region": {
+       "type": "string"
+      },
+      "count": {
+       "type": "integer"
+      },
+      "bonus": {
+       "type": "integer"
+      }
+     },
+     "required": [
+      "region",
+      "count",
+      "bonus"
+     ]
+    }
+   },
+   "winnerColor": {
+    "type": "string",
+    "enum": [
+     "RED",
+     "BLACK",
+     "BLUE"
+    ]
+   },
+   "coalitionBoard": {
+    "type": "array",
+    "items": {
+     "type": "array",
+     "items": {
+      "type": [
+       "string",
+       "object"
+      ],
+      "properties": {
+       "members": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "bot-3",
+          "bot-4",
+          "bot-1",
+          "bot-2",
+          "bot-0"
+         ]
+        }
+       },
+       "total": {
+        "type": "integer"
+       },
+       "finalTotal": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "members",
+       "total",
+       "finalTotal"
+      ]
+     }
+    }
+   },
+   "cabinet": {
+    "type": "array",
+    "items": {
+     "type": "object",
+     "properties": {
+      "id": {
+       "type": "string",
+       "enum": [
+        "bot-3",
+        "bot-4",
+        "bot-0"
+       ]
+      },
+      "name": {
+       "type": "string"
+      },
+      "isBot": {
+       "type": "boolean"
+      },
+      "hand": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "played": {
+       "type": "array",
+       "items": {
+        "type": "string",
+        "enum": [
+         "YELLOW",
+         "RED",
+         "GREEN",
+         "BLACK",
+         "BLUE"
+        ]
+       }
+      },
+      "coalition": {
+       "type": "string",
+       "enum": [
+        "RED",
+        "BLACK",
+        "BLUE"
+       ]
+      },
+      "personalVotes": {
+       "type": "integer"
+      },
+      "tokens": {
+       "type": "integer"
+      },
+      "everLed": {
+       "type": "boolean"
+      },
+      "wasLastPlace": {
+       "type": "boolean"
+      },
+      "leftoverTokens": {
+       "type": "integer"
+      },
+      "role": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "id",
+      "name",
+      "isBot",
+      "hand",
+      "played",
+      "coalition",
+      "personalVotes",
+      "tokens",
+      "everLed",
+      "wasLastPlace",
+      "leftoverTokens",
+      "role"
+     ]
+    }
+   },
+   "soloWinner": {
+    "type": "boolean"
+   },
+   "playerId": {
+    "type": "string",
+    "enum": [
+     "bot-3"
+    ]
+   },
+   "roll": {
+    "type": "integer"
+   },
+   "level": {
+    "type": "integer"
+   },
+   "caught": {
+    "type": "boolean"
+   },
+   "region": {
+    "type": "string"
+   },
+   "issueName": {
+    "type": "string"
+   },
+   "oldStance": {
+    "type": "integer"
+   },
+   "newStance": {
+    "type": "integer"
+   },
+   "issueWinnerBefore": {
+    "type": "string",
+    "enum": [
+     "Radbot"
+    ]
+   },
+   "issueWinnerAfter": {
+    "type": "string",
+    "enum": [
+     "Cybercelery"
+    ]
+   },
+   "stateWinnerBefore": {
+    "type": "string",
+    "enum": [
+     "Cybercelery"
+    ]
+   },
+   "stateWinnerAfter": {
+    "type": "string",
+    "enum": [
+     "Cybercelery"
+    ]
+   }
+  },
+  "items": {
+   "type": [
+    "object",
+    "string"
+   ],
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "name": {
+     "type": "string"
+    },
+    "isBot": {
+     "type": "boolean"
+    },
+    "hand": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "played": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "enum": [
+       "RED",
+       "BLUE",
+       "YELLOW",
+       "GREEN",
+       "BLACK"
+      ]
+     }
+    },
+    "coalition": {
+     "type": "string",
+     "enum": [
+      "BLUE",
+      "YELLOW",
+      "GREEN",
+      "RED",
+      "BLACK"
+     ]
+    },
+    "personalVotes": {
+     "type": "integer"
+    },
+    "tokens": {
+     "type": "integer"
+    },
+    "everLed": {
+     "type": "boolean"
+    },
+    "wasLastPlace": {
+     "type": "boolean"
+    },
+    "region": {
+     "type": "string"
+    },
+    "tier": {
+     "type": "string",
+     "enum": [
+      "small",
+      "big",
+      "medium"
+     ]
+    },
+    "color": {
+     "type": "string",
+     "enum": [
+      "BLACK",
+      "RED",
+      "BLUE",
+      "GREEN",
+      "YELLOW"
+     ]
+    },
+    "weights": {
+     "type": "array",
+     "items": {
+      "type": "integer"
+     }
+    },
+    "issues": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "issue": {
+        "type": "integer"
+       },
+       "stance": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "issue",
+       "stance"
+      ]
+     }
+    },
+    "locked": {
+     "type": "object",
+     "properties": {}
+    },
+    "silenced": {
+     "type": "object",
+     "properties": {}
+    },
+    "rallyColor": {
+     "type": [
+      "null",
+      "string"
+     ]
+    },
+    "removedIssueIdx": {
+     "type": [
+      "null",
+      "integer"
+     ]
+    },
+    "plays": {
+     "type": "object",
+     "properties": {
+      "bot-0": {
+       "type": "object",
+       "properties": {
+        "cardId": {
+         "type": "string"
+        },
+        "adjustments": {
+         "type": "object",
+         "properties": {}
+        }
+       },
+       "required": [
+        "cardId",
+        "adjustments"
+       ]
+      },
+      "bot-1": {
+       "type": "object",
+       "properties": {
+        "cardId": {
+         "type": "string"
+        },
+        "adjustments": {
+         "type": "object",
+         "properties": {
+          "0": {
+           "type": "integer"
+          },
+          "1": {
+           "type": "integer"
+          },
+          "2": {
+           "type": "integer"
+          }
+         }
+        }
+       },
+       "required": [
+        "cardId",
+        "adjustments"
+       ]
+      },
+      "bot-2": {
+       "type": "object",
+       "properties": {
+        "cardId": {
+         "type": "string"
+        },
+        "adjustments": {
+         "type": "object",
+         "properties": {
+          "0": {
+           "type": "integer"
+          },
+          "1": {
+           "type": "integer"
+          },
+          "2": {
+           "type": "integer"
+          }
+         }
+        }
+       },
+       "required": [
+        "cardId",
+        "adjustments"
+       ]
+      },
+      "bot-3": {
+       "type": "object",
+       "properties": {
+        "cardId": {
+         "type": "string"
+        },
+        "adjustments": {
+         "type": "object",
+         "properties": {
+          "1": {
+           "type": "integer"
+          }
+         }
+        }
+       },
+       "required": [
+        "cardId",
+        "adjustments"
+       ]
+      },
+      "bot-4": {
+       "type": "object",
+       "properties": {
+        "cardId": {
+         "type": "string"
+        },
+        "adjustments": {
+         "type": "object",
+         "properties": {}
+        }
+       },
+       "required": [
+        "cardId",
+        "adjustments"
+       ]
+      }
+     }
+    },
+    "round": {
+     "type": "integer"
+    },
+    "playerId": {
+     "type": "string",
+     "enum": [
+      "bot-2",
+      "bot-3",
+      "bot-1",
+      "bot-0",
+      "bot-4"
+     ]
+    },
+    "credit": {
+     "type": "integer"
+    },
+    "extra": {
+     "type": "integer"
+    },
+    "n": {
+     "type": "integer"
+    },
+    "k": {
+     "type": "string",
+     "enum": [
+      "nudge",
+      "withdraw",
+      "npass",
+      "stage",
+      "round",
+      "debate",
+      "submit",
+      "reveal"
+     ]
+    },
+    "pid": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "who": {
+     "type": "string"
+    },
+    "stateId": {
+     "type": "string",
+     "enum": [
+      "s1-1",
+      "s3-3",
+      "s3-0",
+      "s4-2",
+      "s4-0",
+      "s5-4",
+      "s3-4",
+      "s3-2",
+      "s4-1",
+      "s5-3",
+      "s2-4"
+     ]
+    },
+    "roll": {
+     "type": "integer"
+    },
+    "caught": {
+     "type": "boolean"
+    },
+    "steps": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "bonus": {
+     "type": "integer"
+    },
+    "fraudIncidents": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "playerName": {
+        "type": "string",
+        "enum": [
+         "Radbot",
+         "Cybercelery"
+        ]
+       },
+       "roll": {
+        "type": "null"
+       },
+       "meterAtCatch": {
+        "type": "integer"
+       },
+       "lostVotes": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "playerName",
+       "roll",
+       "meterAtCatch",
+       "lostVotes"
+      ]
+     }
+    },
+    "leftoverTokens": {
+     "type": "integer"
+    },
+    "lead": {
+     "type": "string",
+     "enum": [
+      "BLACK",
+      "RED"
+     ]
+    }
+   }
+  }
+ }
+}

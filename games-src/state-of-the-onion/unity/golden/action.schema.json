@@ -1,0 +1,809 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "state-of-the-onion actions (draft, inferred; one entry per action type \"t\")",
+ "oneOf": [
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "consolidate"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "continue"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "debateAct"
+     ]
+    },
+    "stateIdx": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "debatePass"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "doubleDown"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "finalize"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "nudge"
+     ]
+    },
+    "stateId": {
+     "type": "string"
+    },
+    "issueIdx": {
+     "type": "integer"
+    },
+    "dir": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "t",
+    "stateId",
+    "issueIdx",
+    "dir"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "nudgePass"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "proceed"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "submit"
+     ]
+    },
+    "plays": {
+     "type": "object",
+     "properties": {
+      "YELLOW-6": {
+       "type": "string",
+       "enum": [
+        "s1-1",
+        "s2-2",
+        "s4-0",
+        "s2-4",
+        "s4-3",
+        "s3-0"
+       ]
+      },
+      "YELLOW-11": {
+       "type": "string",
+       "enum": [
+        "s1-4",
+        "s1-0",
+        "s5-4"
+       ]
+      },
+      "RED-8": {
+       "type": "string",
+       "enum": [
+        "s1-2",
+        "s5-4",
+        "s1-0",
+        "s4-4"
+       ]
+      },
+      "BLUE-10": {
+       "type": "string",
+       "enum": [
+        "s1-0",
+        "s1-1",
+        "s3-0",
+        "s1-2",
+        "s3-2",
+        "s5-3",
+        "s5-4"
+       ]
+      },
+      "BLUE-9": {
+       "type": "string",
+       "enum": [
+        "s1-3",
+        "s3-4",
+        "s2-1",
+        "s1-1",
+        "s2-2",
+        "s3-1",
+        "s4-1"
+       ]
+      },
+      "GREEN-11": {
+       "type": "string",
+       "enum": [
+        "s1-4",
+        "s5-1",
+        "s2-0",
+        "s3-1",
+        "s4-4",
+        "s4-1"
+       ]
+      },
+      "YELLOW-10": {
+       "type": "string",
+       "enum": [
+        "s1-2",
+        "s2-2",
+        "s4-2",
+        "s5-4",
+        "s3-2",
+        "s1-4"
+       ]
+      },
+      "BLUE-7": {
+       "type": "string",
+       "enum": [
+        "s1-1",
+        "s2-4",
+        "s3-2",
+        "s5-1",
+        "s1-4",
+        "s1-3"
+       ]
+      },
+      "GREEN-1": {
+       "type": "string",
+       "enum": [
+        "s1-0",
+        "s4-1",
+        "s3-4",
+        "s4-4",
+        "s1-2",
+        "s5-0"
+       ]
+      },
+      "GREEN-6": {
+       "type": "string",
+       "enum": [
+        "s1-3",
+        "s1-4",
+        "s4-0",
+        "s4-1",
+        "s1-0",
+        "s3-4"
+       ]
+      },
+      "BLACK-2": {
+       "type": "string",
+       "enum": [
+        "s1-4",
+        "s3-1",
+        "s5-1",
+        "s5-3",
+        "s3-4",
+        "s5-4"
+       ]
+      },
+      "YELLOW-4": {
+       "type": "string",
+       "enum": [
+        "s1-1",
+        "s2-3",
+        "s2-0",
+        "s3-3",
+        "s4-3"
+       ]
+      },
+      "BLACK-7": {
+       "type": "string",
+       "enum": [
+        "s1-0",
+        "s4-1",
+        "s5-3",
+        "s5-4",
+        "s1-2",
+        "s4-3",
+        "s2-3"
+       ]
+      },
+      "BLUE-1": {
+       "type": "string",
+       "enum": [
+        "s1-2",
+        "s3-1",
+        "s3-2",
+        "s4-3",
+        "s5-4",
+        "s2-1",
+        "s3-0",
+        "s3-4"
+       ]
+      },
+      "BLACK-9": {
+       "type": "string",
+       "enum": [
+        "s1-3",
+        "s4-1",
+        "s4-2",
+        "s5-0",
+        "s3-3"
+       ]
+      },
+      "GREEN-8": {
+       "type": "string",
+       "enum": [
+        "s1-1",
+        "s3-2",
+        "s5-0",
+        "s3-4",
+        "s4-3"
+       ]
+      },
+      "YELLOW-8": {
+       "type": "string",
+       "enum": [
+        "s1-0",
+        "s2-1",
+        "s5-4",
+        "s1-3",
+        "s3-2",
+        "s5-2"
+       ]
+      },
+      "RED-5": {
+       "type": "string",
+       "enum": [
+        "s1-4",
+        "s3-4",
+        "s1-2",
+        "s4-2"
+       ]
+      },
+      "RED-9": {
+       "type": "string",
+       "enum": [
+        "s1-2",
+        "s2-1",
+        "s5-2",
+        "s4-4",
+        "s5-3",
+        "s1-1"
+       ]
+      },
+      "YELLOW-12": {
+       "type": "string",
+       "enum": [
+        "s1-3",
+        "s2-3",
+        "s3-0",
+        "s5-0",
+        "s1-1",
+        "s5-2",
+        "s2-1",
+        "s2-4",
+        "s3-3",
+        "s4-0"
+       ]
+      },
+      "BLACK-3": {
+       "type": "string",
+       "enum": [
+        "s1-4",
+        "s2-0",
+        "s3-1",
+        "s2-4"
+       ]
+      },
+      "BLACK-10": {
+       "type": "string",
+       "enum": [
+        "s1-2",
+        "s3-4",
+        "s4-4",
+        "s2-2",
+        "s4-0",
+        "s2-3",
+        "s4-1"
+       ]
+      },
+      "RED-4": {
+       "type": "string",
+       "enum": [
+        "s1-1",
+        "s4-2",
+        "s5-3",
+        "s1-3",
+        "s3-1",
+        "s1-0",
+        "s3-4"
+       ]
+      },
+      "GREEN-5": {
+       "type": "string",
+       "enum": [
+        "s1-0",
+        "s5-1",
+        "s2-0",
+        "s4-4",
+        "s5-0"
+       ]
+      },
+      "RED-11": {
+       "type": "string",
+       "enum": [
+        "s2-1",
+        "s3-2",
+        "s4-4",
+        "s5-3",
+        "s3-1",
+        "s4-0"
+       ]
+      },
+      "BLACK-1": {
+       "type": "string",
+       "enum": [
+        "s2-4",
+        "s5-0",
+        "s5-2",
+        "s1-2",
+        "s3-3"
+       ]
+      },
+      "RED-3": {
+       "type": "string",
+       "enum": [
+        "s2-2",
+        "s2-4",
+        "s5-2",
+        "s1-4",
+        "s3-2",
+        "s4-2",
+        "s3-4"
+       ]
+      },
+      "GREEN-4": {
+       "type": "string",
+       "enum": [
+        "s2-0",
+        "s3-3",
+        "s4-0",
+        "s3-2",
+        "s5-3",
+        "s4-3"
+       ]
+      },
+      "BLUE-4": {
+       "type": "string",
+       "enum": [
+        "s2-3",
+        "s4-4",
+        "s1-1",
+        "s1-3",
+        "s2-0"
+       ]
+      },
+      "YELLOW-2": {
+       "type": "string",
+       "enum": [
+        "s2-0",
+        "s3-2",
+        "s1-0",
+        "s2-4",
+        "s5-0",
+        "s5-1"
+       ]
+      },
+      "BLUE-6": {
+       "type": "string",
+       "enum": [
+        "s2-2",
+        "s3-0",
+        "s2-4",
+        "s4-4",
+        "s5-0"
+       ]
+      },
+      "BLUE-12": {
+       "type": "string",
+       "enum": [
+        "s2-1",
+        "s5-3",
+        "s2-3",
+        "s1-0",
+        "s3-0"
+       ]
+      },
+      "BLUE-11": {
+       "type": "string",
+       "enum": [
+        "s2-3",
+        "s3-0",
+        "s3-4",
+        "s4-1"
+       ]
+      },
+      "BLACK-5": {
+       "type": "string",
+       "enum": [
+        "s2-4",
+        "s1-1",
+        "s3-3",
+        "s1-0",
+        "s2-3",
+        "s3-2"
+       ]
+      },
+      "YELLOW-7": {
+       "type": "string",
+       "enum": [
+        "s2-1",
+        "s2-0",
+        "s3-3",
+        "s5-2",
+        "s5-0",
+        "s5-1"
+       ]
+      },
+      "BLUE-8": {
+       "type": "string",
+       "enum": [
+        "s2-0",
+        "s4-2",
+        "s5-4",
+        "s1-3",
+        "s2-1",
+        "s4-3"
+       ]
+      },
+      "BLACK-12": {
+       "type": "string",
+       "enum": [
+        "s2-3",
+        "s3-4",
+        "s5-1",
+        "s1-4",
+        "s2-2",
+        "s1-1",
+        "s5-3"
+       ]
+      },
+      "BLACK-11": {
+       "type": "string",
+       "enum": [
+        "s3-1",
+        "s4-3",
+        "s5-4",
+        "s4-2"
+       ]
+      },
+      "YELLOW-9": {
+       "type": "string",
+       "enum": [
+        "s3-4",
+        "s4-1",
+        "s3-0",
+        "s4-0",
+        "s4-4"
+       ]
+      },
+      "RED-6": {
+       "type": "string",
+       "enum": [
+        "s3-3",
+        "s4-1",
+        "s4-0",
+        "s1-4",
+        "s3-1"
+       ]
+      },
+      "YELLOW-1": {
+       "type": "string",
+       "enum": [
+        "s3-0",
+        "s4-2",
+        "s1-3",
+        "s4-0",
+        "s5-2"
+       ]
+      },
+      "RED-12": {
+       "type": "string",
+       "enum": [
+        "s3-3",
+        "s5-0",
+        "s2-1",
+        "s2-3"
+       ]
+      },
+      "RED-2": {
+       "type": "string",
+       "enum": [
+        "s3-0",
+        "s2-0",
+        "s1-4",
+        "s5-2"
+       ]
+      },
+      "GREEN-2": {
+       "type": "string",
+       "enum": [
+        "s3-0",
+        "s5-2",
+        "s5-0",
+        "s1-2",
+        "s3-1",
+        "s2-0",
+        "s4-0"
+       ]
+      },
+      "YELLOW-5": {
+       "type": "string",
+       "enum": [
+        "s3-4",
+        "s1-3",
+        "s2-4",
+        "s5-0"
+       ]
+      },
+      "GREEN-7": {
+       "type": "string",
+       "enum": [
+        "s4-3",
+        "s1-2"
+       ]
+      },
+      "BLACK-4": {
+       "type": "string",
+       "enum": [
+        "s4-2",
+        "s1-3",
+        "s1-4",
+        "s2-1",
+        "s5-4"
+       ]
+      },
+      "RED-10": {
+       "type": "string",
+       "enum": [
+        "s4-1",
+        "s5-2",
+        "s1-1",
+        "s3-1"
+       ]
+      },
+      "GREEN-10": {
+       "type": "string",
+       "enum": [
+        "s4-0",
+        "s5-1",
+        "s2-2",
+        "s1-4",
+        "s2-0",
+        "s5-3"
+       ]
+      },
+      "RED-1": {
+       "type": "string",
+       "enum": [
+        "s4-4",
+        "s1-2",
+        "s2-3",
+        "s3-1",
+        "s2-2",
+        "s3-2"
+       ]
+      },
+      "BLUE-3": {
+       "type": "string",
+       "enum": [
+        "s4-4",
+        "s2-1",
+        "s4-2",
+        "s5-2",
+        "s2-4"
+       ]
+      },
+      "YELLOW-3": {
+       "type": "string",
+       "enum": [
+        "s4-3",
+        "s5-3",
+        "s1-2"
+       ]
+      },
+      "GREEN-3": {
+       "type": "string",
+       "enum": [
+        "s5-2",
+        "s1-0",
+        "s2-1",
+        "s4-3",
+        "s5-4"
+       ]
+      },
+      "GREEN-12": {
+       "type": "string",
+       "enum": [
+        "s1-2",
+        "s4-2",
+        "s5-0"
+       ]
+      },
+      "BLACK-8": {
+       "type": "string",
+       "enum": [
+        "s1-0",
+        "s5-1",
+        "s5-4",
+        "s1-3"
+       ]
+      },
+      "BLUE-2": {
+       "type": "string",
+       "enum": [
+        "s2-3",
+        "s4-3",
+        "s1-4",
+        "s2-0"
+       ]
+      },
+      "BLACK-6": {
+       "type": "string",
+       "enum": [
+        "s2-2",
+        "s5-4",
+        "s1-3",
+        "s3-2"
+       ]
+      },
+      "RED-7": {
+       "type": "string",
+       "enum": [
+        "s3-0",
+        "s5-0",
+        "s2-2",
+        "s4-4"
+       ]
+      },
+      "GREEN-9": {
+       "type": "string",
+       "enum": [
+        "s3-0",
+        "s1-1",
+        "s5-1"
+       ]
+      },
+      "BLUE-5": {
+       "type": "string",
+       "enum": [
+        "s4-1",
+        "s5-2"
+       ]
+      }
+     }
+    }
+   },
+   "required": [
+    "t",
+    "plays"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "toCardplay"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  },
+  {
+   "type": "object",
+   "properties": {
+    "t": {
+     "type": "string",
+     "enum": [
+      "withdraw"
+     ]
+    }
+   },
+   "required": [
+    "t"
+   ]
+  }
+ ]
+}
