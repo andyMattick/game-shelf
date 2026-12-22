@@ -5,7 +5,7 @@ A game by **Jeremy Mattick**.
 You wake from cryo on an ice planet with four other colonists. HALCYON, the ship's mind, says good morning and
 promises to keep you safe. Four colony leaders each build a colony on their own 6×6 grid, staff it with
 the colonists the AI wakes for you, and climb a tech tree from survival buildings to Tier 3. Every colonist is secretly
-loyal to one of four factions, and that loyalty changes what they do in each building. The planet strikes the
+on the side of one of four factions (see Beliefs), and that side changes what they do in each building. The planet strikes the
 dirtiest corners. And the AI wants something.
 
 Play alone against three bot leaders, or online: 2 to 4 people in a room, each on their own phone or computer, with
@@ -42,9 +42,8 @@ Names are shuffled from a pool of 150 each game.
 
 1. **Wake.** The pods open: each leader picks who wakes from a line-up two longer than the count (the AI wakes more
    for leaders it likes, and adds its own pick when its mission went out short-handed; those passed over go back to
-   sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 5 and 9 there is an election. The AI sends the Systems Admin a private
-   order: obey, change it, defy it, or expose it. A tied vote goes to a runoff on how many leaders lean each way,
-   then the AI's vote for Zenith, then lots; the election sheet says which decided.
+   sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 3, 5, 7 and 9 there is an election (see Elections). The AI sends the Systems Admin a private
+   order: obey, change it, defy it, or expose it.
 2. **Work.** Each leader is dealt 4 of 48 cards: 24 of one colour and 24 mixed (two places of different colours,
    one card for every such pair; whoever plays it picks an end, which sets the place and the cube). Each card has a colour (a job: ⛏ Mining brown, ⚙ Energy blue,
    ❀ Food green, ⛨ Soldiers red), one of 8 places (two per colour), a push on the seesaw (toward the AI, the planet,
@@ -77,6 +76,32 @@ goals, each with an AI side and a planet side, 3/6/10 points at its steps). The 
 Verdant, Forge) pick the Czars and the President and break ties; they are never points. The tally (cubes in, out and
 left per colour, control per leader, which colour is last) is always on screen; the end screen sums each leader line
 by line. A save from before this update is retired with a message.
+
+**Beliefs.** Everyone holds four beliefs, 0 to 10, drawn as a shape on a compass (Zenith opposite Verdant, Dusk opposite
+Forge). The shape's centroid is where they fall. The nearest arm is their side, and it counts for that colour; the arm on
+the other axis is where they lean next. A good trip pulls each of the crew 1 toward the side of who they went with;
+after 2 good trips together they are friends, and a friend pulls 2. A pull also takes 1 from the opposite belief. When a
+side is hurt, or its leader is cut, blamed or bitten, one person on each grid who leans that way feels sorry and is
+pulled 1, once a round.
+
+**Zealots.** At 5 in a direction a mind is made up for good: that belief never falls and the opposite one stays at 0. A
+person can be set in none, one or two directions, and some wake that way (about 70%, 24% and 7%). The screen warns when
+someone is one push away. Zealots taint every choice: on a trip each adds 1 at their own side's place and takes 1 off at
+the opposite side's; two from opposite sides on one trip always cost 3; they never vote for a leader across the middle;
+and whenever their leader helps their side or hurts its opposite they cheer (+1 standing), or the other way round boo (-1).
+
+**Distance.** Two people (or leaders) are as many steps apart as the distance between their places on the compass. A
+trip's roll changes with the average over every pair who goes, friends counting half: under 2 steps +1, under 4 nothing,
+under 6 -1, under 8 -2, then -3. A leader stands at the average of their people. Every choice of who gets hurt shows how
+far each leader stands from you, and bots lean toward the far ones.
+
+**Elections**, in rounds 1, 3, 5, 7 and 9. First you see who leads each side (the leader deepest in its quarter: steps out along its line, less steps off it) and how far
+each stands from you. Then everyone awake gives 2 votes to the leader closest to them and 1 to the next closest, by steps to a tenth. There is
+no luck in it, and "Check every vote" lists every ballot. HALCYON breaks every tie: closer to Zenith, then the leader it
+likes more, then the seat order. The winner is President and passes a law of the side they stand on. Then the country
+shifts: if the side is new to power, the winner's voters are pulled 1 toward it and its opposite digs in by 1; if it won
+the last vote too, everyone who voted against it is pulled 2 away.
+Why? on a person tells what moved them and when. Numbers: `X.beliefs` in data.js; checks: `tests/regress-beliefs.js`.
 
 Everything that happens to you is told on screen as it happens, with its reason: standing gained or lost, metal and
 goods in or out of your stash (shown in the top bar beside the shared pot), Czar seats won or lost, colonists woken

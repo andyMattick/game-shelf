@@ -76,6 +76,8 @@
       case 'clean': return c.n ? `<i class="chip up aeth mine" title="clears ${c.n} Aether">Æ−${c.n}</i>` : '';
       case 'spec': return `<i class="chip spec" title="${X.specs[c.k].name}">${X.specs[c.k].icon}</i>`;
       case 'skill': return `<i class="chip pips" title="skill ${c.n}">${'●'.repeat(c.n)}${'○'.repeat(Math.max(0, 3 - c.n))}</i>`;
+      case 'mood': return `<i class="chip ${c.n > 0 ? 'up' : 'dn'} mood" title="${c.clash ? 'two zealots from opposite sides' : c.n > 0 ? 'they get along' : 'they argue'}">${c.clash ? '🔒⚡' : c.n >= 0 ? '☺' : '⚡'}${sgn(c.n)}</i>`;
+      case 'bel': return `<i class="chip loy" style="--k:${X.tracks[c.k].color}" title="${esc((U.st.col[c.cid] || {}).name || '')} ${c.from !== c.to ? 'changes sides to' : 'leans more to'} ${X.tracks[c.k].name}">${c.from !== c.to ? '⇄' : '↗'}${X.tracks[c.k].icon}</i>`;
       case 'loy': return `<i class="chip loy" style="--k:${X.tracks[c.k].color}" title="${c.sure ? 'loyal to ' : 'seems loyal to '}${X.tracks[c.k].name}${c.sure ? '' : ' (a guess: 1 in 6 is wrong)'}">${X.tracks[c.k].icon}${c.sure ? '' : '?'}</i>`;
       case 'law': return `<i class="chip info" title="binds everyone until the next election">⚖</i>`;
       case 'ai': return `<i class="chip dn" title="the AI's mission: ${c.n} harder">◉+${c.n}</i>`;
@@ -99,8 +101,9 @@
   }
   // chips as sentences: the chip's own picture, then what it means
   function chipLines(list) {
-    const out = [], rest = [];
-    for (const c of list || []) { const x = Tl.chip(U.st, me(), c), h = chipH(c); if (x) out.push(Object.assign({ h, good: 0 }, x)); else if (h) rest.push(h); }
+    const out = [], rest = [], zl = (list || []).filter(c => c.z && c.n && (!c.s || c.s === me()));
+    if (zl.length) out.push({ h: '<i class="chip info">🔒</i>', good: 0, t: `Zealots: ${zl.map(c => X.tracks[c.k].icon + sgn(c.n)).join(' ')}`, why: ['judge'] });
+    for (const c of list || []) { if (zl.indexOf(c) >= 0) continue; const x = Tl.chip(U.st, me(), c), h = x && c.t === 'rel' && phone() ? `<i class="chip ${c.n > 0 ? 'up' : 'dn'}">${c.n > 0 ? '♥' : '☠'}</i>` : chipH(c); if (x) out.push(Object.assign({ h, good: 0 }, x)); else if (h) rest.push(h); }
     return { out, rest };
   }
   const chipTell = L => `${L.out.map(l => `<span class="tl">${l.h}<span>${esc(l.t)}</span></span>`).join('')}${L.rest.length ? `<span class="chips">${L.rest.join('')}</span>` : ''}${!L.out.length && !L.rest.length ? '<span class="tl"><i class="chip info">=</i><span>Nothing changes</span></span>' : ''}`;
@@ -147,7 +150,7 @@
   }
   function fcHtml() {
     const st = U.st; if (!st || st.over) return '';
-    const proj = U.fcHover || planProj(), f = CG.forecast(st, proj || undefined), s0 = me();
+    const proj = U.fcHover || planProj(), f = CG.forecast(st, Object.assign({ viewer: me() }, proj)), s0 = me();
     const rows = X.CZ.map(cz => {
       const a = st.cz[cz] || null, b = f.seats[cz] || null, ch = a !== b, d = X.czars[cz];
       const nmH = x => x ? `<b style="color:${seatCol(x)}">${esc(shortNm(x))}</b>` : '<span class="muted">—</span>';
@@ -155,10 +158,10 @@
       return `<div class="fr2${ch ? ' ch' : ''}${b === s0 ? ' me' : ''}" data-a="czinfo" data-cz="${cz}" data-how="${how}" title="${esc(d.name)}: ${esc(d.can)} (${how === 'vote' ? 'chosen by vote' : how === 'held' ? 'held until the next vote' : 'goes by rule'}, after the crews come home)"><span class="ic">${d.icon}${how === 'vote' ? '🗳' : ''}</span>${ch ? nmH(a) + '<span class="ar">→</span>' + nmH(b) : nmH(a)}</div>`;
     }).join('');
     let el = '';
-    if (f.election) { const e = f.election, mx = Math.max(...TR.map(k => e.sums[k])); el = `<div class="fel">Vote r${f.round}: ${TR.map(k => `<span style="color:${X.tracks[k].color}${e.sums[k] === mx ? ';font-weight:800' : ''}">${X.tracks[k].icon}${e.sums[k]}</span>`).join(' ')} → ★${esc(shortNm(e.pres))}${e.tie ? ' <span class="muted" title="' + esc(e.tie.text) + '">(tie)</span>' : ''}</div>`; }
+    if (f.election) { const e = f.election, mx = Math.max(...SEATS.map(x => e.votes[x])); el = `<div class="fel">Vote r${f.round}: ${SEATS.map(x => `<span style="color:${seatCol(x)}${e.votes[x] === mx ? ';font-weight:800' : ''}">${esc(shortNm(x))}·${e.votes[x]}</span>`).join(' ')}</div>`; }
     const pl = proj && proj.tr && proj.tr[s0] ? Object.keys(proj.tr[s0]).filter(k => proj.tr[s0][k]).map(k => `<span style="color:${X.tracks[k].color}">${X.tracks[k].icon}${sgn(proj.tr[s0][k])}</span>`).join(' ') : '';
     const head = U.fcHover ? 'If you pick it' : proj && proj.wake ? 'With these picks' : proj && st.step && st.step.k === 'assign' ? 'With your plan' : 'Next round';
-    return `<div id="forecast"><h3>Seats <small>${head}${pl ? ': ' + pl : ''}</small></h3><div class="fgrid">${rows}</div>${el}</div>`;
+    return `<div id="forecast"><h3>Seats <small>${head}${pl ? ': ' + pl : ''}</small> <button class="belbtn" data-a="ldrs" title="Where every leader stands, and how far from you" aria-label="Where every leader stands"></button></h3><div class="fgrid">${rows}</div>${el}</div>`;
   }
 
   // ---------- the colony's mood card: how the colony feels about HALCYON, all round ----------
@@ -364,7 +367,7 @@
 
   // ---------- the round's four steps ----------
   const STEPOF = { open: 0, pick: 1, give: 3, side: 1, lock: 4, please: 4, round: 1, wake: 1, fear: 1, election: 1, seats: 1, order: 1, board: 2, deal: 2, draft: 2, pass: 2, recommend: 2, pitboss: 2, assign: 2, resolve: 3, mission: 3, hurt: 3, sabotage: 3, find: 3, meet: 3, grant: 3, produce: 3, perkOffer: 3, build: 4, approve: 4, foodcut: 4, energycut: 4, burn: 4, punish: 4, threats: 4, aim: 4, rep: 4, land: 4, tower: 4, hit: 4, roundEnd: 4, place: 0 };
-  const PHNAME = { open: 'Wake your crew', pick: 'Pods open', give: 'Hand out the extras', side: 'Your secret goal', lock: 'The seesaw locks', please: 'Please one side', place: 'Set up', round: 'A new round', wake: 'Pods open', fear: 'The mood card', election: 'Election', seats: 'Seats', order: 'The AI\'s order', board: 'Missions', deal: 'The deal', draft: 'Play a card', pass: 'Cards shown', tower: 'The Volcano draws', hit: 'Who takes it', recommend: 'The President\'s pick', pitboss: 'Missions chosen', assign: 'Send your people', resolve: 'Missions', mission: 'Missions', hurt: 'An accident', sabotage: 'Night work', find: 'A find', meet: 'Survivors', grant: 'Land grant', produce: 'Payout', perkOffer: 'Blueprints', build: 'Build', approve: 'Metal request', foodcut: 'Food Czar', energycut: 'Energy Czar', burn: 'The colony breathes', punish: 'A shortage', threats: 'The planet stirs', aim: 'Planet Rep', rep: 'Planet Rep', land: 'Strikes', roundEnd: 'Round end' };
+  const PHNAME = { open: 'Wake your crew', pick: 'Pods open', give: 'Hand out the extras', side: 'Your secret goal', lock: 'The seesaw locks', please: 'Please one side', place: 'Set up', round: 'A new round', wake: 'Pods open', fear: 'The mood card', election: 'Election', seats: 'Seats', order: 'The AI\'s order', board: 'Missions', deal: 'The deal', draft: 'Play a card', pass: 'Cards shown', tower: 'The Volcano draws', hit: 'Who takes it', recommend: 'President\'s pick', pitboss: 'Missions chosen', assign: 'Send your people', resolve: 'Missions', mission: 'Missions', hurt: 'An accident', sabotage: 'Night work', find: 'A find', meet: 'Survivors', grant: 'Land grant', produce: 'Payout', perkOffer: 'Blueprints', build: 'Build', approve: 'Metal request', foodcut: 'Food Czar', energycut: 'Energy Czar', burn: 'The colony breathes', punish: 'A shortage', threats: 'The planet stirs', aim: 'Planet Rep', rep: 'Planet Rep', land: 'Strikes', roundEnd: 'Round end' };
   const phaseKey = st => (st.todo[0] || 'round').split(':')[0];
 
   // ---------- render ----------
@@ -780,18 +783,82 @@
   }
   const pipsH = n => `<span class="pips">${'●'.repeat(n)}${'○'.repeat(Math.max(0, 3 - n))}</span>`;
   const sideH = (c, ic) => kn(c) ? `<span class="side" title="${X.tracks[c.loyal].name}" style="background:${X.tracks[c.loyal].color}">${X.tracks[c.loyal].icon}${ic ? '' : ' ' + X.tracks[c.loyal].name}</span>` : '<span class="side none">side unknown</span>';
+  // The shape of somebody's beliefs, on a compass of four: each corner sits as far out as that belief is strong, so a
+  // wide shape is an extreme person and a small one is moderate. The dot is the middle of the shape, in the colour of the
+  // side it has drifted to. big: rings, names and glow; was: their beliefs before, and the shape morphs from there
+  const BEL = { at: {}, R: 40, arms: [] }; { const [v, h] = X.beliefs.axes; BEL.at = { [v[0]]: [0, -1], [v[1]]: [0, 1], [h[0]]: [1, 0], [h[1]]: [-1, 0] }; BEL.arms = [v[0], h[0], v[1], h[1]]; }
+  const belPt = (b, r) => BEL.arms.map(k => BEL.at[k].map(q => (q * (r * .2 + b[k] * r * .8 / X.beliefs.max)).toFixed(1)).join(',')).join(' ');
+  const belMid = (b, r) => { const [y, x] = CG.centroid(b); return [x * r * .8 / X.beliefs.max, -y * r * .8 / X.beliefs.max]; };
+  let belN = 0;
+  function belSvg(c, big, was) {
+    const b = c.raw || CG.bel(U.st, c), col = c.col || X.tracks[c.loyal].color, R = BEL.R;
+    if (!big) { const m = belMid(b, 34); return `<svg class="bel" viewBox="-36 -36 72 72" aria-hidden="true">${BEL.arms.map(k => `<line x2="${BEL.at[k][0] * 33}" y2="${BEL.at[k][1] * 33}" stroke="${X.tracks[k].color}" stroke-width="4"/>`).join('')}<polygon points="${belPt(b, 34)}" fill="#59dcff" fill-opacity=".55" stroke="#aef0ff" stroke-width="3"/><circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="8" fill="${col}" stroke="#fff" stroke-width="3"/></svg>`; }
+    const id = 'bl' + (++belN), P1 = belPt(b, R), P0 = was ? belPt(was, R) : BEL.arms.map(() => '0,0').join(' '), m = belMid(b, R), m0 = was ? belMid(was, R) : [0, 0], d = big === 2 ? '1.6s' : '.9s';
+    const an = (a, x, y) => `<animate attributeName="${a}" from="${x}" to="${y}" dur="${d}" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .2 1" fill="freeze"/>`;
+    const dia = r => `M0 ${-r}L${r} 0L0 ${r}L${-r} 0Z`, lead = BEL.arms.filter(k => b[k] >= X.beliefs.hard);
+    return `<svg class="bel big" viewBox="-62 -58 124 116" role="img" aria-label="${esc(BEL.arms.map(k => `${X.tracks[k].name} ${b[k]}`).join(', '))}"><defs>
+      <radialGradient id="${id}g" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="${R}"><stop offset="0" stop-color="#e8fdff" stop-opacity=".85"/><stop offset=".45" stop-color="#4fd2ff" stop-opacity=".55"/><stop offset="1" stop-color="#1b6dff" stop-opacity=".7"/></radialGradient>
+      <radialGradient id="${id}b"><stop offset="0" stop-color="#123047"/><stop offset="1" stop-color="#0a141d" stop-opacity="0"/></radialGradient>
+      <filter id="${id}f" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+      <circle r="57" fill="url(#${id}b)"/>${[.2, .4, .6, .8, 1].map(q => `<path d="${dia(R * q)}" fill="none" stroke="${q === .6 ? '#f0dfb0' : '#3d5a6b'}" stroke-width="${q === .6 ? .9 : .5}"${q === .6 ? ' stroke-dasharray="2.5 2"' : ''}/>`).join('')}
+      ${BEL.arms.map(k => `<line x2="${BEL.at[k][0] * R}" y2="${BEL.at[k][1] * R}" stroke="${X.tracks[k].color}" stroke-width="1.6" stroke-linecap="round"/>`).join('')}
+      <polygon class="glow" points="${P1}" fill="#35c3ff" filter="url(#${id}f)" opacity=".75">${an('points', P0, P1)}</polygon>
+      ${was ? `<polygon points="${P0}" fill="none" stroke="#9fb6c4" stroke-width=".8" stroke-dasharray="2 2"/>` : ''}
+      <polygon points="${P1}" fill="url(#${id}g)" stroke="#c9f6ff" stroke-width="1.4" stroke-linejoin="round">${an('points', P0, P1)}</polygon>
+      ${BEL.arms.map(k => `<line x2="${BEL.at[k][0] * R}" y2="${BEL.at[k][1] * R}" stroke="#fff" stroke-opacity=".18" stroke-width=".7"/>`).join('')}
+      ${lead.map(k => { const q = R * .2 + b[k] * R * .8 / X.beliefs.max; return `<circle class="spark" cx="${BEL.at[k][0] * q}" cy="${BEL.at[k][1] * q}" r="2.6" fill="#fff" stroke="${X.tracks[k].color}" stroke-width="1.4"/>`; }).join('')}
+      <line x1="${m0[0].toFixed(1)}" y1="${m0[1].toFixed(1)}" x2="${m[0].toFixed(1)}" y2="${m[1].toFixed(1)}" stroke="#fff" stroke-width="1" stroke-dasharray="1.5 1.5"/>
+      <circle class="ping" cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="4" fill="none" stroke="${col}" stroke-width="1.2"/>
+      <circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="4.2" fill="${col}" stroke="#fff" stroke-width="1.6">${an('cx', m0[0].toFixed(1), m[0].toFixed(1))}${an('cy', m0[1].toFixed(1), m[1].toFixed(1))}</circle>
+      ${BEL.arms.map(k => `<text x="${BEL.at[k][0] * 52}" y="${BEL.at[k][1] * 49.5}" fill="${X.tracks[k].color}" font-size="10" font-weight="800" text-anchor="middle" dominant-baseline="central">${X.tracks[k].icon}${b[k]}</text>`).join('')}</svg>`;
+  }
+  // a leader's place on the compass, and how far it is from yours, for when you pick who gets hurt
+  const standH = s => { const d = CG.apart(U.st, me(), s, me()); return `<span class="stand d${d}" data-a="ldrs" title="Where they stand: tap to compare">${belSvg({ raw: CG.leaderBel(U.st, s, me()), col: seatCol(s) })}${Tl.apart(U.st, me(), s)}</span>`; };
+  function leadersMap() {
+    const st = U.st, R = 100, u = SEATS.map(s => ({ s, b: CG.leaderBel(st, s, me()) })), sc = 78 / Math.max(.6, ...u.map(x => Math.hypot(...CG.centroid(x.b))));
+    const at = u.map(x => { const [y, z] = CG.centroid(x.b); return Object.assign(x, { x: z * sc, y: -y * sc }); }), m = at.find(x => x.s === me()); { let ly = -999; for (const x of at.slice().sort((a, b) => a.y - b.y)) ly = x.ly = Math.max(x.y, ly + 13); } // names never on top of each other
+    modal({ dismiss: 1, html: `<h2>Where the leaders stand</h2>${compass(at.filter(x => x !== m).map(x => `<line x1="${m.x.toFixed(1)}" y1="${m.y.toFixed(1)}" x2="${x.x.toFixed(1)}" y2="${x.y.toFixed(1)}" stroke="${seatCol(x.s)}" stroke-dasharray="3 3" stroke-opacity=".6"/>`).join('') + at.map(x => `<circle cx="${x.x.toFixed(1)}" cy="${x.y.toFixed(1)}" r="${x === m ? 10 : 8}" fill="${seatCol(x.s)}" stroke="#fff" stroke-width="${x === m ? 3 : 1}"/><text x="${(x.x + (x.x > 20 ? -14 : 14)).toFixed(1)}" y="${x.ly.toFixed(1)}" font-size="10" font-weight="800" fill="#fff" stroke="#0a141d" stroke-width="3" paint-order="stroke" text-anchor="${x.x > 20 ? 'end' : 'start'}" dominant-baseline="central">${esc(x === m ? 'You' : shortNm(x.s))}</text>`).join(''))}
+      <p class="small">${SEATS.filter(s => s !== me()).map(s => `${whoS(s)}: ${Tl.apart(st, me(), s)}`).join(' · ')}</p><div class="wrow"><span>Why does it matter?</span>${whyB(['apart'])}</div>`, ok: 'Close' });
+  }
+  function compass(inner) {
+    const w = (a, k) => `<path d="M0 0L${100 * Math.cos(a - Math.PI / 4)} ${100 * Math.sin(a - Math.PI / 4)}A100 100 0 0 1 ${100 * Math.cos(a + Math.PI / 4)} ${100 * Math.sin(a + Math.PI / 4)}Z" fill="${X.tracks[k].color}" fill-opacity=".16" stroke="#0a141d"/>`;
+    return `<svg class="belmap" viewBox="-118 -116 236 232">${BEL.arms.map((k, i) => w(-Math.PI / 2 + i * Math.PI / 2, k)).join('')}${[33, 66, 100].map(r => `<circle r="${r}" fill="none" stroke="#3d5a6b" stroke-width=".6"/>`).join('')}<path d="M0 -100V100M-100 0H100" stroke="#8fb2c4" stroke-width=".8" stroke-opacity=".7"/><path d="M-70.7 -70.7L70.7 70.7M-70.7 70.7L70.7 -70.7" stroke="#8fb2c4" stroke-width=".9" stroke-opacity=".75" stroke-dasharray="4 4"/>${inner}${BEL.arms.map(k => `<text x="${BEL.at[k][0] * 109}" y="${BEL.at[k][1] * 108}" fill="${X.tracks[k].color}" font-size="13" text-anchor="middle" dominant-baseline="central">${X.tracks[k].icon}</text>`).join('')}</svg>`;
+  }
+  // everyone of yours on one compass: a dot each, where the middle of their shape is
+  function belMap() {
+    const st = U.st, cs = CG.awake(st, me()).filter(kn), R = 88, used = [], sides = TR.map(k => [k, cs.filter(c => c.loyal === k).length]).filter(x => x[1]);
+    const dots = cs.map(c => { let [x, y] = belMid(CG.bel(st, c), R * 3.6); for (let i = 0; i < 24 && used.some(u => Math.hypot(u[0] - x, u[1] - y) < 19); i++) { const a = i * 2.4; x += Math.cos(a) * 5; y += Math.sin(a) * 5; } used.push([x, y]); return `<g data-a="bel" data-cid="${c.id}" style="cursor:pointer"><title>${esc(c.name)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8.5" fill="${X.tracks[c.loyal].color}" stroke="${CG.hard(st, c) ? '#f0dfb0' : '#fff'}" stroke-width="${CG.hard(st, c) ? 2.6 : 1.2}"/><text x="${x.toFixed(1)}" y="${(y + .5).toFixed(1)}" font-size="7.5" font-weight="800" fill="#10161a" text-anchor="middle" dominant-baseline="central">${esc(c.name.slice(0, 2))}</text></g>`; }).join('');
+    modal({ dismiss: 1, html: `<h2>What your people believe</h2>${compass(dots)}
+      <p class="small">${sides.map(([k, n]) => `<b style="color:${X.tracks[k].color}">${n} ${X.tracks[k].name}</b>`).join(' · ')}. Far out means strong beliefs. A gold ring: mind made up. Tap a person.</p>`, ok: 'Close' });
+  }
+  const zealH = c => CG.set(U.st, c).map(k => `<span class="zeal">🔒 ${X.tracks[k].name}</span>`).join(' ');
+  const nearH = c => { const n = Tl.mind(U.st, c).near; return n.length ? `<i class="nearz" title="${esc(Tl.mind(U.st, c).t)}" style="--k:${X.tracks[n[0]].color}" data-i="⚠${X.tracks[n[0]].icon}"></i>` : ''; };
+  // everything about what one of your people believes, and who could move them
+  function beliefSheet(cid) {
+    const st = U.st, c = st.col[cid]; if (!c || !kn(c)) return;
+    const pals = Object.keys(c.pals || {}).filter(x => st.col[x] && st.col[x].state === 'awake' && CG.friends(c, { id: x })).map(x => st.col[x]);
+    const last = (c.hist || []).slice(-3).reverse(), f = k => `<b style="color:${X.tracks[k].color}">${X.tracks[k].name}</b>`;
+    modal({ dismiss: 1, html: `<h2>${esc(c.name)}</h2><div class="belbox">${belSvg(c, 1)}<div>${zealH(c) || sideH(c)}<p class="small${Tl.mind(st, c).near.length ? ' warnz' : ''}">${esc(Tl.mind(st, c).t)}</p><p class="small">Would vote for ${Tl.closest(st, me(), c).slice(0, 2).map((x, i) => `${whoS(x.s)} (${2 - i} vote${i ? '' : 's'}, ${Tl.steps(x.d)} steps away)`).join(', then ') || 'nobody: every leader stands across from them'}</p><p class="small muted">The wider the shape, the stronger they believe. The dot is its middle: the closest line is their side.</p></div></div>
+      ${pals.length ? `<p class="small">Friends: ${pals.map(x => `${esc(x.name.split(' ')[0])}${kn(x) ? ` <span style="color:${X.tracks[x.loyal].color}">${X.tracks[x.loyal].icon}</span>` : ''}`).join(', ')}</p>` : ''}${last.length ? `<h3>What moved them</h3>${last.map(h => `<p class="small">Round ${h.r}: +${h.n} ${f(h.k)}, ${esc(h.why)}${h.from !== h.to ? `. <b>Changed sides</b>, ${f(h.from)} → ${f(h.to)}` : ''}</p>`).join('')}` : ''}<div class="wrow"><span>Why are they ${X.tracks[c.loyal].name}?</span>${whyB(['person', cid])}</div>`, ok: 'Close' });
+  }
   // one of your people: face, name, job and strength, whose side they are on, and where they are going
   function crewCard(c) {
     const lc = kn(c) ? X.tracks[c.loyal].color : '#6d6a62', can = CG.canWork(U.st, c), jl = jobLabel(c), as = assigningNow(), full = as || phone();
     const tr = c.tk && c.trait !== 'none' ? X.traits[c.trait].name : '';
-    return `<button class="cc${U.selC === c.id ? ' sel' : ''}${can ? '' : ' off'}${as && can && jl !== 'Free' ? ' busy' : ''}" data-a="selc" data-cid="${c.id}" style="--c:${lc}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, strength ${c.skill}${tr ? '. ' + esc(tr) + ': ' + esc(X.traits[c.trait].text) : ''}">${c.health < 2 ? '<span class="hp">♥ hurt</span>' : c.woke === U.st.round && U.st.round ? '<span class="newb">new</span>' : ''}${faceSvg(c, lc)}<b>${esc(c.name.split(' ')[0])}${tr ? ' <i title="' + esc(X.traits[c.trait].text) + '">✱</i>' : ''}</b><span class="sp">${X.specs[c.spec].icon}${full ? ' ' + X.specs[c.spec].name : ''}</span>${pipsH(c.skill)}${sideH(c, !full)}<span class="job">${jl === 'Free' ? '&nbsp;' : full ? esc(jl) : esc(jl.replace(/^([⌂→]).*/, '$1'))}</span></button>`;
+    return `<button class="cc${U.selC === c.id ? ' sel' : ''}${can ? '' : ' off'}${as && can && jl !== 'Free' ? ' busy' : ''}" data-a="selc" data-cid="${c.id}" style="--c:${lc}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, strength ${c.skill}${tr ? '. ' + esc(tr) + ': ' + esc(X.traits[c.trait].text) : ''}">${c.health < 2 ? '<span class="hp">♥ hurt</span>' : c.woke === U.st.round && U.st.round ? '<span class="newb">new</span>' : ''}${faceSvg(c, lc)}<b>${esc(c.name.split(' ')[0])}${tr ? ' <i title="' + esc(X.traits[c.trait].text) + '">✱</i>' : ''}${swayH(c)}</b><span class="sp">${X.specs[c.spec].icon}${full ? ' ' + X.specs[c.spec].name : ''}</span>${pipsH(c.skill)}${kn(c) ? `<span class="belb" data-a="bel" data-cid="${c.id}" title="What ${esc(c.name.split(' ')[0])} believes">${belSvg(c)}</span>` : ''}${kn(c) ? nearH(c) : ''}${sideH(c, !full)}<span class="job">${jl === 'Free' ? '&nbsp;' : full ? esc(jl) : esc(jl.replace(/^([⌂→]).*/, '$1'))}</span></button>`;
+  }
+  // while you plan: who this trip would pull where, if it works
+  function swayH(c) {
+    if (!assigningNow() || !U.plan[c.id] || !kn(c)) return '';
+    const w = Tl.sway(U.st, me(), U.plan)[c.id]; if (!w || (w.k === c.loyal && !w.set)) return '';
+    return `<span class="sway" style="color:${X.tracks[w.k].color}" title="If it works, ${esc(U.st.col[w.by].name.split(' ')[0])} pulls them toward ${X.tracks[w.k].name}${w.set ? ', for good' : w.flip ? ': they change sides' : ''}">${w.set ? '🔒' : w.flip ? '⇄' : '↗'}${X.tracks[w.k].icon}</span>`;
   }
   function crewList() { const sp = U.st.step, hid = sp && sp.k === 'wake' && sp.open && sp.who === me() ? sp.opts : [], fr = c => assigningNow() && U.plan[c.id] && U.plan[c.id] !== 'rest' ? 0 : 1; return CG.awake(U.st, me()).filter(c => hid.indexOf(c.id) < 0).concat(Object.values(U.st.col).filter(c => c.owner === me() && c.state === 'away')).sort((a, b) => (CG.canWork(U.st, b) - CG.canWork(U.st, a)) || fr(b) - fr(a) || (a.id < b.id ? -1 : 1)); }
   function renderCrew() {
     if (phone()) return;
     const cs = crewList();
     const as = assigningNow(), free = as ? cs.filter(c => CG.canWork(U.st, c) && jobLabel(c) === 'Free').length : 0, el = $('crew'); el.classList.toggle('tray', !!as);
-    el.innerHTML = `<div id="crewHead"><b>${as ? 'Send them' : 'Crew'}</b><span>${as ? `${free} free: drag them` : cs.length}</span></div>` + cs.map(crewCard).join('');
+    el.innerHTML = `<div id="crewHead"><b>${as ? 'Send them' : 'Crew'}</b><span>${as ? `${free} free${free ? ": drag them" : ""}` : cs.length}</span><button class="belbtn" data-a="belmap" title="What your people believe">◈ Beliefs</button></div>` + cs.map(crewCard).join('');
   }
 
   // ---------- rivals ----------
@@ -996,7 +1063,7 @@
     const ph = phaseKey(st);
     // a phone's draft: "Play 1/3", your move shown by the cards themselves
     const dr = phone() && mine && step.k === 'draft';
-    $('nowPh').innerHTML = `<b>${dr ? `Play ${step.pass}/${step.of}` : esc(PHNAME[step ? step.k : ph] || '')}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}…</span>` : mine && !dr ? (phone() && step.k === 'assign' && U.tab === 'do' ? ` <span style="color:var(--gilt)">${freeN()} free: drag</span>` : ' <span style="color:var(--gilt)">your move</span>') : ''}`;
+    $('nowPh').innerHTML = `<b>${dr ? `Play ${step.pass}/${step.of}` : esc(PHNAME[step ? step.k : ph] || '')}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}…</span>` : mine && !dr ? (phone() && step.k === 'assign' && U.tab === 'do' ? ` <span style="color:var(--gilt)">${freeN()} free${freeN() ? ": drag" : ""}</span>` : ' <span style="color:var(--gilt)">your move</span>') : ''}`;
     { const sy = mine && !st.over ? (step.k === 'assign' ? { t: advice(), why: ['building'] } : Tl.story(st, me())) : step && !st.over ? { t: `${P(step.who).name.split(' ').pop()} ${waitWhat(step)}`, why: Tl.waitWhy(step.k) } : { t: st.over ? 'The game is over.' : 'Watch the round.', why: ['win'] }; $('nowGoal').innerHTML = sy ? `<span class="adv">${esc(sy.t)}</span>${whyB(sy.why)}` : ''; }
     if (phone()) for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === U.tab);
     let h = ''; U.whys = [];
@@ -1035,7 +1102,7 @@
   }
   const btn = (a, t, extra, cls) => `<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" ${extra || ''}>${t}</button>`;
   // an option button: its name, and its chips (what it does, by the rules); hover shows its seat forecast
-  const optB = (a, ck, title, extra, cls, more) => { const L = chipLines(chipsNow()[ck]), m = more || []; if (m.length && m[0].c === '♥') L.out = L.out.filter(l => l.t !== 'Nothing changes'); else if (m.length) for (const l of L.out) if (l.t === 'Nothing changes') l.t = 'But right now that does nothing'; return tellOpt(`<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" data-ck="${ck}" ${extra || ''}><span class="t">${title}</span>${m.map(tellL).join('')}${m.length && !L.out.length && !L.rest.length ? '' : chipTell(L)}</button>`, m.concat(L.out)); };
+  const optB = (a, ck, title, extra, cls, more) => { const L = chipLines((chipsNow()[ck] || []).filter(c => !(c.z && a === 'law'))), m = more || []; if (m.length && m[0].c === '♥') L.out = L.out.filter(l => l.t !== 'Nothing changes'); else if (m.length) for (const l of L.out) if (l.t === 'Nothing changes') l.t = 'But right now that does nothing'; L.out = L.out.filter(l => !m.some(x => x.t === l.t)); return tellOpt(`<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" data-ck="${ck}" ${extra || ''}><span class="t">${title}</span>${m.map(tellL).join('')}${m.length && !L.out.length && !L.rest.length ? '' : chipTell(L)}</button>`, m.concat(L.out)); };
   const optT = (a, title, lines, extra) => tellOpt(`<button class="btn opt" data-a="${a}" ${extra || ''}><span class="t">${title}</span>${lines.map(tellL).join('')}</button>`, lines);
   const who = s => `<b style="color:${seatCol(s)}">${esc(nm(s))}</b>`;
   const whoS = s => `<b style="color:${seatCol(s)}" title="${esc(P(s).name)}">${esc(s === me() ? 'You' : shortNm(s))}</b>`;
@@ -1047,7 +1114,7 @@
       ${faceSvg(c, col)}<b>${esc(c.name.split(' ')[0])}</b><span class="jb">${X.specs[c.spec].icon} ${X.specs[c.spec].name}</span><span class="str">Strength ${pipsH(c.skill)}</span>${k ? sideH(c) : ''}${opts && opts.tag ? `<span class="wt">${opts.tag}</span>` : ''}${opts && opts.fixed && !opts.tag ? '' : `<span class="cubet tl">${esc(Tl.cand(st, me(), id))}</span>`}${ch.length ? chipsH(ch) : ''}</button>`;
   }
   // they are up: now you learn whose side they are on
-  const wokeHtml = cs => cs.map(c => `<div class="woke">${faceSvg(c, X.tracks[c.loyal].color)}<div><b>${esc(c.name.split(' ')[0])}</b> <span class="small">${X.specs[c.spec].icon} ${X.specs[c.spec].name} ${pipsH(c.skill)}</span><br>${sideH(c)} <span class="small">${esc(Tl.side(U.st, me(), c))}</span></div>${whyB(['side'])}</div>`).join('');
+  const wokeHtml = cs => cs.map(c => `<div class="woke">${faceSvg(c, X.tracks[c.loyal].color)}<div><b>${esc(c.name.split(' ')[0])}</b> <span class="small">${X.specs[c.spec].icon} ${X.specs[c.spec].name} ${pipsH(c.skill)}</span><br>${zealH(c) || sideH(c)} <span class="small${Tl.mind(U.st, c).near.length ? ' warnz' : ''}">${esc(Tl.mind(U.st, c).t)}</span></div><span data-a="bel" data-cid="${c.id}">${belSvg(c, 1)}</span></div>`).join('') + (cs.length ? `<div class="wrow"><span>Tap a shape to see it big.</span>${whyB(['side'])}</div>` : '');
   function wakeHtml(step) {
     const st = U.st;
     if (!U.wsel || U.wselKey !== st.round + ':' + step.opts.join()) { U.wselKey = st.round + ':' + step.opts.join(); U.wsel = step.open ? step.cur.slice() : CG.autoPicks(st, me(), step.opts, step.n, null); }
@@ -1097,7 +1164,7 @@
       return h;
     }
     if (k === 'law') {
-      h += `<div class="sec"><h3 title="Pass one of the ruling faction's laws: it binds everyone until the next election">⚖ ${trI(st.ruling)} law</h3>${step.opts.map(id => { const l = lawDef(id); return optB('law', id, `${esc(l.name)}<span class="c">${esc(clip(l.text, phone() ? 6 : 9))}</span>`, `data-id="${id}" title="${esc(l.text)}"`); }).join('')}</div>`;
+      h += `<div class="sec"><h3 title="Pass one of the ruling faction's laws: it binds everyone until the next election">⚖ ${trI(st.ruling)} law</h3>${Tl.judge(st, me(), st.ruling).map(tellL).join('')}${step.opts.map(id => { const l = lawDef(id); return optB('law', id, esc(l.name), `data-id="${id}"`, '', [{ c: '⚖', t: l.text.replace(/\.$/, ''), why: ['law'] }]); }).join('')}</div>`;
       return h;
     }
     if (k === 'order') {
@@ -1107,7 +1174,7 @@
       return h;
     }
     if (k === 'recommend') {
-      h += `<div class="sec"><h3>★ Back one mission</h3>${step.opts.map(m => missionCard(m, { a: 'rec', key: m })).join('')}</div>`;
+      h += `<div class="sec">${step.opts.map(m => missionCard(m, { a: 'rec', key: m })).join('')}</div>`;
       return h;
     }
     if (k === 'draft') return draftHtml(step);
@@ -1126,7 +1193,7 @@
         const all = crewList().filter(c => CG.canWork(st, c) || (U.plan[c.id] && U.plan[c.id] !== 'rest'));
         h += `<div class="mdrops">${shown.map(m => { const d = CG.mdef(m), ids = Object.keys(U.plan).filter(c => U.plan[c] === 'm:' + m), cap = CG.cardCap(st, s0, m); return `<button class="mdrop${ids.length ? ' on' : ''}" data-a="mis" data-mid="${m}" style="--c:${d.job ? X.jobs[d.job].color : '#9ac4e0'}"><b>${d.job ? X.jobs[d.job].icon + ' ' : ''}${esc(d.loc && X.locs[d.loc] ? X.locs[d.loc].name : d.name)}</b><span class="who">${ids.map(c => `<i class="w" data-cid="${c}">${esc(st.col[c].name.split(' ')[0])}</i>`).join('') || (cap < Infinity ? '○'.repeat(cap) : 'send here')}</span></button>`; }).join('')}</div>
           <div class="tray">${all.map(crewCard).join('')}</div>
-          <div class="sendrow"><button class="btn sm" data-a="autoplan">Suggest</button><button class="btn sm ghost" data-a="clearplan">Clear</button><button class="btn go" data-a="sendplan">Send them</button></div>`;
+          <div class="sendrow"><button class="btn sm" data-a="autoplan">Suggest</button><button class="btn sm ghost" data-a="clearplan">Clear</button><button class="btn sm belbtn" data-a="belmap" title="What your people believe" aria-label="Beliefs"></button><button class="btn go" data-a="sendplan">Send them</button></div>`;
       }
       h += `<div class="sec"><h3>Your cards</h3>${shown.map(m => missionCard(m, { assign: 1 })).join('')}</div>`;
       if (!phone()) h += `<button class="btn go big" data-a="sendplan">Send them</button>`;
@@ -1167,22 +1234,22 @@
     }
     if (k === 'foodcut' || k === 'energycut') {
       const food = k === 'foodcut';
-      h += `<div class="sec"><h3>${food ? '✿ Cut someone\'s food?' : 'ϟ Cut someone\'s power?'}</h3>${SEATS.filter(s => s !== s0).map(s => optB('cut', s, `<span style="color:${seatCol(s)}">${esc(P(s).name)}</span>`, `data-s="${s}" `, '', Tl.cut(st, me(), s, food))).join('')}${optB('cut', 'none', 'Nobody', 'data-s=""', '', [{ c: '♥', t: 'Nobody gets cross with you', why: ['regard'] }])}</div>`;
+      h += `<div class="sec"><h3>${food ? '✿ Cut someone\'s food?' : 'ϟ Cut someone\'s power?'}</h3>${SEATS.filter(s => s !== s0).map(s => optB('cut', s, `<span style="color:${seatCol(s)}">${esc(P(s).name)}</span> ${standH(s)}`, `data-s="${s}" `, '', Tl.cut(st, me(), s, food))).join('')}${optB('cut', 'none', 'Nobody', 'data-s=""', '', [{ c: '♥', t: 'Nobody gets cross with you', why: ['regard'] }])}</div>`;
       return h;
     }
     if (k === 'punish') {
       h += `<div class="sec"><h3>${esc(X.res[step.res].name)} short by ${step.n}: blame?</h3>
-        ${optB('punish', 'low', `${whoS(step.low)} <span class="c">made least (${P(step.low).made[step.res]})</span>`, 'data-p="low"', '', Tl.blame(st, me(), step, 'low'))}
-        ${optB('punish', 'high', `${whoS(step.high)} <span class="c">used most (${P(step.high).use[step.res]})</span>`, 'data-p="high"', '', Tl.blame(st, me(), step, 'high'))}</div>`;
+        ${optB('punish', 'low', `${whoS(step.low)} ${step.low === s0 ? '' : standH(step.low)} <span class="c">made least (${P(step.low).made[step.res]})</span>`, 'data-p="low"', '', Tl.blame(st, me(), step, 'low'))}
+        ${optB('punish', 'high', `${whoS(step.high)} ${step.high === s0 ? '' : standH(step.high)} <span class="c">used most (${P(step.high).use[step.res]})</span>`, 'data-p="high"', '', Tl.blame(st, me(), step, 'high'))}</div>`;
       return h;
     }
     if (k === 'hit') {
       const E = X.events[step.key];
-      h += `<div class="sec"><h3>${cubeH(step.cubes[0], 'oc')}${cubeH(step.cubes[1], 'oc')} ${esc(E.name)}: who gets bitten?</h3>${step.opts.map(o => optT('hit', o.split('.').map(x => who(x)).join(' + '), Tl.hit(st, me(), step, o), `data-to="${o}"`)).join('')}</div>`;
+      h += `<div class="sec"><h3>${cubeH(step.cubes[0], 'oc')}${cubeH(step.cubes[1], 'oc')} ${esc(E.name)}: who gets bitten?</h3>${step.opts.map(o => optT('hit', o.split('.').map(x => who(x) + ' ' + standH(x)).join(' + '), Tl.hit(st, me(), step, o), `data-to="${o}"`)).join('')}</div>`;
       return h;
     }
     if (k === 'aim') {
-      h += `<div class="sec"><h3>❦ Aim the ${esc(X.threats[step.kind].name.toLowerCase())}</h3>${step.opts.map(s => optB('aim', s, `${who(s)} <span class="c">Æ${CG.gridAeth(st, s)}</span>`, `data-s="${s}"`)).join('')}</div>`;
+      h += `<div class="sec"><h3>❦ Aim the ${esc(X.threats[step.kind].name.toLowerCase())}</h3>${step.opts.map(s => optB('aim', s, `${who(s)} ${s === s0 ? '' : standH(s)} <span class="c">Æ${CG.gridAeth(st, s)}</span>`, `data-s="${s}"`)).join('')}</div>`;
       return h;
     }
     if (k === 'rep') {
@@ -1278,6 +1345,9 @@
       case 'tourNext': tourStep(1); return;
       case 'tourEnd': endTour(); return;
       case 'card': showCard(el.dataset.k, el.dataset.id); return;
+      case 'belmap': belMap(); return;
+      case 'ldrs': leadersMap(); return;
+      case 'bel': beliefSheet(el.dataset.cid); return;
       case 'czinfo': czarSheet(el.dataset.cz); return;
       case 'note': { const n = U.notes[+el.dataset.i]; if (n) modal({ dismiss: 1, html: `<h2>Round ${n.r}</h2><p>${n.h}</p>`, ok: 'Close' }); return; }
       case 'moodinfo': modal({ dismiss: 1, html: moodFull(), ok: 'Close' }); return;
@@ -1305,7 +1375,7 @@
       case 'towerinfo': modal({ dismiss: 1, html: towerFull(), ok: 'Close' }); return;
       case 'pb': { const m = el.dataset.mid; if (st.step.forced.indexOf(m) >= 0) { caption('That one must run.'); return; } const i = U.pbSel.indexOf(m); if (i >= 0) U.pbSel.splice(i, 1); else if (U.pbSel.length < X.runMax) U.pbSel.push(m); else caption(`At most ${X.runMax}.`); render(); return; }
       case 'pbgo': if (act({ type: 'run', mids: U.pbSel })) U.pbSel = null; return;
-      case 'selc': { const c = st.col[el.dataset.cid]; if (st.step.k !== 'assign') return; if (!CG.canWork(st, c)) { caption(`${c.name}: ${jobLabel(c)}.`); return; } U.selC = U.selC === c.id ? null : c.id; Snd.play('tap'); render(); if (U.selC) caption(`${c.name} selected: tap a building on your grid, or a mission.`); return; }
+      case 'selc': { const c = st.col[el.dataset.cid]; if (!assigningNow()) return beliefSheet(c.id); if (!CG.canWork(st, c)) { caption(`${c.name}: ${jobLabel(c)}.`); return; } U.selC = U.selC === c.id ? null : c.id; Snd.play('tap'); render(); if (U.selC) caption(`${c.name} selected: tap a building on your grid, or a mission.`); return; }
       case 'mis': assignToMission(el.dataset.mid); return;
       case 'autoplan': { const pl = CG.botAction(st, me()); if (pl && pl.plan) { U.plan = Object.assign({}, pl.plan); U.selC = null; Snd.play('pick'); render(); caption('A suggested plan: change anything you like, then send them.'); } return; }
       case 'clearplan': U.plan = {}; for (const k of Object.keys(st.step.forced || {})) U.plan[k] = st.step.forced[k]; render(); return;
@@ -1467,6 +1537,11 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
         case 'wakes': if (e.s === s0) { const ai = evs.filter(x => x.t === 'wake' && x.s === s0 && /^HALCYON's pick/.test(x.why || '')); wakeNote(e.cids.concat(ai.map(x => x.cid)), e.why + (ai.length ? '; +1 ' + ai[0].why : '')); } break;
         case 'czar': czarNote(e); break;
         case 'stash': if (e.s === s0) mineS.push(e); break;
+        // your people's beliefs moving: a line each; a change of sides is said out loud
+        case 'belief': if (e.s === s0 && e.el) { const c = U.st.col[e.cid]; if (c) note(curR, `${esc(c.name.split(' ')[0])}: ${esc(e.why)} (+${e.n} ${X.tracks[e.k].name})`, 1); } else if (e.s === s0) { const c = U.st.col[e.cid] || {}, w = esc((c.name || '').split(' ')[0]), fl = e.from !== e.to || !!e.set, f = k => `<b style="color:${X.tracks[k].color}">${X.tracks[k].icon} ${X.tracks[k].name}</b>`;
+          const h = e.set ? `🔒 ${w}'s mind is made up: ${f(e.set)}, for good (${esc(e.why)})` : fl ? `⇄ ${w} changes sides: ${f(e.from)} → ${f(e.to)} (${esc(e.why)})` : `↗ ${w} leans more to ${f(e.k)}: ${esc(e.why)}`;
+          beat(fl ? 2.2 : 0, () => { note(curR, h, 0, `${e.set ? '🔒' : fl ? '⇄' : '↗'} ${w} → ${f(e.k)}`); if (fl) { caption(`<div class="belcap" data-a="bel" data-cid="${e.cid}">${belSvg(c, 2, e.was)}<div>${h}</div></div>`, 'note', 3.6); Snd.play('track'); renderCrew(); renderTop(); } }); } break;
+        case 'friends': { const a = U.st.col[e.a], b = U.st.col[e.b]; if (a && b && (a.owner === s0 || b.owner === s0)) beat(0, () => { const h = `♥ ${esc(a.name.split(' ')[0])} and ${esc(b.name.split(' ')[0])} are friends now`; note(curR, h, 0, h); }); } break;
         case 'fear': beat(4.0, () => { showFear(e); renderTop(); }); break;
         case 'reveal': beat(1.6, () => { caption(e.plays.map(t => `<span style="display:inline-block;text-align:center;color:${seatCol(t.s)}"><span class="mini" style="--k:${X.jobs[t.job].color}" title="${esc((CG.cardDef(t.id) || {}).name || '')}">${CG_ART(t.loc)}<i>${X.jobs[t.job].icon}</i></span><br>${esc(t.s === s0 ? 'You' : shortNm(t.s))}</span>`).join('')); renderTop(); }); break;
         case 'draw': beat(1.6, () => { renderTop(); caption(`▲ The Volcano draws ${cubeH(e.cubes[0], 'oc')}${cubeH(e.cubes[1], 'oc')} <b>${esc(e.name)}</b>${e.chooser ? ` · ${esc(X.czars[e.cz].name)} ${e.chooser === s0 ? '(you)' : esc(shortNm(e.chooser))} hands it out` : ''}`, 'bad'); Snd.play('threat'); }); break;
@@ -1537,14 +1612,38 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     el.innerHTML = `<span class="tiny" style="color:${col};letter-spacing:.12em">THE MOOD · ${esc(e.side.toUpperCase())}</span><b>${esc(c.name)}</b><span class="small">${esc(c.text)}${e.cz ? ` (${esc(X.czars[e.cz].name)})` : ''}</span>`;
     $('mid').appendChild(el); setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 3600 / pace());
   }
+  // an election, in three sheets, all from the event, so what you read is exactly what was counted: who leads each side,
+  // the count (with every ballot to check), and how the country shifts after it
   function electionModal(e) {
-    const st = U.st, mx = Math.max(...TR.map(k => e.sums[k]));
-    modal({ html: `<h2>Election</h2><div class="wrow big"><span>Each team counts how much everybody trusts it. The biggest number wins.</span>${whyB(['law'])}</div>
-      <div class="bars">${TR.map(k => `<div class="b"><span>${trI(k)}</span><i style="width:${Math.max(4, 100 * e.sums[k] / mx)}%;background:${X.tracks[k].color}"></i><b>${e.sums[k]}</b></div>`).join('')}</div>
-      ${e.tie ? `<p class="small"><b>A tie.</b> ${esc(e.tie.text)}.</p>` : ''}
-      <p><b style="color:${X.tracks[e.fac].color}">${esc(X.tracks[e.fac].name)}</b> rules. ★ <b style="color:${seatCol(e.s)}">${esc(nm(e.s))}</b>: President. ${e.s === me() ? 'That is you!' : ''}</p>
-      ${U.presWhy && U.presWhy.s === e.s && (e.s === me() || U.presWhy.from === me()) ? `<p class="small">${esc(nm(e.s))} ${e.s === me() ? 'are' : 'is'} President${U.presWhy.from && U.presWhy.from !== e.s ? ` (was ${esc(nm(U.presWhy.from))})` : ''}: ${esc(e.tie ? U.presWhy.why.replace('; ' + e.tie.text, '') : U.presWhy.why)}.</p>` : ''}
-      <p class="small muted">Next: ${X.game.elections.find(r => r > st.round) ? 'round ' + X.game.elections.find(r => r > st.round) : 'none'}.</p>` });
+    const st = U.st, mx = Math.max(1, ...SEATS.map(s => e.votes[s])), mine = e.book.filter(v => v.s === me() && st.col[v.id]), T3 = k => `<b style="color:${X.tracks[k].color}">${X.tracks[k].name}</b>`;
+    const at = {}, spots = SEATS.map(s => e.at[s]), nx = X.game.elections.find(r => r > st.round); let sc = 1;
+    const xy = ([y, x]) => [+(x * sc).toFixed(1), +(-y * sc).toFixed(1)];
+    // fit the map to who is on it; two leaders on one spot stand side by side
+    const fit = pts => { sc = 84 / Math.max(3, ...pts.map(p => Math.hypot(...p))); for (const s of SEATS) delete at[s]; for (const s of SEATS) { const [x0, y0] = xy(e.at[s]); let x = x0, y = y0; for (let i = 1; i < 40 && Object.values(at).some(q => Math.hypot(q[0] - x, q[1] - y) < 19); i++) { x = x0 + i * Math.cos(i * 2.4); y = y0 + i * Math.sin(i * 2.4); } at[s] = [x.toFixed(1), y.toFixed(1)]; } };
+    const marks = win => SEATS.map(s => `<circle cx="${at[s][0]}" cy="${at[s][1]}" r="9" fill="${seatCol(s)}" stroke="#fff" stroke-width="${s === win ? 3 : 1}"/><text x="${at[s][0]}" y="${at[s][1]}" font-size="${s === win ? 11 : 8}" font-weight="800" fill="#10161a" text-anchor="middle" dominant-baseline="central">${s === win ? '★' : esc((s === me() ? 'You' : shortNm(s)).slice(0, 2))}</text>`).join('');
+    const gap = s => Tl.steps(Math.hypot(e.at[s][0] - e.at[me()][0], e.at[s][1] - e.at[me()][1]));
+    fit(spots); const cand = e.cand;
+    modal({ html: `<h2>Election: who leads each side</h2>${compass(TR.filter(k => cand[k] && cand[k].s !== me()).map(k => { const l = at[cand[k].s], m = at[me()]; return `<line x1="${m[0]}" y1="${m[1]}" x2="${l[0]}" y2="${l[1]}" stroke="${seatCol(cand[k].s)}" stroke-dasharray="3 3"/>`; }).join('') + marks(null))}
+      <div class="cands">${TR.map(k => { const c = cand[k]; return `<div style="--k:${X.tracks[k].color}"><b>${X.tracks[k].icon} ${X.tracks[k].name}</b><span>${c ? whoS(c.s) + (c.in ? '' : ' <span class="muted">leans this way</span>') : '<span class="muted">nobody</span>'}</span><span>${!c ? '' : c.s === me() ? 'that\'s you' : `${gap(c.s)} steps away`}</span></div>`; }).join('')}</div>
+      <div class="wrow"><span>A side is led by whoever stands furthest out on it, away from the dashed lines.</span>${whyB(['leads'])}</div>`, ok: 'Count the votes' });
+    fit(spots.concat(mine.map(v => v.p)));
+    const map = compass(mine.map(v => { const p = xy(v.p), l = at[v.v[0]], k = v.v[0] ? seatCol(v.v[0]) : '#7f8b92'; return `${l ? `<line x1="${p[0]}" y1="${p[1]}" x2="${l[0]}" y2="${l[1]}" stroke="${k}" stroke-width="1.6"/>` : ''}<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${k}" stroke="#fff"/>`; }).join('') + marks(e.s));
+    // every ballot: steps to each leader; who got the 2 and the 1; who they would never vote for
+    const cell = (v, s) => { const n = v.v[0] === s ? 2 : v.v[1] === s ? 1 : 0; return `<td class="${n ? 'v' + n : ''}">${v.no.indexOf(s) >= 0 ? '✕' : v.d[s].toFixed(1)}${n ? `<sup>+${n}</sup>` : ''}</td>`; };
+    const book = `<details class="book"><summary>Check every vote</summary><p class="tiny">Steps from each person to each leader. The closest gets 2 votes, the next 1. ✕: a zealot, set against that leader's half. ◉: a tie, so HALCYON chose the leader closer to Zenith.</p><table><tr><th></th>${SEATS.map(s => `<th style="color:${seatCol(s)}">${esc(s === me() ? 'You' : shortNm(s))}</th>`).join('')}</tr>${e.book.slice().sort((a, b) => (b.s === me()) - (a.s === me()) || SEATS.indexOf(a.s) - SEATS.indexOf(b.s)).map(v => `<tr><td style="color:${seatCol(v.s)}">${esc(((st.col[v.id] || {}).name || '?').split(' ')[0])}${v.ai ? ' ◉' : ''}</td>${SEATS.map(s => cell(v, s)).join('')}</tr>`).join('')}<tr><th>Votes</th>${SEATS.map(s => `<th>${e.votes[s]}</th>`).join('')}</tr></table></details>`;
+    modal({ html: `<h2>Election</h2><div class="wrow big"><span>People vote for the leader who stands closest to them. The most votes wins.</span>${whyB(['vote'])}</div>${map}
+      <div class="bars">${SEATS.map(s => `<div class="b"><span>${whoS(s)}</span><i style="width:${Math.max(4, 100 * e.votes[s] / mx)}%;background:${seatCol(s)}"></i><b>${e.votes[s]}</b></div>`).join('')}</div>
+      <p>★ <b style="color:${seatCol(e.s)}">${esc(nm(e.s))}</b> ${esc((U.presWhy || {}).why || 'won')}. ${e.s === me() ? 'You are President!' : 'They are President.'} ${T3(e.fac)} rules.</p>${book}` });
+    // the shift: everybody, from where they stood to where they stand now. A gold ring: their mind is made up from now on
+    const M = e.moved, op = CG.OPP[e.fac], was = e.book.filter(v => st.col[v.id]), now = v => CG.spot(CG.bel(st, st.col[v.id])), P2 = n => `<b>${n}</b> ${n === 1 ? 'person' : 'people'}`;
+    if (!(M.to + M.dug + M.away)) return;
+    fit(was.map(v => v.p).concat(was.map(now)));
+    const arrows = was.map(v => { const a = xy(v.p), b = xy(now(v)), c = st.col[v.id], mv = a[0] !== b[0] || a[1] !== b[1], k = X.tracks[c.loyal].color, r = v.s === me() ? 5 : 3.4;
+      return `<g opacity="${mv ? 1 : .45}">${mv ? `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${k}" stroke-width="2.4" stroke-opacity=".55"/>` : ''}<circle cx="${b[0]}" cy="${b[1]}" r="${r}" fill="${k}" stroke="${M.set.indexOf(v.id) >= 0 ? '#f0dfb0' : v.s === me() ? '#fff' : '#0a141d'}" stroke-width="${M.set.indexOf(v.id) >= 0 ? 2.6 : 1}">${mv ? `<animate attributeName="cx" from="${a[0]}" to="${b[0]}" dur="1.4s"/><animate attributeName="cy" from="${a[1]}" to="${b[1]}" dur="1.4s"/>` : ''}</circle></g>`; }).join('');
+    const ms = M.set.filter(id => st.col[id].owner === me()).map(id => esc(st.col[id].name.split(' ')[0]));
+    modal({ html: `<h2>${M.again ? `${X.tracks[e.fac].name} wins again` : `The country shifts`}</h2>${compass(arrows)}
+      <div class="shift">${M.away ? `<p>${P2(M.away)} voted against it, are tired of it, and pull away toward ${T3(op)}.</p>` : ''}${M.to ? `<p>${P2(M.to)} voted for the winner and move${M.to === 1 ? 's' : ''} toward ${T3(e.fac)}.</p>` : ''}${M.dug ? `<p>${P2(M.dug)} for ${T3(op)} lost and dig${M.dug === 1 ? 's' : ''} in.</p>` : ''}${M.set.length ? `<p>🔒 <b>${M.set.length}</b> made up their mind for good${ms.length ? `. Yours: <b>${ms.join(', ')}</b>` : ''}.</p>` : ''}</div>
+      <div class="wrow"><span class="small muted">Big dots are yours. ${nx ? `Next vote: round ${nx}.` : 'That was the last vote.'}</span>${whyB(['shift'])}</div>` });
   }
   function strikeFx(e) {
     const st = U.st, t = e.th, T = X.threats[t.kind], s0 = me();
@@ -1613,9 +1712,9 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
       const W = $('mapView').clientWidth || 600, p0 = toScreen(CM.SITES[m.site]), p = { x: Math.max(80, Math.min(W - 80, p0.x)), y: p0.y }, st = U.st;
       const rows = e.rolls.map(r => `<span class="die land" style="border:2px solid ${seatCol(r.s)}" title="${esc(st.col[r.cid].name)}: ${r.d} +${r.b}">${r.d}</span><span class="tiny" title="+${r.b}: skill, job and bonuses">${'•'.repeat(Math.max(0, r.b))}</span>`).join(' ') + e.extra.map(x => `<span class="die land">${x.d}</span>`).join('');
       const res = e.great ? '<span class="ok">Full success!</span>' : e.ok ? '<span class="ok">Success</span>' : '<span class="badc">Failed</span>';
-      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div><div class="res">${e.sum} vs ${e.tg}: ${res}</div><div class="tiny ${e.accident ? 'badc' : 'muted'}" title="hazard die ${e.hz}; ${e.dg} or under hurts someone">⚠${e.hz} vs ${e.dg}${e.accident ? ': an accident!' : ''}</div>${haulH ? `<div class="tiny haul">${haulH}</div>` : ''}</div>` }];
+      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div>${e.mood && e.mood.n ? `<div class="tiny ${e.mood.n > 0 ? 'ok' : 'badc'}">${e.mood.n > 0 ? 'Close: they got along' : 'Far apart: they argued'} ${sgn(e.mood.n)}</div>` : ''}<div class="res">${e.sum} vs ${e.tg}: ${res}</div><div class="tiny ${e.accident ? 'badc' : 'muted'}" title="hazard die ${e.hz}; ${e.dg} or under hurts someone">⚠${e.hz} vs ${e.dg}${e.accident ? ': an accident!' : ''}</div>${haulH ? `<div class="tiny haul">${haulH}</div>` : ''}</div>` }];
       mapTags(); Snd.play(e.ok ? 'good' : 'bad'); Snd.play('land');
-      const mine = e.seats.indexOf(me()) >= 0; if (mine) caption(`${esc(m.name)}: ${e.sum} against ${e.tg}. ${e.great ? 'A full success!' : e.ok ? 'Success.' : 'Failed.'}`, e.ok ? 'good' : 'bad');
+      const mine = e.seats.indexOf(me()) >= 0; if (mine) caption(`${esc(m.name)}: ${e.sum} against ${e.tg}. ${e.great ? 'A full success!' : e.ok ? 'Success.' : 'Failed.'}${e.mood && e.mood.n < 0 ? (!e.ok && e.sum - e.mood.n >= e.tg ? ' They argued, and that sank it.' : ' They argued.') : ''}`, e.ok ? 'good' : 'bad');
     });
   }
 
@@ -1662,12 +1761,17 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
       <p><b>Each round (10 in all):</b> 1 the AI wakes colonists and the mood card comes into play; 2 play cards, then send your people to work your buildings or to the places your cards name; 3 missions roll on the planet map and staffed buildings pay out on their tiles; 4 build, the colony breathes, eats and burns power, then the seesaw locks and the Volcano draws.</p>
       <p><b>Cards.</b> Each leader is dealt 4. Play one, pass the rest to the next leader, three times; the last card is thrown out (it is not in the Volcano). A card has a colour (⛨ red Soldiers, ⚙ blue Energy, ❀ green Food, ⛏ brown Mining), a place (8 places, two per colour), a push on the seesaw (toward the AI, the planet, or none) and an extra. You may send up to 4 people for each card you played to that place. Your people come first: each leader's crew brings home 1 of each thing the place pays for every 2 who went; the pot gets the rest. Every card played at a place adds its extra to one pool there; danger and protection count before the roll for everyone, the rest pays only on success, and that colour's Czar hands each extra to a leader who sent people, or keeps it.</p>
       <p><b>The Volcano.</b> Every card played drops a cube of its colour in the Volcano, and the cubes stay (12 a round, 100 left at the end). At each round's end the seesaw locks and 2 cubes come out: the pair names one of 10 events, each with an AI effect and a Planet effect. The chooser (a double: that colour's Czar; a mixed pair: the President) pleases one side and the other bites: please the planet and the AI's effect fires; please the AI and the planet's fires. The further the locked seesaw leans away from the side that bites, the harder it bites (mild, ×1.5, ×2). The pleased side gives everyone a small gift. Then the chooser picks who takes it, and that leader holds a grudge.</p>
-      <p><b>Your start.</b> A farmer wakes with you, HALCYON adds one for its first mission, and you pick 3 of 6. Your standing on each track starts at 2, +1 for each of them loyal to it, and the first election is in round 1, so your picks decide it. A tie goes to a runoff on how many leaders lean each way, then the AI's vote for Zenith, then lots.</p>
+      <p><b>Your start.</b> A farmer wakes with you, HALCYON adds one for its first mission, and you pick 3 of 6. Your standing on each track starts at 2, +1 for each of them loyal to it, and the first election is in round 1.</p>
       <p><b>Chips.</b> Every choice shows what it does by the rules: ${trI('zenith')} +1 is standing, ▣ metal, ◉ the AI's mission, AI± your AI meter, ◉+1 / 🌍+1 a push on the seesaw, ♥/☠ a favour or grudge, ⚄ the odds, a seat chip a Czar seat you gain or lose. Dashed chips go to the shared pot; dotted ones only if the mission succeeds. 💤 on a tile: nobody works it.</p>
       <p><b>Your secret goal.</b> You are dealt one of 6 goals. After round 3 you pick its side, the AI's or the planet's, in secret. Only you see it; it pays ${X.goalPts.join(', ')} at its three steps and is shown to all at the end.</p>
-      <p><b>Missions.</b> Everyone who sent people to a place goes together and shares its pool. Grudges and favours tip tied seats and votes, and halve at each election.</p>
-      <p><b>Seats.</b> When the crews are home, the next Czars and President are chosen: each Czar seat by its rule, the President by vote in rounds 1, 5 and 9. The Seats box shows next round's seats and the next vote as you plan.</p>
-      <p><b>Loyalty.</b> Every colonist is secretly loyal to one faction. When they work a building, they fire that faction's line on the building's chart and earn +1 on that track for you.</p>
+      <p><b>Missions.</b> Everyone who sent people to a place goes together and shares its pool. Grudges and favours tip tied seats, and halve at each election.</p>
+      <p><b>Seats.</b> When the crews are home, the next Czars and President are chosen: each Czar seat by its rule, the President by vote every 2 rounds, from round 1. The Seats box shows next round's seats and the next vote as you plan.</p>
+      <p><b>Beliefs.</b> Everyone holds four beliefs, from 0 to ${X.beliefs.max}, drawn as a shape. The line nearest the middle of the shape is their side; the other axis is where they lean next. A good trip pulls each of them 1 toward the side of who they went with. After ${X.beliefs.friendAt} good trips together two people are friends, and a friend pulls 2. When a side is hurt or has its food or power cut, one person on each grid who already leans that way feels sorry and is pulled 1.</p>
+      <p><b>Zealots.</b> At ${X.beliefs.hard} in a direction someone's mind is made up for good: that belief never falls and the opposite one stays at 0. People can be set in none, one or two directions, and some wake up that way. ⚠ marks someone one push away. A zealot adds 1 to a trip to their own side's place and takes 1 off at the opposite side's; two zealots from opposite sides on one trip always take off 3. When a leader helps their side or hurts its opposite they cheer (+1 standing), and the other way round they boo (−1).</p>
+      <p><b>Distance.</b> Everyone stands somewhere on the compass, and the steps between two people say how much they disagree. On a trip we take the average distance between everyone who goes, friends counting half: under ${X.beliefs.crew[0][0]} steps adds 1 to the roll; ${X.beliefs.crew[1][0]}, ${X.beliefs.crew[2][0]} and ${X.beliefs.crew[3][0]} steps or more take off 1, 2 and 3.</p>
+      <p><b>Where leaders stand.</b> A leader's place is the middle of all their people's beliefs. When you pick who gets hurt, each leader shows how far they stand from you. The bots lean toward hurting the far ones.</p>
+      <p><b>Votes.</b> An election has no luck in it. Everyone awake gives 2 votes to the leader who stands closest to them and 1 to the next closest, by steps to a tenth. A zealot never votes for a leader across the middle from their side. HALCYON breaks every tie: closer to Zenith, then the one it likes more, then the seat order. The most votes makes the President, who passes a law of the side they stand on. Then people move: if the side is new to power, the winner's voters are pulled 1 toward it and its opposite digs in by 1; if it won last time too, everyone who voted against it is pulled 2 away. Every ballot is on the election sheet.</p>
+      <p><b>Work.</b> When people work a building, they fire that faction's line on the building's chart and earn +1 on that track for you.</p>
       <p><b>The seesaw.</b> One bar from the AI's end to the planet's: who the colony listens to and fears most. AI-push cards, crews on the AI's mission, obeying its orders, heavy buildings, poison and burying finds tip it toward the AI; planet-push cards, defying or exposing orders, clean buildings, clearing Aether and showing finds tip it toward the planet. It never scores. HALCYON likes heavy industry and obedience and wakes more people for those it likes; your AI meter shows where you stand.</p>
       <p><b>Waking.</b> Each round you pick who wakes from a short line-up (you see their job and strength; whose side they are on shows when they wake). HALCYON adds one when its mission went out short-handed. Those you pass over go back to sleep and may turn up later.</p>
       <p><b>The planet</b> strikes the dirtiest corners. The threats board shows what is coming, where, when, and what stops it.</p>` , ok: 'Close' });

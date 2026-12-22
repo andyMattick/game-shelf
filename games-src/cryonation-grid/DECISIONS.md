@@ -650,3 +650,32 @@ Andy: "let's make the cards look more like cards.... and maybe make another 24 t
   card for each pair. You pick an end: your people go there and that one cube drops. It stays one cube a card, so the
   Volcano still gets 12 a round and the scoring is unchanged. The extra and the push are the same at either end.
 - Four are dealt from 48 now, so a given card turns up half as often as it did.
+
+## Dec 22, 2026: beliefs instead of fixed loyalty
+Andy: each person has "beliefs in 4 different directions", a shape, "and then the centroid of that object then would be
+where you fall"; good missions and friends pull; 5 or above is "a hardcore or a zealot"; seeing pain makes others
+sympathetic; "your primary vote would be for the one that you're closest ... your secondary vote would be for ... the
+other axis"; opposites on a mission "both have different objectives"; a President's punishments are "more apt to fall on
+the other 2 quadrants"; and "telling people why the beliefs have shifted".
+- **One number set, everything derived.** Four beliefs a person; side, votes, zealot and leader position all come from
+  them, so what you see in the shape is what counts. On an exact tie they stay on the side they were on.
+- **Elections: people vote for the closest leader** (Andy: "each person votes for the one closest to them? Not just same
+  faction?"), 2 votes and 1. A first draft had them vote for sides, with standing picking the President; this replaced
+  it, so distance is what wins votes. Every 2 rounds, with a sheet of each side's leader first, as Andy asked. Over 40 bot games
+  the four leaders won 47 to 57 of 200 elections, and 23 were ties. Standing still decides the Czar seats.
+- **Pace:** the first version had 38 changes of side a game. Pity is now one person a grid a round and friends take 2
+  good trips; about 21 a game among 43 people, spread evenly over the rounds. About a quarter wake as zealots and about
+  two thirds are by round 10: people who keep going on trips with their own kind harden. Tried: no push between people
+  who agree unless they are friends. That gave 30 changes a game and still over half zealots, so it was dropped.
+- **Trips go by the crew's average distance** (Andy: "the aggregate average distance between people will affect success").
+  A first draft took points off for each pair of opposite sides; distance is smoother and can be shown as a number.
+- **5 is the end of the road** (Andy: "no chances of heart once you cross the 5 line"). A set belief never falls. It
+  replaced "only a friend moves a zealot". People still wrestle on the axis that is not set.
+- **Zealots judge every choice,** not once a round, so a crew set against Zenith makes every gift to the AI cost standing.
+- **Elections swing.** A first try pulled voters 2 toward every winner: 9 of 24 people were set after the first vote, and the
+  ruling side changed 0.4 times a game. Pulling 1, and turning people against a side that wins twice running, gives 1.7
+  changes in 4 chances. The three laws on offer are no longer drawn at random: the least used come first.
+- **Votes are public.** Everyone's beliefs are known after an election, or nobody could check the count.
+- **Who leads a side:** the leader deepest in its quarter, steps out along its line less steps off it. Closest to the line
+  came first, but someone barely off the middle could then lead a side; Andy suggested measuring from the diagonal.
+- Balance, 300 games: baron 25, green 18, loyal 27, smug 30; the planet is pleased 60%; the last colour is 43/17/23/18.

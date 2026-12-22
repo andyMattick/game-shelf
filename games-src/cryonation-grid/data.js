@@ -4,7 +4,7 @@
 (function (G) {
   'use strict';
   const X = G.CG_DATA = {};
-  X.game = { rounds: 10, grid: 6, startOpen: [1, 4], startAwake: 5, pods: 26, elections: [1, 5, 9] };
+  X.game = { rounds: 10, grid: 6, startOpen: [1, 4], startAwake: 5, pods: 26, elections: [1, 3, 5, 7, 9] };
 
   // ---------- the four faction tracks ----------
   X.tracks = {
@@ -61,6 +61,12 @@
   X.award = { area: { energy: 'energy', food: 'food', metal: 'resource', o2: 'resource', military: 'pitboss', waste: 'rep' }, hole: 'pitboss', surface: 'rep',
     job: { miner: 'resource', engineer: 'energy', farmer: 'food', soldier: 'pitboss' } }; // a card's place: the Czar for its colour
   X.rel = { min: -3, max: 3 };
+  // beliefs: everybody holds four, 0 to max, one per faction, as arms of a shape. Zenith sits opposite Verdant and Dusk
+  // opposite Forge. The middle (centroid) of the shape picks their side: the arm it sits nearest is their side, the arm
+  // on the other axis is where they lean next. home: how strong the first belief starts, by weight.
+  X.beliefs = { max: 10, hard: 5, axes: [['zenith', 'verdant'], ['dusk', 'forge']], home: { 3: 3, 4: 4, 5: 2, 6: 1 }, both: 4, votes: [2, 1], vote: { won: 1, lost: 1, again: 2 }, pull: 1, friendPull: 2, friendAt: 2,
+    near: 2, far: 4, // how far another leader stands, in steps
+    crew: [[2, 1], [4, 0], [6, -1], [8, -2], [99, -3]] }; // a trip's roll, by the crew's average distance: under 2 steps +1, and so on
   X.loyalMiss = 1 / 6; // about 1 in 6 turn out loyal to a faction you didn't expect
 
   // ---------- buildings (CHARTS.md) ----------
@@ -336,7 +342,7 @@
   };
   X.CZ = ['president', 'admin', 'food', 'resource', 'energy', 'pitboss', 'rep'];
 
-  // ---------- laws: elected every 4 rounds; the ruling faction's President picks 1 of 3 ----------
+  // ---------- laws: elected every 2 rounds; the President picks 1 of 3 ----------
   X.laws = {
     zenith: [
       { id: 'overtime', name: 'Hole overtime', text: 'The Hole mission always runs and brings back +1 metal a joiner. Miners need no rest after the Hole. Hole danger +1.' },
@@ -573,7 +579,7 @@
     please: 'The seesaw is locked and 2 cubes are out. Please the planet and the AI bites; please the AI and the planet bites. The further the seesaw leans one way, the harder the other side bites. The pleased side gives a small gift. Then you pick who takes it.',
     order: 'The AI sends the Systems Admin a private order. Only you see it. Obey, change it, defy it, or expose it to the colony. Each pulls your AI meter one way and pushes the seesaw.',
     president: 'The President backs one place. Those who go gain on its track if it succeeds; skip it and you lose a point.',
-    law: 'An election. The faction with the most combined standing rules, and its strongest leader becomes President and passes one of its laws. It holds for 4 rounds. A tie goes to a runoff on how many leaders lean each way, then the AI\'s vote for Zenith, then lots.',
+    law: 'An election. Everyone awake gives 2 votes to the leader who stands closest to what they believe, and 1 to the next closest. The leader with the most becomes President and passes a law of the side they stand on. It holds until the next election, 2 rounds on. In a tie HALCYON picks the one closer to Zenith.',
     pitboss: 'The Pit Boss picks which missions run this round.',
     draft: 'Play one card, pass the rest to the next leader; three times. The last card is thrown out. A card with two colours has two ends: tap the end you want. A card sends your people to its place, adds its extra to everyone\'s pool there, pushes the seesaw, and drops a cube of its colour in the Volcano. At the end the 3 biggest colours pay the leaders who control them.',
     tower: 'Every card played drops a cube of its colour in the Volcano, and they stay. At round end 2 come out and name an event. The colours left in the Volcano at the end are what pays.',

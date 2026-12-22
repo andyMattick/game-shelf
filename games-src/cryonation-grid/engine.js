@@ -110,6 +110,157 @@
   CG.relOf = relOf; CG.rel = rel; CG.backing = backing;
   CG.track = track; CG.meter = meter; CG.doubtMove = doubt;
 
+  // ---------- beliefs ----------
+  // c.bel holds four strengths; c.loyal is the side they add up to, kept in step by setBel. A person whose beliefs are
+  // missing (an older save) or don't add up to their side gets a set that does, always the same one for that person.
+  const BL = X.beliefs, OPP = {}; for (const [a, b] of BL.axes) { OPP[a] = b; OPP[b] = a; }
+  function hash(t) { let h = 2166136261; for (const x of t) h = Math.imul(h ^ x.charCodeAt(0), 16777619); h ^= h >>> 13; h = Math.imul(h, 1540483477); return (h ^ h >>> 15) >>> 0; }
+  // the middle of the shape: its area's centroid, a third of the difference along each axis
+  const centroid = b => BL.axes.map(([p, q]) => (b[p] - b[q]) / 3);
+  // where beliefs put someone, in steps on the two axes, and how many steps apart two places are
+  const spot = b => BL.axes.map(([p, q]) => b[p] - b[q]);
+  const steps = (a, b) => { const x = spot(a), y = spot(b); return Math.hypot(x[0] - y[0], x[1] - y[1]); };
+  // the arm nearest the middle, then the arm on the other axis. On the line between two arms they stay as they were
+  function sidesOf(b, was) {
+    const arms = BL.axes.map(([p, q]) => ({ k: b[p] === b[q] ? null : b[p] > b[q] ? p : q, n: Math.abs(b[p] - b[q]) }));
+    const i = arms[0].n !== arms[1].n ? (arms[0].n > arms[1].n ? 0 : 1) : BL.axes[0].indexOf(was) >= 0 ? 0 : 1;
+    return { first: arms[i].k || was, second: arms[1 - i].k };
+  }
+  function makeBel(st, c) {
+    const h = i => hash(st.seed + '|' + c.id + '|' + c.name + '|' + i), k = c.loyal, ax = BL.axes.find(a => a.indexOf(k) >= 0), ot = BL.axes.find(a => a !== ax), b = {};
+    let r = h(1) % Object.values(BL.home).reduce((a, n) => a + n, 0); for (const n of Object.keys(BL.home)) { if (r < BL.home[n]) { b[k] = +n; break; } r -= BL.home[n]; }
+    const near = h(2) % 2; b[ot[near]] = b[k] >= BL.hard && h(5) % BL.both === 0 ? BL.hard : 2 + h(3) % 2; b[ot[1 - near]] = 1; b[OPP[k]] = b[k] >= BL.hard ? 0 : h(4) % 2; if (b[ot[near]] >= BL.hard) { b[ot[1 - near]] = 0; b[k] = Math.max(b[k], BL.hard + 1); }
+    if (b[k] - b[OPP[k]] <= b[ot[near]] - 1) b[OPP[k]] = 0;
+    return b;
+  }
+  const bel = (st, c) => c.bel && sidesOf(c.bel, c.loyal).first === c.loyal ? c.bel : makeBel(st, c);
+  // a belief at 5 or more is set: it never falls, and nothing can pull that person toward its opposite again. A person
+  // can be set in no direction, in one, or in two next to each other. One is enough to be a zealot
+  const set = (st, c) => { const b = bel(st, c); return TR.filter(k => b[k] >= BL.hard); };
+  const hard = (st, c) => set(st, c).length > 0;
+  const votes = (st, c) => { const s = sidesOf(bel(st, c), c.loyal); return { first: c.loyal, second: s.second }; };
+  const friends = (a, b) => (a.pals || {})[b.id] >= BL.friendAt;
+  // what a pull would do, without doing it: null when nothing would move
+  function pulled(st, c, k, n) {
+const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return null; // no change of heart
+    b[k] = Math.min(BL.max, b[k] + n); b[OPP[k]] = b[k] >= BL.hard ? 0 : Math.max(0, b[OPP[k]] - 1);
+    return b[k] === a[k] && b[OPP[k]] === a[OPP[k]] ? null : { bel: b, to: sidesOf(b, c.loyal).first, set: a[k] < BL.hard && b[k] >= BL.hard ? k : null };
+  }
+  // pull a person n toward a side: that belief grows, and what is left goes against the one opposite. Their side may change
+  function pull(st, c, k, n, why, o) {
+    const w = pulled(st, c, k, n), from = c.loyal, was = bel(st, c); if (!w) return;
+    c.bel = w.bel; c.loyal = w.to; c.hist = (c.hist || []).concat([{ r: st.round, k, n, why, from, to: c.loyal, set: w.set }]).slice(-4); if (c.guess === from) c.guess = c.loyal;
+    ev(st, Object.assign({ t: 'belief', s: c.owner, cid: c.id, k, n, why, from, to: c.loyal, was, set: w.set }, o || {}));
+  }
+  // whom a person is moved by after a good trip: friends first, then the side most of the others are on, then the
+  // strongest believer. Someone set in a direction does not hear its opposite at all
+  function company(st, c, cr) {
+    const ot = cr.filter(x => x.id !== c.id); if (!ot.length) return null;
+    const w = {}; for (const x of ot) { const fr = friends(c, x); if (bel(st, c)[OPP[x.loyal]] >= BL.hard) continue; const y = w[x.loyal] = w[x.loyal] || { k: x.loyal, fr: 0, n: 0, top: null }; y.n++; if (fr) y.fr = 1; if (!y.top || (fr && !friends(c, y.top)) || (fr === friends(c, y.top) && bel(st, x)[x.loyal] > bel(st, y.top)[y.top.loyal])) y.top = x; }
+    const l = Object.values(w).sort((a, b) => b.fr - a.fr || b.n - a.n || bel(st, b.top)[b.k] - bel(st, a.top)[a.k] || TR.indexOf(a.k) - TR.indexOf(b.k));
+    if (!l.length) return null;
+    const t = l[0]; return { k: t.k, n: t.fr ? BL.friendPull : BL.pull, by: t.top.id, fr: t.fr };
+  }
+  // how a crew gets along: the average distance between everyone who goes, pair by pair (friends count half). Close
+  // crews roll better, crews far apart argue. viewer: rivals' people nobody has read are left out.
+  // Returns { n: the change to the roll, d: the average, far: the two furthest apart }
+  // Two on the trip set in opposite directions won't work together: the crew gets the worst roll change, friends or not.
+  // And where they go matters to them: each one set for the place's side adds 1, each set against it takes 1 off
+  function mood(st, cr, viewer, m) {
+    const cs = cr.map(id => st.col[id]).filter(c => c && (!viewer || CG.knows(st, c, viewer))); let sum = 0, k = 0, far = null, fd = -1;
+    for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) { const d = steps(bel(st, cs[i]), bel(st, cs[j])) * (friends(cs[i], cs[j]) ? .5 : 1); sum += d; k++; if (d > fd) { fd = d; far = [cs[i].id, cs[j].id]; } }
+    const d = k ? sum / k : 0; let n = 0, clash = null, zeal = 0; if (k) for (const [upTo, v] of BL.crew) { n = v; if (d < upTo) break; }
+    for (const a of cs) for (const t of set(st, a)) { const b = cs.find(x => bel(st, x)[OPP[t]] >= BL.hard); if (b && !clash) clash = [a.id, b.id]; }
+    if (clash) n = BL.crew[BL.crew.length - 1][1];
+    const f = m && m.job && X.jobs[m.job].fac; if (f) for (const c of cs) { const b = bel(st, c); zeal += b[f] >= BL.hard ? 1 : b[OPP[f]] >= BL.hard ? -1 : 0; }
+    return { n: n + zeal, crew: n, zeal, fac: f || null, clash, d: Math.round(d * 10) / 10, far };
+  }
+  function goodTrip(st, cr, place) {
+    const cs = cr.map(id => st.col[id]).filter(c => c && c.state === 'awake'), sw = cs.map(c => company(st, c, cs)); // everyone at once
+    cs.forEach((c, i) => { const w = sw[i]; if (w) pull(st, c, w.k, w.n, `a good trip to ${place} with ${st.col[w.by].name.split(' ')[0]}${w.fr ? ', a friend' : ''}`, { by: w.by }); });
+    for (const a of cs) for (const b of cs) if (a !== b) { const p = a.pals = a.pals || {}, was = p[b.id] || 0; p[b.id] = Math.min(BL.friendAt, was + 1); if (was < BL.friendAt && p[b.id] >= BL.friendAt && a.id < b.id) ev(st, { t: 'friends', a: a.id, b: b.id }); }
+  }
+  // a side is hurt: on each grid, one person who already leans its way (their second vote) feels sorry for it: the one
+  // whose own side holds them least. Zealots don't. Once a round on each grid
+  function sorry(st, k, what) {
+    st.sorry = st.sorry && st.sorry.r === st.round ? st.sorry : { r: st.round };
+    for (const s of SEATS) {
+      if (st.sorry[s]) continue;
+      const c = awake(st, s).filter(c => votes(st, c).second === k && pulled(st, c, k, BL.pull)).sort((a, b) => bel(st, a)[a.loyal] - bel(st, b)[b.loyal] || (a.id < b.id ? -1 : 1))[0];
+      if (c) { st.sorry[s] = c.id; pull(st, c, k, BL.pull, `felt sorry for ${X.tracks[k].name}: ${what}`, { sorry: 1 }); }
+    }
+  }
+  // the side a leader's people mostly follow
+  function tribeOf(st, s) { const n = {}; for (const c of awake(st, s)) n[c.loyal] = (n[c.loyal] || 0) + 1; return TR.slice().sort((a, b) => (n[b] || 0) - (n[a] || 0))[0]; }
+  // zealots judge every choice their leader makes. Whatever helps a side (or hurts its opposite) pleases those set for it:
+  // that side's standing with the leader goes up 1. Those set against it take 1 off their own side's
+  function judge(st, who, k, what) {
+    if (!who || !st.P[who]) return; const cr = awake(st, who), on = x => cr.some(c => bel(st, c)[x] >= BL.hard);
+    if (on(k)) track(st, who, k, 1, `zealots cheered: ${what}`);
+    if (on(OPP[k])) track(st, who, OPP[k], -1, `zealots booed: ${what}`);
+  }
+  // a leader hurts another: their own zealots judge it, and the hurt side is pitied
+  function hurtSide(st, who, target, what) {
+    const k = tribeOf(st, target); judge(st, who, OPP[k], `you hurt ${X.tracks[k].name}`); sorry(st, k, what);
+  }
+  // where a leader stands: the beliefs of all their people, averaged. viewer: a rival's person nobody has read counts
+  // only as the side they seem to be on
+  function leaderBel(st, s, viewer) {
+    const b = {}, cs = awake(st, s); for (const k of TR) b[k] = 0;
+    for (const c of cs) { if (viewer && !CG.knows(st, c, viewer)) b[c.guess || c.loyal] += 4; else { const x = bel(st, c); for (const k of TR) b[k] += x[k]; } }
+    for (const k of TR) b[k] = Math.round(10 * b[k] / Math.max(1, cs.length)) / 10;
+    return b;
+  }
+  // how many steps another leader stands from s, and in bands: 0 near, 1 apart, 2 far
+  const gap = (st, s, o, viewer) => steps(leaderBel(st, s, viewer), leaderBel(st, o, viewer));
+  const apart = (st, s, o, viewer) => { const d = gap(st, s, o, viewer); return d < BL.near ? 0 : d < BL.far ? 1 : 2; };
+  // the vote for President. No dice: everybody awake gives 2 votes to the leader who stands closest to them and 1 to the
+  // next closest, by distances rounded to a tenth of a step, just as the screen shows them. Someone set in a direction never votes for a
+  // leader on the other side of the middle. HALCYON breaks every tie, a person's or the final one: the leader closer to
+  // Zenith, then the one it likes more, then the seat order. The President's own side rules. viewer: as above.
+  // Returns { votes: by leader, who: first choices, fac, pres, tie, at: leaders' places, book: every ballot }
+  const tenth = n => Math.round(n * 10) / 10;
+  function ballot(st, viewer) {
+    const at = {}, votes = {}, who = {}, book = [], order = st.prio; for (const s of SEATS) { at[s] = spot(leaderBel(st, s, viewer)).map(tenth); votes[s] = 0; }
+    const ai = (x, y) => at[y][0] - at[x][0] || st.P[y].meter - st.P[x].meter || order.indexOf(x) - order.indexOf(y);
+    for (const c of Object.values(st.col)) if (c.state === 'awake') {
+      const b = viewer && !CG.knows(st, c, viewer) ? Object.assign(Object.fromEntries(TR.map(k => [k, 0])), { [c.guess || c.loyal]: 4 }) : bel(st, c), p = spot(b);
+      const never = s => BL.axes.some(([x, y], i) => (b[x] >= BL.hard && at[s][i] < 0) || (b[y] >= BL.hard && at[s][i] > 0));
+      const d = Object.fromEntries(SEATS.map(s => [s, tenth(Math.hypot(p[0] - at[s][0], p[1] - at[s][1]))])), no = SEATS.filter(never);
+      const l = SEATS.filter(s => no.indexOf(s) < 0).sort((x, y) => d[x] - d[y] || ai(x, y));
+      if (l[0]) { votes[l[0]] += BL.votes[0]; who[c.id] = l[0]; } if (l[1]) votes[l[1]] += BL.votes[1];
+      book.push({ id: c.id, s: c.owner, p, d, no, v: l.slice(0, 2), ai: [l[0] && l[1] && d[l[0]] === d[l[1]], l[1] && l[2] && d[l[1]] === d[l[2]]].some(Boolean) ? 1 : 0 });
+    }
+    const mx = Math.max(...SEATS.map(s => votes[s])), top = SEATS.filter(s => votes[s] === mx).sort(ai), pres = top[0];
+    const fac = sidesOf(leaderBel(st, pres, viewer), tribeOf(st, pres)).first;
+    const tie = top.length > 1 ? { among: top, rule: 'ai', text: `${top.map(s => st.P[s].name).join(' and ')} tied at ${mx}, and HALCYON breaks ties: ${at[top[0]][0] !== at[top[1]][0] ? 'it picked the one closer to Zenith' : st.P[top[0]].meter !== st.P[top[1]].meter ? 'it picked the one it likes more' : 'it picked the one first in the seat order'}` } : null;
+    return { votes, who, fac, pres, tie, at, book };
+  }
+  // what a vote does to people. A side new to power carries its winner's voters with it, and its opposite digs in. A side
+  // that wins again has had its turn: everybody who voted against it is pulled away from it instead
+  function aftermath(st, B, was) {
+    const out = { to: 0, dug: 0, away: 0, set: [], flips: 0, again: was === B.fac ? 1 : 0 }, w = st.P[B.pres].name, N = X.tracks[B.fac].name, V = BL.vote;
+    for (const v of B.book) {
+      const c = st.col[v.id], from = c.loyal, bs = set(st, c).length, won = v.v[0] === B.pres, k = OPP[B.fac];
+      const go = out.again ? (won ? null : ['away', k, V.again, `tired of ${N} in power`]) : won ? ['to', B.fac, V.won, `voted for ${w}, who won`] : c.loyal === k ? ['dug', k, V.lost, `lost the vote to ${w} and dug in`] : null;
+      if (go && pulled(st, c, go[1], go[2])) { out[go[0]]++; pull(st, c, go[1], go[2], go[3], { el: 1 }); }
+      if (c.loyal !== from) out.flips++; if (set(st, c).length > bs) out.set.push(c.id);
+    }
+    return out;
+  }
+  // who leads each faction: the leader deepest in its quarter, so far out along its line and far from the diagonals where
+  // the next side begins: steps along the line, less steps off it. in: false when they only lean that way (they stand
+  // past the diagonal, in another side's quarter). Nobody, if no one leans its way at all.
+  function candidates(st, viewer) {
+    const out = {}; for (const k of TR) out[k] = null;
+    BL.axes.forEach((ax, i) => ax.forEach((k, j) => { for (const s of st.prio) {
+      const p = spot(leaderBel(st, s, viewer)), along = p[i] * (j ? -1 : 1), deep = along - Math.abs(p[1 - i]); if (along <= 0) continue;
+      if (!out[k] || deep > out[k].deep) out[k] = { s, along, deep, in: deep > 0 };
+    } }));
+    return out;
+  }
+  Object.assign(CG, { candidates, spot, steps, gap, leaderBel, apart, mood, bel, pulled, centroid, sidesOf, set, hard, judge, votes, friends, pull, company, sorry, tribeOf, ballot, OPP });
+
   // ---------- seats and standings ----------
   // lowest/highest on a track is one player; ties go by the seat order drawn at the start
   function extreme(st, k, hi) {
@@ -299,6 +450,7 @@
     const c = { id, name, owner: s, spec, vein: spec === 'miner' ? pick(st, Object.keys(X.veins)) : null, health: 2, skill: start ? 1 : Math.floor(rand(st) * 2), xp: 0,
       loyal, guess, lk: perk(st, s, 'reader') || !!st.reckoned, trait: wpick(st, tw), tk: !!st.reckoned, state: 'awake', rest: 0, healAt: 0, quar: 0, away: 0, woke: st.round };
     if (c.trait === 'none') c.tk = true;
+    c.bel = makeBel(st, c);
     if (cand) (st.cands = st.cands || {})[id] = c; else st.col[id] = c;
     return c;
   }
@@ -601,6 +753,7 @@
     H.why = { [angry]: `${who ? st.P[who].name : 'The chair'} pleased ${side === 'ai' ? 'the AI' : 'the planet'}; ${lean ? `the colony leans ${Math.abs(lean)} toward ${(lean > 0) === (angry === 'ai') ? 'the planet' : 'the AI'}` : 'the seesaw is level'}, so ${angry === 'ai' ? 'the AI' : 'the planet'} is ${str}` };
     ev(st, { t: 'please', s: who, side, angry, str, name: E[angry].name });
     log(st, `${who ? st.P[who].name : 'The chair'} pleases ${side === 'ai' ? 'the AI' : 'the planet'}: ${E[angry].name} (${str}).`, { big: 1 });
+    judge(st, who, side === 'planet' ? 'verdant' : 'zenith', `you made ${side === 'planet' ? 'the planet' : 'the AI'} happy`);
     // the gift: the planet clears 1 Aether on each grid; the AI adds 1 to the shared pot's lowest supply
     if (side === 'planet') {
       const cleared = {};
@@ -619,6 +772,7 @@
     log(st, `${E.name}: ${who ? st.P[who].name + ' hands it to ' : ''}${tos.map(x => st.P[x].name).join(' and ')}.`, { big: 1 });
     for (const x of tos) if (who) rel(st, x, who, -1, `handed them ${E.name}`);
     for (const col of ['ai', 'planet']) if (H.cols[col]) evEffect(st, H.id, col, H.cols[col], tos);
+    if (who) for (const x of tos) hurtSide(st, who, x, `${fname(st, who)} handed them ${E.name}`);
   }
   function evEffect(st, id, col, str, tos) {
     const m = X.bag.mult[str] || 1, sc = n => Math.max(1, Math.round(n * m)), R = st.round + 1, name = X.events[evKey(...st.hit.cubes)][col].name;
@@ -685,48 +839,24 @@
   const czarOff = (st, cz) => !!(st.fear && st.fear.id === 'czarno' && st.fear.cz === cz);
   CG.czarOff = czarOff;
 
-  // which faction wins a vote. Most combined standing; a tie goes to a runoff on how many leaders lean each way (a
-  // leader leans to their single highest track), then, if Zenith is still in it, the AI casts the deciding vote for
-  // its own; otherwise lots are drawn. The rule that decided is returned in words for the screen.
-  function leanOf(st, s) { const v = st.P[s].tr, m = Math.max(...TR.map(k => v[k])), t = TR.filter(k => v[k] === m); return t.length === 1 ? t[0] : null; }
+  function leanOf(st, s) { const v = st.P[s].tr, m = Math.max(...TR.map(k => v[k])), t = TR.filter(k => v[k] === m); return t.length === 1 ? t[0] : null; } // the side that trusts a leader most
   CG.leanOf = leanOf;
-  function voteWinner(st, sum) {
-    const mx = Math.max(...TR.map(k => sum[k])), top = TR.filter(k => sum[k] === mx);
-    if (top.length === 1) return { fac: top[0], tie: null };
-    const nm = k => X.tracks[k].name, list = ks => ks.length === 2 ? nm(ks[0]) + ' and ' + nm(ks[1]) : ks.slice(0, -1).map(nm).join(', ') + ' and ' + nm(ks[ks.length - 1]);
-    const lean = {}; for (const k of top) lean[k] = SEATS.filter(s => leanOf(st, s) === k).length;
-    const lm = Math.max(...top.map(k => lean[k])), top2 = top.filter(k => lean[k] === lm);
-    const head = `${list(top)} tied at ${mx}`, counts = top.map(k => `${nm(k)} ${lean[k]}`).join(', ');
-    if (top2.length === 1) return { fac: top2[0], tie: { among: top, rule: 'leaders', text: `${head}, so it went to a runoff on how many leaders lean each way (${counts}): ${nm(top2[0])} won it` } };
-    const still = `${head}, and the runoff on leaders leaning each way tied too (${counts})`;
-    if (top2.indexOf('zenith') >= 0) return { fac: 'zenith', tie: { among: top, rule: 'ai', text: `${still}, so HALCYON cast the deciding vote, for Zenith` } };
-    if (st._fc) return { fac: top2[0], tie: { among: top2, rule: 'lots', text: `${still}: lots will be drawn between ${list(top2)}` } }; // a forecast: no dice
-    const fac = pick(st, top2);
-    return { fac, tie: { among: top, rule: 'lots', text: `${still}, so lots were drawn between ${list(top2)}: ${nm(fac)}` } };
-  }
-
-  // the ruling faction's President: its strongest leader; a tie goes to the one the others back most (regard), then seat order
-  function presOf(st, fac) {
-    let pres = null;
-    for (const s of st.prio) if (pres === null || st.P[s].tr[fac] > st.P[pres].tr[fac] || (st.P[s].tr[fac] === st.P[pres].tr[fac] && backing(st, s) > backing(st, pres))) pres = s;
-    const tied = st.prio.filter(s => s !== pres && st.P[s].tr[fac] === st.P[pres].tr[fac]);
-    return { s: pres, byRel: tied.some(s => backing(st, s) !== backing(st, pres)) };
-  }
-  CG.presOf = presOf;
-  // elections: the faction with the most combined standing rules; its strongest leader is President and passes a law
+  // elections: the leader closest to the most people is President, and passes a law of the side they stand on
   PH.election = st => {
     if (st.flags.elected) return st.flags.lawDone ? null : { k: 'law', who: st.cz.president, opts: st.flags.lawOpts };
-    const sum = {}; for (const k of TR) sum[k] = SEATS.reduce((a, s) => a + st.P[s].tr[k], 0);
-    const { fac, tie } = voteWinner(st, sum);
-    const pk = presOf(st, fac), pres = pk.s;
+    // the vote is held in the open: every ballot is known afterwards, and so is where everybody stands
+    const B = ballot(st), { votes: vt, who, fac, pres, tie } = B, cand = candidates(st), old = st.ruling;
+    for (const v of B.book) { st.col[v.id].lk = true; st.col[v.id].guess = st.col[v.id].loyal; }
     const was = st.cz.president || null;
     st.ruling = fac; st.cz.president = pres; st.flags.elected = 1;
     if (st.rel) for (const a of Object.keys(st.rel)) for (const b of Object.keys(st.rel[a])) st.rel[a][b] = Math.trunc(st.rel[a][b] / 2); // old grudges fade
-    { const why = `won the election: ${X.tracks[fac].name} has the most standing (${sum[fac]} across all leaders${tie ? '; ' + tie.text : ''}), and the President is the leader with the most ${X.tracks[fac].name} (${st.P[pres].tr[fac]})${pk.byRel ? ', and the most backing from the others' : ''}`;
+    { const why = `won the election with the most votes, ${vt[pres]}${tie ? '. ' + tie.text : ''}`;
       ev(st, { t: 'czar', cz: 'president', s: pres, from: was, how: 'elected', why }); czWhy(st, 'president', pres, why, 'elected'); }
-    st.flags.lawOpts = shuffle(st, X.laws[fac].map(l => l.id)).slice(0, 3);
-    ev(st, tie ? { t: 'election', fac, s: pres, sums: sum, tie } : { t: 'election', fac, s: pres, sums: sum });
-    log(st, `Election: ${X.tracks[fac].name} holds the most power (${sum[fac]}${tie ? '; ' + tie.text : ''}). ${fname(st, pres)} becomes President.`, { big: 1, s: pres });
+    // three of that side's laws: the ones passed least so far, in the book's order
+    { const n = id => st.stats.laws.filter(x => x === id).length, l = X.laws[fac].map(x => x.id); st.flags.lawOpts = l.slice().sort((a, b) => n(a) - n(b) || l.indexOf(a) - l.indexOf(b)).slice(0, 3); }
+    const moved = aftermath(st, B, old);
+    ev(st, Object.assign({ t: 'election', fac, s: pres, votes: vt, who, at: B.at, book: B.book, cand, moved }, tie ? { tie } : {}));
+    log(st, `Election: ${st.P[pres].name} gets the most votes (${vt[pres]}${tie ? '; ' + tie.text : ''}) and becomes President. ${X.tracks[fac].name} rules.`, { big: 1, s: pres });
     return { k: 'law', who: pres, opts: st.flags.lawOpts };
   };
   PH.seats = st => { if (!st.cz.president) { st.cz.president = st.prio[0]; const why = 'took the chair: first in the seat order, with no election held'; ev(st, { t: 'czar', cz: 'president', s: st.prio[0], from: null, how: 'first', why }); czWhy(st, 'president', st.prio[0], why, 'first'); } fillSeats(st); return null; };
@@ -1026,7 +1156,7 @@
     // Lucky Lantern: reroll the lowest die (the better of the two stands)
     for (let i = 0; i < (PL ? PL.reroll : 0); i++) { const lo = rolls.reduce((a, r) => r.d < a.d ? r : a, rolls[0]), nd = d6(st); lo.re = nd; if (nd > lo.d) lo.d = nd; }
     const extra = []; for (const s of seats) if (st.mods[s].act > 0 && !st.flags['act' + s]) { st.flags['act' + s] = 1; extra.push({ s, d: d6(st) }); }
-    const sum = rolls.reduce((a, r) => a + r.d + r.b, 0) + extra.reduce((a, r) => a + r.d, 0);
+    let md; const sum = rolls.reduce((a, r) => a + r.d + r.b, 0) + extra.reduce((a, r) => a + r.d, 0) + (md = mood(st, cr, null, m)).n;
     const hard = aiHard(st, mid);
     const ok = sum >= m.tg + hard, great = sum >= m.gr + hard;
     // hazard: the place's own, plus the cards' danger (Blast the Seam +1, Shore It Up −1)
@@ -1037,16 +1167,17 @@
     for (const cid of cr) { const c = st.col[cid]; if (c.spec === 'soldier') dg -= has(st, c.owner, 'barracks') ? 2 : 1; }
     const devoted = !safe && !st.reckoned && st.recAI === mid ? cr.filter(cid => aiZone(st, st.col[cid].owner) === 'devoted') : [];
     const hz = d6(st), accident = !safe && hz <= dg;
-    const E = { t: 'mission', mid, rolls, extra, sum, tg: m.tg + hard, gr: m.gr + hard, ok, great, hz, dg, dgBase, safe: safe ? 1 : 0, cards: PL ? PL.cards.map(c => c.id) : [], accident, seats };
+    const E = { t: 'mission', mid, rolls, extra, sum, tg: m.tg + hard, gr: m.gr + hard, ok, great, hz, dg, dgBase, safe: safe ? 1 : 0, cards: PL ? PL.cards.map(c => c.id) : [], accident, seats, mood: md };
     ev(st, E);
     st.stats[ok ? (great ? 'great' : 'ok') : 'fail']++;
-    log(st, `${m.name}: ${sum} against ${m.tg + hard}. ${great ? 'A full success!' : ok ? 'Success.' : 'Failed.'}`, { mid });
+    log(st, `${m.name}: ${sum} against ${m.tg + hard}. ${great ? 'A full success!' : ok ? 'Success.' : 'Failed.'}${md.clash ? ` ${md.clash.map(x => st.col[x].name.split(' ')[0]).join(' and ')} would not work together (${md.crew}).` : md.crew < 0 ? ` The crew argued (${md.crew}).` : md.crew ? ` They got along (+${md.crew}).` : ''}${md.zeal ? ` Zealots ${md.zeal > 0 ? 'gave it everything (+' : 'dragged their feet ('}${md.zeal}).` : ''}`, { mid });
     // what the crew learns about each other
     for (const cid of cr) { const c = st.col[cid]; if (!c.lk) { c.lk = true; ev(st, { t: 'loyal', s: c.owner, cid }); } }
     // miners in the Hole rest next round
     if (m.fac === 'hole') for (const cid of cr) { const c = st.col[cid]; if (c.spec === 'miner' && !perk(st, c.owner, 'deepdrill') && !lawIs(st, 'overtime')) c.rest = st.round + 1; }
     if (ok) {
       for (const cid of cr) { const c = st.col[cid]; c.xp++; if (c.xp >= 3 && c.skill < 3) { c.skill++; c.xp = 0; ev(st, { t: 'skill', s: c.owner, cid }); if (c.skill === 3) log(st, `${c.name} is now a Master ${X.specs[c.spec].name}.`, { s: c.owner }); } }
+      goodTrip(st, cr, m.loc ? X.locs[m.loc].name : m.name);
       reward(st, m, mid, cr, seats, great);
     }
     // the AI's and the President's recommendations. Crews on the AI's mission push the seesaw toward the AI, win or lose
@@ -1199,10 +1330,12 @@
     const c = st.col[cid]; if (!c || c.state !== 'awake') return;
     if (c.health <= 1) {
       c.state = 'dead'; unassign(st, c); st.stats.killed++; ev(st, { t: 'dead', s: c.owner, cid, mid }); log(st, `${c.name} of ${fname(st, c.owner)} is killed.`, { s: c.owner, big: 1 });
+      sorry(st, c.loyal, `${c.name.split(' ')[0]} died`);
       if (st.cz.pitboss) st.crisis.pitboss = `${c.name} died on a mission`;
       if (mid && st.recAI === mid) doubt(st, 1, null, 'a death on the AI\'s mission');
     } else {
       c.health = 1; c.healAt = st.round + (perk(st, c.owner, 'medbay') || has(st, c.owner, 'hospital') ? 1 : 2); st.stats.hurt++; ev(st, { t: 'hurt', s: c.owner, cid, mid }); log(st, `${c.name} of ${fname(st, c.owner)} is wounded.`, { s: c.owner });
+      sorry(st, c.loyal, `${c.name.split(' ')[0]} got hurt`);
     }
   }
   CG.hurt = hurt;
@@ -1233,7 +1366,7 @@
     const g = X.survivors.find(x => x.id === step.sid); st.met.push(g.id);
     let to = s;
     if (choice !== 'home') { const reb = SEATS.filter(o => o !== s && aiZone(st, o) === 'rebel'); if (reb.length && !st.reckoned) to = reb[0]; else { log(st, `${fname(st, s)} leaves ${g.name.toLowerCase()} be.`, { s }); return; } }
-    for (let i = 0; i < g.n; i++) { const c = newColonist(st, to); c.lk = true; c.guest = st.round; c.loyal = i === 0 ? 'verdant' : c.loyal; c.health = 2; ev(st, { t: 'guest', s: to, cid: c.id }); }
+    for (let i = 0; i < g.n; i++) { const c = newColonist(st, to); c.lk = true; c.guest = st.round; if (i === 0) { c.loyal = c.guess = 'verdant'; c.bel = makeBel(st, c); } c.health = 2; ev(st, { t: 'guest', s: to, cid: c.id }); }
     st.P[to].rec.home++; if (!lawIs(st, 'opendoors')) meter(st, to, -1, 'brought survivors home'); doubt(st, 1, to, 'survivors brought home');
     log(st, `${g.name} join${g.n > 1 ? '' : 's'} ${fname(st, to)}'s crew. They remember the last colony.`, { s: to, big: 1 });
   }
@@ -1825,7 +1958,7 @@
         break;
       }
       case 'law': if (t !== 'law' || s.opts.indexOf(a.id) < 0) return refuse('pick one of the three laws');
-        st.law = { fac: st.ruling, id: a.id, by: who, round: st.round }; st.flags.lawDone = 1; st.stats.laws.push(a.id);
+        st.law = { fac: st.ruling, id: a.id, by: who, round: st.round }; st.flags.lawDone = 1; st.stats.laws.push(a.id); judge(st, who, st.ruling, `you made a ${X.tracks[st.ruling].name} law`);
         if (a.id === 'oath') for (const o of SEATS) meter(st, o, 1, 'the loyalty oath');
         ev(st, { t: 'law', id: a.id, s: who }); log(st, `${fname(st, who)} passes a law: ${X.laws[st.ruling].find(l => l.id === a.id).name}.`, { big: 1, s: who }); break;
       case 'order': if (t !== 'order' || ['obey', 'change', 'defy', 'expose'].indexOf(a.choice) < 0) return refuse('obey, change, defy or expose');
@@ -1905,10 +2038,11 @@
           if (s.k === 'foodcut') { if (tp.stash.food > 0 && !lawIs(st, 'sealed')) stash(st, a.target, 'food', -1, `the Food Czar (${fname(st, who)}) cut your rations`); else tp.use.food++; log(st, `The Food Czar cuts ${tp.name}'s rations.`, { s: a.target }); }
           else { const b = blds(st, a.target).filter(b => !isDark(st, b)).sort((x, y) => y.built - x.built)[0]; if (b) { b.half = st.round + 1; } log(st, `The Energy Czar cuts ${tp.name}'s power: their newest building runs short next round.`, { s: a.target }); }
           ev(st, { t: 'cut', s: a.target, by: who, k: s.k }); rel(st, a.target, who, -1, s.k === 'foodcut' ? 'cut their rations' : 'cut their power');
+          hurtSide(st, who, a.target, `${fname(st, who)} cut their ${s.k === 'foodcut' ? 'food' : 'power'}`);
         }
         break;
       }
-      case 'punish': if (t !== 'punish' || ['low', 'high'].indexOf(a.pick) < 0) return refuse('lowest producer or highest consumer'); punish(st, s.res, s[a.pick]); rel(st, s[a.pick], who, -1, 'blamed them for the shortage'); break;
+      case 'punish': if (t !== 'punish' || ['low', 'high'].indexOf(a.pick) < 0) return refuse('lowest producer or highest consumer'); punish(st, s.res, s[a.pick]); if (s[a.pick] !== who) hurtSide(st, who, s[a.pick], `${fname(st, who)} blamed them for the shortage`); rel(st, s[a.pick], who, -1, 'blamed them for the shortage'); break;
       case 'aim': if (t !== 'aim' || s.opts.indexOf(a.s) < 0) return refuse('aim at one of the two'); spawnThreat(st, s.kind, a.s); rel(st, a.s, who, -1, 'aimed the planet at them'); break;
       case 'rep': if (t !== 'rep') return refuse('hold one back or let them land');
         st.flags.repDone = 1;
@@ -1928,7 +2062,7 @@
   CG.apply = function (st, who, a) { return CG.applyInPlace(clone(st), who, a); };
   // ---------- the forecast: who holds which seat next, and who wins the next election ----------
   // Runs the same rules on a light copy: a crisis so far costs its seat at the round's end; the election (if one is
-  // due) goes to the most combined standing; the President then fills the seats. proj adds to the standing
+  // due) goes to the most votes (viewer: rivals' people nobody has read count by the guess); the President then fills the seats. proj adds to the standing
   // ({ tr: { s0: { forge: 2 } } }) to show what a plan would do. Nothing random is read: a tie that lots would break
   // is reported as a tie.
   CG.forecast = function (st, proj) {
@@ -1947,11 +2081,9 @@
     } else elect = st.todo.indexOf('election') >= 0 && !st.flags.elected;
     let election = null;
     if (elect) {
-      const sum = {}; for (const k of TR) sum[k] = SEATS.reduce((a, s) => a + f.P[s].tr[k], 0);
-      const { fac, tie } = voteWinner(f, sum), pk = presOf(f, fac);
-      f.cz.president = pk.s;
+      const b = ballot(st, proj.viewer); f.cz.president = b.pres;
       for (const a of Object.keys(f.rel)) for (const b of Object.keys(f.rel[a])) f.rel[a][b] = Math.trunc(f.rel[a][b] / 2);
-      election = { fac, pres: pk.s, tie, sums: sum, byRel: pk.byRel };
+      election = b;
     }
     if (!f.cz.president) f.cz.president = st.prio[0];
     fillSeats(f);
@@ -1971,7 +2103,7 @@
   function evChips(evs) {
     const acc = {}, out = [], add = (key, o, n) => { if (!acc[key]) { acc[key] = Object.assign({ n: 0 }, o); out.push(acc[key]); } acc[key].n += n; };
     for (const e of evs) {
-      if (e.t === 'track') add('tr|' + e.s + '|' + e.k, { t: 'tr', s: e.s, k: e.k }, e.n);
+      if (e.t === 'track') add('tr|' + e.s + '|' + e.k, Object.assign({ t: 'tr', s: e.s, k: e.k }, /^zealots /.test(e.why || '') ? { z: 1 } : {}), e.n);
       if (e.t === 'stash') add('res|' + e.s + '|' + e.k, { t: 'res', s: e.s, k: e.k }, e.n);
       if (e.t === 'meter') add('meter|' + e.s, { t: 'meter', s: e.s }, e.n);
       if (e.t === 'doubt') add('doubt', { t: 'doubt' }, e.n);
@@ -1980,6 +2112,7 @@
       if (e.t === 'dark') add('dark|' + e.s, { t: 'dark', s: e.s }, 1);
       if (e.t === 'land') add('land|' + e.s, { t: 'land', s: e.s }, e.n);
       if (e.t === 'guest') add('crew|' + e.s, { t: 'crew', s: e.s }, 1);
+      if (e.t === 'belief') add('bel|' + e.cid, { t: 'bel', s: e.s, cid: e.cid, k: e.k, from: e.from, to: e.to, set: e.set }, e.n);
       if (e.t === 'truth') add('truth|' + e.s, { t: 'truth', s: e.s }, 1);
     }
     return out; // a change that cancels out (+1 then −1) stays, as 0
@@ -1991,7 +2124,7 @@
     for (const c of chips) if (c.t === 'tr' && c.n) { (tr[c.s] = tr[c.s] || {})[c.k] = (tr[c.s][c.k] || 0) + c.n; any = 1; }
     const rel = chips.filter(c => c.t === 'rel' && c.n); if (rel.length) any = 1;
     if (!any) return [];
-    const f = CG.forecast(st, { tr, rel }), out = [];
+    const f = CG.forecast(st, { tr, rel, viewer: s }), out = [];
     for (const cz of X.CZ) { const was = base.seats[cz] === s, now = f.seats[cz] === s; if (was !== now) out.push({ t: 'seat', cz, s, n: now ? 1 : -1 }); }
     return out;
   }
@@ -2008,14 +2141,14 @@
     const m = mdef(mid), cr = (crews[mid] || []).slice();
     if (cr.length > m.max) { const pb = st.cz.pitboss; cr.sort((a, b) => ((st.col[b].owner === pb) - (st.col[a].owner === pb)) || (fit(st, st.col[b], m) - fit(st, st.col[a], m)) || (a < b ? -1 : 1)); cr.splice(m.max); }
     if (!cr.length) return null;
-    let bonus = 0;
+    const md = mood(st, cr, s, m); let bonus = md.n;
     for (const cid of cr) { const c = st.col[cid], cc = c.tk ? c : Object.assign({}, c, { trait: 'none' }); bonus += rollBonus(t, cc, m, c.owner); }
     // extra dice: each leader's first mission (in running order) with their people on it
     let extra = 0; const seats = uniq(cr.map(cid => st.col[cid].owner));
     for (const x of seats) if (mods[x].act > 0) { const first = st.run.find(r => (crews[r] || []).some(cid => st.col[cid].owner === x)); if (first === mid) extra++; }
     const need = m.tg + aiHard(st, mid) - bonus, d = dist(cr.length + extra);
     let p = 0; for (let v = 0; v < d.length; v++) if (v >= need) p += d[v];
-    return { p: Math.round(p * 100) / 100, need: m.tg + aiHard(st, mid), bonus, n: cr.length };
+    return { p: Math.round(p * 100) / 100, need: m.tg + aiHard(st, mid), bonus, n: cr.length, mood: md };
   }
   CG.oddsFor = oddsFor;
   const KIND_ACTS = {
@@ -2040,9 +2173,9 @@
   CG.chips = function (st, s, o) {
     const sp = st.step; o = o || {};
     if (!sp || sp.who !== s || st.over) return [];
-    const base = CG.forecast(st), out = [];
+    const base = CG.forecast(st, { viewer: s }), out = [];
     // the tower's cube always comes last
-    const put = (key, a, chips) => { const tw = chips.filter(c => c.t === 'tower'); chips = chips.filter(c => c.t !== 'tower').concat(seatChips(st, s, chips, base), tw); if (!chips.length) chips.push({ t: 'info', n: 0 }); out.push({ key, a, chips }); };
+    const put = (key, a, chips) => { const tw = chips.filter(c => c.t === 'tower'); chips = chips.filter(c => c.t !== 'tower' && (c.t !== 'bel' || c.s === s)).concat(seatChips(st, s, chips, base), tw); if (!chips.length) chips.push({ t: 'info', n: 0 }); out.push({ key, a, chips }); };
     if (KIND_ACTS[sp.k]) {
       for (const x of KIND_ACTS[sp.k](sp)) {
         const pv = CG.preview(st, s, x.a); if (!pv) continue;
@@ -2088,6 +2221,7 @@
         if (!mine) { const free = awake(st, s).filter(c => canWork(st, c) && !(plan[c.id] && /^m:/.test(plan[c.id]))).sort((a, b) => fit(st, b, m) - fit(st, a, m)); if (free[0]) { pl = Object.assign({}, plan); pl[free[0].id] = 'm:' + mid; } }
         const od = oddsFor(st, s, pl, mid);
         if (od) ch.push({ t: 'odds', p: od.p, need: od.need, mine: mine ? 1 : 0 });
+        if (od && mine && (od.mood.n || od.mood.crew)) ch.push({ t: 'mood', n: od.mood.n, crew: od.mood.crew, zeal: od.mood.zeal, fac: od.mood.fac, clash: od.mood.clash, d: od.mood.d, far: od.mood.far });
         const cost = missionCost(st, s, mid); for (const k of Object.keys(cost)) if (cost[k]) ch.push({ t: 'res', s, k, n: -cost[k], pot: k !== 'metal' ? 1 : 0 });
         // your crew's share first: 1 of each thing for every X.haul.per of yours who go; standing 1 a head, up to tr
         const crewN = Math.max(1, Object.values(pl).filter(t => t === 'm:' + mid).length);
