@@ -595,7 +595,7 @@
     const H = st.hit, angry = side === 'planet' ? 'ai' : 'planet', str = strengthOf(st, angry), E = X.events[H.key], half = X.doubt.max / 2, bar = st.lockAt;
     H.side = side; H.cols = { [angry]: str };
     const lean = angry === 'ai' ? bar - half : half - bar;
-    H.why = { [angry]: `${who ? st.P[who].name : 'The chair'} pleased ${side === 'ai' ? 'the AI' : 'the planet'}; the colony leans ${Math.abs(lean)} toward ${lean > 0 ? (angry === 'ai' ? 'the planet' : 'the AI') : lean < 0 ? (angry === 'ai' ? 'the AI' : 'the planet') : 'neither'}, so ${angry === 'ai' ? 'the AI' : 'the planet'} is ${str}` };
+    H.why = { [angry]: `${who ? st.P[who].name : 'The chair'} pleased ${side === 'ai' ? 'the AI' : 'the planet'}; ${lean ? `the colony leans ${Math.abs(lean)} toward ${(lean > 0) === (angry === 'ai') ? 'the planet' : 'the AI'}` : 'the seesaw is level'}, so ${angry === 'ai' ? 'the AI' : 'the planet'} is ${str}` };
     ev(st, { t: 'please', s: who, side, angry, str, name: E[angry].name });
     log(st, `${who ? st.P[who].name : 'The chair'} pleases ${side === 'ai' ? 'the AI' : 'the planet'}: ${E[angry].name} (${str}).`, { big: 1 });
     // the gift: the planet clears 1 Aether on each grid; the AI adds 1 to the shared pot's lowest supply

@@ -171,9 +171,9 @@
       const who = order.map(s => { const k = place(s), q = C.ctl[j][s]; return `<span class="kc p${k}" style="--s:${seatCol(s)}" title="${esc(nm(s))}: ${q.people} ${esc(X.tracks[J.fac].name)} people awake + ${q.runs} buildings they run${k ? '. ' + PL[k - 1] + ' in control' : ''}">${q.n}</span>`; }).join('');
       return `<div class="cr${last ? ' last' : ''}" data-job="${j}" style="--k:${J.color}" title="${tip}">${cubeH(j, 'oc')}<span class="kl"><b>${C.left[j]}</b><small>${C.in[j]}−${C.out[j]}</small></span>${who}</div>`;
     }).join('');
-    const head = ph ? '' : `<div class="cr kh"><span class="kl" title="cubes left in the Volcano: in − drawn out">Cubes</span>${order.map(s => `<b class="kc" style="color:${seatCol(s)}" title="${esc(nm(s))}'s control">${s === s0 ? 'You' : esc(shortNm(s))}</b>`).join('')}</div>`;
+    const head = ph ? '' : `<div class="cr kh"><span class="kl" title="cubes left in the Volcano: in − drawn out"></span>${order.map(s => `<b class="kc" style="color:${seatCol(s)}" title="${esc(nm(s))}'s control">${s === s0 ? 'You' : esc(shortNm(s))}</b>`).join('')}</div>`;
     const top = Math.max(...SEATS.map(s => proj(s)));
-    const foot = ph ? '' : `<div class="cr kf" title="points if the game ended now. Yours count your secret goal; theirs are hidden"><span class="kl">Points</span>${order.map(s => `<b class="kc${top > 0 && proj(s) === top ? ' lead' : ''}" style="color:${seatCol(s)}">${proj(s)}</b>`).join('')}</div>`;
+    const foot = ph ? '' : `<div class="cr kf" title="points if the game ended now. Yours count your secret goal; theirs are hidden"><span class="kl">★</span>${order.map(s => `<b class="kc${top > 0 && proj(s) === top ? ' lead' : ''}" style="color:${seatCol(s)}">${proj(s)}</b>`).join('')}</div>`;
     return `<div id="ctl" title="Each number is control: your awake people of that colour + buildings they run. At the end the 3 biggest colours pay their cubes 1/2, 1/3, 1/6 to the top 3; the smallest pays nothing.${tie}">${head}${rows}${foot}</div>`;
   }
   function towerFull() {
@@ -379,7 +379,7 @@
     const dl = k => d[k] ? `<small class="sd" style="color:${d[k] > 0 ? '#9be39b' : '#ff9a7a'}">${sgn(d[k])}</small>` : '';
     const mini = (k, word) => `<span class="mi${d[k] ? ' pulse' : ''}" title="${esc(word)}">${resIco(k)}<b data-stash="${k}">${v(k)}</b>${dl(k)}</span>`;
     const extra = ['food', 'energy', 'o2'].filter(k => v(k) > 0).map(k => mini(k, 'your own ' + X.res[k].name.toLowerCase() + ': covers you in a shortage')).join('');
-    return `<span class="glab" data-a="stashinfo">Your<br>stash</span><div class="rs mine${d.metal ? ' pulse' : ''}" title="Your own metal: you build with it, and only you can spend it. The pot's metal is shared."><b>${resI('metal')} <span data-stash="metal">${v('metal')}</span>${dl('metal')}</b></div>`
+    return `<span class="glab" data-a="stashinfo">Yours</span><div class="rs mine${d.metal ? ' pulse' : ''}" title="Your own metal: you build with it, and only you can spend it. The pot's metal is shared."><b>${resI('metal')} <span data-stash="metal">${v('metal')}</span>${dl('metal')}</b></div>`
       + `<div class="rs mine wide" title="rare metal · artifacts · trade goods · blueprints (tap Your stash for more)"><b>${mini('rare', 'rare metal: Tier 3 needs one')}${mini('art', 'artifacts: Tier 3 can use one')}${mini('goods', 'trade goods: swap for oxygen, food, energy or metal')}${mini('bps', 'blueprints: build without one prerequisite')}${extra}</b></div>`;
   }
   const fearName = id => { for (const k of Object.keys(X.fear)) { const c = X.fear[k].find(c => c.id === id); if (c) return c.name; } return id; };
@@ -396,7 +396,7 @@
     }
     if (!st.reckoned) {
       const z = CG.zoneAt(p.meter), zd = X.zones.find(x => x.id === z);
-      h += `<div class="small muted" style="margin-top:6px" title="+ ${esc(zd.gets)}  − ${esc(zd.costs)}">AI view: <b style="color:${zd.color}">${zd.icon} ${zd.name}</b></div><div id="meter" title="+ ${esc(zd.gets)}  − ${esc(zd.costs)}">`;
+      h += `<div class="small muted" style="margin-top:6px" title="+ ${esc(zd.gets)}  − ${esc(zd.costs)}">AI: <b style="color:${zd.color}">${zd.icon} ${zd.name}</b></div><div id="meter" title="+ ${esc(zd.gets)}  − ${esc(zd.costs)}">`;
       for (let m = -5; m <= 5; m++) { const zz = X.zones.find(x => m >= x.min && m <= x.max); h += `<span class="${m === p.meter ? 'me' : ''}" style="background:${zz.color}">${m === p.meter ? '●' : ''}</span>`; }
       h += `</div>`;
     }
@@ -1105,7 +1105,7 @@
       const shown = U.dAll ? ch : ch.filter(key), rest = ch.filter(x => !key(x));
       const tip = rest.map(x => (chipsH([x], '').match(/title="([^"]*)"/) || [])[1]).filter(Boolean).join('; ');
       return `<button class="dcard opt" data-a="draft" data-card="${c.id}" data-job="${c.job}" style="--k:${J.color}" title="${esc(cd.name || '')}: ${esc(J.name)} (${J.word}) at ${esc(L.name)}${tip ? '. Also: ' + tip : ''}"><span class="top">${cubeH(c.job, 'cube dc ji')}<span class="cn">${esc(cd.name || '')}</span></span><span class="loc">${esc(L.name)}</span>${chipsH(shown)}</button>`; }).join('');
-    return `${guideBox('draft') || guideBox('tower')}<div class="sec">${phone() ? '' : `<h3>Play ${step.pass}/${step.of}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">Rest → ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
+    return `${guideBox('draft') || guideBox('tower')}<div class="sec">${phone() ? '' : `<h3>Play ${step.pass}/${step.of}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">${phone() ? "" : "Rest "}→ ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
   }
   function buildHtml(step) {
     const st = U.st, s0 = me(), p = P(s0);

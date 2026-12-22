@@ -23,7 +23,7 @@ window.ARCADE_GAMES = [
   },
   {
     id: 'cryonation', prefix: 'cn', name: 'CryoNation', by: 'Jeremy Mattick', players: '1 player vs 3 bots, or 2 to 4 online', time: 'about 30 to 45 minutes', band: '#6fb3a8',
-    blurb: 'The AI woke you on a frozen planet. Build your colony on a 6 by 6 grid: mines, farms, labs and forges from a five-line tech tree, each worked by colonists whose loyalty decides which faction gets the bonus. Watch the planet threats count down and build what stops them. The AI HALCYON hands you private orders; every one you obey or expose tips the colony between Trust and Doubt, and the fear cards hit differently depending on where it sits. The strongest faction passes the laws, the leader in that faction rules, and elections come every four rounds.',
+    blurb: 'The AI woke you on a frozen planet, and the planet is angry too. Each round, play three cards to send your people out: every card drops a coloured cube in the Volcano. Two cubes come out, and the President or a Czar picks who to please, the AI or the planet; the other one bites. After ten rounds the three biggest colours pay whoever has the most people and buildings of that colour. The smallest pays nothing. You have a secret goal too.',
     how: 'Play alone against three bots, or online with a room code: 2 to 4 people, bots take the empty seats. A guided first round shows each step. Solo saves after every move.',
     added: '2026-12-21'
   },

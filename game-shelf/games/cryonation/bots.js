@@ -15,8 +15,15 @@
   // metal a bot leaves in the pot so the colony can brace against a strike due soon (the smuggler leaves none)
   const keep = (st, s) => lean(st, s) === 'smug' ? 0 : st.threats.some(t => !t.gone && t.land - st.round <= 2) ? 6 : 5;
   const LEAN_TR = { baron: 'forge', green: 'verdant', loyal: 'zenith', smug: 'dusk' };
-  const leader = (st, not) => CG.standings(st).map(x => x.s).find(x => x !== not);
+  const leader = (st, not) => CG.standings(st, not).map(x => x.s).find(x => x !== not);
   const loyalOf = c => c.lk ? c.loyal : c.guess;
+  const CG_DATA = X, CG_DATA_goal = (st, s) => X.goals[st.P[s].goal];
+  // which colours a bot wants big at the end: those it holds most control in (its own count, by what it knows)
+  function wantCol(st, s) {
+    const C = CG.control(st, s), out = {};
+    for (const j of X.JOBS) { const mine = C.ctl[j][s].n, best = Math.max(...SEATS.map(x => C.ctl[j][x].n)); out[j] = mine ? (mine >= best ? 2 : mine * 2 >= best ? 1 : 0.3) : -0.5; }
+    return out;
+  }
 
   // ---------- placing a building ----------
   function placeScore(st, s, bid, x, y, rot) {
@@ -74,6 +81,11 @@
   }
   function buildTurn(st, s) {
     const p = st.P[s];
+    // the secret goal: metal to the AI, or metal to scrub Aether, a little each round once the side is picked
+    if (p.goal === 'metal' && p.side && p.stash.metal >= 3) {
+      const G = X.goals.metal[p.side], n = p.side === 'ai' ? p.g.fed : p.g.scrub, pace = Math.ceil(G.steps[2] * (st.round - X.goalSideAt + 1) / (X.game.rounds - X.goalSideAt + 1));
+      if (n < Math.min(G.steps[2], pace) && (p.side === 'ai' || CG.gridAeth(st, s) > 0)) return { type: p.side === 'ai' ? 'feed' : 'scrub' };
+    }
     if (p.plots > 0) { const cells = CG.openable(st, s); if (cells.length) { let best = cells[0], bv = -1; for (const c of cells) { const x = c % 6, y = Math.floor(c / 6); let v = 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = x + dx, q = y + dy; if (u >= 0 && q >= 0 && u < 6 && q < 6 && p.open[q * 6 + u] && !CG.occupant(st, s, u, q)) v += 2; } v += coin(st, s, 'open' + c); if (v > bv) { bv = v; best = c; } } return { type: 'open', cell: best }; } }
     let best = null, bv = 0;
     for (const bid of X.BIDS) {
@@ -100,7 +112,7 @@
     let v = 1.2 + (m.tr || 0) + Object.values(m.trk || {}).reduce((a, b) => a + b, 0);
     const rw = Object.assign({}, m.rew); v += Object.values(rw).reduce((a, b) => a + b, 0) * 0.35;
     if (m.fac === LEAN_TR[L]) v += 2.5;
-    if (st.recAI === mid) v += L === 'loyal' ? 3 : L === 'green' ? -1 : 0.8;
+    if (st.recAI === mid) v += (L === 'loyal' ? 3 : L === 'green' ? -1 : 0.8) + (st.P[s].goal === 'crew' && st.P[s].side === 'ai' ? 2.5 : 0);
     if (st.recPres === mid) v += 1.2;
     if (m.find) v += L === 'smug' ? 3.5 : L === 'green' ? 3.5 : 1.5;
     if (m.land) v += 1.5 + (CG.openable(st, s).length ? 0 : -2);
@@ -118,18 +130,24 @@
   }
   // ---------- the draft: play a card by lean, from what the bot can see (its own hand and crew, the tower so far) ----------
   const LEAN_JOB = { baron: 'miner', green: 'farmer', loyal: 'engineer', smug: 'soldier' };
-  function cardValue(st, s, c) {
-    const L = lean(st, s), mid = CG.locMission(st, c.loc);
-    let v = (c.job === LEAN_JOB[L] ? 3 : 0) + missionValue(st, s, mid, 1) * 0.5;
+  function cardValue(st, s, c, want) {
+    const L = lean(st, s), mid = CG.locMission(st, c.loc), cd = CG.cardDef(c.id) || {}, side = st.P[s].side;
+    let v = (c.job === LEAN_JOB[L] ? 1.5 : 0) + missionValue(st, s, mid, 1) * 0.5;
+    // the cube: a colour this bot controls is worth more left in the tower at the end
+    v += want[c.job] * 1.2;
+    // the extra, and the push: toward the side its goal is on (the bar decides how hard the angry side bites)
+    if (cd.fx) { if (cd.fx.res) v += Object.values(cd.fx.res).reduce((a, b) => a + b, 0) * 0.5; if (cd.fx.safe || cd.fx.danger < 0) v += 0.6; if (cd.fx.clear) v += CG.gridAeth(st, s) * 0.08; if (cd.fx.recruit || cd.fx.plot) v += 0.8; }
+    if (cd.push && side) v += cd.push === side ? 0.5 : -0.2;
+    if (cd.push === 'ai' && L === 'loyal') v += 0.4; if (cd.push === 'planet' && L === 'green') v += 0.4;
     v += Math.min(3, CG.awake(st, s).filter(x => x.spec === c.job && CG.canWork(st, x)).length) * 0.4;
     if (st.recAI === mid) v += L === 'loyal' ? 2 : L === 'green' ? -1 : 0.4;
     if ((st.tower || []).some(t => t.s === s && t.loc === c.loc)) v -= 1.2; // a second card for the same place adds little
     return v + coin(st, s, 'card' + c.id) * 0.5;
   }
   function draftPick(st, s) {
-    const hand = st.draft.hands[s];
+    const hand = st.draft.hands[s], want = wantCol(st, s);
     let best = hand[0], bv = -1e9;
-    for (const c of hand) { const v = cardValue(st, s, c); if (v > bv) { bv = v; best = c; } }
+    for (const c of hand) { const v = cardValue(st, s, c, want); if (v > bv) { bv = v; best = c; } }
     return { type: 'draft', card: best.id };
   }
   // send people where the bot's cards say: the buildings keep their workers, the spare go out, some to each place
@@ -211,21 +229,36 @@
   CG.botAction = function (st, s) {
     const step = st.step, L = lean(st, s), k = step.k;
     if (k === 'wake') return { type: 'wake', ids: step.open ? step.cur.slice() : CG.autoPicks(st, s, step.opts, step.n, LEAN_TR[L]) };
-    if (k === 'award') {
-      // green splits fair; the loyalist splits fair but stiffs a leader it holds a grudge against; the baron favours a
-      // friend or keeps a metal haul; the smuggler keeps it more often than not
-      const r = coin(st, s, 'award'), others = step.seats.filter(x => x !== s), rg = x => CG.relOf(st, s, x);
-      const has = k => step.seats.some(x => (step.share[x] || {})[k]);
-      if (L === 'loyal') { const foe = others.slice().sort((a, b) => rg(a) - rg(b))[0]; return foe && rg(foe) <= -2 ? { type: 'award', choice: 'stiff', x: foe } : { type: 'award', choice: 'fair' }; }
-      if (L === 'baron') { const fr = others.slice().sort((a, b) => rg(b) - rg(a))[0]; if (fr && rg(fr) >= 2) return { type: 'award', choice: 'favour', x: fr }; return has('metal') && r < 0.25 ? { type: 'award', choice: 'keep' } : { type: 'award', choice: 'fair' }; }
-      if (L === 'smug') return { type: 'award', choice: r < 0.35 ? 'keep' : 'fair' };
-      return { type: 'award', choice: 'fair' };
+    if (k === 'give') {
+      // a card's extra: the Czar keeps it when greedy (the smuggler, the baron with a metal haul), else gives it to the
+      // sender it likes best, or who sent the most; a friend first, a grudge last
+      const r = coin(st, s, 'give'), others = step.seats.filter(x => x !== s), rg = x => CG.relOf(st, s, x);
+      const greed = L === 'smug' ? 0.25 : L === 'baron' ? 0.3 : L === 'loyal' ? 0.2 : 0.1;
+      if (!others.length || r < greed) return { type: 'give', to: 'keep' };
+      const to = others.slice().sort((a, b) => rg(b) - rg(a) || step.seats.indexOf(a) - step.seats.indexOf(b))[0];
+      return { type: 'give', to };
+    }
+    if (k === 'side') {
+      // the side whose goal looks likelier to pay: progress so far toward each side's last step, with a lean
+      // a count that grows round by round is projected to the end; one that stands (what is on the grid now) is not
+      const g = CG.goalProgress(st, s), G = CG_DATA_goal(st, s), fr = sd => g.n[sd] / G[sd].steps[2] * (G[sd].grows ? CG_DATA.game.rounds / Math.max(1, st.round - 1) : 1);
+      const tilt = L === 'loyal' ? 0.15 : L === 'green' ? -0.15 : 0;
+      return { type: 'side', side: fr('ai') + tilt + (coin(st, s, 'side') - 0.5) * 0.3 >= fr('planet') ? 'ai' : 'planet' };
+    }
+    if (k === 'please') {
+      // who to please: the chooser never takes the hit, so the smuggler and the baron like it hard (it lands on rivals),
+      // the others want it gentle for the colony; then the side its own goal leans to, its lean, and the gift
+      const mult = { mild: 1, restless: 1.5, angry: 2 }, side = st.P[s].side, hard = L === 'smug' || L === 'baron' ? 0.7 : -1.1;
+      const v = sd => mult[step.angry[sd].str] * hard + (side === sd ? 0.8 : 0) + (L === 'loyal' && sd === 'ai' ? 0.6 : 0) + (L === 'green' && sd === 'planet' ? 0.6 : 0)
+        + (sd === 'planet' ? CG.gridAeth(st, s) * 0.03 : 0) + (coin(st, s, 'please' + sd) - 0.5) * 0.8;
+      return { type: 'please', side: v('planet') >= v('ai') ? 'planet' : 'ai' };
     }
     if (k === 'hit') {
       // who takes the tower's event: the loyalist hands it to whoever doubts HALCYON most, the baron to the richest, the
       // green to the dirtiest grid, the smuggler to whoever it likes least; a grudge (regard) always counts
       const rg = x => CG.relOf(st, s, x), r = coin(st, s, 'hit');
-      const sc = x => -rg(x) + (L === 'loyal' ? -st.P[x].meter * 0.6 : L === 'baron' ? CG.total(st, x) * 0.05 : L === 'green' ? CG.gridAeth(st, x) * 0.3 : (coin(st, x, 'hit' + s) - 0.5) * 2) + r * 0.01;
+      const lead = CG.standings(st, s)[0].s;
+      const sc = x => -rg(x) + (x === lead ? 0.8 : 0) + (L === 'loyal' ? -st.P[x].meter * 0.6 : L === 'baron' ? CG.total(st, x) * 0.05 : L === 'green' ? CG.gridAeth(st, x) * 0.3 : (coin(st, x, 'hit' + s) - 0.5) * 2) + r * 0.01;
       const best = step.opts.map(o => ({ o, v: o.split('.').reduce((a, x) => a + sc(x), 0) })).sort((a, b) => b.v - a.v || (a.o < b.o ? -1 : 1))[0];
       return { type: 'hit', to: best.o };
     }
@@ -239,6 +272,8 @@
       else if (L === 'smug') c = (o.id === 'ration' || o.id === 'switch') && o.target !== s ? 'obey' : r < 0.4 ? 'change' : r < 0.6 ? 'obey' : r < 0.8 ? 'defy' : 'expose';
       else c = o.id === 'core' ? (r < 0.5 ? 'change' : r < 0.8 ? 'defy' : 'expose') : r < 0.35 ? 'obey' : r < 0.7 ? 'change' : 'expose';
       if (c === 'expose' && quiet) c = 'defy';
+      // people are control (the Volcano update): a leader the AI is about to stop waking softens instead of defying
+      if ((c === 'expose' || c === 'defy') && st.P[s].meter <= -1) c = 'change';
       return { type: 'order', choice: c };
     }
     if (k === 'recommend') { const own = step.opts.find(m => CG.mdef(m).fac === LEAN_TR[L]); return { type: 'recommend', mid: own || step.opts.slice().sort((a, b) => missionValue(st, s, b, 1) - missionValue(st, s, a, 1))[0] }; }
@@ -249,14 +284,15 @@
     if (k === 'sabotage') { const top = leader(st, s); const bs = CG.blds(st, top).concat(Object.values(st.B).filter(b => b.owner !== s)); bs.sort((a, b) => B[b.id].tier - B[a.id].tier || (a.iid < b.iid ? -1 : 1)); return { type: 'sabotage', iid: bs[0].iid }; }
     if (k === 'find') {
       const p = st.P[s], r = coin(st, s, 'find');
-      let c = L === 'loyal' ? 'keep' : L === 'green' ? (r < 0.85 ? 'share' : 'keep') : L === 'smug' ? (r < 0.5 ? 'sell' : 'keep') : (p.stash.rare + p.stash.art < 1 ? 'keep' : r < 0.6 ? 'share' : 'sell');
+      if (p.goal === 'secrets' && p.side) return { type: 'find', choice: p.side === 'ai' ? 'keep' : 'share' }; // the secret goal first
+      let c = L === 'loyal' ? 'keep' : L === 'green' ? (r < (p.meter <= -1 ? 0.35 : 0.85) ? 'share' : 'keep') : L === 'smug' ? (r < 0.5 ? 'sell' : 'keep') : (p.stash.rare + p.stash.art < 1 ? 'keep' : r < 0.6 ? 'share' : 'sell');
       return { type: 'find', choice: c };
     }
     if (k === 'meet') { const r = coin(st, s, 'meet'); return { type: 'meet', choice: L === 'green' || (L === 'baron' && r < 0.6) || (L === 'smug' && r < 0.3) ? 'home' : 'leave' }; }
     if (k === 'grant') { const open = x => st.P[x].open.filter(Boolean).length; const to = SEATS.slice().sort((a, b) => open(a) - open(b) || ((b === s) - (a === s)))[0]; return { type: 'grant', to }; }
     if (k === 'perk') { const pr = PERKS[L]; return { type: 'perk', id: step.opts.slice().sort((a, b) => (pr.indexOf(a) < 0 ? 99 : pr.indexOf(a)) - (pr.indexOf(b) < 0 ? 99 : pr.indexOf(b)))[0] }; }
     if (k === 'build') return buildTurn(st, s);
-    if (k === 'approve') { const top = leader(st, null); return { type: 'approve', ok: !(step.for === top && st.pot.metal < 8) && st.pot.metal >= 2 + keep(st, s) }; }
+    if (k === 'approve') { const top = CG.standings(st, s)[0].s; return { type: 'approve', ok: !(step.for === top && st.pot.metal < 8) && st.pot.metal >= 2 + keep(st, s) }; }
     if (k === 'foodcut' || k === 'energycut') { const r = coin(st, s, k), top = leader(st, s); const p = L === 'smug' ? 0.7 : L === 'green' ? 0.4 : 0.3; return { type: 'cut', target: r < p ? top : null }; }
     if (k === 'punish') { const pk = step.low === s ? 'high' : step.high === s ? 'low' : CG.total(st, step.high) > CG.total(st, step.low) ? 'high' : 'low'; return { type: 'punish', pick: pk }; }
     if (k === 'aim') return { type: 'aim', s: step.opts[0] === s ? step.opts[1] : step.opts[1] === s ? step.opts[0] : (CG.total(st, step.opts[0]) >= CG.total(st, step.opts[1]) ? step.opts[0] : step.opts[1]) };

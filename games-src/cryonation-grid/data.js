@@ -241,7 +241,7 @@
   X.standing = { sentMax: 4 };
   X.goalSideAt = 4; // the side is picked at the start of this round (after round 3)
   X.goals = {
-    metal:   { name: 'Metal', icon: '▣', ai: { text: 'Metal fed to the AI', unit: 'metal delivered', steps: [5, 8, 12], grows: 1 }, planet: { text: 'Metal spent scrubbing Aether', unit: 'Aether scrubbed with metal', steps: [5, 8, 12], grows: 1 } },
+    metal:   { name: 'Metal', icon: '▣', ai: { text: 'Metal to the AI', unit: 'metal delivered', steps: [5, 8, 12], grows: 1 }, planet: { text: 'Metal spent cleaning', unit: 'Aether scrubbed with metal', steps: [5, 8, 12], grows: 1 } },
     power:   { name: 'Power', icon: 'ϟ', ai: { text: 'Buildings running', unit: 'buildings running', steps: [4, 6, 8] }, planet: { text: 'Clean buildings, low Aether', unit: 'clean buildings in corners with 2 Aether or less', steps: [2, 3, 4] } },
     harvest: { name: 'Harvest', icon: '✿', ai: { text: 'Food made', unit: 'food made', steps: [25, 35, 45], grows: 1 }, planet: { text: 'Rounds your farms fed you', unit: 'rounds your farms made enough food for your people', steps: [7, 9, 10], grows: 1 } },
     crew:    { name: 'Crew', icon: '☺', ai: { text: 'Sent on the AI\'s mission', unit: 'colonists sent on the AI\'s mission', steps: [14, 20, 26], grows: 1 }, planet: { text: 'Colonists alive and unhurt', unit: 'colonists alive and unhurt', steps: [7, 9, 11] } },
