@@ -161,7 +161,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .shop .buyQty{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:700 13px var(--display)}.shop .buyQty button{flex-direction:row;min-height:36px;min-width:48px;padding:4px 10px;justify-content:center}.shop .buyQty button[aria-pressed="true"]{background:linear-gradient(180deg,#c9a24a,#9b7a2c);color:#1d120a}.mercRow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.mercRow .bad{color:#ff9a8a}.dealSheet h3{margin:14px 0 6px}.dealRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.dealRow select{min-height:36px;border-radius:8px;border:1px solid var(--line);background:#2c1c12;color:inherit;font:700 13px var(--display);padding:4px 8px;max-width:100%}.stepper{display:inline-flex;align-items:center;gap:6px}.stepper b{min-width:34px;text-align:right}.dealTerms label{display:flex;gap:8px;align-items:center;margin:4px 0}.shop .buyTo select{min-height:36px;border-radius:8px;border:1px solid var(--line);background:#2c1c12;color:inherit;font:700 13px var(--display);padding:4px 8px;max-width:100%}.shop .buyQty .buyQtyNote{opacity:.75;font-weight:600;font-size:12px}.shop .buyAt button{min-height:44px;min-width:44px}
 .shop button{display:flex;flex-direction:column;align-items:center;gap:0;border:0;border-radius:9px;padding:5px 3px 6px;background:linear-gradient(180deg,#4f3626,#3a2518);box-shadow:inset 0 0 0 1px var(--line);font:700 13px var(--display)}
 .shop button img{width:42px;height:42px}
-.shop button .t{font:600 10.5px var(--body);color:#e8d6b8;opacity:.85;line-height:1.15;text-align:center}
+.shop button .t{font:700 12px var(--body);color:#f3e2bf;line-height:1.15;text-align:center}
 .keyRow{display:flex;gap:10px;align-items:flex-start;margin:6px 0}.kic{font-size:30px;width:44px;text-align:center;flex:none}.keyRow img{width:44px;height:44px;flex:none}.kp{color:var(--gold2);font-weight:800}.keyNote{margin:8px 0;padding:8px 10px;border-radius:8px;background:rgba(211,155,30,.13)}
 .shop button .p{font:800 13px var(--body);color:var(--gold2)}
 .shop button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold2)}
@@ -253,7 +253,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #game.arena #coachLine,#game.arena #away{display:none}
 #away{border-radius:8px;padding:6px 10px;background:rgba(28,86,118,.22);box-shadow:inset 3px 0 0 #6fb6dc,inset 0 0 0 1px rgba(111,182,220,.3)}
 #away h5{margin:0 0 2px;font:800 12px var(--display);letter-spacing:.08em;color:#bfe2f5;display:flex;align-items:center}
-#away h5 button{margin-left:auto;border:0;background:rgba(255,255,255,.08);border-radius:8px;width:44px;height:44px;color:var(--fg);font-weight:800}
+#away h5 span{flex:1}#away h5 b{display:block;font:800 15px/1.25 var(--body);letter-spacing:0;color:var(--fg)}#away h5 b.good{color:#bfe89a}#away h5 b.bad{color:#ffb3a3}#away p.next{color:#ffd9a0}
+#away h5 .x{margin-left:6px;border:0;background:rgba(255,255,255,.08);border-radius:8px;width:44px;height:44px;color:var(--fg);font-weight:800}
 #away p{margin:1px 0;font-size:13.5px;line-height:1.3}
 #coach{position:absolute;left:8px;top:8px;z-index:7;width:min(420px,calc(100% - 16px));background:linear-gradient(180deg,rgba(58,37,26,.97),rgba(36,22,15,.97));border:2px solid var(--gold);border-radius:12px;padding:8px 11px 7px;box-shadow:0 12px 34px rgba(0,0,0,.65);max-height:58%;overflow:auto}
 #coach.bottom{top:auto;bottom:8px}
@@ -272,8 +273,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 .toast.why{max-width:340px}.toast.why b{display:block;margin-bottom:2px}.toast.why span{display:block;font-weight:600;font-size:13.5px}.toast.why span.no{color:#9a1c14;font-weight:800}
 .shop button.off{opacity:.45}.shop button.off .t{color:#ffd0c0;opacity:1}
 .btn.off{opacity:.45}
-.mopts{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.mopts::-webkit-scrollbar{display:none}
-.mopts button{flex:none;max-width:260px;min-height:44px;border:0;border-radius:8px;padding:5px 10px;text-align:left;font:700 13px/1.2 var(--body);color:var(--fg);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
+.mopts{display:flex;flex-direction:column;gap:6px}.mopt{display:flex;gap:4px;align-items:stretch}
+.mopts button[data-to]{flex:1;min-width:0;min-height:48px;border:0;border-radius:8px;padding:5px 10px;text-align:left;font:700 14px/1.2 var(--body);color:var(--fg);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}.mopts button small{display:block;margin-top:2px;font:600 13px/1.25 var(--body);color:var(--gold2)}
+/* Why? and what a choice does to you (tell.js) */
+.whyb{flex:none;min-width:52px;min-height:44px;border:0;border-radius:8px;padding:0 8px;background:rgba(242,209,107,.13);box-shadow:inset 0 0 0 1px rgba(242,209,107,.35);color:var(--gold2);font:800 13px var(--body);cursor:pointer}
+.whyb.in{float:right;margin:0 0 2px 8px}
+.tellRow{display:flex;gap:8px;align-items:center;margin:4px 0;font:600 13.5px/1.3 var(--body);text-align:left;width:100%}.tellRow span{flex:1;min-width:0}.tellRow i{font-style:normal}.tellRow .good,.effL.good span{color:#bfe89a}.tellRow .bad,.effL.bad span{color:#ffb3a3}.tellWide{flex:1 0 100%}
+.effs{display:flex;flex-direction:column;gap:5px;margin:8px 0}.effL{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;border:0;border-radius:8px;padding:6px 10px;text-align:left;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg);font:600 15px/1.3 var(--body);cursor:pointer}.effL span{flex:1}.effL u{text-decoration:none;color:var(--gold2);font-weight:800;font-size:13px}
+.whys{list-style:none;margin:6px 0 12px;padding:0}.whys li{padding:8px 12px;margin:0 0 6px;border-left:3px solid var(--line);font:600 15px/1.35 var(--body);color:var(--mut)}.whys li.now{border-color:var(--gold2);color:var(--fg);font-size:18px;background:rgba(242,209,107,.08);border-radius:0 8px 8px 0}
+.whySheet .ends{position:sticky;bottom:-18px;background:#2a1a12;padding:8px 0 10px}
+.dipRow{border-top:1px solid var(--line);border-left:3px solid var(--c);padding:8px 0 8px 10px}.dipHead b{color:var(--c)}.dipHead span{font-size:13.5px}.dipSt{font-size:13.5px;color:var(--mut)}.dipBtns{display:flex;gap:6px;flex-wrap:wrap}.dipBtns .btn{min-height:44px}
+.olyTell{position:sticky;bottom:-18px;z-index:1;background:#2f1e14;padding:2px 0 6px;border-top:1px solid var(--line)}
+.craftRow .tellRow,.ansRow .tellRow{flex:1 0 100%}
+#game.simul #panel>.acts.choiceRow{position:static!important;box-shadow:none}
+.tile{position:relative;display:flex}.shop .tile>button:first-child{flex:1;min-width:0;min-height:104px}.shop .tile>button:first-child>img,.shop .tile>button:first-child>span:first-child{align-self:flex-start;margin-left:4px;height:42px}.shop .tile .whyb{position:absolute;right:0;top:0;display:block;min-width:48px;height:44px;padding:0 6px;background:none;box-shadow:none;font:800 12.5px var(--body)}
 .mopts button.attack{box-shadow:inset 3px 0 0 #e0473a,inset 0 0 0 1px rgba(224,71,58,.5)}.mopts button.take,.mopts button.claim{box-shadow:inset 3px 0 0 var(--gold2),inset 0 0 0 1px var(--line)}.mopts button.breach{box-shadow:inset 3px 0 0 #9a5ad0,inset 0 0 0 1px rgba(154,90,208,.5)}
 .mhead2{font:700 12px var(--display);letter-spacing:.08em;color:var(--mut)}
 /* less waiting (Dec 4, 2026): what you can do while someone else is on turn, and your planned marches */
@@ -439,7 +452,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="config.js"></script>
 <script src="map.js"></script>
 <script src="engine.js"></script>
-<script src="help.js?v=20261212"></script>
+<script src="help.js?v=20261222"></script>
+<script src="tell.js?v=20261222"></script>
 <script src="art.js"></script>
 <script src="render.js"></script>
 <script src="render3d.js?v=20261212"></script>
@@ -449,7 +463,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="save.js"></script>
 <script src="sound.js"></script>
 <script src="olympics.js"></script>
-<script src="ui.js?v=20261212"></script>
+<script src="ui.js?v=20261222"></script>
 <script src="../../arcade-report.js"></script>
 <script src="lobby.js"></script>
 </body>
