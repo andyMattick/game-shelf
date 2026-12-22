@@ -59,7 +59,7 @@
       case 'upk': return `<i class="chip dn pot" title="upkeep: ${c.n} energy a round when staffed">ϟ−${c.n}</i>`;
       case 'meter': if (!c.n || (c.s && c.s !== s0)) return ''; return `<i class="${cls(up, 'ai')}" title="the AI's view of you ${sgn(c.n)}">AI${sgn(c.n)}</i>`;
       case 'doubt': if (!c.n) return ''; return `<i class="chip mood ${c.n > 0 ? 'pl' : 'ai'}" title="pushes the seesaw ${Math.abs(c.n)} toward ${c.n > 0 ? 'the planet' : 'the AI'} (it never scores: it sets how hard each side bites at round end)">${pushW(c.n)}</i>`;
-      case 'push': return c.k ? `<i class="chip mood push ${c.k === 'ai' ? 'ai' : 'pl'}" title="when played, pushes the seesaw 1 toward ${c.k === 'ai' ? 'the AI' : 'the planet'}">${c.k === 'ai' ? '◉ AI push' : '🌍 Planet push'}</i>` : '';
+      case 'push': return c.k ? `<i class="chip mood push ${c.k === 'ai' ? 'ai' : 'pl'}" title="when played, pushes the seesaw 1 toward ${c.k === 'ai' ? 'the AI' : 'the planet'}">${c.k === 'ai' ? '◉ AI' : '🌍 Planet'}${phone() ? '' : ' push'}</i>` : '';
       case 'fx': return `<i class="chip fx ${c.before ? 'dn' : 'up'}" title="${c.before ? 'for everyone there, before the roll' : 'if it succeeds: the ' + esc(c.cz || 'Czar') + ' hands it to a leader who sent people, or keeps it'}">${esc(c.text)}</i>`;
       case 'goal': return c.n ? `<i class="chip up goal" title="your secret goal: ${esc(c.what)}">🎯+${c.n}</i>` : '';
       case 'rel': if (!c.n || c.to !== s0 && c.from !== s0) return ''; { const o = c.to === s0 ? c.from : c.to; return `<i class="${cls(up, 'rel')}" title="${c.to === s0 ? esc(P(o).name) + (up ? ' likes you more' : ' holds a grudge against you') : 'you think ' + (up ? 'better' : 'worse') + ' of ' + esc(P(o).name)} (${sgn(c.n)}): it tips tied seats and votes">${up ? '♥' : '☠'}${shortNm(o)}${sgn(c.n)}</i>`; }
@@ -329,10 +329,13 @@
     // when it becomes your turn to build or place, come back from the planet map to your grid
     const sk = st.step && st.step.who === me() && !busy() ? st.round + ':' + st.step.k : null;
     if (sk && sk !== U.lastSk) { U.lastSk = sk; if (U.map && (st.step.k === 'build' || st.step.k === 'place')) setMap(false); }
+    // a phone has no room for the board and your choices at full size. Landing, building and sending share the screen with
+    // the board; on any other choice of yours, and on the other tabs, the board steps aside. Set before the grid is drawn.
+    const myMove = !!st.step && st.step.who === me() && !busy() && !st.over, onBoard = ['place', 'build', 'assign'].indexOf((st.step || {}).k) >= 0;
+    document.body.classList.toggle('handup', phone() && (U.tab !== 'do' || (myMove && !onBoard)));
+    document.body.classList.toggle('boardup', phone() && U.tab === 'do' && myMove && onBoard);
     renderTop(); renderLeft(); renderGrid(); renderCrew(); renderRivals(); renderPanel();
     document.body.classList.toggle('reck', !!st.reckoned);
-    // a phone drafting its hand: the colony grid steps aside so every card is on screen at once
-    document.body.classList.toggle('handup', phone() && !!st.step && ['draft', 'please', 'side'].indexOf(st.step.k) >= 0 && st.step.who === me() && !busy());
     $('ai').classList.toggle('cracked', !!st.reckoned);
   }
   U.render = render;
@@ -342,7 +345,7 @@
 
   function renderTop() {
     const st = U.st, ph = phaseKey(st), sn = STEPOF[ph];
-    $('rndT').textContent = st.round ? `Round ${st.round} / ${X.game.rounds}` : 'Landing';
+    $('rndT').textContent = st.round ? (phone() ? `R${st.round}/${X.game.rounds}` : `Round ${st.round} / ${X.game.rounds}`) : 'Landing';
     // a phone names the phase only while you wait: on your move the panel's heading names it
     const myMove = phone() && st.step && st.step.who === me();
     $('phT').textContent = (myMove ? '' : PHNAME[ph] || '') + (phone() && st.round ? `${myMove ? '' : ' · '}★${proj(me())}` : '');
@@ -553,7 +556,7 @@
     $('grid').innerHTML = h;
     const p0 = P(s0);
     if (phone()) { const d = U.sdelta || {}; $('gridHead').innerHTML = `<span class="gstash" data-a="stashinfo"><b>Stash</b> ${['metal', 'rare', 'art', 'goods', 'bps'].filter(k => k === 'metal' || stashShown(k) || d[k]).map(k => `<span class="mi${d[k] ? ' pulse' : ''}" title="${RESW[k]}">${resIco(k)}<b${k === 'metal' ? ' data-stash="metal"' : ''}>${stashShown(k)}</b>${d[k] ? `<small class="sd" style="color:${d[k] > 0 ? '#9be39b' : '#ff9a7a'}">${sgn(d[k])}</small>` : ''}</span>`).join('')}</span></span>`; }
-    else $('gridHead').innerHTML = `<b>Your colony</b><span title="plots open">⊞${p0.open.filter(Boolean).length}/36${p0.plots ? ` <span style="color:#b9d98a">+${p0.plots}</span>` : ''}</span>`;
+    else $('gridHead').innerHTML = `<b>Colony</b><span title="plots open">⊞${p0.open.filter(Boolean).length}/36${p0.plots ? ` <span style="color:#b9d98a">+${p0.plots}</span>` : ''}</span>`;
     drawGhost();
   }
   function shade(hex, tier) { const k = [0, 0.78, 0.62, 0.48][tier]; const n = parseInt(hex.slice(1), 16); const r = (n >> 16) * k, g = ((n >> 8) & 255) * k, b = (n & 255) * k; return `rgb(${r | 0},${g | 0},${b | 0})`; }
