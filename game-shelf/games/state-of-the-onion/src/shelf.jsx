@@ -16,7 +16,7 @@ html, body { margin: 0; background: #ece3cd; -webkit-text-size-adjust: 100%; }
   .soo .cardplay-columns { flex-direction: column; }
   .soo .cardplay-states, .soo .cardplay-hand { max-height: none; overflow-y: visible; width: 100%; padding-right: 0; }
   .soo .phone-off { display: none !important; }
-  .soo .cp-switch { display: flex; position: sticky; top: 62px; z-index: 40; margin: 0 -4px 12px; border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; box-shadow: 0 3px 0 rgba(36,31,26,.15); }
+  .soo .cp-switch { display: flex; position: sticky; top: 106px; z-index: 40; margin: 0 -4px 12px; border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; box-shadow: 0 3px 0 rgba(36,31,26,.15); }
   .soo .cp-switch button { flex: 1; min-height: 46px; border: 0; background: #fff; color: var(--navy); font-family: 'Anton', sans-serif; text-transform: uppercase; letter-spacing: .03em; font-size: 14px; cursor: pointer; padding: 4px; }
   .soo .cp-switch button + button { border-left: 2px solid var(--ink); }
   .soo .cp-switch button[aria-selected="true"] { background: var(--gold); color: var(--ink); }
@@ -108,9 +108,49 @@ html, body { margin: 0; background: #ece3cd; -webkit-text-size-adjust: 100%; }
 .soo .curtain h3 { font-size: 26px; margin: 6px 0; }
 .soo .endbtns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .soo .endbtns .btn { flex: 1 1 160px; min-height: 50px; }
+/* Why? and the choices that say what they do */
+.soo .whyb { flex: none; min-width: 52px; min-height: 44px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 22px; background: #fff3cf; color: var(--ink); font: 700 14px 'Plex Serif', Georgia, serif; cursor: pointer; }
+.soo .why-row { display: flex; align-items: center; gap: 8px; }
+.soo .why-row > :first-child { flex: 1; min-width: 0; }
+.soo .event { background: var(--navy); color: #fff; }
+.soo .event p { font-size: 14px; margin: 6px 0 0; line-height: 1.35; }
+.soo .event .for-you { color: #ffe3a1; }
+.soo .event .help { border-top: 1px dashed rgba(255,255,255,.4); margin-top: 8px; padding-top: 6px; }
+.soo .topbar { position: sticky; top: 0; z-index: 60; }
+.soo .topbar .soo-bar { position: static; }
+.soo .you-strip { display: flex; align-items: center; gap: 9px; width: 100%; height: 44px; box-sizing: border-box; padding: 0 10px; border: 0; border-bottom: 2px solid var(--ink); background: var(--gold); color: var(--ink); font: 15px 'Plex Serif', Georgia, serif; text-align: left; cursor: pointer; white-space: nowrap; }
+.soo .you-strip .swatch { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); }
+.soo .you-strip .yp { font-weight: 700; }
+.soo .you-strip .yr { flex: 1; min-width: 0; font-size: 13px; line-height: 1.15; white-space: normal; max-height: 32px; overflow: hidden; }
+@media (max-width: 380px) { .soo .you-strip { gap: 6px; padding: 0 7px; font-size: 14px; } .soo .you-strip .yr { font-size: 12px; } }
+.soo .you-strip u { font-weight: 700; font-size: 14px; }
+.soo .opts { width: 100%; margin-top: 8px; }
+.soo .optrow { display: flex; align-items: center; gap: 6px; }
+.soo .optrow > .opt { flex: 1; min-width: 0; }
+.soo .opt { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; box-sizing: border-box; margin: 3px 0; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 5px; background: #fff; color: var(--ink); font: 15px/1.25 'Plex Serif', Georgia, serif; text-align: left; cursor: pointer; }
+.soo .opt > span:first-child { flex: 1; min-width: 0; }
+.soo .opt small { display: block; font-size: 13px; opacity: .85; }
+.soo .opt .opt-r { flex: none; font: 700 18px 'JetBrains Mono', monospace; text-align: right; }
+.soo .opt .opt-r i { font: 12px 'Plex Serif', Georgia, serif; opacity: .8; }
+.soo .opt.k0 { border-left: 8px solid #2f7d4f; } .soo .opt.k1 { border-left: 8px solid var(--gold); } .soo .opt.k2 { border-left: 8px solid #a6362c; }
+.soo .opt.on { background: #2f7d4f; color: #fff; } .soo .opt.on small { opacity: 1; }
+.soo .opt:disabled { opacity: .55; cursor: not-allowed; }
+.soo .opt.pass { background: #f4ecd8; }
+.soo .plan { display: flex; align-items: center; gap: 10px; margin: 6px 0 10px; } .soo .plan p { flex: 1; font-size: 15px; line-height: 1.3; margin: 0; font-weight: 700; } .soo .plan .btn { flex: none; padding: 10px 14px; font-size: 17px; }
+.soo .recap { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+.soo .more { margin: 8px 0; } .soo .more summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; font-size: 14px; color: var(--navy); text-decoration: underline; cursor: pointer; } .soo .more p { font-size: 14px; margin: 4px 0 8px; }
+.soo .pick { display: block; font-size: 14px; margin-bottom: 6px; }
+.soo .myres { background: #f4ecd8; border: 2px solid var(--ink); border-radius: 5px; padding: 8px 10px; margin: 8px 0; }
+.soo .myres p { font-size: 14px; line-height: 1.35; margin: 2px 0; } .soo .myres .big { font-size: 17px; font-weight: 700; }
+.soo .resrow { border-top: 1px dashed var(--ink); margin-top: 6px; padding-top: 4px; } .soo .resrow b { font-size: 15px; } .soo .resrow .rv { font: 700 18px 'JetBrains Mono', monospace; } .soo .resrow .who { opacity: .8; }
+.soo .nudge { border: 3px solid var(--gold); border-radius: 6px; padding: 10px; margin: 10px 0; background: #fff8e3; } .soo .nudge.bad { border-color: #a6362c; background: #f6d9d5; }
+.soo .nudge h3 { margin: 0; } .soo .nudge p { font-size: 14px; margin: 4px 0; } .soo .nudge .safe { color: #22633c; font-weight: 700; } .soo .nudge .pass { width: 100%; margin-top: 6px; }
+.soo .ladder .rung { border-left: 4px solid var(--gold); padding: 0 0 2px 10px; margin-bottom: 12px; } .soo .ladder h4 { margin: 0; font-size: 14px; color: var(--navy); } .soo .ladder p { margin: 2px 0 0; font-size: 17px; line-height: 1.35; }
+.soo .focus-note { font-size: 14px; margin: 4px 0; }
 /* touch: every tap target at least 44 px, small print a little bigger */
 @media (pointer: coarse) {
   .soo .btn { min-height: 44px; }
+  .soo .hand-card .btn.sm { min-height: 44px; }
   .soo .btn.sm { font-size: 12px !important; padding: 6px 10px !important; }
   .soo select.input, .soo input.input { min-height: 44px; font-size: 16px; }
 }
@@ -249,6 +289,7 @@ function FrontPage({ game, viewerId }) {
           {r.coalitionBoard.slice(0, 5).map(([c, d], i) => (
             <div key={c} className="fp-row"><span className="fp-n">{i + 1}</span><span className="fp-sw" style={{ background: PARTY_HEX[c] }} /><b>{c}</b><span className="fp-v">{d.finalTotal}v</span></div>
           ))}
+          {me && <div className="why-row"><p className="fp-final">{T.final(game, me.id)}</p><Why a={{ topic: "final" }} label="the result" /></div>}
           <p className="fp-small">Full returns, the Cabinet and the regional bonuses are below.</p>
         </div>
       </div>
@@ -471,7 +512,7 @@ function adviceFor(game, viewerId, ctx) {
   }
   if (s === "cardplay") {
     if (ctx.curtain) return "💡 Pass the device: each candidate plays in private.";
-    if (viewerId && w.includes(viewerId)) return "💡 Choose a State for each card you want to play, then Lock In.";
+    if (viewerId && w.includes(viewerId)) return "💡 Tap a State under a card to play it there, then Lock In.";
     return `💡 You're locked in. Waiting on ${w.map(name).join(", ")}…`;
   }
   if (chairWait && (game.tokenTurnIdx || 0) >= game.players.length) return ctx.isChair ? "💡 Nudging is done. Tap Finalize Round & Continue." : "💡 Waiting for the Chair to finalize the round…";
@@ -487,9 +528,12 @@ function App() {
   const [doc, setDoc] = useState(null);
   const [name, setNameState] = useState(() => profile.name() || store.get("name", ""));
   const [tab, setTab] = useState("bots");
-  const [introOpen, setIntroOpen] = useState(() => !store.get("seenIntro", false));
+  const [introOpen, setIntroOpen] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [why, setWhy] = useState(null); // the open Why? sheet
+  const whyN = useRef(0), lastRes = useRef(null);
+  useEffect(() => { const h = (e) => setWhy({ a: e.detail, n: ++whyN.current }); window.addEventListener("soo-why", h); return () => window.removeEventListener("soo-why", h); }, []);
   const [confirm, setConfirm] = useState(null);
   const [paused, setPaused] = useState(false);
   const [fast, setFast] = useState(() => store.get("fastBots", false));
@@ -550,6 +594,7 @@ function App() {
     if (!el) return;
     el.classList.add("hot");
     const r = el.getBoundingClientRect();
+    if (!r.height) return; // folded away
     if (r.bottom < 70 || r.top > window.innerHeight - 40) el.scrollIntoView({ behavior: fastRef.current ? "auto" : "smooth", block: "center" });
   }, [beat]);
 
@@ -833,6 +878,7 @@ function App() {
   };
 
   // ---------- render ----------
+  if (stage === "results") lastRes.current = game; // for the line about last round
   const localTurn = mode !== "online" && stage === "results" && waitIds[0] && !game.players.find((p) => p.id === waitIds[0])?.isBot;
   const advice = adviceFor(game, viewer, { isChair, curtain: (mode === "pass" && stage === "cardplay" && !viewer) || !!curtainFor, localTurn });
   const barText = notice ? { cls: "note", text: notice } : beat ? { cls: "beat", text: beat.text, roll: beat.roll } : thinking ? { cls: "think", text: thinking } : { cls: "", text: advice };
@@ -842,7 +888,7 @@ function App() {
 
   const roundBody = () => {
     if (!game) return null;
-    if (game.phase === "consolidation") return <ConsolidationScreen game={game} isHost={isChair} actChair={actChair} />;
+    if (game.phase === "consolidation") return <ConsolidationScreen game={game} isHost={isChair} actChair={actChair} viewer={mode === "pass" && humans.length > 1 ? null : viewer} />;
     if (game.phase === "end") return (
       <>
       <div className="wrap" style={{ paddingBottom: 0 }}><FrontPage game={game} viewerId={mode === "online" ? ME : humans[0]?.id} /></div>
@@ -858,7 +904,8 @@ function App() {
       </EndScreen>
       </>
     );
-    const top = <><EventBanner game={game} /><div className="standings-slot"><StandingsPanel game={game} /></div></>;
+    const recap = viewer && lastRes.current && lastRes.current.round === game.round - 1 ? T.recap(lastRes.current, game, viewer) : null;
+    const top = <>{recap && stage !== "results" && <p className="recap">{recap}</p>}<EventBanner game={game} viewer={viewer} /><div className="standings-slot"><StandingsPanel game={game} /></div></>;
     if (stage === "debate") {
       return (
         <div className="wrap round">
@@ -914,11 +961,14 @@ function App() {
       <HowToPlayModal open={showHelp} onClose={() => setShowHelp(false)} />
 
       {screen === "game" && game && (
+        <div className="topbar">
         <div className="soo-bar">
           <button className="tbtn pause" onClick={pause} aria-label="Pause" title="Pause">⏸</button>
           <div className={`msg ${barText.cls}`} aria-live="polite">{barText.text}</div>
           {showSkip && <button className="tbtn txt" onClick={skipBeats}>Skip</button>}
           <button className="tbtn txt" onClick={() => setMenu(true)} aria-label="Menu">Menu</button>
+        </div>
+        {viewer && game.phase !== "end" && <YouStrip game={game} viewer={viewer} />}
         </div>
       )}
 
@@ -934,6 +984,7 @@ function App() {
       )}
 
       {screen === "game" && game && roundBody()}
+      {why && game && viewer && <WhySheet key={why.n} game={game} viewer={viewer} start={why.a} onClose={() => setWhy(null)} />}
 
       {screen === "game" && game && (
         <div className="wrap">

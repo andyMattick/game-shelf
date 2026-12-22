@@ -48,9 +48,9 @@ to them and why they picked the one they did.
 ## Which games want it next (looked at on a phone, Dec 22, 2026)
 | Game | Why |
 |---|---|
-| **State of the Onion** | The most like CryoNation: five States, six cards, long card text, and nothing says "this card wins you 5 votes". No source folder yet: bring one in first. |
+| **State of the Onion** | Done Dec 22, 2026: `games-src/state-of-the-onion/tell.js`. |
 | **Iron Fronts** | The most rules. It gives battle odds, but not what a city or a purchase does for winning the war. |
-| **Legions of Rome** | Two ways to win and many systems. Its advice says what to do; few choices say how your place changes. |
+| **Legions of Rome** | Done Dec 22, 2026: `games-src/legions-of-rome/tell.js`. |
 | **End of Track** | Route, land and payday choices play out rounds later: show each route's effect on cash and place. |
 | **Outlaw Trail** | Job tags are good; the missing part is what a job does to the stash goal and the Marshal's distance. |
 | **Chicken Math** | Markets and contracts: say what a bird is worth now, later, and why nobody wants it. |

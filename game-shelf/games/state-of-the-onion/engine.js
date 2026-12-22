@@ -68,8 +68,9 @@ const BASE_HIERARCHY = ["RED", "BLUE", "GREEN", "BLACK", "YELLOW"];
 const TIE_CYCLE = ["RED", "GREEN", "YELLOW", "BLACK", "BLUE"];
 function hierarchyForState(state) {
   const idx = TIE_CYCLE.indexOf(state.color);
-  if (idx < 0) return TIE_CYCLE;
-  return [...TIE_CYCLE.slice(idx), ...TIE_CYCLE.slice(0, idx)];
+  const order = idx < 0 ? TIE_CYCLE : [...TIE_CYCLE.slice(idx), ...TIE_CYCLE.slice(0, idx)];
+  // Media Frenzy: one color goes ahead of the State's own tie order everywhere this round
+  return state.lead ? [state.lead, ...order.filter((c) => c !== state.lead)] : order;
 }
 
 // Vote-value sets for a State's 3 issues, [1st, 2nd, 3rd]. The 1st-place
@@ -206,15 +207,15 @@ function debateOrder(g) {
 
 const EVENTS = [
   { id: "gag", name: "Gag Order", desc: "No Debate actions may be used this round.", type: "noDebate" },
-  { id: "spotlight", name: "Regional Spotlight", desc: "States won in the spotlighted region count double toward regional control this round.", type: "doubleRegion" },
+  { id: "spotlight", name: "Regional Spotlight", desc: "The State in the spotlighted Region counts as 2 toward its Region bonus.", type: "doubleRegion" },
   { id: "recession", name: "Recession Fears", desc: "Neutral-zone issues (stance 4\u20136) are worth +1 vote value this round.", type: "voteBonusZone", zone: "neutral", bonus: 1 },
   { id: "termlimits", name: "Term Limits Scare", desc: "Token spends cost double this round.", type: "doubleTokenCost" },
   { id: "factcheck", name: "Fact-Check Fiasco", desc: "One issue, on one random State, is struck from the record \u2014 unscoreable this round.", type: "removeIssue" },
   { id: "grassroots", name: "Grassroots Surge", desc: "Every player gains 1 free Bonus token immediately.", type: "freeToken" },
   { id: "majority", name: "Silent Majority", desc: "Anti-zone issues (stance 1\u20133) are worth +1 vote value this round.", type: "voteBonusZone", zone: "anti", bonus: 1 },
-  { id: "landslide", name: "Landslide Watch", desc: "The most hotly-contested State (most cards played) grants bonus regional credit.", type: "landslide" },
+  { id: "landslide", name: "Landslide Watch", desc: "The State with the most cards played counts as 2 toward its Region bonus. Tied? The one worth more votes.", type: "landslide" },
   { id: "coldsnap", name: "Cold Snap", desc: "No Debate action may target the frozen region this round.", type: "frozenRegion" },
-  { id: "frenzy", name: "Media Frenzy", desc: "A chaotic news cycle \u2014 the tiebreak hierarchy color leads coverage everywhere this round.", type: "none" },
+  { id: "frenzy", name: "Media Frenzy", desc: "The cameras love an underdog. The party with the fewest votes wins every tie this round.", type: "tieLead" },
   { id: "polling", name: "Polling Error", desc: "Pro-zone issues (stance 7\u20139) are worth +1 vote value this round.", type: "voteBonusZone", zone: "pro", bonus: 1 },
 ];
 const clamp19 = (n) => Math.max(1, Math.min(9, n));
@@ -405,6 +406,11 @@ function startRound(g) {
   g.event = ev;
   const roundTiers = assignRoundTiers(g);
   g.states = REGIONS.map((r, i) => mintState(g, r, roundTiers[i], i));
+  if (ev.type === "tieLead") {
+    const act = activeCoalitions(g), low = Math.min(...act.map(([, d]) => d.total || 0)), last = act.filter(([, d]) => (d.total || 0) === low).map(([c]) => c);
+    ev.color = last.length > 1 ? last[ri(g, last.length)] : last[0]; // level at the bottom: drawn, and shown before anyone plays
+    g.states.forEach((s) => { s.lead = ev.color; });
+  }
   if (ev.type === "removeIssue") {
     const si = ri(g, g.states.length);
     const ii = ri(g, 3);
@@ -661,20 +667,15 @@ function resolveRound(g) {
   return g.states.map((s) => ({ stateId: s.id, ...resolveState(g, s) }));
 }
 
+// Landslide Watch: the State with the most cards; tied, the one worth more votes; still tied, the first in the row
+function landslideState(g) {
+  const cards = (s) => Object.values(s.plays).filter((p) => p?.cardId).length, worth = (s) => (s.weights || WEIGHTS).reduce((a, b) => a + b, 0);
+  return g.states.reduce((a, s) => (!a || cards(s) > cards(a) || (cards(s) === cards(a) && worth(s) > worth(a)) ? s : a), null);
+}
 function commitRound(g) {
   const resolutions = resolveRound(g);
   const ev = g.event;
-  let landslideStateId = null;
-  if (ev?.type === "landslide") {
-    let max = -1;
-    g.states.forEach((s) => {
-      const n = Object.values(s.plays).filter((p) => p?.cardId).length;
-      if (n > max) {
-        max = n;
-        landslideStateId = s.id;
-      }
-    });
-  }
+  const landslideStateId = ev?.type === "landslide" ? landslideState(g)?.id : null;
   resolutions.forEach((res) => {
     const state = g.states.find((s) => s.id === res.stateId);
     // Carry unclaimed issue-slot votes forward to the same slot, same region, next round.
@@ -696,19 +697,20 @@ function commitRound(g) {
       if (winner) winner.tokens += 1;
       let credit = 1 + (g.regionCredit[state.region] || 0); // banked credit from prior deadlocks pays out here
       g.regionCredit[state.region] = 0;
-      if (ev?.type === "doubleRegion" && state.region === ev.targetRegion) credit += 1;
-      if (ev?.type === "landslide" && state.id === landslideStateId) credit += 1;
+      const extra = (ev?.type === "doubleRegion" && state.region === ev.targetRegion) || (ev?.type === "landslide" && state.id === landslideStateId) ? 1 : 0; // counts as 2 States
+      credit += extra;
       g.regionHistory.push({
         round: g.round,
         region: state.region,
         color: winner?.coalition,
         playerId: winner?.id,
         credit,
+        extra,
       });
       pushLog(g, `${winner?.name}${winner?.coalition ? ` (${winner.coalition})` : ""} carries ${state.region} (Round ${g.round}).`);
     } else {
       g.regionCredit[state.region] = (g.regionCredit[state.region] || 0) + 1;
-      pushLog(g, `${state.region} ends in an unresolved deadlock this round — its regional credit rolls into next round's State there.`);
+      pushLog(g, `${state.region} ends in an unresolved deadlock this round. Nobody counts it.`);
     }
   });
 
@@ -733,8 +735,9 @@ function regionBreakdown(g) {
   g.regionHistory.forEach((h) => {
     const key = h.color;
     if (!key) return;
-    if (!out[h.region][key]) out[h.region][key] = { count: 0, credit: 0 };
-    out[h.region][key].count += 1;
+    if (!out[h.region][key]) out[h.region][key] = { count: 0, wins: 0, credit: 0 }; // count: toward the bonus; wins: States really won
+    out[h.region][key].count += 1 + (h.extra || 0);
+    out[h.region][key].wins += 1;
     out[h.region][key].credit += h.credit;
   });
   return out;
@@ -1317,7 +1320,7 @@ const ONION = {
   // pure helpers the screens use
   hierarchyForState, bonusForCount, debateActionCost, debateCost, nudgeLevel, nudgeCost, tokenMult, frozen, eligibleStates,
   debateOrder, nudgeRanking, clamp19, zoneOf, fitQuality, wheelTiebreakInfo, clone, isMinorityEligible, resolveState,
-  resolveRound, regionBreakdown, applyRegionBonuses, findNudgeOpportunities, computeStandardTargets, activeCoalitions,
+  resolveRound, landslideState, regionBreakdown, applyRegionBonuses, findNudgeOpportunities, computeStandardTargets, activeCoalitions,
   // the engine
   newGame, apply, check, stageOf, waiting, actor, view, isOver: (g) => !!g && g.phase === "end",
   // for the balance lab (simlab.js): the original's internals, unchanged

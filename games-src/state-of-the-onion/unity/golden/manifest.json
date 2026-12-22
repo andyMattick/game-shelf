@@ -1,0 +1,61 @@
+{
+ "game": "state-of-the-onion",
+ "made": "2026-12-22",
+ "api": "api.js",
+ "load": [
+  "engine.js",
+  "bots.js"
+ ],
+ "hash": "FNV-1a 32-bit over sorted-key JSON (pipeline/checks/lib.mjs canon + hash)",
+ "actionTypes": [
+  "consolidate",
+  "continue",
+  "debateAct",
+  "debatePass",
+  "doubleDown",
+  "finalize",
+  "nudge",
+  "nudgePass",
+  "proceed",
+  "submit",
+  "toCardplay",
+  "withdraw"
+ ],
+ "effectKinds": [
+  "debate",
+  "npass",
+  "nudge",
+  "reveal",
+  "round",
+  "stage",
+  "submit",
+  "withdraw"
+ ],
+ "content": null,
+ "files": [
+  {
+   "file": "golden-1000.json",
+   "seed": 1000,
+   "steps": 95,
+   "over": true,
+   "finalHash": "dae08007",
+   "kb": 23
+  },
+  {
+   "file": "golden-8919.json",
+   "seed": 8919,
+   "steps": 91,
+   "over": true,
+   "finalHash": "87f0c0cb",
+   "kb": 23
+  },
+  {
+   "file": "golden-16838.json",
+   "seed": 16838,
+   "steps": 80,
+   "over": true,
+   "finalHash": "514ac02a",
+   "kb": 21
+  }
+ ]
+}
