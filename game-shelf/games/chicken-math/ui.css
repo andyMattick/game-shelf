@@ -70,7 +70,7 @@ small { color: var(--muted); }
 #endbar { padding: 6px 8px; background: var(--cream); border-top: 1px solid var(--line); }
 .endbtn { width: 100%; min-height: 52px; font-size: 18px; }
 .waiting { min-height: 52px; display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--muted); }
-#nav { display: grid; grid-template-columns: repeat(5, 1fr); background: var(--barn2); padding-bottom: var(--safeB); }
+#nav { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--barn2); padding-bottom: var(--safeB); }
 #nav button { min-height: 52px; border: 0; background: transparent; color: #ffe3d6; font-weight: 700; font-size: 14px; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
 #nav button span { font-size: 18px; }
 #nav button[aria-pressed="true"] { background: var(--cream); color: var(--barn2); }
@@ -569,3 +569,37 @@ details.worth summary b::after { content: ' ⓘ'; color: var(--muted); font-weig
 .story .best .brow { margin-top: 6px; }
 .story .endlot { text-align: center; }
 .story .endlot svg { width: 100%; height: auto; max-width: 240px; }
+
+/* growing up, families and who buys */
+.badge.new { background: #e0a526; color: #3b2a1a; padding: 0 5px; right: 2px; }
+.stage { display: inline-block; align-self: flex-start; font-style: normal; font-size: 12px; font-weight: 700; padding: 0 8px; border-radius: 999px; background: #fff1b8; border: 1px solid #e0bf4a; color: #5a4200; }
+.stage.young { background: #e2f0d2; border-color: #a9c98a; color: #33501a; }
+.grow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0; }
+.grow span { display: flex; flex-direction: column; text-align: center; font-size: 13px; line-height: 1.2; padding: 4px 2px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.grow span.on { background: #fff1b8; border-color: #c79a1b; }
+.grow span.past { opacity: .6; }
+.grow small { font-size: 11px; }
+em.soon { color: #9a4a00; font-style: normal; font-weight: 700; } em.grows { font-style: normal; }
+.famb { width: 100%; margin: 4px 0; justify-content: flex-start; text-align: left; }
+.fam .btn, .sellnow { width: 100%; min-height: 48px; flex-wrap: wrap; column-gap: 6px; row-gap: 0; line-height: 1.2; padding: 4px 10px; text-align: center; }
+.sellnow small { color: inherit; opacity: .85; font-weight: 400; }
+.demand { margin: 4px 0; padding: 6px 10px; border-radius: 10px; background: #eef4fb; border: 1px solid #b7cde3; font-size: 14px; }
+.buyers ul { list-style: none; padding: 0; } .buyers li { padding: 3px 0; font-size: 14px; }
+.wanted { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--grass2); border-radius: 999px; padding: 0 6px; }
+.boardtop { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 10px; }
+.boardtop .btn { padding: 2px 4px; font-size: 13px; line-height: 1.2; }
+/* the advice line: two lines, a tap opens the rest */
+.advice span:not(.open) { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* a phone: the whole lot fits between the bars, so no coop is hidden below them */
+@media (max-width: 899px) {
+  #main { container-type: size; }
+  .lotbox svg { max-height: max(330px, calc(100cqh - 8px)); }
+}
+@media (max-height: 600px) {
+  .advice span:not(.open) { -webkit-line-clamp: 1; }
+  .advice { min-height: 28px; padding: 0 2px; font-size: 13px; }
+  .endbtn { min-height: 44px; } #nav button { min-height: 46px; } #endbar { padding: 3px 8px; }
+}
+/* birds picked: one line and one row that slides sideways, so the list below stays in sight */
+.seltop { display: flex; align-items: center; gap: 8px; } .seltop p { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .seltop .btn { flex: none; min-height: 40px; padding: 2px 12px; }
+@media (max-width: 899px) { .selbar { padding: 3px 8px; } .selbar .row { flex-wrap: nowrap; overflow-x: auto; margin-top: 2px; } .selbar .row .btn { flex: 0 0 auto; width: auto; min-height: 44px; font-size: 14px; } .selbar .sellnow small { display: none; } }

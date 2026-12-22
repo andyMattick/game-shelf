@@ -618,3 +618,35 @@ showman 28%, guard 32%, grower 41%): nothing new reaches a season game but the m
 Eternal, all-bot: a farm earns about 40 of 52 milestones in 10 years (the bots never buy a farm, play the fair games
 perfectly or fill the acre). Run-down farms: price $60 to $120; each trouble takes 0 to 2 nights and $10 to $40 to fix
 with the cash to hand; sold fixed for about $150 to $170.
+
+## Growing up slowly, families, and who buys (Dec 22, 2026)
+
+Andy, playing on a phone: "early on I keep having over population issues and all I'm doing is selling chicks... maybe keep
+them smaller longer?"; "move the mother to her own area with her chicks"; "the goal of my farm is selling eggs and chicks,
+I don't intend on making my own flock"; "I'm spending most of my time selling chickens that no one wants and processing
+them a season later"; "it's hard to find contracts and the new properties for sale."
+
+Measured first, as a new player following the advice (`tests/new-player.js`, 40 farms, 6 seasons): crowded in 40% of games
+in seasons 4 and 5; 13 chicks sold at $1; 6 birds listed and 4 of them processed; the contracts button 1,113px down on a
+672px screen.
+
+| Call | Why |
+|---|---|
+| **Places grow with the bird** (`PLACE`): a chick takes ¼ of a place (was ½), a pullet or cockerel ½ (was 1), a grown bird 1. A home counts part places and rounds up. | Three seasons from hatch to a productive hen, and you see each step coming. |
+| **The stage is on the bird**: a tag on her row ("chick · ¼ place"), three steps on her card with this season's marked, pullets drawn smaller. Each home says what its young will need and when ("9½ needed in Fall"); the advice line and a to-do warn a season ahead. | Crowding was a surprise at dawn. Now it is a plan. |
+| **Brood pen**: $12, one square, 4 places, only for a mother and her young; it can be locked, takes no runs. One tap on the family builds it and moves everyone. Any coop with room is offered the same way, with the reason first. | "An easier option." Moving the mother used to leave you to build, then move her, then find her chicks. |
+| **A family stays a family** (`b.fm`) for the season after the chicks grow, so the group can be settled or sold in one tap. Moving a mother checks that all of them fit. | The job ends as easily as it began. |
+| **The town wants chicks** hatched on your farm: 10, 8, 4 and 3 a season (Spring to Winter, `CHICK_WANT`) at $2 to $5 by breed, $1 more for a known pullet. Bought-in chicks don't count. | Selling chicks is now a business with a known demand. Reselling the hatchery's chicks can't be one. |
+| **Not hatching is a choice**: one switch on the Flock tab (hens are lifted off the nest and lay on), and "Not hatching: lift her off the nest" on a broody hen's card. Nothing hatches that you didn't set. | An egg farm should not have to keep saying no. |
+| **Who's buying** (`market.wants`): each dawn the other farms post what they need and can pay for. It tops the Market tab before you drive, and a bird's card and price sheet say who wants her. A wanted bird sells on the spot at today's full price. | Demand before listing. The sign makes the same check as the sale, so it is always true. |
+| An unwanted bird can still be listed, with honest odds on the card (measured: about 1 hen in 4 and 1 rooster in 10 sell in a season). | A gamble is fine when you know it is one. |
+| **The dealer pays two thirds** of today's price (was half), any bird, any time; a bird unsold two nights running goes to him instead of being processed. Processing by hand pays $3, an old hen $2 (was $5 and $4). | A sure quick sale, and no list, wait, process loop. Processing stays as a choice, no longer the best-paid one. |
+| **Groups in one tap** (`sellBest`): chicks, spare roosters, old hens, a family, or any birds picked in the Flock tab, with the total on the button, each to whoever pays most. From home the button drives to market and sells. | Fewer taps. |
+| **The Board** is a sixth tab on the bottom bar: contracts, farms for sale, and a way to who's buying. "New" when something goes up, then a count of what is open. It always says when farms for sale come (Eternal, each Spring from year 2). In a first game the tab is there from Spring; the guide's note still waits for Summer. | An obvious home that is on screen everywhere. |
+| **A phone inside the shelf is 393x672**: the lot fits between the bars, the advice line is two lines (one on the smallest phones; a tap opens the rest), and on a 505px screen the lot opens with your first coop in view. Birds picked take one line and one sliding row. | Your coop started below the fold. |
+| **Bots** plan for grown birds (a pullet counts as a full place), sell to whoever is looking first, and keep room for chicks on chick days. | They play the new market without gaining from room they would lose later. |
+
+New player, same test, after: crowded 0% in every season; 0 birds processed; an egg-and-chick farm sells 21 chicks for
+$47 and is worth $253 after 6 seasons (was $211), eggs only $245 (was $233), following all the advice $256 (was $219).
+Sim, 300 games before → after: worth $370 → $381 (10th $207 → $214, 90th $532 → $539), careful
+farms broke 20 → 15 of 900, errors 0 → 0; wins showman 28% → 28%, guard 32% → 29%, grower 41% → 44%.

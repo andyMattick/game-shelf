@@ -4,7 +4,7 @@
 (function (G) {
   'use strict';
   const X = G.CG_DATA = {};
-  X.game = { rounds: 10, grid: 6, startOpen: [1, 4], startAwake: 5, pods: 26, elections: [1, 5, 9] };
+  X.game = { rounds: 10, grid: 6, startOpen: [1, 4], startAwake: 5, pods: 26, elections: [1, 3, 5, 7, 9] };
 
   // ---------- the four faction tracks ----------
   X.tracks = {
@@ -61,6 +61,12 @@
   X.award = { area: { energy: 'energy', food: 'food', metal: 'resource', o2: 'resource', military: 'pitboss', waste: 'rep' }, hole: 'pitboss', surface: 'rep',
     job: { miner: 'resource', engineer: 'energy', farmer: 'food', soldier: 'pitboss' } }; // a card's place: the Czar for its colour
   X.rel = { min: -3, max: 3 };
+  // beliefs: everybody holds four, 0 to max, one per faction, as arms of a shape. Zenith sits opposite Verdant and Dusk
+  // opposite Forge. The middle (centroid) of the shape picks their side: the arm it sits nearest is their side, the arm
+  // on the other axis is where they lean next. home: how strong the first belief starts, by weight.
+  X.beliefs = { max: 10, hard: 5, axes: [['zenith', 'verdant'], ['dusk', 'forge']], home: { 3: 3, 4: 4, 5: 2, 6: 1 }, both: 4, votes: [2, 1], vote: { won: 1, lost: 1, again: 2 }, pull: 1, friendPull: 2, friendAt: 2,
+    near: 2, far: 4, // how far another leader stands, in steps
+    crew: [[2, 1], [4, 0], [6, -1], [8, -2], [99, -3]] }; // a trip's roll, by the crew's average distance: under 2 steps +1, and so on
   X.loyalMiss = 1 / 6; // about 1 in 6 turn out loyal to a faction you didn't expect
 
   // ---------- buildings (CHARTS.md) ----------
@@ -195,7 +201,7 @@
   X.haul = { per: 2 };
   X.draft = { hand: 4, plays: 3, crewMax: 4 };
   // ---------- the cards (the Volcano update) ----------
-  // One copy of each; 4 dealt to each leader a round. A card = a place (its colour cube) + a push on the seesaw (toward
+  // 24 of one colour (3 a place) and 24 mixed. One copy of each; 4 dealt to each leader a round. A card = a place (its colour cube) + a push on the seesaw (toward
   // the AI, toward the planet, or none) + an extra. Andy: "the results are the aggregate of the cards that played":
   // every card played at a place adds its extra to that place's pool. A push applies when the card is played. Danger
   // and protection (danger, safe, reroll) apply to everyone there, before the roll; every other extra is paid only on
@@ -227,9 +233,37 @@
     { id: 'crate', loc: 'wreck', name: 'Smuggler\'s Crate', push: null, fx: { res: { goods: 1 } }, text: '+1 trade good' },
     { id: 'march', loc: 'training', name: 'March Them Out', push: 'ai', fx: { plot: 1 }, text: '+1 plot of land' },
     { id: 'breakcamp', loc: 'training', name: 'Break Camp', push: 'planet', fx: { shield: 1 }, text: 'Shield one building' },
-    { id: 'recruit', loc: 'training', name: 'Recruit', push: null, fx: { recruit: 1 }, text: 'Wake 1 extra colonist' }
+    { id: 'recruit', loc: 'training', name: 'Recruit', push: null, fx: { recruit: 1 }, text: 'Wake 1 extra colonist' },
+    // the mixed cards (Andy: "maybe make another 24 that are mixed colors?"): one for each pair of places of different
+    // colours. Whoever plays one picks an end: that place, that colour's cube. The extra is the same either way
+    { id: 'radio', loc: 'caves', loc2: 'spire', name: 'Crystal Radio', push: 'ai', fx: { res: { metal: 1, energy: 1 } }, text: '+1 metal, +1 energy' },
+    { id: 'mirrormelt', loc: 'caves', loc2: 'heliostat', name: 'Melt by Mirror', push: 'planet', fx: { res: { energy: 1 }, clear: 1 }, text: '+1 energy, clear 1 Aether' },
+    { id: 'echo', loc: 'hole', loc2: 'spire', name: 'Deep Echo', push: null, fx: { listen: 1 }, text: 'See where the next strike lands' },
+    { id: 'shaft', loc: 'hole', loc2: 'heliostat', name: 'Light the Shaft', push: 'ai', fx: { res: { energy: 1 }, danger: -1 }, text: '+1 energy, less danger' },
+    { id: 'icefarm', loc: 'caves', loc2: 'food', name: 'Ice Water Farm', push: 'planet', fx: { res: { food: 1 }, clear: 1 }, text: '+1 food, clear 1 Aether' },
+    { id: 'airpocket', loc: 'caves', loc2: 'vents', name: 'Air Pocket', push: 'ai', fx: { res: { metal: 1, o2: 1 } }, text: '+1 metal, +1 oxygen' },
+    { id: 'cellar', loc: 'hole', loc2: 'food', name: 'Mushroom Cellar', push: 'planet', fx: { res: { food: 1, o2: 1 } }, text: '+1 food, +1 oxygen' },
+    { id: 'masks', loc: 'hole', loc2: 'vents', name: 'Gas Masks', push: null, fx: { safe: 1 }, text: 'Nobody there can be hurt' },
+    { id: 'sled', loc: 'caves', loc2: 'wreck', name: 'Salvage Sled', push: 'ai', fx: { res: { metal: 1, goods: 1 } }, text: '+1 metal, +1 trade good' },
+    { id: 'icefort', loc: 'caves', loc2: 'training', name: 'Ice Fort', push: 'planet', fx: { shield: 1 }, text: 'Shield one building' },
+    { id: 'graves', loc: 'hole', loc2: 'wreck', name: 'Grave Robbers', push: null, fx: { res: { rare: 1 }, danger: 1 }, text: '1 rare metal, more danger' },
+    { id: 'rescue', loc: 'hole', loc2: 'training', name: 'Rescue Drill', push: null, fx: { heal: 1, danger: -1 }, text: 'Heal 1 colonist, less danger' },
+    { id: 'rain', loc: 'spire', loc2: 'food', name: 'Rain Signal', push: 'planet', fx: { res: { food: 1 }, listen: 1 }, text: '+1 food, see where the next strike lands' },
+    { id: 'fans', loc: 'spire', loc2: 'vents', name: 'Fan Motors', push: 'ai', fx: { res: { energy: 1, o2: 1 } }, text: '+1 energy, +1 oxygen' },
+    { id: 'lamps', loc: 'heliostat', loc2: 'food', name: 'Grow Lamps', push: 'ai', fx: { res: { energy: 1, food: 1 } }, text: '+1 energy, +1 food' },
+    { id: 'skies', loc: 'heliostat', loc2: 'vents', name: 'Clear Skies', push: null, fx: { clear: 2 }, text: 'Clear 2 Aether' },
+    { id: 'blackbox', loc: 'spire', loc2: 'wreck', name: 'Black Box', push: null, fx: { tap: 1 }, text: 'Peek at one rival\'s secret goal' },
+    { id: 'radiodrill', loc: 'spire', loc2: 'training', name: 'Radio Drill', push: 'ai', fx: { res: { energy: 1 }, reroll: 1 }, text: '+1 energy, reroll the lowest die' },
+    { id: 'patch', loc: 'heliostat', loc2: 'wreck', name: 'Patch the Panels', push: 'planet', fx: { relight: 1 }, text: 'A dark building back on' },
+    { id: 'stories', loc: 'heliostat', loc2: 'training', name: 'Campfire Stories', push: 'planet', fx: { regard: 1 }, text: 'Every rival\'s regard +1' },
+    { id: 'vault', loc: 'food', loc2: 'wreck', name: 'Seed Vault', push: null, fx: { res: { food: 1, goods: 1 } }, text: '+1 food, +1 trade good' },
+    { id: 'garden', loc: 'food', loc2: 'training', name: 'Victory Garden', push: 'planet', fx: { res: { food: 1 }, heal: 1 }, text: '+1 food, heal 1 colonist' },
+    { id: 'airline', loc: 'vents', loc2: 'wreck', name: 'Cut the Air Lines', push: 'ai', fx: { res: { o2: 2 }, danger: 1 }, text: '+2 oxygen, more danger' },
+    { id: 'breaths', loc: 'vents', loc2: 'training', name: 'Deep Breaths', push: null, fx: { res: { o2: 1 }, reroll: 1 }, text: '+1 oxygen, reroll the lowest die' }
   ];
-  for (const c of X.cards) c.job = X.locs[c.loc].job;
+  for (const c of X.cards) { c.job = X.locs[c.loc].job; if (c.loc2) c.job2 = X.locs[c.loc2].job; }
+  // the ends of a card: one place, or two on a mixed card
+  X.ends = c => c.loc2 ? [c.loc, c.loc2] : [c.loc];
   // the extras a Czar hands out (the rest apply to everyone there, before the roll)
   X.cardBefore = ['danger', 'safe', 'reroll'];
 
@@ -308,7 +342,7 @@
   };
   X.CZ = ['president', 'admin', 'food', 'resource', 'energy', 'pitboss', 'rep'];
 
-  // ---------- laws: elected every 4 rounds; the ruling faction's President picks 1 of 3 ----------
+  // ---------- laws: elected every 2 rounds; the President picks 1 of 3 ----------
   X.laws = {
     zenith: [
       { id: 'overtime', name: 'Hole overtime', text: 'The Hole mission always runs and brings back +1 metal a joiner. Miners need no rest after the Hole. Hole danger +1.' },
@@ -481,7 +515,7 @@
     vaultplus: { name: 'Sealed vaults', text: 'Your Waste Vaults store +1 Aether a round.' },
     prefab: { name: 'Prefab frames', text: 'Your buildings cost 1 less metal.' },
     surveyor: { name: 'Surveyors', text: 'Open 4 plots now.' },
-    reader: { name: 'Personnel files', text: 'Learn every one of your colonists\' loyalty, now and as they wake.' },
+    reader: { name: 'Personnel files', text: 'See whose side people are on while they still sleep, before you pick who wakes.' },
     salvager: { name: 'Salvage crews', text: 'Your missions bring back +1 metal.' },
     relayplus: { name: 'Long relays', text: 'Your buildings cost no energy upkeep in a zone with a Relay.' },
     skip: { name: 'Shortcut', text: 'A blueprint: build one building without one of its prerequisites.' }
@@ -539,15 +573,15 @@
   // ---------- the guided first round ----------
   X.guide = {
     place: 'This is your grid: your colony on the ice. Place your two starting buildings. Tap one in the list, then tap a lit plot. The preview shows what it makes and the Aether it adds to that corner.',
-    wake: 'Each round the pods open: pick who wakes from a short line-up. HALCYON wakes more for leaders it likes. A ? on loyalty is a guess. People of a colour, awake at the end, count toward controlling that colour.',
+    wake: 'Each round the pods open: pick who wakes from a short line-up. HALCYON wakes more for leaders it likes. You see their job and strength; you learn whose side they are on when they wake. People of a colour, awake at the end, count toward controlling that colour.',
     give: 'Your seat hands out the extras of the cards played here. Each crew already has its share; the extras go to one leader who sent people, or you keep them. Giving wins regard (♥); keeping one while others went costs it (☠).',
     side: 'Your secret goal has two sides: one helps the AI, one helps the planet. Pick one now. Only you see it, and it pays at the end at its steps.',
     please: 'The seesaw is locked and 2 cubes are out. Please the planet and the AI bites; please the AI and the planet bites. The further the seesaw leans one way, the harder the other side bites. The pleased side gives a small gift. Then you pick who takes it.',
     order: 'The AI sends the Systems Admin a private order. Only you see it. Obey, change it, defy it, or expose it to the colony. Each pulls your AI meter one way and pushes the seesaw.',
     president: 'The President backs one place. Those who go gain on its track if it succeeds; skip it and you lose a point.',
-    law: 'An election. The faction with the most combined standing rules, and its strongest leader becomes President and passes one of its laws. It holds for 4 rounds. A tie goes to a runoff on how many leaders lean each way, then the AI\'s vote for Zenith, then lots.',
+    law: 'An election. Everyone awake gives 2 votes to the leader who stands closest to what they believe, and 1 to the next closest. The leader with the most becomes President and passes a law of the side they stand on. It holds until the next election, 2 rounds on. In a tie HALCYON picks the one closer to Zenith.',
     pitboss: 'The Pit Boss picks which missions run this round.',
-    draft: 'Play one card, pass the rest to the next leader; three times. The last card is thrown out. A card sends your people to its place, adds its extra to everyone\'s pool there, pushes the seesaw, and drops a cube of its colour in the Volcano. At the end the 3 biggest colours pay the leaders who control them.',
+    draft: 'Play one card, pass the rest to the next leader; three times. The last card is thrown out. A card with two colours has two ends: tap the end you want. A card sends your people to its place, adds its extra to everyone\'s pool there, pushes the seesaw, and drops a cube of its colour in the Volcano. At the end the 3 biggest colours pay the leaders who control them.',
     tower: 'Every card played drops a cube of its colour in the Volcano, and they stay. At round end 2 come out and name an event. The colours left in the Volcano at the end are what pays.',
     assign: 'Tap a colonist, then a building or one of your cards\' places: up to 4 a card. Everyone at a place shares its pool: all the cards played there, added up. Your crew brings home its share first; ⚖ shows who hands out the extras.',
     results: 'Results: missions roll, buildings pay out. Watch the numbers on your tiles.',

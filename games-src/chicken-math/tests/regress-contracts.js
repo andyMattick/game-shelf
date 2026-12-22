@@ -19,7 +19,7 @@
 //   6. Bots sign by style (showman, guard and grower favour different contracts) and meet what they sign more often
 //      than not.
 //   7. An old save with no board plays on to the end; the next Spring has a board.
-//   8. On screen (phone and desktop): the Rivals tab has the board (a card a contract: chips, every farm's numbers, a
+//   8. On screen (phone and desktop): the Board tab has the board (a card a contract: chips, every farm's numbers, a
 //      Sign button) with short words, a lot button to it, the to-do line, the judged result with each farm's points
 //      and the winner's, no sideways scroll, 40px taps. In a first game the board waits until Summer of year 1, when a
 //      guide note points to it.
@@ -202,12 +202,12 @@ async function setUp(pg, fn, arg) { await pg.evaluate(fn, arg); await pg.waitFor
     try {
       await pw.newFarm(pg, URL);
       // the lot: a button to the board
-      const lotBtn = await pg.$('#main [data-a="tab"][data-tab="rivals"].ctrbtn, #main .ctrbtn');
+      const lotBtn = await pg.$('#main [data-a="tab"][data-tab="board"].ctrbtn, #main .ctrbtn');
       if (!lotBtn) fail(`${tag}: no contracts button beside the lot`); else ok(`${tag}: lot button: "${(await lotBtn.innerText()).replace(/\s+/g, ' ')}"`);
-      await pg.click('#nav [data-tab="rivals"]'); await pg.waitForTimeout(150);
+      await pg.click('#nav [data-tab="board"]'); await pg.waitForTimeout(150);
       const cards = await pg.$$('.ctrboard .ctr');
       const nC = await pg.evaluate(() => CM_UI.S.st.ctr ? CM_UI.S.st.ctr.cs.length : 0);
-      if (!cards.length || cards.length !== nC) fail(`${tag}: the Rivals tab shows ${cards.length} contract cards (board has ${nC})`);
+      if (!cards.length || cards.length !== nC) fail(`${tag}: the Board tab shows ${cards.length} contract cards (board has ${nC})`);
       else {
         const info = await pg.$$eval('.ctrboard .ctr', xs => xs.map(x => ({ txt: x.innerText, farms: x.querySelectorAll('.ctrrow').length, chips: x.querySelectorAll('.ctrreq').length, sign: !!x.querySelector('[data-a="ctrSign"]') })));
         const nF = await pg.evaluate(() => CM_UI.S.st.farms.length);
@@ -241,7 +241,7 @@ async function setUp(pg, fn, arg) { await pg.evaluate(fn, arg); await pg.waitFor
         const sc = await pg.evaluate(k => { const st = CM_UI.S.st; return CM.ctrScore(st, st.farms[0], st.ctr.cs.find(c => c.k === k)); }, k);
         if (!sc.met && !mine) fail(`${tag}: signed ${k}, unmet, due tonight: not on the to-do list (${td.join(' | ')})`); else ok(`${tag}: to-do: ${mine || '(met already)'}`);
         await pg.screenshot({ path: `${SHOTS}/todo-${tag}.png` });
-        await pg.click('#nav [data-tab="rivals"]'); await pg.waitForTimeout(150);
+        await pg.click('#nav [data-tab="board"]'); await pg.waitForTimeout(150);
         await pg.screenshot({ path: `${SHOTS}/board-due-${tag}.png` });
         // end the season and let the night play: the morning shows the result
         await setUp(pg, () => { CM_UI.U.tab = 'lot'; CM_UI.render(); });
@@ -260,9 +260,9 @@ async function setUp(pg, fn, arg) { await pg.evaluate(fn, arg); await pg.waitFor
         if (!/📋|contract/i.test(morning) || !/\d+ pts|\d+ points/.test(morning)) fail(`${tag}: the morning after doesn't show the contract result in points: ${morning.replace(/\s+/g, ' ').slice(0, 300)}`);
         else ok(`${tag}: morning: ${morning.replace(/\s+/g, ' ').match(/📋[^]*?(?=\n|$)/) || morning.slice(0, 120)}`);
         if (await pg.$('#sheet:not([hidden]) [data-a="close"]')) await pg.click('#sheet [data-a="close"]');
-        await pg.click('#nav [data-tab="rivals"]'); await pg.waitForTimeout(150);
+        await pg.click('#nav [data-tab="board"]'); await pg.waitForTimeout(150);
         const res = await pg.$(`.ctrdone[data-k="${k}"]`);
-        if (!res) fail(`${tag}: the Rivals tab has no result for ${k}`);
+        if (!res) fail(`${tag}: the Board tab has no result for ${k}`);
         else {
           const t = await res.innerText();
           const rows = await res.$$('.ctrrow');

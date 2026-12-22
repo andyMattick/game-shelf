@@ -850,7 +850,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const was = st.cz.president || null;
     st.ruling = fac; st.cz.president = pres; st.flags.elected = 1;
     if (st.rel) for (const a of Object.keys(st.rel)) for (const b of Object.keys(st.rel[a])) st.rel[a][b] = Math.trunc(st.rel[a][b] / 2); // old grudges fade
-    { const why = `won the election: the most votes from everyone awake (${vt[pres]}${tie ? '; ' + tie.text : ''}). People vote for the leader who stands closest to them`;
+    { const why = `won the election with the most votes, ${vt[pres]}${tie ? '. ' + tie.text : ''}`;
       ev(st, { t: 'czar', cz: 'president', s: pres, from: was, how: 'elected', why }); czWhy(st, 'president', pres, why, 'elected'); }
     // three of that side's laws: the ones passed least so far, in the book's order
     { const n = id => st.stats.laws.filter(x => x === id).length, l = X.laws[fac].map(x => x.id); st.flags.lawOpts = l.slice().sort((a, b) => n(a) - n(b) || l.indexOf(a) - l.indexOf(b)).slice(0, 3); }

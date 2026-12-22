@@ -5,7 +5,7 @@ A game by **Jeremy Mattick**.
 You wake from cryo on an ice planet with four other colonists. HALCYON, the ship's mind, says good morning and
 promises to keep you safe. Four colony leaders each build a colony on their own 6×6 grid, staff it with
 the colonists the AI wakes for you, and climb a tech tree from survival buildings to Tier 3. Every colonist is secretly
-loyal to one of four factions, and that loyalty changes what they do in each building. The planet strikes the
+on the side of one of four factions (see Beliefs), and that side changes what they do in each building. The planet strikes the
 dirtiest corners. And the AI wants something.
 
 Play alone against three bot leaders, or online: 2 to 4 people in a room, each on their own phone or computer, with
@@ -34,18 +34,18 @@ happening, every choice says in a sentence what it does to you and to them, and 
 is one small step and can be asked Why? again, down to how you win. There is no pop-up tutorial (a tour is in the menu). Saves after every move.
 
 Each leader wakes with five colonists: a farmer, one HALCYON adds for its first mission, and three the leader picks
-from a line-up of six (job, skill and loyalty on each card). Each track's standing starts at 2, +1 for each of them
-loyal to it, so the picks decide the round-1 vote; the opening sheet shows your standing and seats move as you pick.
+from a line-up of six (job and strength on each card; whose side they are on shows when they wake). Each track's
+standing starts at 2, +1 for each of them loyal to it, so the picks sway the round-1 vote without you knowing how yet.
 Names are shuffled from a pool of 150 each game.
 
 ## A round
 
 1. **Wake.** The pods open: each leader picks who wakes from a line-up two longer than the count (the AI wakes more
    for leaders it likes, and adds its own pick when its mission went out short-handed; those passed over go back to
-   sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 5 and 9 there is an election. The AI sends the Systems Admin a private
-   order: obey, change it, defy it, or expose it. A tied vote goes to a runoff on how many leaders lean each way,
-   then the AI's vote for Zenith, then lots; the election sheet says which decided.
-2. **Work.** Each leader is dealt 4 of 24 cards. Each card has a colour (a job: ⛏ Mining brown, ⚙ Energy blue,
+   sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 3, 5, 7 and 9 there is an election (see Elections). The AI sends the Systems Admin a private
+   order: obey, change it, defy it, or expose it.
+2. **Work.** Each leader is dealt 4 of 48 cards: 24 of one colour and 24 mixed (two places of different colours,
+   one card for every such pair; whoever plays it picks an end, which sets the place and the cube). Each card has a colour (a job: ⛏ Mining brown, ⚙ Energy blue,
    ❀ Food green, ⛨ Soldiers red), one of 8 places (two per colour), a push on the seesaw (toward the AI, the planet,
    or none) and an extra, in plain words ("+2 metal, more danger"). Play one face down; when all have played, the
    plays are shown, each pushes the seesaw and drops a cube of its colour in the Volcano, and each hand passes to the
@@ -77,6 +77,32 @@ Verdant, Forge) pick the Czars and the President and break ties; they are never 
 left per colour, control per leader, which colour is last) is always on screen; the end screen sums each leader line
 by line. A save from before this update is retired with a message.
 
+**Beliefs.** Everyone holds four beliefs, 0 to 10, drawn as a shape on a compass (Zenith opposite Verdant, Dusk opposite
+Forge). The shape's centroid is where they fall. The nearest arm is their side, and it counts for that colour; the arm on
+the other axis is where they lean next. A good trip pulls each of the crew 1 toward the side of who they went with;
+after 2 good trips together they are friends, and a friend pulls 2. A pull also takes 1 from the opposite belief. When a
+side is hurt, or its leader is cut, blamed or bitten, one person on each grid who leans that way feels sorry and is
+pulled 1, once a round.
+
+**Zealots.** At 5 in a direction a mind is made up for good: that belief never falls and the opposite one stays at 0. A
+person can be set in none, one or two directions, and some wake that way (about 70%, 24% and 7%). The screen warns when
+someone is one push away. Zealots taint every choice: on a trip each adds 1 at their own side's place and takes 1 off at
+the opposite side's; two from opposite sides on one trip always cost 3; they never vote for a leader across the middle;
+and whenever their leader helps their side or hurts its opposite they cheer (+1 standing), or the other way round boo (-1).
+
+**Distance.** Two people (or leaders) are as many steps apart as the distance between their places on the compass. A
+trip's roll changes with the average over every pair who goes, friends counting half: under 2 steps +1, under 4 nothing,
+under 6 -1, under 8 -2, then -3. A leader stands at the average of their people. Every choice of who gets hurt shows how
+far each leader stands from you, and bots lean toward the far ones.
+
+**Elections**, in rounds 1, 3, 5, 7 and 9. First you see who leads each side (the leader deepest in its quarter: steps out along its line, less steps off it) and how far
+each stands from you. Then everyone awake gives 2 votes to the leader closest to them and 1 to the next closest, by steps to a tenth. There is
+no luck in it, and "Check every vote" lists every ballot. HALCYON breaks every tie: closer to Zenith, then the leader it
+likes more, then the seat order. The winner is President and passes a law of the side they stand on. Then the country
+shifts: if the side is new to power, the winner's voters are pulled 1 toward it and its opposite digs in by 1; if it won
+the last vote too, everyone who voted against it is pulled 2 away.
+Why? on a person tells what moved them and when. Numbers: `X.beliefs` in data.js; checks: `tests/regress-beliefs.js`.
+
 Everything that happens to you is told on screen as it happens, with its reason: standing gained or lost, metal and
 goods in or out of your stash (shown in the top bar beside the shared pot), Czar seats won or lost, colonists woken
 (or why none woke). The latest lines stay in the short "Latest" list (the You tab on a phone); tap one for the detail.
@@ -103,7 +129,7 @@ and upkeep; tap one for its chart.
   rivals shown one beat at a time, Skip ahead, Fast bots; `tests/regress-varied-start.js` the drawn starting crew, standing, names and the round-1 vote over 200 games, and
   the opening's explanation in the browser (`--engine` for the engine part only); `tests/regress-tell-why.js` a whole game checking that every
   change to your standing, stash and Czar seats, and every wake-up, is shown with its reason, plus Scrap, Replace and
-  the placement preview; `tests/regress-volcano-look.js` checks the Volcano is drawn, named and filled on every screen; `tests/regress-clarity.js` gives, regard, the seat forecast, wake line-ups, chips (each
+  the placement preview; `tests/regress-people.js` checks that sleepers give nothing away, that everyone you can send is on screen, and drag and drop by finger and mouse; `tests/regress-volcano-look.js` checks the Volcano is drawn, named and filled on every screen; `tests/regress-clarity.js` gives, regard, the seat forecast, wake line-ups, chips (each
   checked against what applying the choice does) and mood cards; `tests/regress-tell-me.js` every Why? ends at how you win, what is told is what happens, nothing hidden leaks,
   and the screens say it (`--engine` for the first part);
   `tests/regress-clarity-ui.js` the same on screen at
@@ -115,7 +141,7 @@ and upkeep; tap one for its chart.
   peeking, who the game waits on, a refresh, a leaver, an open modal not holding anyone up, the setup and lobby on
   phones, and no screen showing another's secret goal or side) and that one person's game is unchanged (`--engine` for
   the engine part only). The Volcano update: `tests/regress-volcano-round.js` (10 rounds, 12 cubes, the lock, please,
-  strength, gift), `tests/regress-volcano-cards.js` (24 cards, pools, gives, base share), `tests/regress-volcano-win.js`
+  strength, gift), `tests/regress-mixed-cards.js` (the 24 mixed cards, and what a card looks like), `tests/regress-volcano-cards.js` (the 24 of one colour, pools, gives, base share), `tests/regress-volcano-win.js`
   (control, payout, last colour, goals, scoring, retired saves), `tests/regress-volcano-standing.js` (where standing
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
   `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots).

@@ -27,7 +27,7 @@ var CMGuide = (function () {
     { id: 'drive', i: '🚚', when: (s, F, tab) => s.t === 0 && !F.tripped && tab === 'market', txt: 'Drive in, sell the eggs (they keep one night), buy feed for tonight, then drive home.' },
     { id: 'end', i: '🌙', when: (s, F) => s.t === 0 && F.tripped, txt: 'All done? End the season: pay the bills, then watch the night on your lot.' },
     { id: 'fair', i: '🎀', when: s => CM.isFair(s.t), txt: 'The county fair is tonight! The Fair tab shows what your birds score, how to raise it, and three fair-day games.', go: 'fair' },
-    { id: 'contracts', i: '📋', when: s => s.t >= 1 && !!s.ctr, txt: 'Contracts pay cash to the farm that meets them best. Sign up for 2, free.', go: 'rivals' },
+    { id: 'contracts', i: '📋', when: s => s.t >= 1 && !!s.ctr, txt: 'Contracts pay cash to the farm that meets them best. Sign up for 2, free, on the Board.', go: 'board' },
     { id: 'stall', i: '⭐', when: (s, F, tab) => s.t >= 1 && tab === 'market' && s.market && s.market.stall, txt: 'A special stall comes to market each season, a different one each time: this time, the stall at the top.' },
     { id: 'prices', i: '📈', when: (s, F, tab) => s.t >= 1 && tab === 'market', txt: 'Prices move with what the farms sell and buy. The price board shows each price\'s chart and why it moved.' },
     { id: 'help', i: '🧑‍🌾', when: s => s.t >= 1, txt: 'Hired help: a farm kid, a chore hand, an egg collector and more, for a wage. The Hired help button is beside the lot.' },

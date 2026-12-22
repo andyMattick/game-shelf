@@ -62,9 +62,9 @@
     apart: () => ({ t: 'A leader stands in the middle of what all their people believe. The steps between two leaders say how much they disagree. Leaders like to hurt the ones who stand far away.', next: ['best'] }),
     leads: () => ({ t: 'The dashed lines cut the compass into four quarters, one for each side. The leader deepest in a quarter leads that side: far out along its line, and not drifting toward the next side.', next: ['apart'] }),
     zealot: () => ({ t: `At ${X.beliefs.hard} for a side, their mind is made up for good. Nothing can pull them to its opposite, and they never vote for a leader across from them. On a trip they try harder at their own side's places and drag their feet at the opposite side's. Two zealots from opposite sides never work together.`, next: ['judge'] }),
-    judge: () => ({ t: 'Zealots judge everything you choose. Help their side, or hurt the opposite one, and they cheer: that team trusts you 1 more. Do it the other way round and they boo: 1 less.', next: ['vote'] }),
+    judge: () => ({ t: 'Zealots judge everything you choose. Help their side, or hurt the opposite one, and they cheer: that team trusts you 1 more. Do it the other way round and they boo: 1 less.', next: ['best'] }),
     vote: () => ({ t: 'No luck in it. We count the steps from each person to each leader. The closest leader gets 2 votes, the next one 1. A zealot never votes for a leader across from their side. If anything is tied, HALCYON picks the leader closer to Zenith.', next: ['shift'] }),
-    shift: () => ({ t: 'When a side takes power, the people who voted for the winner move toward it, and its opposite digs in. If the same side wins again, the people who voted against it get tired of it and pull away.', next: ['apart'] }),
+    shift: () => ({ t: 'When a side takes power, the people who voted for the winner move toward it, and its opposite digs in. If the same side wins again, the people who voted against it get tired of it and pull away.', next: ['best'] }),
     building: () => ({ t: 'A building only works when someone works in it. Then it makes things, and it counts for that person\'s colour.', next: ['best'] }),
     metal: () => ({ t: 'Metal is what you build with.', next: ['building'] }),
     rare: () => ({ t: 'The biggest buildings need a rare metal.', next: ['building'] }),
@@ -136,7 +136,7 @@
       case 'rep': return { t: 'The planet is about to hit. You may hold one back for a round.', why: ['strike'] };
       case 'perk': return { t: 'Pick a gift. You keep it for the whole game.', why: ['building'] };
       case 'sabotage': return { t: 'It is night. You may turn off one building of another leader.', why: ['dark'] };
-      case 'recommend': return { t: 'You are President. Pick one trip to cheer for.', why: ['standing', 'forge'] };
+      case 'recommend': return { t: 'As President, pick one trip to cheer for.', why: ['standing', 'forge'] };
       default: return null;
     }
   };
@@ -147,7 +147,7 @@
   T.chip = function (st, me, c) {
     const mine = !c.s || c.s === me, who = c.s && !mine ? short(st, c.s) : 'You', n = Math.abs(c.n || 0), up = c.n > 0, ok = c.ok ? ' if it works' : '';
     switch (c.t) {
-      case 'tr': if (!c.n) return null; if (c.z && mine) { const h = st.P[me].tr[c.k]; return { t: `Your zealots for ${X.tracks[c.k].name} ${up ? 'cheer' : 'boo'} you (${h} → ${Math.max(0, h + c.n)})`, why: ['judge'] }; } { const h = st.P[c.s || me].tr[c.k]; return { t: `The ${team(c.k)} team trusts ${mine ? 'you' : who} ${up ? 'more' : 'less'}${ok || ` (${h} → ${h + c.n})`}`, why: ['standing', c.k] }; }
+      case 'tr': if (!c.n) return null; if (c.z && mine) { return { t: `Your ${X.tracks[c.k].name} zealots ${up ? 'cheer' : 'boo'}`, why: ['judge'] }; } { const h = st.P[c.s || me].tr[c.k]; return { t: `The ${team(c.k)} team trusts ${mine ? 'you' : who} ${up ? 'more' : 'less'}${ok || ` (${h} → ${h + c.n})`}`, why: ['standing', c.k] }; }
       case 'res': if (!c.n) return null; if (c.pot) return { t: `The shared pot ${up ? 'gets' : 'pays'} ${res(c.k, n)}${ok}`, why: ['pot'] };
         { const h = c.k === 'bps' ? st.P[c.s || me].bps || 0 : (st.P[c.s || me].stash[c.k] || 0); return { t: `${who} ${up ? (mine ? 'get' : 'gets') : (mine ? 'lose' : 'loses')} ${res(c.k, n)}${ok || ` (${mine ? 'you have' : 'has'} ${h})`}`, why: [c.k === 'metal' || c.k === 'rare' || c.k === 'goods' ? c.k : c.k === 'art' || c.k === 'bps' ? 'rare' : 'stuff'] }; }
       case 'meter': return !c.n || !mine ? null : { t: `The AI likes you ${up ? 'more' : 'less'} (${st.P[me].meter} → ${Math.max(X.zones[0].min, Math.min(X.zones[X.zones.length - 1].max, st.P[me].meter + c.n))})`, why: ['meter'] };
@@ -163,7 +163,7 @@
       case 'odds': return { t: `${Math.round(c.p * 100)}% chance it works`, why: ['trip'] };
       case 'mood': {
         const f = id => st.col[id].name.split(' ')[0], out = [], zt = c.zeal ? `zealots there ${c.zeal > 0 ? 'try harder' : 'drag their feet'}, ${c.zeal > 0 ? '+' : '−'}${Math.abs(c.zeal)}` : '';
-        if (c.clash) out.push(`${f(c.clash[0])} and ${f(c.clash[1])} will never work together, −${-c.crew}`); else if (c.crew > 0) out.push(`They stand ${c.d} steps apart: they get along, +${c.crew}`); else if (c.crew < 0) out.push(`They stand ${c.d} steps apart, ${f(c.far[0])} and ${f(c.far[1])} the most: they argue, −${-c.crew}`);
+        if (c.clash) out.push(`${f(c.clash[0])} and ${f(c.clash[1])} will never work together, −${-c.crew}`); else if (c.crew > 0) out.push(`${c.d} steps apart: they get along, +${c.crew}`); else if (c.crew < 0) out.push(`${c.d} steps apart, ${f(c.far[0])} and ${f(c.far[1])} most: they argue, −${-c.crew}`);
         if (zt) out.push(zt[0].toUpperCase() + zt.slice(1));
         return { t: out.join('. '), why: [c.clash || c.zeal ? 'zealot' : 'argue'] };
       }
@@ -283,8 +283,8 @@
   // what your zealots make of a choice that helps side k
   T.judge = function (st, me, k) {
     const n = x => CG.awake(st, me).filter(c => CG.set(st, c).indexOf(x) >= 0).length, out = [], o = CG.OPP[k];
-    if (n(k)) out.push({ c: '☺', good: 1, t: `Your ${n(k)} zealot${S(n(k))} for ${X.tracks[k].name} cheer${n(k) === 1 ? 's' : ''}`, why: ['judge'] });
-    if (n(o)) out.push({ c: '☹', bad: 1, t: `Your ${n(o)} zealot${S(n(o))} for ${X.tracks[o].name} boo${n(o) === 1 ? 's' : ''}`, why: ['judge'] });
+    if (n(k)) out.push({ c: '☺', good: 1, t: `Your ${n(k)} ${X.tracks[k].name} zealot${S(n(k))} cheer${n(k) === 1 ? 's' : ''}`, why: ['judge'] });
+    if (n(o)) out.push({ c: '☹', bad: 1, t: `Your ${n(o)} ${X.tracks[o].name} zealot${S(n(o))} boo${n(o) === 1 ? 's' : ''}`, why: ['judge'] });
     return out;
   };
   // is their mind made up? set: the directions nothing can turn them from; near: the ones a single push would settle
@@ -317,9 +317,9 @@
   // a cut: what that leader really loses
   T.cut = function (st, me, s, food) {
     const w = short(st, s), out = [];
-    if (food) { const h = st.P[s].stash.food; out.push(h > 0 && !(st.law && st.law.id === 'sealed') ? { c: '☹', bad: 1, t: `${w} loses 1 food (has ${h})`, why: ['stuff'] } : { c: '☹', bad: 1, t: `${w} counts as using 1 more food, so they may get the blame`, why: ['blame'] }); }
-    else { const b = CG.blds(st, s).filter(x => !CG.isDark(st, x)).sort((x, y) => y.built - x.built)[0]; out.push(b ? { c: '☹', bad: 1, t: `${w}'s ${B[b.id].short} makes 1 less next round`, why: ['building'] } : { c: '·', t: `${w} has nothing to turn down`, why: ['building'] }); }
-    const tb = table(st, me), n = tb.l.find(x => x.s === s).n; out.push({ c: '★', t: n > tb.my ? `${w} is beating you, ${n} points to ${tb.my}` : `${w} has ${n} points, you have ${tb.my}`, why: ['win'] });
+    if (food) { const h = st.P[s].stash.food; out.push(h > 0 && !(st.law && st.law.id === 'sealed') ? { c: '☹', bad: 1, t: `${w} loses 1 food (has ${h})`, why: ['stuff'] } : { c: '☹', bad: 1, t: `${w} uses 1 more food, so they may get the blame`, why: ['blame'] }); }
+    else { const b = CG.blds(st, s).filter(x => !CG.isDark(st, x)).sort((x, y) => y.built - x.built)[0]; out.push(b ? { c: '☹', bad: 1, t: `${B[b.id].short} makes 1 less next round`, why: ['building'] } : { c: '·', t: `${w} has nothing to turn down`, why: ['building'] }); }
+    const tb = table(st, me), n = tb.l.find(x => x.s === s).n; out.push({ c: '★', t: n > tb.my ? `Beating you, ${n} to ${tb.my}` : `${n} points, you have ${tb.my}`, why: ['win'] });
     return out;
   };
   // the blame for an empty pot: what that leader pays (tried out on a copy)
@@ -330,7 +330,7 @@
     if (e && e.covered) out.push({ c: '◉', t: `The AI likes ${s === me ? 'you' : w}, so it pays. ${w} ${v[2]} nothing`, why: ['meter'] });
     else if (pay) out.push({ c: '☹', bad: 1, t: `${w} ${v[0]} ${res(k, pay)} (${v[1]} ${st.P[s].stash[k]})`, why: ['blame'] });
     if (e && !e.covered && k === 'energy' && pay < sp.n) out.push({ c: '☹', bad: 1, t: `Nobody new wakes up for ${s === me ? 'you' : w} next round`, why: ['people'] });
-    if (s !== me) { const tb = table(st, me), n = tb.l.find(x => x.s === s).n; out.push({ c: '★', t: n > tb.my ? `${w} is beating you, ${n} points to ${tb.my}` : `${w} has ${n} points, you have ${tb.my}`, why: ['win'] }); }
+    if (s !== me) { const tb = table(st, me), n = tb.l.find(x => x.s === s).n; out.push({ c: '★', t: n > tb.my ? `${w} is beating you, ${n} to ${tb.my}` : `${w} has ${n} points, you ${tb.my}`, why: ['win'] }); }
     return out;
   };
   // what each boss gets to do

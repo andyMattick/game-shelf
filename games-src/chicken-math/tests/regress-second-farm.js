@@ -220,15 +220,15 @@ async function setState(pg, fn, arg) { await pg.evaluate(fn, arg); await pg.wait
       if (!db) { fail(`${tag}: no Farms for sale button in year 2`); await pg.screenshot({ path: `${SHOTS}/lot-y2-${tag}.png` }); continue; }
       ok(`${tag}: button: "${(await db.innerText()).replace(/\s+/g, ' ')}"`);
       await pw.press(pg, '#main [data-a="deals"]', mobile);
-      const cards = await pg.$$eval('#sheet .deal', xs => xs.map(x => ({ txt: x.innerText, buy: !!x.querySelector('[data-a="buyFarm"]') })));
+      const cards = await pg.$$eval('#farmsale .deal', xs => xs.map(x => ({ txt: x.innerText, buy: !!x.querySelector('[data-a="buyFarm"]') })));
       if (cards.length !== 2 || cards.some(c => !c.buy)) fail(`${tag}: ${cards.length} offer cards, Buy on ${cards.filter(c => c.buy).length}`);
       for (const c of cards) if (words(c.txt) > 45) fail(`${tag}: an offer card has ${words(c.txt)} words: ${c.txt.replace(/\s+/g, ' ')}`);
       ok(`${tag}: offers: ${cards.map(c => c.txt.replace(/\s+/g, ' ').slice(0, 80)).join(' || ')}`);
       await pg.screenshot({ path: `${SHOTS}/deals-${tag}.png` });
-      let L = await pw.layout(pg, '#sheet');
+      let L = await pw.layout(pg, '#farmsale');
       if (L.over) fail(`${tag}: the offers scroll sideways`);
       if (L.small.length) fail(`${tag}: small taps in the offers: ${L.small.slice(0, 4).join(' | ')}`);
-      await pw.press(pg, '#sheet .deal [data-a="buyFarm"]', mobile);
+      await pw.press(pg, '#farmsale .deal [data-a="buyFarm"]', mobile);
       const bought = await pg.evaluate(() => CM_UI.S.st.farms[0].farm2);
       if (!bought) { fail(`${tag}: tapping Buy bought nothing`); continue; }
       for (let i = 0; i < 20 && await pg.$('#big:not([hidden]) [data-a="next"]'); i++) { await pg.click('#big [data-a="next"]'); await pg.waitForTimeout(80); }

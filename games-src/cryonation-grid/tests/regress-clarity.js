@@ -103,8 +103,11 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
       if (elected && !n.over) {
         const chance = (n.ev || []).some(e => (e.t === 'strike' && !e.fizzle) || e.t === 'punish' || e.t === 'dead');
         // people vote by what they believe at that moment: a trip or a friend in between can change that, or who is awake
-        const minds = x => JSON.stringify(Object.values(x.col).filter(c => c.state === 'awake').map(c => [c.id, c.owner, c.bel]).sort());
-        if (chance || minds(st) !== minds(n)) skipped++;
+        // (the last decision before a vote is often who wakes up, so the new people are added, as they were before the vote moved them)
+        const upTo = n.ev.slice(0, n.ev.indexOf(elected)), t = clone(st);
+        for (const v of elected.book) if (!st.col[v.id] || st.col[v.id].state !== 'awake') { const m = n.ev.find(e => e.t === 'belief' && e.el && e.cid === v.id), c = t.col[v.id] = clone(n.col[v.id]); if (m) { c.bel = m.was; c.loyal = m.from; } }
+        const fc = CG.forecast(t);
+        if (chance || upTo.some(e => e.t === 'belief' && !e.el)) skipped++;
         else { elChecks++; if (!fc.election || fc.election.fac !== elected.fac || fc.election.pres !== elected.s) elBad.push(`g${g} r${n.round}: forecast ${JSON.stringify(fc.election && { fac: fc.election.fac, pres: fc.election.pres })} vs ${elected.fac}/${elected.s}`); }
       }
       st = n;
