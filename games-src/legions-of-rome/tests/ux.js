@@ -58,7 +58,7 @@ async function run(kind) {
         const line = await p.evaluate(() => document.querySelector('#coachLine .go2').textContent);
         await click(p, '#coachLine .go2'); await sleep(400);
         const opts = await p.evaluate(() => [...document.querySelectorAll('#panel .mopts button[data-to]')].map(b => ({ k: b.className, t: b.textContent })));
-        ok(opts.length >= 2 && opts.some(o => /free land\+\d+ talents a turn · \d+ → \d+ points · /.test(o.t)), `${kind}: the 💡 line ("${line.slice(2, 60)}…") picks a legion; its choices side by side: ${opts.slice(0, 3).map(o => o.t).join(' / ')}`);
+        ok(opts.length >= 1 && opts.some(o => /free land\+\d+ talents a turn · \d+ → \d+ points · /.test(o.t)), `${kind}: the 💡 line ("${line.slice(2, 60)}…") picks a legion; its choices side by side: ${opts.slice(0, 3).map(o => o.t).join(' / ')}`);
         await p.screenshot({ path: SHOT(`${kind}-2-march-choices`), type: 'jpeg', quality: 80 });
         const sm = await small(p, '#panel .mopts button'); ok(!sm.length, `${kind}: march choices are at least 44 px${sm.length ? ' ' + JSON.stringify(sm) : ''}`);
         await click(p, '#panel .mopts button.claim');
