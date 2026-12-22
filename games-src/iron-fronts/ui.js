@@ -688,7 +688,7 @@
     if (E.pickFor(st, E.team(st, pw)) === pw) { S.pickCur = S.pickCur || []; panel.appendChild(pickRow(st, E.team(st, pw), S.pickCur, c => { S.pickCur = c; renderDock(); }, keep => { S.pickCur = null; commit(pw, { t: 'pick', keep }); })); }
     const Pw = P()[pw], cap = capacity(st, pw), cart = st.cart, n = tot(cart) + tot(st.held[pw]);
     const inc = E.incomeOf(st, pw);
-    hint.innerHTML = `${stepTag(st, pw)}<b>${esc(Pw.name)}:</b> $${st.money[pw]} to spend (income ${inc.total} a turn; A attack, D defence, M moves). ${Pw.noFactory ? 'New infantry joins your armies in Chinese land (2 a territory).' : `Your factories can take <b>${cap.land}</b> new units this turn${cap.sea ? ', ships in the sea next to a coastal factory' : ''}.`}${n > cap.land ? ' <b>More than that waits for later turns.</b>' : ''}`;
+    hint.innerHTML = `${stepTag(st, pw)}<b>${esc(Pw.name)}:</b> $${st.money[pw]} to spend<span class="more"> (income ${inc.total} a turn; A attack, D defence, M moves)</span>. ${Pw.noFactory ? 'New infantry joins your armies in Chinese land (2 a territory).' : `Your factories can take <b>${cap.land}</b> new units this turn${cap.sea ? '<span class="more">, ships in the sea next to a coastal factory</span>' : ''}.`}${n > cap.land ? ' <b>More than that waits for later turns.</b>' : ''}`;
     const shop = el('div', 'shop');
     const kinds = KINDS.filter(k => (!Pw.buys || Pw.buys.includes(k)) && !(E.isSea(k) && !cap.sea && !Pw.navy)).concat(st.opts.factories && !Pw.noFactory ? ['fac'] : []).concat(st.sig ? ['hut', 'cipher'] : []);
     // event cards this power holds: play one now (at the start of the turn)
