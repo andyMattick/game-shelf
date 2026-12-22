@@ -211,7 +211,7 @@
       ai: { name: 'Ration Audit', short: 'Pot −{3n}✿; one leader −{2n}✿', text: 'HALCYON audits the stores: the pot loses {3n} food, and one leader {2n} food from their stash.' },
       planet: { name: 'Blight', short: 'Farms −1 next round; one leader\'s farms make 0', text: 'A blight: every food building makes 1 less next round, and one leader\'s food buildings make nothing.' } },
     'engineer+engineer': { id: 'gridlock', name: 'Grid Lock', n: 1,
-      ai: { name: 'Power Grab', short: 'Pot −{3n}ϟ; one leader\'s building dark', text: 'HALCYON takes the power: the pot loses {3n} energy, and {n} of one leader\'s buildings go dark next round.' },
+      ai: { name: 'Power Grab', short: 'Pot −{3n}ϟ; one leader\'s building dark', text: 'HALCYON takes the power: the pot loses {3n} energy, and one leader\'s buildings lose power next round ({n} of them).' },
       planet: { name: 'Magnetic Storm', short: 'Power −1 next round; one leader −{2n}ϟ', text: 'A magnetic storm: every energy building makes 1 less next round, and one leader loses {2n} energy.' } },
     'miner+miner': { id: 'rumble', name: 'Deep Rumble', n: 1,
       ai: { name: 'Quota Hike', short: 'Mining +{2n} harder; one leader pays {2n}▣ or doubt +1', text: 'Mining missions are {2n} harder next round, and one leader pays {2n} metal (or, without it, the colony\'s doubt rises 1 on their name).' },
