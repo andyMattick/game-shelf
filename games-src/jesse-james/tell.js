@@ -39,7 +39,7 @@
     const k = kOf(v, seat), sec = v.secret; if (!sec) return null;
     const out = seat.mine.filter(r => sec.away[r]).length, live = seat.mine.filter(r => G.onMap(v, sec, r)), fares = live.filter(r => sec.dest[r]);
     const top = !G.fundOpen(v, sec, k) ? `${$(G.fundOf(v, sec, k))} of ${$(G.fundTarget(v, k))} stashed for a way out` : `${$(safeMoney(v, k))} safe${out ? ` · ${out} got away` : ''}${live.length ? ` · ${fares.length} of ${live.length} can leave` : ''}`;
-    return { top, sub: riv(v) ? `Robbed: you ${$(robbed(v, k))}, ${k ? 'Jesse\'s gang' : 'the Youngers'} ${$(robbed(v, 1 - k))}` : `${out} of 6 riders are out`, why: ['money'] };
+    return { top, sub: riv(v) ? `Robbed: you ${$(robbed(v, k))}, ${k ? 'Jesse\'s gang' : 'the Youngers'} ${$(robbed(v, 1 - k))}` : `${out} of 6 riders are out`, why: [G.fundOpen(v, sec, k) ? 'money' : 'fund'] };
   };
 
   // ---------- a gang's ride, tried out by the rules (no luck in it: a job counts as its posted pay, and says so) ----------
@@ -76,13 +76,13 @@
     const S = sim(v, seat, who, o), sec = v.secret, N = a => H.names(v, a), L = [], add = (k, t, why, m) => L.push({ k, t, why, good: m === 1, bad: m === -1 }), all = who.length;
     if (S.away.length) {
       const got = sum(S.away.map(r => S.carry[r]));
-      add('away', `${N(S.away)} ${S.away.length === 1 ? 'gets' : 'get'} away${got ? ` with ${S.unknown ? 'at least ' : ''}${$(got)}` : ''}. Nobody can catch ${S.away.length === 1 ? 'him' : 'them'} now.`, ['end'], 1);
-      const l = S.away.find(r => leads(v).includes(r)); if (l != null && riv(v)) add('leader', `With ${leadName(l)} out, the law can't win any more.`, ['money'], 1);
+      add('away', `${N(S.away)} ${S.away.length === 1 ? 'gets' : 'get'} away${got ? ` with ${S.unknown ? 'at least ' : ''}${$(got)}` : ''}. Nobody can catch ${S.away.length === 1 ? 'him' : 'them'} now.`, ['win'], 1);
+      const l = S.away.find(r => leads(v).includes(r)); if (l != null && riv(v)) add('leader', `With ${leadName(l)} out, the law can't win any more.`, ['win'], 1);
     }
     if (S.stash) {
       const Q = S.stash, more = S.unknown ? ' You also stash what the job pays.' : '';
       if (Q.dep) add('stash', `You stash ${$(Q.dep)}. The fund goes ${$(Q.before)} → ${$(Q.before + Q.dep)}${Q.open ? '' : ` of ${$(Q.target)}`}.${more}`, ['stash'], 1);
-      else add('stash', `Nothing to stash: each rider keeps ${$(MON.pocket)} in his pocket.${more}`, ['fund']);
+      else add('stash', `Nothing to stash: each rider keeps ${$(MON.pocket)} in his pocket.${more}`, ['stash']);
       if (Q.paid.length) add('fare', `The fund buys a way out for ${N(Q.paid)}. That leaves ${$(Q.after)} in it.`, ['fare'], 1);
       if (Q.open && Q.wait.length) add('wait', `Too little is left for ${N(Q.wait)}'s fare.`, ['fare'], -1);
     }
@@ -110,7 +110,7 @@
     const S = sim(v, seat, who, Object.assign({}, o, { rob: true })), k = kOf(v, seat), sec = v.secret, j = G.jobAt(v, o.to), L = [], add = (k2, t, why, m) => L.push({ k: k2, t, why, good: m === 1, bad: m === -1 });
     add('pay', `Posted pay: ${$(j.bags)}${S.crew.length > 1 ? `, or about ${$(S.each)} each` : ''}. ${outOf(goodOdds(v)).replace('about', 'About')} jobs pay it all.`, ['luck'], 1);
     const f0 = G.fundOf(v, sec, k), f1 = Math.round((f0 + S.spare) / 10) * 10, tg = G.fundTarget(v, k);
-    add('fund', G.fundOpen(v, sec, k) ? `Stash that later, and the fund grows ${$(f0)} → ${$(f1)}.` : f1 >= tg ? `Stash that later, and the fund is full: ${$(f1)} of ${$(tg)}.` : `Stash that later, and the fund has ${$(f1)} of ${$(tg)}.`, ['pay'], 1);
+    add('fund', G.fundOpen(v, sec, k) ? `Stash that later, and the fund grows ${$(f0)} → ${$(f1)}.` : f1 >= tg ? `Stash that later, and the fund is full: ${$(f1)} of ${$(tg)}.` : `Stash that later, and the fund has ${$(f1)} of ${$(tg)}.`, ['fund'], 1);
     const nc = JJ.copsWaiting(v); if (nc) add('cops', `The law has ${many(nc, 'hidden officer')} waiting somewhere. This could be the place.`, ['officers'], -1);
     add('seen', `All ${who.length === 1 ? 'you ride with' : who.length} get recognized: no train or stagecoach without new clothes.`.replace('All you ride with get', `${H.names(v, who)} gets`), ['seen'], -1);
     if (v.opts.reward.h) add('reward', `If it pays, every lawman gets ${many(v.opts.reward.h, 'horse ticket')}.`, ['ticket'], -1);
@@ -136,9 +136,9 @@
     const P = G.possible(G.strip(v)), L = [], add = (k, t, why, m) => L.push({ k, t, why, good: m === 1, bad: m === -1 }), w = P.gang.get(to) || 0, from = v.pieces[pi].pos;
     if (!(w > 0)) add('here', 'Nobody can be here now, so no catch this ride.', ['guess'], -1);
     else { const best = P.likely.has(to) ? Math.max(...JJ.lawLegs(v, pi).map(x => P.gang.get(x.to) || 0)) : 9; add('here', `A rider could be here${w >= best ? `. It is ${v.pieces[pi].short}'s best guess` : ''}. Land on them to catch them.`, ['guess'], w >= best ? 1 : 0); }
-    if ((P.jesse.get(to) || 0) >= 0.05) add('leader', 'Jesse himself could be here.', ['talk'], 1);
+    if ((P.jesse.get(to) || 0) >= 0.05) add('leader', 'Jesse himself could be here.', ['lwin'], 1);
     const a = nearOf(P, from), b = nearOf(P, to); add('cover', a === b ? `Still ${many(b, 'likely stop')} one ride away.` : `Likely stops one ride away: ${a} → ${b}.`, ['cover'], b > a ? 1 : b < a ? -1 : 0);
-    const j = G.jobAt(v, to); if (j && !j.robbed) add('guard', `Nobody can rob ${H.jobName(j).replace(` at ${nm(to)}`, '')} while you stand here.`, ['guard'], 1);
+    const j = G.jobAt(v, to); if (j && !j.robbed) add('guard', `Nobody can rob ${H.jobName(j).replace(` at ${nm(to)}`, '')} while you stand here.`, ['robbed'], 1);
     const ex = G.EXIT_OF[to]; if (ex) { const o = G.EXITS[ex].stops.find(x => x !== to); add('exit', `You block this way to ${G.EXITS[ex].name}. The other one is ${nm(o)}.`, ['lexit'], 1); }
     const jail = G.jailedAt(v, to); if (jail.length) add('jail', `Nobody can break ${H.names(v, jail)} out while you stand here.`, ['guard'], 1);
     if (STOP[to].town) add('ask', 'It is a town: people tell you who rode out lately.', ['ask'], 1);
@@ -155,7 +155,7 @@
     if (seat.side === 'j') {
       if (!v.secret || !e) return null;
       const sec = v.secret, k = kOf(v, seat), mine = r => seat.mine.includes(r), slot = e.slot;
-      for (const c of caps) if (c.who.some(mine)) { add(`${how(c)}${c.bags ? ` You lost ${$(c.bags)}.` : ''}`, ['caught'], -1); if (told(c)) add(`${c.who.length === 1 ? 'He' : 'They'} told the law where ${told(c)} was.`, ['talk'], -1); }
+      for (const c of caps) if (c.who.some(mine)) { add(`${how(c)}${c.bags ? ` You lost ${$(c.bags)}.` : ''}`, ['talk'], -1); if (told(c)) add(`${c.who.length === 1 ? 'He' : 'They'} told the law where ${told(c)} was.`, ['told'], -1); }
         else add(how(c), ['rival'], 1);
       for (const c of (v.closedSafe || []).filter(c => c.slot === v.slot)) add(`${v.pieces[c.by].short} found your safehouse at ${nm(c.at)} and shut it.`, ['closed'], -1);
       const J = (e.jailed || []).filter(x => mine(x.r)); if (J.length) add(`${N(J.map(x => x.r))} got caught at the job and ${J.length === 1 ? 'is' : 'are'} in jail.`, ['jail'], -1);
@@ -170,67 +170,71 @@
       }
     } else {
       if (!e) return null;
-      for (const c of caps) { add(how(c), ['catch'], 1); if (told(c)) add(`${c.who.length === 1 ? 'He' : 'They'} talked: ${told(c)} was at ${nm(told(c) === 'Jesse' ? c.jesseAt : c.bobAt)}.`, ['talk'], 1); }
+      for (const c of caps) { add(how(c), ['talk'], 1); if (told(c)) add(`${c.who.length === 1 ? 'He' : 'They'} talked: ${told(c)} was at ${nm(told(c) === 'Jesse' ? c.jesseAt : c.bobAt)}.`, ['lwin'], 1); }
       for (const x of e.robs) { add(`${x.who && x.who.length ? N(x.who) : many(x.crew, 'rider')} robbed ${H.jobName(G.jobAt(v, x.stop))}: ${$(x.bags)}.`, ['lfund'], -1); if (x.cops) add(`Your officers there caught ${x.jailed || 'nobody'}. They are used up now.`, ['officer'], x.jailed ? 1 : -1); }
       const t = e.robs.filter(x => x.luck !== 'off').length * (v.opts.reward.h || 0); if (t) add(`For that, each of you gets ${many(t, 'horse ticket')}.`, ['ltick'], 1);
-      if (e.shown.length) add(`Seen: ${many(e.shown.length, 'rider')}, at ${list([...new Set(e.shown)].map(nm))}.`, ['guess'], 1);
+      if (e.shown.length) add(`Seen: ${many(e.shown.length, 'rider')}, at ${list([...new Set(e.shown)].map(nm))}.`, ['catch'], 1);
       if (e.away) add(`${many(e.away, 'rider')} got away. Nobody can say who.`, ['laway'], -1);
       if (e.cold && e.cold.length) add(`${N(e.cold)} changed clothes and horse. You lost the trail.`, ['track'], -1);
       const P = G.possible(G.strip(v)); add(`Our best guess: they are on ${many(P.likely.size, 'stop')} now.`, ['guess']);
     }
-    const left = G.roundsLeft(v); if (left <= 4) add(`${many(left, 'round')} left. Riders still on the map then are caught.`, [seat.side === 'j' ? 'end' : 'lend'], seat.side === 'j' ? -1 : 1);
+    const left = G.roundsLeft(v); if (left <= 4) add(`${many(left, 'round')} left. Riders still on the map then are caught.`, null, seat.side === 'j' ? -1 : 1);
     return { head: seat.side === 'l' ? `Round ${e.slot}: what the riders did` : `Round ${e.slot}: what changed`, lines: L };
   };
 
-  // ---------- why, why, why: each topic says one small thing and names the next one down ----------
+  // ---------- why, why, why ----------
+  // Each topic is one small answer, and `next` is [topic, arg, the question a person would ask after hearing it]. The
+  // question is written on the link, so an answer can only be followed by something it makes you ask. `ask` is the first
+  // question, for whoever taps Why?.
+  const WAY = 'How do I buy a way out?', GONE = 'What happens to a caught rider?', SAFE = 'What is the fund for?';
   const WHY = {
     // a gang
-    win: v => ({ t: riv(v) ? 'Jesse or Bob Younger must get away, or the law wins. Then the gang with more safe money wins.' : 'You win if Jesse and at least one more rider get away.' }),
-    rival: (v, s) => riv(v) ? { t: `The papers say you robbed ${$(robbed(v, kOf(v, s)))} and ${kOf(v, s) ? 'Jesse\'s gang' : 'the Youngers'} ${$(robbed(v, 1 - kOf(v, s)))}. What they stashed is secret.`, next: ['win'] } : { t: 'More safe money makes a better getaway.', next: ['win'] },
-    money: (v, s) => ({ t: `Safe money is what you stashed, plus what riders carry out. You have ${$(safeMoney(v, kOf(v, s)))}.`, next: ['rival'] }),
-    end: v => ({ t: `After round ${v.opts.rounds}, riders still on the map are caught. They lose what they carry.`, next: ['win'] }),
-    exit: (v, s) => { const f = s.mine.filter(r => v.secret.dest[r] && G.onMap(v, v.secret, r)); return { t: `${f.length ? `${v.gang[f[0]].short}'s fare is for ${G.EXITS[v.secret.dest[f[0]]].name}` : 'A fare names one place, like Canada'}. End a ride on a stop where its track leaves the map, and you're out.`, next: ['end'] }; },
-    fare: () => ({ t: `A way out costs ${$(MON.fare)} from the fund. The rider who put in most gets his first.`, next: ['exit'] }),
-    fund: (v, s) => { const k = kOf(v, s), f = $(G.fundOf(v, v.secret, k)), t = $(G.fundTarget(v, k)); return { t: G.fundOpen(v, v.secret, k) ? `Your fund reached ${t}, so you can buy ways out now. It has ${f} left.` : `Nobody sells you a way out until your gang stashes ${t}. You have ${f} so far.`, next: ['fare'] }; },
-    stash: () => ({ t: 'Stashed money stays yours, even if the rider is caught later.', next: ['fund'] }),
-    step: () => ({ t: 'A safehouse is where you stash money and buy a way out.', next: ['fund'] }),
-    closed: () => ({ t: 'A lawman who lands on a safehouse shuts it for good. What you stashed before is still yours.', next: ['money'] }),
-    pay: () => ({ t: 'Jobs are how a gang earns money. It only counts once you stash it or carry it out.', next: ['fund'] }),
-    luck: v => ({ t: `That is when no officers hide there. Other jobs pay less, or nothing. A 6 on the die drives you off.`, next: ['money'] }),
-    officers: v => ({ t: `The law can hide ${v.opts.cops == null ? 3 : v.opts.cops} officers at jobs in one game. Where they wait, each can catch one robber.`, next: ['jail'] }),
-    jail: () => ({ t: 'A rider in jail loses what he carries. Your riders can break him out, or he waits his time.', next: ['end'] }),
-    seen: () => ({ t: 'The law knows your face now. Your next ride shows which way you went, unless you take a back trail.', next: ['caught'] }),
-    clothes: () => ({ t: 'In new clothes nobody knows your face. Fast rides get you away from lawmen.', next: ['caught'] }),
-    caught: () => ({ t: 'A lawman who lands on your stop catches every rider there. The money they carry is gone.', next: ['talk', 'j'] }),
-    talk: (v, s, a) => ({ t: riv(v) ? 'A caught rider tells the law where his leader is right then. Jesse and Bob Younger are the leaders.' : 'A caught rider tells the law where Jesse is right then.', next: [s.side === 'l' ? 'lwin' : 'win'] }),
-    ticket: () => ({ t: 'With a horse ticket a lawman rides two trails, not one. So they can chase you further.', next: ['caught'] }),
-    horse: () => ({ t: 'On a horse you ride two trails. On foot, only one.', next: ['caught'] }),
-    steal: () => ({ t: 'Stealing is free, but people tell the law a horse was stolen near here. Nobody tells if you pay.', next: ['horse'] }),
-    band: () => ({ t: 'Big jobs need two or three riders on one stop. But one lawman can catch them all together.', next: ['caught'] }),
-    give: () => ({ t: `At a safehouse each rider keeps ${$(MON.pocket)} and puts in the rest. Whoever has put in most leaves first.`, next: ['fare'] }),
-    bribe: () => ({ t: 'What you spend now can\'t go in the fund.', next: ['fund'] }),
-    hush: () => ({ t: 'Lawmen ask in town which way you rode. Paid people say nothing.', next: ['caught'] }),
-    lie: () => ({ t: 'The paper prints that you rode a wrong way. The law can\'t tell it is a lie.', next: ['caught'] }),
-    fast: () => ({ t: 'One more fast ride helps you get away from lawmen.', next: ['caught'] }),
-    reveal: v => ({ t: `In rounds ${list(v.opts.reveal.map(String))} the law sees where some riders are.${riv(v) ? ' The gangs take turns.' : ''}`, next: ['caught'] }),
+    win: v => ({ ask: 'How do I win?', t: riv(v) ? 'Jesse or Bob Younger must get away, or the law wins. Then the gang with more safe money wins.' : 'You win if Jesse and at least one more rider get away.' }),
+    rival: (v, s) => riv(v) ? { ask: 'How are they doing?', t: `The papers say you robbed ${$(robbed(v, kOf(v, s)))} and ${kOf(v, s) ? 'Jesse\'s gang' : 'the Youngers'} ${$(robbed(v, 1 - kOf(v, s)))}. What they stashed is secret.`, next: ['win', null, 'Why does it matter who has more?'] } : { ask: 'Is more money better?', t: 'More safe money makes a better getaway.', next: ['win', null, 'So how do I win?'] },
+    money: (v, s) => ({ ask: 'What counts as safe money?', t: `What you stashed, plus what riders carry out. You have ${$(safeMoney(v, kOf(v, s)))}.`, next: ['win', null, 'Why do I want safe money?'] }),
+    told: v => ({ ask: 'Why is that bad?', t: `If ${riv(v) ? 'neither leader' : 'Jesse never'} gets away, the law wins.`, next: ['win', null, 'So how do I win?'] }),
+    end: v => ({ ask: 'Is there a time limit?', t: `After round ${v.opts.rounds}, riders still on the map are caught. They lose what they carry.`, next: ['win', null, 'So how do I win?'] }),
+    exit: (v, s) => { const f = s.mine.filter(r => v.secret.dest[r] && G.onMap(v, v.secret, r)); return { ask: 'How does a rider get out?', t: `${f.length ? `${v.gang[f[0]].short}'s fare is for ${G.EXITS[v.secret.dest[f[0]]].name}` : 'A fare names one place, like Canada'}. End a ride where its track leaves the map, and you're out.`, next: ['win', null, 'Why do I want to get out?'] }; },
+    fare: () => ({ ask: 'How does the fund buy a way out?', t: `Each one costs ${$(MON.fare)}. The rider who put in most gets his first.`, next: ['exit', null, 'Then how do I get out?'] }),
+    fund: (v, s) => { const k = kOf(v, s), f = $(G.fundOf(v, v.secret, k)), t = $(G.fundTarget(v, k)); return { ask: SAFE, t: G.fundOpen(v, v.secret, k) ? `It buys ways out. You reached ${t}, so you can buy them now. It has ${f} left.` : `It buys ways out, but only once your gang has stashed ${t}. You have ${f} so far.`, next: ['exit', null, 'What do I do with a way out?'] }; },
+    stash: () => ({ ask: 'Why stash it?', t: 'Stashed money stays yours, even if the rider is caught later. It also goes in the fund.', next: ['fund', null, SAFE] }),
+    step: () => ({ ask: 'Why go to a safehouse?', t: 'You stash money there, and buy ways out with it.', next: ['win', null, 'Why do I need a way out?'] }),
+    closed: () => ({ ask: 'Did I lose my money?', t: 'No. What you stashed there is still yours. You just can\'t use that safehouse again.', next: ['money', null, 'What counts as safe money now?'] }),
+    luck: () => ({ ask: 'What about the other jobs?', t: 'They pay less, or nothing. A 6 on the die drives you off.', next: ['officers', null, 'Can anything worse happen?'] }),
+    officers: v => ({ ask: 'What can hidden officers do?', t: `The law can hide ${v.opts.cops == null ? 3 : v.opts.cops} officers at jobs in one game. Each can catch one robber.`, next: ['jail', null, 'What happens to him then?'] }),
+    jail: () => ({ ask: 'What happens in jail?', t: 'He loses what he carries. Your riders can break him out, or he waits his time.', next: ['end', null, 'What if he gets out too late?'] }),
+    seen: () => ({ ask: 'What if they know my face?', t: 'Your next ride shows which way you went, unless you take a back trail.', next: ['caught', null, 'What if they find me?'] }),
+    clothes: () => ({ ask: 'What are new clothes for?', t: 'Nobody knows your face in them, so you can take a train or stagecoach. Those are fast.', next: ['caught', null, 'Why do I need to be fast?'] }),
+    caught: () => ({ ask: 'What if one lands on me?', t: 'A lawman catches every rider on the stop he lands on. The money they carry is gone.', next: ['talk', 'j', 'Is that all?'] }),
+    talk: (v, s) => ({ ask: 'What does a caught rider say?', t: riv(v) ? 'A caught rider tells the law where his leader is right then. Jesse and Bob Younger are the leaders.' : 'A caught rider tells the law where Jesse is right then.', next: s.side === 'l' ? ['lwin', null, 'Why do I want the leader?'] : ['win', null, 'Why is that so bad?'] }),
+    ticket: () => ({ ask: 'What is a horse ticket for?', t: 'It lets a lawman ride two trails, not one. So they can chase you further.', next: ['caught', null, 'What if they reach me?'] }),
+    horse: () => ({ ask: 'Why do I need a horse?', t: 'On a horse you ride two trails. On foot, only one.', next: ['caught', null, 'What if I am too slow?'] }),
+    steal: () => ({ ask: 'Why pay, if I can steal one?', t: 'If you steal, people tell the law it happened near here. Nobody tells if you pay.', next: ['caught', null, 'What if the law comes?'] }),
+    band: () => ({ ask: 'Should they ride together?', t: 'Big jobs need two or three riders on one stop. But one lawman can catch them all together.', next: ['talk', 'j', 'What then?'] }),
+    give: () => ({ ask: 'Why hand money over?', t: `At a safehouse each rider keeps ${$(MON.pocket)} and stashes the rest. Whoever has put in most gets out first.`, next: ['win', null, 'Who should get out first?'] }),
+    hush: () => ({ ask: 'What do I get for it?', t: 'Lawmen ask in town which way you rode. Paid people say nothing.', next: ['caught', null, 'What if they find me anyway?'] }),
+    lie: () => ({ ask: 'What do I get for it?', t: 'The paper prints that you rode a wrong way. The law can\'t tell it is a lie.', next: ['caught', null, 'What if they find me anyway?'] }),
+    fast: () => ({ ask: 'What do I get for it?', t: 'One more fast ride, to get away from lawmen.', next: ['caught', null, 'What if they reach me?'] }),
+    reveal: v => ({ ask: 'What is a show-yourself round?', t: `In rounds ${list(v.opts.reveal.map(String))} the law sees where some riders are.${riv(v) ? ' The gangs take turns.' : ''}`, next: ['caught', null, 'What if they come for me?'] }),
     // the law
-    lwin: v => ({ t: `You win if ${riv(v) ? 'neither Jesse nor Bob Younger gets away' : 'you catch Jesse and one more rider'}. You have caught ${caughtN(v)} of 6 riders.` }),
-    lend: v => ({ t: `After round ${v.opts.rounds}, every rider still on the map is caught.`, next: ['lwin'] }),
-    lexit: () => ({ t: 'Each way out is for one place, and each place has two exits. A rider can\'t land on your stop.', next: ['lend'] }),
-    lplace: () => ({ t: 'A gang must fill its fund, buy ways out, then ride to an exit. You can stop them at each step.', next: ['lfund'] }),
-    lfund: (v, s) => ({ t: `A gang must stash ${$(G.fundTarget(v, 0))} before it can buy ways out. The papers say ${riv(v) ? `Jesse's gang robbed ${$(robbed(v, 0))} and the Youngers ${$(robbed(v, 1))}` : `they robbed ${$(robbed(v, 0))}`}.`, next: ['lexit'] }),
-    laway: () => ({ t: 'You hear how many got away, never who. A leader may still be here.', next: ['lend'] }),
-    catch: () => ({ t: 'Land on a stop with riders and you catch every one of them.', next: ['talk', 'l'] }),
-    guess: () => ({ t: 'We see how they ride, not where. So we work out every stop they could be on. Careful riders keep out of your reach.', next: ['catch'] }),
-    cover: () => ({ t: 'You can only catch riders you can reach. Stand near their likely stops, and they have fewer safe rides.', next: ['guess'] }),
-    guard: () => ({ t: 'Riders can\'t end a ride on your stop. So what is there is safe from them while you stay.', next: ['lfund'] }),
-    ltick: () => ({ t: 'A horse rides two trails, and each ride uses a ticket. A robbery that pays gives you all one more.', next: ['cover'] }),
-    officer: () => ({ t: 'An officer waits in secret at a job. If they rob it, he can catch one robber, and then he is used up.', next: ['lfund'] }),
-    ask: () => ({ t: 'They saw riders leave in the last 2 rounds, and which way. Watch out: riders can pay them to lie.', next: ['guess'] }),
-    track: () => ({ t: 'A rider you track shows by name in the log. New clothes and a new horse end that.', next: ['guess'] })
+    lwin: v => ({ ask: 'How do I win?', t: `You win if ${riv(v) ? 'neither Jesse nor Bob Younger gets away' : 'you catch Jesse and one more rider'}. You have caught ${caughtN(v)} of 6 riders.` }),
+    lexit: () => ({ ask: 'Why stand on an exit?', t: 'A rider can\'t land on your stop, so he must ride to the other exit.', next: ['lwin', null, 'Why stop him leaving?'] }),
+    lplace: () => ({ ask: 'How do they get away?', t: 'A gang must fill its fund, buy ways out, then ride to an exit. You can stop them at each step.', next: ['lwin', null, 'Do I have to stop them all?'] }),
+    lfund: v => ({ ask: 'What do they need the money for?', t: `They need it to buy ways out. A gang must stash ${$(G.fundTarget(v, 0))} first. The papers say ${riv(v) ? `Jesse's gang robbed ${$(robbed(v, 0))} and the Youngers ${$(robbed(v, 1))}` : `they robbed ${$(robbed(v, 0))}`}.`, next: ['lwin', null, 'What if they get out?'] }),
+    laway: () => ({ ask: 'Who got away?', t: 'You hear how many, never who. A leader may still be here.', next: ['lwin', null, 'Can I still win?'] }),
+    catch: () => ({ ask: 'How do I catch riders?', t: 'Land on a stop with riders and you catch every one of them.', next: ['talk', 'l', 'What do I get for that?'] }),
+    guess: () => ({ ask: 'How do we guess where they are?', t: 'We hear how they ride, not where. So we work out every stop they could be on.', next: ['catch', null, 'Then how do I catch one?'] }),
+    cover: () => ({ ask: 'Why stay close to those stops?', t: 'You can only catch riders you can reach. Stay close, and they have fewer safe rides.', next: ['catch', null, 'What if I reach one?'] }),
+    guard: () => ({ ask: 'Why can\'t they?', t: 'Riders can\'t end a ride on your stop. So nobody can get to him.', next: ['lwin', null, 'Is that enough to win?'] }),
+    robbed: () => ({ ask: 'Why guard a job?', t: 'Riders can\'t end a ride on your stop. So nobody can rob it while you stay.', next: ['lfund', null, 'What do they need the money for?'] }),
+    ltick: () => ({ ask: 'What is a horse ticket for?', t: 'On a horse you ride two trails, and each ride uses a ticket.', next: ['cover', null, 'What does going further get me?'] }),
+    officer: () => ({ ask: 'What does an officer do?', t: 'He waits in secret at a job. If they rob it, he can catch one robber. Then he is used up.', next: ['lfund', null, 'Why would they rob it?'] }),
+    ask: () => ({ ask: 'What do people tell me?', t: 'Who rode out in the last 2 rounds, and which way. Watch out: riders can pay them to lie.', next: ['catch', null, 'And if I find them?'] }),
+    track: () => ({ ask: 'How did I lose him?', t: 'You could follow him by name. New clothes and a new horse end that.', next: ['guess', null, 'How do I find him again?'] })
   };
   T.TOPICS = Object.keys(WHY);
-  T.step = (v, seat, topic, arg) => WHY[topic](v, seat, arg);
-  T.chain = (v, seat, topic, arg) => { const out = []; for (let n = [topic, arg], g = 0; n && WHY[n[0]] && g < 9; g++) { const x = WHY[n[0]](v, seat, n[1]); out.push(x.t); n = x.next; } return out; };
+  // the questions and answers behind one Why?: [{ q, t }], the last is always how you win
+  T.steps = (v, seat, topic, arg) => { const out = []; for (let n = [topic, arg], g = 0; n && WHY[n[0]] && g < 9; g++) { const x = WHY[n[0]](v, seat, n[1]); out.push({ q: n[2] || x.ask, t: x.t }); n = x.next; } return out; };
+  T.chain = (v, seat, topic, arg) => T.steps(v, seat, topic, arg).map(x => x.t);
   if (node) module.exports = T; else root.JJTell = T;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,5 +1,6 @@
 // node tests/regress-tell-me.js [games]: Gang v Gang explains itself (tell.js), checked over whole bot games.
-//  1. every Why? ladder ends at how that side wins, in 6 steps or fewer, repeats nothing, 15 words a sentence or fewer;
+//  1. every Why? ladder ends at how that side wins, in 5 steps or fewer, repeats nothing, 15 words a sentence or fewer,
+//     and every step has its own question (written on the link, so it has to follow from the answer before it);
 //  2. what a ride, a job, a bribe, a horse or a hand-over says it will do is what the engine then does (not the luck);
 //  3. "no lawman can reach you" and "nobody can be here" are never wrong;
 //  4. no leaks: change everything a seat can't see, and its words stay the same (posse, each rival gang);
@@ -11,13 +12,13 @@ const N = +process.argv[2] || 24, count = {}, seen = new Set(); let fails = 0;
 const ok = (k, c, m) => { count[k] = (count[k] || 0) + 1; if (!c) { fails++; if (fails < 25) console.log('FAIL', k, m); } };
 const words = s => s.split(/\s+/).filter(w => /[A-Za-z0-9$]/.test(w)).length, sentences = t => t.split(/(?<=[.!?])\s+/);
 const text = t => { if (seen.has(t)) return; seen.add(t); ok('words', typeof t === 'string' && t && !/undefined|NaN|\[object|\$-/.test(t), 'bad text: ' + t); for (const s of sentences(t)) ok('words', words(s) <= 15, `${words(s)} words: ${s}`); };
-const linesOK = L => { for (const l of L) { text(l.t); ok('words', l.why && T.TOPICS.includes(l.why[0]), 'no Why? on: ' + l.t); } };
-const GANG = ['win', 'rival', 'money', 'end', 'exit', 'fare', 'fund', 'stash', 'step', 'closed', 'pay', 'luck', 'officers', 'jail', 'seen', 'clothes', 'caught', 'talk', 'ticket', 'horse', 'steal', 'band', 'give', 'bribe', 'hush', 'lie', 'fast', 'reveal'];
-const LAW = ['lwin', 'lend', 'lexit', 'lplace', 'lfund', 'laway', 'catch', 'talk', 'guess', 'cover', 'guard', 'ltick', 'officer', 'ask', 'track'];
+const linesOK = L => { for (const l of L) { text(l.t); ok('words', /rounds? left\. Riders still/.test(l.t) ? !l.why : l.why && T.TOPICS.includes(l.why[0]), 'no Why?, or one on a plain fact: ' + l.t); } };
+const GANG = ['win', 'told', 'rival', 'money', 'end', 'exit', 'fare', 'fund', 'stash', 'step', 'closed', 'luck', 'officers', 'jail', 'seen', 'clothes', 'caught', 'talk', 'ticket', 'horse', 'steal', 'band', 'give', 'hush', 'lie', 'fast', 'reveal'];
+const LAW = ['lwin', 'lexit', 'lplace', 'lfund', 'laway', 'catch', 'guess', 'cover', 'guard', 'robbed', 'ltick', 'officer', 'ask', 'track', 'talk'];
 ok('ladder', [...new Set(GANG.concat(LAW))].sort().join() === T.TOPICS.slice().sort().join(), 'a topic is not tested');
 function ladders(v, seat) {
-  for (const k of seat.side === 'j' ? GANG : LAW) { const c = T.chain(v, seat, k, seat.side), end = T.chain(v, seat, seat.side === 'j' ? 'win' : 'lwin')[0];
-    ok('ladder', c[c.length - 1] === end, `${k} does not end at the win: ${c.join(' / ')}`); ok('ladder', new Set(c).size === c.length, `${k} repeats`); ok('ladder', c.length <= 6, `${k} is ${c.length} steps`); c.forEach(text); }
+  for (const k of seat.side === 'j' ? GANG : LAW) { const Q = T.steps(v, seat, k, seat.side), c = Q.map(x => x.t), end = T.chain(v, seat, seat.side === 'j' ? 'win' : 'lwin')[0];
+    ok('ladder', c[c.length - 1] === end, `${k} does not end at the win: ${c.join(' / ')}`); ok('ladder', new Set(c).size === c.length, `${k} repeats`); ok('ladder', Q.every(x => /^[^?]{3,48}\?$/.test(x.q || '') && x.q !== 'Why?') && new Set(Q.map(x => x.q)).size === Q.length, `${k}: a step has no question of its own: ${JSON.stringify(Q)}`); ok('ladder', c.length <= 5, `${k} is ${c.length} steps`); c.forEach(text); }
 }
 const lines = (v, seat, who, o) => { const j = G.jobAt(v, o.to); return T.ride(v, seat, who, o).concat(j && G.jobOpen(v, o.to) && who.length >= j.crew ? T.rob(v, seat, who, o) : []); };
 // everything one seat could be told right now, as one string

@@ -1551,13 +1551,13 @@
   function whyLines(title, groups) {
     const s = seat(), v = hv(); if (!s || !v) return; closeWhy();
     const o = overlay(`<div class="sheet whySheet"><h2>${esc(title)}</h2><div class="wb"></div><div class="ends"><button class="btn go" data-close>Got it</button></div></div>`), wb = o.querySelector('.wb'); S.why = { o, key: seatKey() };
-    for (const g of groups) { if (!g.lines.length) continue; if (g.h) wb.appendChild(el('h3', '', esc(g.h))); for (const l of g.lines) { const r = el('div', 'wrow', effHTML(l)); r.appendChild(whyBtn(() => whyChain(l.why, l.t, v, s))); wb.appendChild(r); } }
+    for (const g of groups) { if (!g.lines.length) continue; if (g.h) wb.appendChild(el('h3', '', esc(g.h))); for (const l of g.lines) { const r = el('div', 'wrow', effHTML(l)); if (l.why) r.appendChild(whyBtn(() => whyChain(l.why, l.t, v, s))); wb.appendChild(r); } }
   }
   function whyChain(why, said, v, s) {
     s = s || seat(); v = v || hv(); if (!s || !v) return; closeWhy();
-    const C = (said ? [said] : []).concat(TL.chain(v, s, why[0], why[1])); let n = Math.min(said ? 2 : 1, C.length);
+    const C = (said ? [{ t: said }] : []).concat(TL.steps(v, s, why[0], why[1])); let n = Math.min(said ? 2 : 1, C.length);
     const o = overlay('<div class="sheet whySheet"><div class="wb"></div><div class="ends"><button class="btn ghost" data-close>Got it</button><button class="btn go" id="whyMore">Why?</button></div></div>'); S.why = { o, key: seatKey() };
-    const draw = () => { o.querySelector('.wb').innerHTML = C.slice(0, n).map((t, i) => `<p class="${i === n - 1 ? 'now' : ''}">${esc(t)}</p>`).join(''); o.querySelector('#whyMore').classList.toggle('hidden', n >= C.length); const sh = o.querySelector('.sheet'); sh.scrollTop = sh.scrollHeight; };
+    const draw = () => { o.querySelector('.wb').innerHTML = C.slice(0, n).map((x, i) => `<p class="${i === n - 1 ? 'now' : ''}">${x.q ? `<b>${esc(x.q)}</b>` : ''}${esc(x.t)}</p>`).join(''); const m = o.querySelector('#whyMore'); m.classList.toggle('hidden', n >= C.length); if (n < C.length) m.textContent = C[n].q; const sh = o.querySelector('.sheet'); sh.scrollTop = sh.scrollHeight; };
     o.querySelector('#whyMore').onclick = () => { n++; Snd.tap(); draw(); }; draw();
   }
   function renderPlace() {

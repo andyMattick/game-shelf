@@ -29,6 +29,7 @@ for that mode, not a fund tuning, so it was left for Andy.
 | A job says its posted pay and how often jobs pay it, not what this one will pay. A way out never names its place before it is bought. | Those are drawn when they happen, so telling them would leak what is to come. |
 | The Gang v Gang tour no longer starts by itself, and the pop-up notes are off in that mode. Both sides' tours are in the ☰ menu. Classic is as it was. | They covered the choices, which now say the same things where you make them. |
 | The words are made from the seat's own view each time and kept nowhere, and an open Why? closes when a curtain goes up. | On one device the next player must not read the last one's. |
+| The next button in a Why? is the question itself ("What if one lands on me?"), 5 steps at most, and rounds left has none. | Andy, Dec 22: "does why always make sense?" Read aloud, some answers didn't follow from the one before. |
 
 **Found, not changed:**
 - One device with *three* people (both gangs and the posse) stops at the first curtain. After "We're the gang: show us",

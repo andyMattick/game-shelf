@@ -17,7 +17,7 @@ let fails = 0, n = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ')
   const why = async (sel, tag, win) => { const w = await seen(sel, true); ok(!w, `${tag}: its Why? is on screen and tappable${w ? ': ' + w : ''}`); if (w) return; await p.tap(sel); await sleep(120); await shot(tag + '-why');
     if (await p.$('.whySheet .wrow')) { const m = await seen('.whySheet .wrow .whyb', true); ok(!m, `${tag}: each line has its own Why? ${m || ''}`); await p.tap('.whySheet .wrow .whyb'); await sleep(120); }
     let k = 0; while (k++ < 9 && await p.isVisible('#whyMore')) { const m = await seen('#whyMore', true); if (m) { ok(false, `${tag}: the next Why? ${m}`); break; } await p.tap('#whyMore'); await sleep(60); }
-    const t = await p.textContent('.whySheet p.now'); ok(win.test(t), `${tag}: the last answer is how you win: ${t}`); await shot(tag + '-why-end'); await p.tap('.whySheet [data-close]'); await sleep(80); };
+    const t = await p.evaluate(() => { const e = document.querySelector('.whySheet p.now').cloneNode(true), b = e.querySelector('b'); if (b) b.remove(); return e.textContent; }); ok(win.test(t), `${tag}: the last answer is how you win: ${t}`); await shot(tag + '-why-end'); await p.tap('.whySheet [data-close]'); await sleep(80); };
   const GWIN = /gang with more safe money wins/, LWIN = /You win if neither Jesse nor Bob Younger gets away/;
   const text = sel => p.evaluate(s => [...document.querySelectorAll(s)].map(e => e.innerText).join(' | '), sel);
   const place = async tag => { const a = await seen('#place .pt'), w = await seen('#place .whyb', true); ok(!a && !w, `${tag}: how you stand is on screen: ${(await text('#place .pt')).replace(/\n/g, ' / ')} ${a || ''} ${w || ''}`); };
