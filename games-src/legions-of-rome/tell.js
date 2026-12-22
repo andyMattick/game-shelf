@@ -112,6 +112,21 @@
     const g = LR.leadersAt(m, p, me).length, d = diff(v, r.s, me), x = years(v) && d.to !== d.from ? `: ${pts(Math.abs(d.to - d.from))} less` : '';
     return L(`Lose, and ${n1(n, 'troop')}${g ? ` and ${n1(g, 'general')}` : ''} are gone${x}.`, ['lose'], -1);
   }
+  /* The board as it would be if my march began right now, for planning while someone else is on turn: my leaders, troops
+   * and galleys rested, and `moves` ([{ leader, to, u }], the marches already planned) made in order, so the next one is
+   * told on top of them. Built from my own view only; null when nobody can plan (simultaneous orders, the Games). */
+  T.ahead = function (v, me, moves) {
+    if (v.phase !== 'play' || v.oly || v.players[me].out || (v.opts && v.opts.simul)) return null;
+    let s = lite(v);
+    if (s.turn !== me || s.step !== 'move') {
+      s.turn = me; s.step = 'move'; s.battle = null; s.battles = [];
+      for (const l of s.leaders) if (l.pid === me && l.alive) l.moved = false;
+      for (const g of s.galleys) if (g.pid === me && g.alive) g.moved = false;
+      for (const a of s.army) if (a && a[me]) a[me].ti = a[me].tc = a[me].tk = 0;
+    }
+    for (const m of moves || []) { const a = { t: 'move', leader: m.leader, i: m.u.i | 0, c: m.u.c | 0, k: m.u.k | 0, to: m.to }; if (!LR.check(s, me, a)) s = LR.apply(s, me, a); }
+    return s;
+  };
   T.march = function (v, me, lid, u, o) {
     const a = { t: 'move', leader: lid, i: u.i | 0, c: u.c | 0, k: u.k | 0, to: o.to }; if (LR.check(v, me, a)) return null;
     const from = v.leaders[lid].loc, to = o.to, name = pn(to), n = count(u), how = o.mode === 'sea' ? ' by sea' : o.mode === 'road' ? ' by road' : '';

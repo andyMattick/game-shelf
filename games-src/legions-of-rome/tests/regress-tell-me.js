@@ -2,6 +2,7 @@
 // - every "Why?" ladder ends at how you win, repeats no line, has 5 steps or fewer, no sentence over 15 words, and its own
 //   question on every step (written on the link, so it has to follow from the answer before it); plain facts have no Why?;
 // - what a march, a purchase, a deal or a battle says it does to you is what happens when it is played;
+// - a march planned while someone else is on turn is told from the same board the map shows, on top of earlier plans;
 // - battle odds agree with fights rolled from other dice, and nothing changes the game or reads what a seat can't see;
 // - the round's recap adds up to your real change, and every cause it names is in the engine's own events.
 const LR = require('../engine.js'), H = require('../help.js');
@@ -29,7 +30,7 @@ const lines = (v, me, ls, where, deep) => { ok(ls.length > 0, 'empty', where); l
 const rowsOf = (st, me) => T.tab(st, me);
 const noTribute = (t, me) => { const f = t.fxq.filter(x => x.kind === 'tribute' && x.pid === me).pop(), s = clone(t); if (f) s.players[me].gold -= f.amount; return s; };
 const same = (d, st, me) => { const r = rowsOf(st, me).my; return r && d.to === r.n && d.p1 === r.place && d.land1 === r.land; };
-let marches = 0, wins = 0, losses = 0, buys = 0, deals = 0, recaps = 0, causes = 0, odd = [], battles = 0, lineSum = 0;
+let plans = 0, stacked = 0, marches = 0, wins = 0, losses = 0, buys = 0, deals = 0, recaps = 0, causes = 0, odd = [], battles = 0, lineSum = 0;
 
 for (let g = 0; g < GAMES; g++) {
   const o = OPTS[g % OPTS.length], n = 2 + g % 5, me = g % n;
@@ -66,6 +67,18 @@ for (let g = 0; g < GAMES; g++) {
       was = T.mark(v, me); buf = [];
     }
     const mineNow = alive && act.pid === me && !st.oly && !sim, a = act.a;
+    // planning while someone else is on turn: the same words, as if my march began now, and the next plan told on top of the first
+    if (alive && !st.oly && !sim && st.turn !== me && step % 7 === 0) {
+      const v = H.view(st, me), key = JSON.stringify(v), A = T.ahead(v, me, []); let first = null; ok(!!A, 'ahead', 'no board to plan on');
+      if (A) for (const L of v.leaders.filter(l => l.alive && l.pid === me)) {
+        const u = L.u && LR.count(L.u) ? { i: L.u.i, c: L.u.c, k: L.u.k } : { i: 0, c: 0, k: 0 }, r = LR.planReach(st, L.id, u), opts = H.marchOptions(A, me, L.id, u);
+        ok(opts.length === r.size && opts.every(o => r.has(o.to)), 'aheadreach', `${opts.length} told, ${r.size} on the map`);
+        for (const o of opts.slice(0, 2)) { const m = T.march(A, me, L.id, u, o); plans++; ok(!!m && !!m.eff, 'ahead', o.text); if (m) { said(m.head, 'plan'); lines(A, me, m.lines, 'plan ' + m.head, plans % 9 === 0); if (!first && m.d && !m.chance && !/^(Attack|Break)/.test(m.head)) first = { leader: L.id, to: o.to, u, d: m.d }; } }
+      }
+      if (first) { const B = T.ahead(v, me, [first]), L = B.leaders.find(l => l.alive && l.pid === me && !l.moved && H.marchOptions(B, me, l.id, { i: 0, c: 0, k: 0 }).length); ok(B.leaders[first.leader].loc === first.to, 'aheadmove', 'the first plan is not made');
+        if (L) { const o = H.marchOptions(B, me, L.id, { i: 0, c: 0, k: 0 }).find(x => B.own[x.to] === me), m = o && T.march(B, me, L.id, { i: 0, c: 0, k: 0 }, o); if (m && m.d) { stacked++; ok(m.d.from === first.d.to, 'stack', `the second plan starts from ${m.d.from}, the first ends at ${first.d.to}`); } } }
+      ok(JSON.stringify(v) === key, 'mutate', 'planning changed the view');
+    }
     if (mineNow) {
       const v = H.view(st, me), key = JSON.stringify(v);
       if (st.step === 'move' && a.t === 'move') {
@@ -127,8 +140,8 @@ for (let g = 0; g < GAMES; g++) {
   }
 }
 const avg = odd.length ? odd.reduce((a, b) => a + b, 0) / odd.length : 0; ok(!odd.length || avg < 0.09, 'odds', `average gap ${avg.toFixed(3)}`);
-ok(marches > 50 && buys > 50 && recaps > 20 && wins > 5 && losses > 5 && causes > 10, 'coverage', JSON.stringify({ marches, buys, recaps, wins, losses, causes }));
+ok(marches > 50 && buys > 50 && recaps > 20 && wins > 5 && losses > 5 && causes > 10 && plans > 50 && stacked > 5, 'coverage', JSON.stringify({ plans, stacked, marches, buys, recaps, wins, losses, causes }));
 for (const k in bad) console.log(`FAIL ${k} (${bad[k].length}): ${[...new Set(bad[k])].slice(0, 4).join('\n       ')}`);
 console.log(`${GAMES} games: ${ladders} ladders (steps ${JSON.stringify(lens)}), longest sentence ${maxW} words ("${longest}")`);
-console.log(`${marches} marches, ${wins} wins and ${losses} losses played out, ${odd.length} odds checked (average gap ${avg.toFixed(3)}), ${battles} battles, ${buys} purchases, ${deals} deals, ${recaps} recaps with ${causes} causes`);
+console.log(`${plans} planned marches told, ${stacked} on top of another; ${marches} marches, ${wins} wins and ${losses} losses played out, ${odd.length} odds checked (average gap ${avg.toFixed(3)}), ${battles} battles, ${buys} purchases, ${deals} deals, ${recaps} recaps with ${causes} causes`);
 console.log(`${pass} passed, ${Object.values(bad).reduce((a, b) => a + b.length, 0)} failed`); process.exit(Object.keys(bad).length ? 1 : 0);
