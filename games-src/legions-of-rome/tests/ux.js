@@ -1,13 +1,13 @@
 // NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]: the game explains itself, in the browser.
 // Against the static server on :8800 (LR_URL to change it). A first war against 3 bots (Fast bots on, battles on the map):
-//   1. the guided tour starts by itself and highlights each step's target (on a phone the card never covers it);
+//   1. the guided tour never starts by itself; from ☰ it highlights each step's target (on a phone the card never covers it);
 //      the "Try it now" step waits for a real march (made from the march choices listed side by side); Back, Done;
-//   2. the 💡 advice line shows, taps through to the move it means, turns off with ✕ and back on from ☰;
+//   2. the 💡 advice line shows, taps through to the move it means, its Why? answers and can turn it off, ☰ turns it back on;
 //   3. tribute: coins at home, a toast with the numbers, the Treasury counter ticks up;
-//   4. a blocked action (a city you can't afford) shows its checklist ("✗ 15 of 30 talents"), and a blocked Retreat;
+//   4. a blocked action (a city you can't afford) shows its checklist ("✗ 21 of 32 talents"), and a blocked Retreat;
 //   5. cards and intents: a bot's camp says what it will likely do next turn (and arrows go on the map); the advice line
 //      warns of it; a long press looks without acting; a tap closes the card;
-//   6. "While you were away" after the bots' turns; the tour replays from ☰ and How to play; Skip ends it for good.
+//   6. "Since your last turn" after the bots' turns; the tour replays from ☰ and How to play; Skip ends it for good.
 // Tap targets of the new UI are at least 44 px. No page errors. Screenshots: tests/shots/ux-<size>-*.jpg.
 const { chromium } = require('playwright');
 const path = require('path');
@@ -42,8 +42,10 @@ async function run(kind) {
     await click(p, '#startBots');
     ok(await myTurn(p, 900000), `${kind}: my first turn`);
 
-    // ---- 1. the tour starts by itself in a first game ----
-    ok(await waitFor(p, () => !document.getElementById('coach').classList.contains('hidden') && document.getElementById('coach').dataset.step === 'empire' && !!document.querySelector('#goldStat.coachHi'), null, 120000), `${kind}: the guided tour starts by itself, the treasury highlighted`);
+    // ---- 1. the tour waits in the menu; it never starts by itself ----
+    await idle(p); await sleep(2500); ok(await p.evaluate(() => document.getElementById('coach').classList.contains('hidden')), `${kind}: no tour starts by itself`);
+    await click(p, '#menuBtn'); await click(p, '#mTour');
+    ok(await waitFor(p, () => !document.getElementById('coach').classList.contains('hidden') && document.getElementById('coach').dataset.step === 'empire' && !!document.querySelector('#goldStat.coachHi'), null, 120000), `${kind}: the guided tour starts from ☰, the treasury highlighted`);
     const steps = [], cover = [];
     for (let i = 0; i < 9; i++) {
       await sleep(phone ? 900 : 700);
@@ -55,8 +57,8 @@ async function run(kind) {
         // "Try it now": pick a legion from the 💡 line, then march it from the choices listed side by side
         const line = await p.evaluate(() => document.querySelector('#coachLine .go2').textContent);
         await click(p, '#coachLine .go2'); await sleep(400);
-        const opts = await p.evaluate(() => [...document.querySelectorAll('#panel .mopts button')].map(b => ({ k: b.className, t: b.textContent })));
-        ok(opts.length >= 2 && opts.some(o => /unclaimed, \+\d+ tribute/.test(o.t)), `${kind}: the 💡 line ("${line.slice(2, 60)}…") picks a legion; its choices side by side: ${opts.slice(0, 3).map(o => o.t).join(' / ')}`);
+        const opts = await p.evaluate(() => [...document.querySelectorAll('#panel .mopts button[data-to]')].map(b => ({ k: b.className, t: b.textContent })));
+        ok(opts.length >= 1 && opts.some(o => /free land\+\d+ talents a turn · \d+ → \d+ points · /.test(o.t)), `${kind}: the 💡 line ("${line.slice(2, 60)}…") picks a legion; its choices side by side: ${opts.slice(0, 3).map(o => o.t).join(' / ')}`);
         await p.screenshot({ path: SHOT(`${kind}-2-march-choices`), type: 'jpeg', quality: 80 });
         const sm = await small(p, '#panel .mopts button'); ok(!sm.length, `${kind}: march choices are at least 44 px${sm.length ? ' ' + JSON.stringify(sm) : ''}`);
         await click(p, '#panel .mopts button.claim');
@@ -72,8 +74,10 @@ async function run(kind) {
 
     // ---- 2. the advice line: shows, toggles ----
     ok(await p.evaluate(() => !document.getElementById('coachLine').classList.contains('hidden') && /^💡 /.test(document.querySelector('#coachLine .go2').textContent)), `${kind}: the 💡 line: "${await p.evaluate(() => document.querySelector('#coachLine .go2').textContent)}"`);
-    await click(p, '#coachLine .x'); await sleep(150);
-    ok(await p.evaluate(() => document.getElementById('coachLine').classList.contains('hidden') && localStorage.getItem('lr:coach') === 'false'), `${kind}: ✕ turns the advice line off`);
+    await click(p, '#coachLine .whyb'); await sleep(150); await p.evaluate(() => { for (let i = 0; i < 9; i++) { const m = document.querySelector('#whyMore'); if (m) m.click(); } });
+    ok(await p.evaluate(() => / wins\./.test([...document.querySelectorAll('.whys li')].pop().textContent)), `${kind}: its Why? ends at how you win`);
+    await p.evaluate(() => [...document.querySelectorAll('.whySheet .btn')].find(x => /Turn this line off/.test(x.textContent)).click()); await sleep(150);
+    ok(await p.evaluate(() => document.getElementById('coachLine').classList.contains('hidden') && localStorage.getItem('lr:coach') === 'false'), `${kind}: the Why? sheet turns the advice line off`);
     await click(p, '#menuBtn'); await click(p, '#mCoach'); await sleep(200);
     ok(await p.evaluate(() => !document.getElementById('coachLine').classList.contains('hidden')), `${kind}: the ☰ menu turns it back on`);
 
@@ -85,19 +89,20 @@ async function run(kind) {
     await p.screenshot({ path: SHOT(`${kind}-3-tribute`), type: 'jpeg', quality: 80 });
     const trib = await p.evaluate(() => ({ log: window.__lr.S.flowLog.filter(x => /talents tribute from/.test(x.text)).map(x => x.text), ticks: (window.__lr.S.tickLog || []).filter(x => x.field === 'gold'), gold: window.__lr.S.game.players[window.__lr.S.viewer].gold, conq: window.__lr.S.flowLog.filter(x => /is yours: tribute \+/.test(x.text)).map(x => x.text) }));
     ok(new RegExp(`^\\+\\d+ talents tribute from \\d+ provinces? and 1 city \\(treasury ${trib.gold}\\)$`).test(trib.log[0]), `${kind}: the toast says "${trib.log[0]}"`);
-    ok(trib.ticks.some(x => x.from === 0 && x.to === trib.gold), `${kind}: the Treasury counter ticks from 0 to ${trib.gold} with the beat (${JSON.stringify(trib.ticks)})`);
+    ok(trib.ticks.some(x => `T${x.from}` === g0 && x.to === trib.gold), `${kind}: the Treasury counter ticks from ${g0} to ${trib.gold} with the beat (${JSON.stringify(trib.ticks)})`);
     ok(trib.conq.length >= 1, `${kind}: the land taken in the march was a beat too: "${trib.conq[0]}"`);
     await idle(p); await sleep(1100);
     const g1 = await p.evaluate(() => document.getElementById('gold').textContent);
-    ok(g0 === 'T0' && g1 === 'T' + trib.gold, `${kind}: Treasury ${g0} → ${g1}`);
+    ok(g1 === 'T' + trib.gold, `${kind}: Treasury ${g0} → ${g1}`);
 
     // ---- 4. a blocked action explains itself ----
+    await stage(p, 'st.players[st.turn].gold = 21;'); trib.gold = 21; await idle(p); await sleep(1200);
     ok(await p.evaluate(() => window.__lr.S.game.step === 'buy'), `${kind}: the buy step`);
-    const city = await p.evaluate(() => { const b = document.querySelector('#panel .shop [data-item=city]'); return b && { off: b.classList.contains('off'), aria: b.getAttribute('aria-disabled'), tag: b.querySelector('.t').textContent }; });
-    ok(city && city.off && city.aria === 'true' && city.tag === 'needs 30 T', `${kind}: the City button is greyed and says "${city && city.tag}"`);
+    const city = await p.evaluate(() => { const b = document.querySelector('#panel .shop [data-item=city]'); return b && { off: b.classList.contains('off'), aria: b.getAttribute('aria-disabled'), tag: b.querySelector('.t').textContent, price: b.querySelector('.p').textContent, cost: window.__lr.LR.price(window.__lr.S.game, 'city') }; });
+    ok(city && city.off && city.aria === 'true' && city.price === `needs ${city.cost} T` && /\+6 talents a turn/.test(city.tag), `${kind}: the City button is greyed and says "${city && city.tag}", "${city && city.price}"`);
     await click(p, '#panel .shop [data-item=city]'); await sleep(250);
     const why = await p.evaluate(() => { const t = [...document.querySelectorAll('#toasts .toast.why')].pop(); return t && [...t.querySelectorAll('span')].map(s => s.textContent); });
-    ok(!!why && why[0] === `✗ ${trib.gold} of 30 talents` && why.includes('✓ buying time'), `${kind}: tapping it lists the checklist: ${why && why.join(' | ')}`);
+    ok(!!why && why[0] === `✗ ${trib.gold} of ${city.cost} talents` && why.includes('✓ buying time'), `${kind}: tapping it lists the checklist: ${why && why.join(' | ')}`);
     ok(await p.evaluate(() => window.__lr.LR.check(window.__lr.S.game, window.__lr.S.game.turn, { t: 'buy', item: 'city', at: window.__lr.LR.P.findIndex((p, i) => window.__lr.S.game.own[i] === window.__lr.S.game.turn && !window.__lr.S.game.city[i]) }) === 'Not enough talents.'), `${kind}: and the rules agree`);
     await p.screenshot({ path: SHOT(`${kind}-4-checklist`), type: 'jpeg', quality: 80 });
 
@@ -116,7 +121,7 @@ async function run(kind) {
       clear(B); st.own[B] = bot; st.army[B][bot] = { i: 6, c: 1, k: 0, ti: 0, tc: 0, tk: 0 };
       const g = st.leaders.find(l => l.pid === bot && l.kind === 'general' && l.alive); g.loc = B; g.u = { i: 6, c: 1, k: 0 };
       st.galleys.forEach(x => { if (x.pid === bot) x.alive = false; });
-      return { bot, ep: B, ach: A, aName: P[A].name, name: st.players[bot].name };`);
+      return { bot, ep: B, ach: A, aName: P[A].name, aRe: P[A].name.replace(/[+()]/g, '.'), name: st.players[bot].name };`);
     await idle(p); await sleep(300);
     const line = await p.evaluate(() => ({ k: document.getElementById('coachLine').dataset.k, t: document.querySelector('#coachLine .go2').textContent }));
     ok(line.k === 'threat' && line.t === `💡 ⚠ ${sc.name} will likely attack ${sc.aName} next turn: 7 against your 1. Your next march can win it back`, `${kind}: the advice line warns from the bot's intent: "${line.t}"`);
@@ -126,7 +131,7 @@ async function run(kind) {
     await sleep(500);
     let card = await p.evaluate(() => ({ vis: !document.getElementById('card').classList.contains('hidden'), t: document.getElementById('card').textContent, arrows: (window.__lr.S.intentShow || []).length }));
     if (!/Next turn/.test(card.t)) { await p.evaluate(ep => { const L = window.__lr; L.showCard({ kind: 'prov', id: ep }, 200, 200, true); }, sc.ep); await sleep(300); card = await p.evaluate(() => ({ vis: !document.getElementById('card').classList.contains('hidden'), t: document.getElementById('card').textContent, arrows: (window.__lr.S.intentShow || []).length, forced: true })); }
-    ok(card.vis && new RegExp(`Next turn \\(likely\\): ⚔ attacks you in ${sc.aName}: 7 against 1`).test(card.t) && card.arrows >= 1, `${kind}: ${phone ? 'tapping' : 'hovering'} the bot's camp shows its intent, with an arrow on the map${card.forced ? ' (card opened directly: the camp pick missed)' : ''}: "${(card.t.match(/Next turn[^W]*/) || [''])[0].slice(0, 70)}"`);
+    ok(card.vis && new RegExp(`Next turn \\(likely\\): ⚔ attacks you in ${sc.aRe}: 7 against 1`).test(card.t) && card.arrows >= 1, `${kind}: ${phone ? 'tapping' : 'hovering'} the bot's camp shows its intent, with an arrow on the map${card.forced ? ' (card opened directly: the camp pick missed)' : ''}: "${(card.t.match(/Next turn[^W]*/) || [''])[0].slice(0, 70)}"`);
     await p.screenshot({ path: SHOT(`${kind}-5-intent`), type: 'jpeg', quality: 80 });
     if (phone) { await p.touchscreen.tap(exy[0], exy[1] + 60); await sleep(300); ok(await p.evaluate(() => document.getElementById('card').classList.contains('hidden') && !window.__lr.S.intentShow), `${kind}: a tap closes the card (and its arrows)`); }
     else { await p.evaluate(() => window.__lr.hideCard()); }
@@ -138,23 +143,24 @@ async function run(kind) {
     ok(!!look.card && /🪙 \+\d+ tribute/.test(look.card) && look.sheets === 0, `${kind}: a long press on your camp shows its card (${(look.card || '').match(/🪙[^·]*·[^·]*/) ? (look.card.match(/🪙[^·]*·[^·]*/)[0]) : 'none'}) without opening the muster`);
     await p.evaluate(() => window.__lr.hideCard());
 
-    // ---- 6. end the turn: the bots play, "While you were away" ----
+    // ---- 6. end the turn: the bots play, "Since your last turn" ----
     await p.evaluate(() => { const L = window.__lr; L.commit(L.S.game.turn, { t: 'endTurn' }); });
     ok(await myTurn(p, 900000), `${kind}: back to my turn after the bots`);
     await sleep(600);
     const away = await p.evaluate(() => { const a = document.getElementById('away'); return { vis: !a.classList.contains('hidden'), t: a.textContent, buf: window.__lr.S.away }; });
     const lost = await p.evaluate(ach => window.__lr.S.game.own[ach] !== window.__lr.S.viewer, sc.ach);
-    ok(away.vis ? /^While you were away/.test(away.t) && (!lost || new RegExp(`took ${sc.aName}|battle for ${sc.aName}`).test(away.t)) : !lost, `${kind}: "While you were away" ${away.vis ? 'shows: ' + away.t.slice(19, 140) : 'is quiet (nothing happened to you)'}`);
+    ok(away.vis && /^Since your last turnYou/.test(away.t) && / points?/.test(away.t), `${kind}: "Since your last turn" shows: ${away.t.slice(20, 170)}`);
+    if (lost) ok(await p.evaluate(ach => window.__lr.S.away.r.lines.concat(window.__lr.S.away.r.next).some(l => l.t.includes(window.LRTell.short(ach))) || window.__lr.S.away.r.lines.some(l => /^Land:/.test(l.t)), sc.ach), `${kind}: the recap names the land that was lost`);
     if (lost) ok(await p.evaluate(n => window.__lr.S.flowLog.some(x => x.text.includes(`took ${n}: tribute −`)), sc.aName), `${kind}: losing ${sc.aName} was a beat: "…took ${sc.aName}: tribute −N a turn"`);
     await p.screenshot({ path: SHOT(`${kind}-6-away`), type: 'jpeg', quality: 80 });
-    if (away.vis) { await click(p, '#away button'); await sleep(150); ok(await p.evaluate(() => document.getElementById('away').classList.contains('hidden')), `${kind}: ✕ closes the summary`); }
+    if (away.vis) { await click(p, '#away .x'); await sleep(150); ok(await p.evaluate(() => document.getElementById('away').classList.contains('hidden')), `${kind}: ✕ closes the summary`); }
 
     // ---- 7. the tour replays from the menu and from How to play; Skip ends it for good ----
     await click(p, '#menuBtn'); await click(p, '#mTour'); await sleep(300);
     ok(await p.evaluate(() => document.getElementById('coach').dataset.step === 'empire' && !document.getElementById('coach').classList.contains('hidden')), `${kind}: ☰ replays the tour`);
     const sm2 = await small(p, '#coach button'); ok(!sm2.length, `${kind}: tour buttons are at least 44 px${sm2.length ? ' ' + JSON.stringify(sm2) : ''}`);
     await click(p, '#coach [data-skip]'); await sleep(200);
-    ok(await p.evaluate(() => { const L = window.__lr; L.S.tourAsked = null; L.refresh(); return document.getElementById('coach').classList.contains('hidden') && localStorage.getItem('lr:tour') === '"done"'; }), `${kind}: Skip tour ends it, and it doesn't start again`);
+    ok(await p.evaluate(() => { const L = window.__lr; L.refresh(); return document.getElementById('coach').classList.contains('hidden') && localStorage.getItem('lr:tour') === '"done"'; }), `${kind}: Skip tour ends it, and it doesn't start again`);
     await sleep(1200); ok(await p.evaluate(() => document.getElementById('coach').classList.contains('hidden')), `${kind}: still closed a moment later`);
     await click(p, '#menuBtn'); await click(p, '#mRules'); await sleep(250);
     ok(await p.evaluate(() => /Help on the board/.test(document.querySelector('#overlayRoot').textContent) && /The 💡 line/.test(document.querySelector('#overlayRoot').textContent)), `${kind}: How to play explains the tour, the 💡 line, cards and intents`);

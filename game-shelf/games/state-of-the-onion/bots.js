@@ -52,7 +52,8 @@ function botPlan(g, seatId) {
   // clearly-strong plays, holding weaker cards for a better round.
   const regionWinCounts = {};
   if (style === "region" && p.coalition) {
-    g.regionHistory.forEach((h) => { if (h.color === p.coalition) regionWinCounts[h.region] = (regionWinCounts[h.region] || 0) + 1; });
+    g.regionHistory.forEach((h) => { if (h.color === p.coalition) regionWinCounts[h.region] = (regionWinCounts[h.region] || 0) + 1 + (h.extra || 0); });
+    if (g.event?.type === "doubleRegion") regionWinCounts[g.event.targetRegion] = (regionWinCounts[g.event.targetRegion] || 0) + 1; // this one counts as 2
   }
   const pairs = [];
   p.hand.forEach((cid) => {
