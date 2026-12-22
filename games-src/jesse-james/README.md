@@ -670,6 +670,9 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
 - `engine.js`: rules, secret and seals, the posse's reckoning, bots. Pure JS, runs in node.
 - `help.js`: the game explains itself (advice, checklists, intents, cards, flows, the tour). Pure JS, runs in node.
 - `gang.js` and `gang-help.js`: Gang v Gang's rules, secret and seals, the posse's reckoning, bots, and its help.
+- `tell.js`: Gang v Gang explains itself: how you stand, what each choice does to you, the round's recap, and every Why?.
+  Pure words from one seat's view. `node tests/regress-tell-me.js` checks them against the engine and for leaks;
+  `tests/tell-phone.js` checks them on a phone.
 - `render3d.js`: the board in real 3D (WebGL 1, no libraries) and a flat fallback (no WebGL, or `?flat=1`). Relief from
   the real geography, moving water, trains running their lines, a riverboat, towns with bank, station, store and
   stables models, miniatures (lawmen on pedestals in their colours; Jesse as a dark rider, on his own screen only),
