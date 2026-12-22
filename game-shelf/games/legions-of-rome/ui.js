@@ -864,6 +864,51 @@
     const st = S.game, k = [st.gid, st.v, pid].join(':'), id = [lid, u.i, u.c, u.k, o.to].join(':'); if (!S.mCache || S.mCache.k !== k) S.mCache = { k, m: {} };
     if (!(id in S.mCache.m)) { try { S.mCache.m[id] = Tell.march(vw(), pid, lid, u, o); } catch (e) { S.mCache.m[id] = null; } } return S.mCache.m[id];
   }
+  // the same words for a march planned while you wait: told as if your turn began now, on top of the marches planned
+  // before it (`before`: how many of them; the one being changed doesn't count). { v, opts, tell(o) }, or null
+  function aheadOf(lid, u, before) {
+    const st = S.game, me = S.viewer, all = plansOf(), list = (before == null ? all : all.slice(0, before)).filter(x => x.leader !== lid);
+    const k = [st.gid, st.v, me, JSON.stringify(list)].join(':'); if (!S.aCache || S.aCache.at !== st.gid + ':' + st.v) S.aCache = { at: st.gid + ':' + st.v, v: {}, m: {} };
+    const C = S.aCache; if (!(k in C.v)) { try { C.v[k] = Tell.ahead(vw(), me, list); } catch (e) { C.v[k] = null; } }
+    const v = C.v[k]; if (!v) return null;
+    const id = o => k + '|' + [lid, u.i, u.c, u.k, o.to].join(':');
+    return { v, opts: Help.marchOptions(v, me, lid, u), tell: o => { const i = id(o); if (!(i in C.m)) { try { C.m[i] = Tell.march(v, me, lid, u, o); } catch (e) { C.m[i] = null; } } return C.m[i]; } };
+  }
+  // where a legion can go, one row each: what it is, what it does to you, and its Why?
+  function marchBox(opts, tell, pick, verb) {
+    const box = el('div', 'mopts');
+    for (const o of opts) {
+      const m = tell(o), b = el('button', o.kind, m ? `${esc(m.head)}<small>${esc(m.eff)}</small>` : esc(o.text)); b.dataset.to = o.to;
+      const go = b.onclick = () => pick(o);
+      b.onpointerenter = () => { S.hover = o.to; R.setState(S.game, S.viewer, uiFor(S.game)); };
+      b.onpointerleave = () => { S.hover = null; R.setState(S.game, S.viewer, uiFor(S.game)); };
+      const w = el('div', 'mopt'); w.appendChild(b); if (m) { const y = el('button', 'whyb', 'Why?'); y.onclick = () => { Snd.click(); tellSheet(m.head, m.lines, verb, go); }; w.appendChild(y); } box.appendChild(w);
+    }
+    return box;
+  }
+  // your planned marches: who goes where, what it does to you as things stand now, Why?, and ✕ to drop it
+  function planBox(st) {
+    const box = el('div', 'planList told');
+    plansOf().forEach((x, i) => {
+      const Lx = st.leaders[x.leader], A = aheadOf(x.leader, x.u, i), o = A && A.opts.find(q => q.to === x.to), m = o && A.tell(o), ok = A ? !!o : LR.planReach(st, x.leader, x.u).has(x.to);
+      const d = el('div', 'planItem' + (ok ? '' : ' stale'), `<b>${i + 1}</b><span>${esc(leaderName(Lx))}${LR.count(x.u) ? ` (${LR.count(x.u)})` : ''} → ${esc(P[x.to].name)}${ok ? m && m.eff ? `<small>${esc(m.eff)}</small>` : '' : '<small>out of reach now</small>'}</span>`);
+      if (m) { const y = el('button', 'whyb', 'Why?'); y.onclick = () => { Snd.click(); tellSheet(m.head, m.lines); }; d.appendChild(y); }
+      const xb = el('button', '', '✕'); xb.setAttribute('aria-label', 'Drop this plan'); xb.onclick = () => dropPlan(x.leader); d.appendChild(xb); box.appendChild(d);
+    });
+    return box;
+  }
+  /* who still has something to do on the march: a leader who can go somewhere with troops (his own, or the free ones in
+   * his camp, counted once), or a hero, who fights alone. A general with no troops isn't idle: he has nobody to lead */
+  function idleLegions(st, pid) {
+    const pools = new Set();
+    return st.leaders.filter(l => {
+      if (!l.alive || l.pid !== pid || l.moved) return false;
+      const u = legionTake(st, l), own = l.u && LR.count(l.u); if (!LR.count(u) && !LR.isHero(l)) return false;
+      if (LR.count(u) && !own && pools.has(l.loc)) return false;
+      if (!LR.reach(st, l.id, u).size) return false;
+      if (!own && LR.count(u)) pools.add(l.loc); return true;
+    });
+  }
   function movePanel(st) {
     const pid = st.turn, hint = $('#hint'), panel = $('#panel'), simP = !!st.simProj;
     const march = q => (simP ? simOrderTo(st, q) : tryMarch(S.game, q));
@@ -883,14 +928,7 @@
       // the real choices, side by side: where this legion can go and what each gives or risks (tap one to march)
       const opts = Help.marchOptions(vw(), pid, S.leader, S.take).slice(0, 8);
       if (opts.length) {
-        const box = el('div', 'mopts');
-        for (const o of opts) {
-          const m = tellMarch(pid, S.leader, S.take, o), b = el('button', o.kind, m ? `${esc(m.head)}<small>${esc(m.eff)}</small>` : esc(o.text)); b.dataset.to = o.to;
-          const go = b.onclick = () => { if (!march(o.to)) whyToast(`March to ${P[o.to].name}`, Help.marchChecklist(vw(), pid, { leader: S.leader, i: S.take.i, c: S.take.c, k: S.take.k, to: o.to })); };
-          b.onpointerenter = () => { S.hover = o.to; R.setState(S.game, S.viewer, uiFor(S.game)); };
-          b.onpointerleave = () => { S.hover = null; R.setState(S.game, S.viewer, uiFor(S.game)); };
-          const w = el('div', 'mopt'); w.appendChild(b); if (m) { const y = el('button', 'whyb', 'Why?'); y.onclick = () => { Snd.click(); tellSheet(m.head, m.lines, 'March', go); }; w.appendChild(y); } box.appendChild(w);
-        }
+        const box = marchBox(opts, o => tellMarch(pid, S.leader, S.take, o), o => { if (!march(o.to)) whyToast(`March to ${P[o.to].name}`, Help.marchChecklist(vw(), pid, { leader: S.leader, i: S.take.i, c: S.take.c, k: S.take.k, to: o.to })); }, 'March');
         panel.appendChild(box);
       }
       if (ls.length > 1) panel.appendChild(lr); panel.appendChild(ar);
@@ -910,7 +948,7 @@
       panel.appendChild(row([btn('Back', 'small', () => { S.hand = null; refresh(); }), btn('⛏ Workers', 'small', () => workersSheet(x.loc)), el('span', 'grow'), doneBtn()]));
       return;
     }
-    const ready = st.leaders.filter(l => l.alive && l.pid === pid && !l.moved && (LR.count(LR.fresh(st, l.loc, pid)) || l.kind === 'general'));
+    const ready = idleLegions(st, pid);
     const gal = st.galleys.filter(g => g.alive && g.pid === pid && !g.moved).length;
     hint.innerHTML = `${whyB(['place'], 1)}<b>March.</b> ${esc(Tell.now(vw(), pid))} Tap a camp${gal ? ' or your galley' : ''}, then where it goes.`;
     // marches planned while you waited: one tap sends them, one after another, each checked and played out
@@ -920,17 +958,17 @@
     else if (plans.length) {
       hint.innerHTML = `📜 <b>You planned ${plans.length} march${plans.length === 1 ? '' : 'es'}</b> while you waited (the dashed arrows). March them now, or change any first.`;
       const gb = btn(`▶ March them (${plans.length})`, 'go', () => sendPlans()); gb.id = 'sendPlans';
-      panel.appendChild(row([gb, btn('Clear plans', 'small', () => { savePlans([]); refresh(); })]));
+      panel.appendChild(row([gb, btn('Clear plans', 'small', () => { savePlans([]); refresh(); })])); panel.appendChild(planBox(st));
     }
     // (Dec 12) one button walks through everything still to do: legions that can march, then idle workers
-    const idleW = idleHands(st, pid), todo = [...new Set(ready.map(l => l.loc))].map(p => ({ p })).concat(idleW.map(x => ({ p: x.loc, hand: x.id })));
-    const jump = btn(`Next idle unit (${todo.length})`, 'small', () => { if (!todo.length) return; const k = (S.idleI | 0) % todo.length, t = todo[k] || todo[0]; S.idleI = k + 1; R.focusProv(t.p); if (t.hand != null) { clearSel(); refresh(); workersSheet(t.p); } else selectProvince(st, t.p); }, !todo.length); jump.id = 'nextIdle';
+    const idleW = idleHands(st, pid), todo = ready.map(l => ({ p: l.loc, leader: l.id })).concat(idleW.map(x => ({ p: x.loc, hand: x.id })));
+    const jump = btn(`Next idle unit (${todo.length})`, 'small', () => { if (!todo.length) return; const k = (S.idleI | 0) % todo.length, t = todo[k] || todo[0]; S.idleI = k + 1; R.focusProv(t.p); if (t.hand != null) { clearSel(); refresh(); workersSheet(t.p); } else { S.leader = t.leader; selectProvince(st, t.p); } }, !todo.length); jump.id = 'nextIdle';
     const wk = LR.resOn(st) ? [(() => { const b = btn(idleW.length ? `👷 ${idleW.length} idle worker${idleW.length > 1 ? 's' : ''}: assign` : '⛏ Workers', 'small' + (idleW.length ? ' idleW' : ''), () => workersSheet(idleW.length ? idleW[0].loc : undefined)); b.id = 'workersBtn'; return b; })()] : [];
     panel.appendChild(row(simP ? [jump].concat(wk, [el('span', 'grow'), doneBtn()]) : [jump, btn('🕊️ Diplomacy', 'small', () => diplomacy())].concat(wk, [el('span', 'grow'), btn('Done marching', 'war', endMove)])));
   }
   function endMove() {
     const st = S.game;
-    const idle = st.leaders.some(l => l.alive && l.pid === st.turn && !l.moved && LR.count(LR.fresh(st, l.loc, st.turn)) && l.kind === 'general' && P[l.loc].adj.some(q => st.own[q] !== st.turn));
+    const idle = idleLegions(st, st.turn).some(l => l.kind === 'general' && P[l.loc].adj.some(q => st.own[q] !== st.turn));
     const go = () => { clearSel(); commit(st.turn, { t: 'endMove' }); };
     if (idle && !S.warnedIdle) { S.warnedIdle = true; confirmSheet('Finish marching?', 'Some legions on your borders haven\'t moved yet. Battles start next, then tribute and buying.', 'Finish', go); } else go();
   }
@@ -1672,7 +1710,7 @@
   // the next legion worth planning for: one with no plan yet that can go somewhere (generals first, then Caesar)
   function nextPlanLeader(skipId) {
     const st = S.game, me = S.viewer, planned = new Set(plansOf().map(x => x.leader));
-    const ls = st.leaders.filter(l => l.alive && l.pid === me && l.id !== skipId && !planned.has(l.id) && (l.kind === 'general' || LR.count(legionTake(st, l))) && LR.planReach(st, l.id, legionTake(st, l)).size);
+    const ls = st.leaders.filter(l => l.alive && l.pid === me && l.id !== skipId && !planned.has(l.id) && (LR.isHero(l) || LR.count(legionTake(st, l))) && LR.planReach(st, l.id, legionTake(st, l)).size);
     return ls.sort((a, b) => (a.kind === 'caesar') - (b.kind === 'caesar') || LR.count(legionTake(st, b)) - LR.count(legionTake(st, a)))[0] || null;
   }
   function planFor(L) { S.plan = { p: L.loc, leader: L.id, take: legionTake(S.game, L) }; R.focusProv(L.loc); }
@@ -1709,17 +1747,17 @@
     const me = S.viewer, list = plansOf(), cur = st.players[st.turn];
     const watching = S.seq && R.busy() ? (seqPanel(st, hint, el('div')), hint.innerHTML) : `<b style="color:${COLOR(cur.color)}">${esc(cur.name)}</b> is ${st.step === 'buy' ? 'spending the treasury' : st.step === 'battle' ? 'in battle' : 'marching'}.`;
     const pl = S.plan, L = pl && st.leaders[pl.leader];
-    hint.innerHTML = watching + ' ' + (L ? `<b>Plan:</b> ${leaderName(L)} in ${esc(P[pl.p].name)}${LR.count(pl.take) ? ` leads ${esc(LR.desc(pl.take))}` : ' rides alone'}. Tap where he marches next turn.` : '<b>Plan your marches:</b> tap one of your camps, then where it goes. They march when your turn starts.');
+    hint.innerHTML = watching + ' ' + (L ? `<b>Plan:</b> ${leaderName(L)} in ${esc(P[pl.p].name)}${LR.count(pl.take) ? ` leads ${esc(LR.desc(pl.take))}` : ' rides alone'}. Where next turn? (Others move first.)` : '<b>Plan your marches:</b> tap one of your camps, then where it goes. They march when your turn starts.');
     if (pl) {
       const lr = el('div', 'leaders');
       LR.leadersAt(st, pl.p, me).forEach(l => { const b = el('button', '', `<img alt="" src="${icon(l.kind, st.players[me].color, 60)}">${leaderName(l)}${list.some(x => x.leader === l.id) ? ' 📜' : ''}`); b.setAttribute('aria-pressed', l.id === pl.leader); b.onclick = () => { S.plan = { p: pl.p, leader: l.id, take: legionTake(st, l) }; refresh(); }; lr.appendChild(b); });
       panel.appendChild(lr);
     }
-    if (list.length) {
-      const box = el('div', 'planList');
-      list.forEach((x, i) => { const Lx = st.leaders[x.leader], ok = LR.planReach(st, x.leader, x.u).has(x.to); const d = el('div', 'planItem' + (ok ? '' : ' stale'), `<b>${i + 1}</b> ${esc(leaderName(Lx))}${LR.count(x.u) ? ` (${LR.count(x.u)})` : ''} → ${esc(P[x.to].name)}${ok ? '' : ' <small>(out of reach now)</small>'}`); const xb = el('button', '', '✕'); xb.setAttribute('aria-label', 'Drop this plan'); xb.onclick = () => dropPlan(x.leader); d.appendChild(xb); box.appendChild(d); });
-      panel.appendChild(box);
+    if (pl) { // each place he could go, and what it would do to you (a march that breaks a treaty waits for your own turn)
+      const A = aheadOf(pl.leader, pl.take), opts = A ? A.opts.filter(o => o.kind !== 'breach').slice(0, 8) : [];
+      if (opts.length) panel.appendChild(marchBox(opts, A.tell, o => addPlan(o.to), 'Plan it'));
     }
+    if (list.length) panel.appendChild(planBox(st));
     const nx = nextPlanLeader(pl && pl.leader);
     const r = row([btn(`Next legion${nx ? '' : ' (none left)'}`, 'small', () => { const n2 = nextPlanLeader(pl && pl.leader); if (n2) { planFor(n2); refresh(); } }, !nx), btn('⚙️ Muster', 'small', () => earlyMuster()), btn('🕊️ Envoys', 'small', () => diplomacy()), el('span', 'grow'), btn('Done planning', 'go small', () => stopPlanning())]);
     r.querySelectorAll('.btn')[2].id = 'envoyBtn';

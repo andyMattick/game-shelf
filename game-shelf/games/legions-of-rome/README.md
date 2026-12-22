@@ -518,7 +518,8 @@ the engine's: "+9 talents a turn · 26 → 29 points · 4th → 3rd". It covers 
 shop, mercenaries, peace, every deal, table offers, breaking a treaty, promotions, the Games and the choices of simultaneous
 orders. Odds ("you win about 7 in 10") come from 100 fights with made-up dice, never the game's own; simultaneous orders
 give none, because rivals move too. A choice or a surprise has a **Why?** (44 px); a plain fact has none. Each answer is one
-small step, the button under it is the next question a person would ask, 5 steps at most, always ending at how you win. Your place is always in the top bar (by points, or by what your land pays in a war to the last Caesar). **Since your
+small step, the button under it is the next question a person would ask, 5 steps at most, always ending at how you win. Marches planned while
+you wait say the same, as if your turn began now and on top of the plans before them (`Tell.ahead`). Your place is always in the top bar (by points, or by what your land pays in a war to the last Caesar). **Since your
 last turn** says how your points and place changed. A cause is named only when the engine's events add up to the whole
 change; otherwise it says what changed and stops. The words never change a rule, a price or a bot.
 
@@ -627,7 +628,8 @@ Andy played simultaneous orders on his phone. Each fix went to the cause; the en
    for their orders: **⛏ Go to the wood mine in … (2 turns)**, 🧺 fetch a pile or carry a load to a city, as well as
    Mine / Haul and Move ▸. One tap sets his job and sends this turn's step (the same `job`, `wmove` and `order` actions
    as before; a worker still walks one province a turn), and a dashed 👷 path shows the rest of the walk. The dock says
-   "👷 2 idle workers: assign", and **Next idle unit** goes through legions that can march, then idle workers.
+   "👷 2 idle workers: assign", and **Next idle unit** goes through leaders who can go somewhere with troops (or a hero), then idle workers. A general
+   with no troops isn't idle (`idleLegions` in ui.js).
 4. **"The troops and generals are really small ... all the pieces are swallowed up by the board."** Causes: the bigger
    maps of Dec 7 (about 12 provinces a player) with pieces sized for the old board, a camp that got smaller in the world
    as you zoomed in (18 px on a phone's start view, 26 px fully zoomed in), cities at a fixed 0.25 (7 px), and a start
@@ -737,6 +739,7 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
 - `node tests/regress-tell-me.js [games]` (no browser): over whole bot games in seven set-ups, every Why? ends at how you
   win, repeats nothing and keeps to 15 words a sentence; what a march, battle, purchase, deal or prize says is what
   happens when it is played; odds agree with other dice; nothing hidden changes a word; recaps add up to the real change.
+- `tests/regress-plan-idle.js` (phone): Next idle unit skips generals with no troops; marches planned while you wait say what they do.
 - `tests/tell-phone.js` (phone, 393x672): each kind of choice shows its effect and a Why?, on screen, uncut and tappable.
 - `tests/ux.js` (desktop and phone): the tour starts from ☰ (never by itself) and highlights each target, never covered on a phone;
   "Try it now" waits for a real march; the 💡 line shows, taps through and toggles; a tribute beat (toast, counter);
