@@ -183,12 +183,17 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;margin:0}
 #mood .push{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}#mood .push .chip{font-size:10.5px}
 #tower{cursor:pointer;display:flex;flex-direction:column;gap:6px}
 #tower .twrow{display:flex;align-items:flex-end;gap:8px}
-#ctl{display:flex;flex-direction:column;gap:2px;font-size:12px}
-#ctl .ch{display:flex;justify-content:space-between;color:var(--dim);font-size:11px}
-#ctl .cr{display:flex;align-items:center;gap:5px;border-left:3px solid var(--k);padding-left:4px}
-#ctl .cr .cl{min-width:62px;font-weight:700}#ctl .cr .cl small{font-weight:400;color:var(--dim);font-size:10.5px}
-#ctl .cr .cw{flex:1;display:flex;gap:6px}#ctl .cr .pl{color:#e0bd6a;font-size:11px}#ctl .cr .x{color:#ff8a6a;font-size:11px;font-weight:800}
-#ctl .cr.last{opacity:.75;background:#ff8a6a14}
+#ctl{display:flex;flex-direction:column;gap:3px;font-size:13px;margin-top:4px}
+#ctl .cr{display:grid;grid-template-columns:20px 50px repeat(4,minmax(0,1fr));align-items:center;gap:3px;border-left:3px solid var(--k,transparent);padding-left:4px}
+#ctl .cl{white-space:nowrap}#ctl .cl small{color:var(--dim);font-size:10.5px;margin-left:4px}
+#ctl .ch .cl,#ctl .cf .cl{grid-column:1/3;color:var(--dim);font-size:11px}
+#ctl .cc{text-align:center;border-radius:5px;padding:1px 0;overflow:hidden;white-space:nowrap}
+#ctl .ch .cc{font-size:11px}
+#ctl .cc.p0{color:var(--dim)}#ctl .cc.p1,#ctl .cc.p2,#ctl .cc.p3{color:var(--s);font-weight:700}
+#ctl .cc.p1{background:color-mix(in srgb,var(--s) 34%,transparent)}#ctl .cc.p2{background:color-mix(in srgb,var(--s) 14%,transparent)}
+#ctl .cf{border-top:1px solid var(--line);padding-top:3px}#ctl .cf .cc{font-size:15px}#ctl .cf .cc.lead{text-decoration:underline;text-underline-offset:3px}
+#ctl .cr.last{opacity:.6}#ctl .cr.last .cl b{text-decoration:line-through}
+#ctl .pl{color:#e0bd6a}#ctl .x{color:#ff8a6a;font-weight:700}
 #pool,.pool{display:block;font-size:11.5px;line-height:1.3;color:#f3d98a;text-align:left;margin-top:3px;white-space:normal}
 .dcard .top .cube{font-style:normal;display:inline-block;width:22px;height:22px;line-height:20px;text-align:center;border-radius:5px;background:var(--k);border:1px solid #10161a88;color:#10161a;font-size:15px;box-shadow:0 1px 0 #0006}
 .dcard .top .cn{font-size:12px;font-weight:800;color:#10171b;margin-left:4px;white-space:normal;line-height:1.1}
@@ -415,7 +420,7 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
   #tower .tws{gap:7px;align-items:center}#tower .tw{flex-direction:row;gap:2px;min-width:0}#tower .stk{flex-direction:column;flex-wrap:wrap;height:11px;width:auto;align-content:flex-start}#tower .tc,#tower .tc[data-s]{width:2px;height:4px;outline:none}
   #tower .twf{flex-direction:row;gap:8px;white-space:nowrap;overflow:hidden;font-size:11.5px}
   #tower{align-items:stretch;gap:3px}#tower .twrow{align-items:center}
-  #ctl{flex-direction:row;gap:5px;font-size:11px}#ctl .cr{flex:1;gap:3px;min-width:0;padding-left:3px}#ctl .cr .cl{min-width:0}#ctl .cr .cw{gap:2px}#ctl .cr .pl,#ctl .cr .x{font-size:10px}
+  #ctl{flex-direction:row;gap:5px;font-size:12px}#ctl .cr{display:flex;flex:1;gap:4px;min-width:0;padding-left:3px}#ctl .pl,#ctl .x{font-size:11px}
   #mood{order:6;flex-basis:100%;padding:3px 6px;gap:6px;align-items:center;margin:0}
   #mood .face{font-size:20px}#mood .mtx{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .wcard{width:calc(33.3% - 4px)}
@@ -464,7 +469,7 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
     <h1>CryoNation</h1>
     <div class="sub">Build your colony on the ice. HALCYON, the ship's AI, will help.</div>
     <div class="by">A game by Jeremy Mattick</div>
-    <p class="muted small">Four colony leaders each build on a 6×6 grid, staff it with colonists who wake from the pods, and climb a tech tree from survival to Tier 3. Play alone against three bots, or online with up to three friends (bots take the empty seats). Twelve rounds. The AI is always watching.</p>
+    <p class="muted small">Four colony leaders each build on a 6×6 grid, staff it with colonists who wake from the pods, and climb a tech tree from survival to Tier 3. Play alone against three bots, or online with up to three friends (bots take the empty seats). Ten rounds. The AI is always watching.</p>
     <div class="row"><button class="btn go big" id="tNew">Wake the colony</button><button class="btn big" id="tOnline">Play online</button></div>
     <div class="row"><button class="btn ghost" id="tHow">How to play</button><button class="btn ghost" id="tSound">Sound: on</button></div>
   </div>
@@ -492,15 +497,15 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
 </div>
 <div id="coach" hidden></div>
 <div id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
-<script src="config.js?v=online1"></script>
-<script src="net.js?v=online1"></script>
-<script src="save.js?v=online1"></script>
-<script src="data.js?v=online1"></script>
-<script src="engine.js?v=online1"></script>
-<script src="bots.js?v=online1"></script>
-<script src="map.js?v=online1"></script>
-<script src="sound.js?v=online1"></script>
-<script src="ui.js?v=online1"></script>
-<script src="lobby.js?v=online1"></script>
+<script src="config.js?v=volc2"></script>
+<script src="net.js?v=volc2"></script>
+<script src="save.js?v=volc2"></script>
+<script src="data.js?v=volc2"></script>
+<script src="engine.js?v=volc2"></script>
+<script src="bots.js?v=volc2"></script>
+<script src="map.js?v=volc2"></script>
+<script src="sound.js?v=volc2"></script>
+<script src="ui.js?v=volc2"></script>
+<script src="lobby.js?v=volc2"></script>
 </body>
 </html>

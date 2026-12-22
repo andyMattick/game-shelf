@@ -377,8 +377,8 @@
     out.push({ rebel: 'Rebel: the AI keeps your pods shut',
       doubted: r % 3 === 0 ? 'Doubted: one every third round' : 'Doubted: one every third round, not this one',
       neutral: r % 2 ? 'Neutral: one every other round' : 'Neutral: one every other round, not this one',
-      favoured: 'Favoured: one a round',
-      devoted: r % 3 === 0 ? 'Devoted: one a round, two every third' : 'Devoted: one a round (two every third round)' }[z]);
+      favoured: 'Favoured: two every three rounds',
+      devoted: 'Devoted: two every three rounds' }[z]);
     if (st.fear && st.fear.id === 'podsfast') out.push('+1: pods open faster (fear card)');
     if (st.fear && st.fear.id === 'podsjam') out.push('pods jam (fear card): nobody wakes');
     if (p.truths.indexOf('manifest') >= 0 && !(st.fear && st.fear.id === 'podsjam')) out.push('+1: Pod bay manifests');

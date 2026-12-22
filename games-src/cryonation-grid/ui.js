@@ -59,7 +59,7 @@
       case 'upk': return `<i class="chip dn pot" title="upkeep: ${c.n} energy a round when staffed">ϟ−${c.n}</i>`;
       case 'meter': if (!c.n || (c.s && c.s !== s0)) return ''; return `<i class="${cls(up, 'ai')}" title="the AI's view of you ${sgn(c.n)}">AI${sgn(c.n)}</i>`;
       case 'doubt': if (!c.n) return ''; return `<i class="chip mood ${c.n > 0 ? 'pl' : 'ai'}" title="pushes the seesaw ${Math.abs(c.n)} toward ${c.n > 0 ? 'the planet' : 'the AI'} (it never scores: it sets how hard each side bites at round end)">${pushW(c.n)}</i>`;
-      case 'push': return c.k ? `<i class="chip mood push ${c.k === 'ai' ? 'ai' : 'pl'}" title="when played, pushes the seesaw 1 toward ${c.k === 'ai' ? 'the AI' : 'the planet'}">${c.k === 'ai' ? '◉ AI push' : '🌍 Planet push'}</i>` : '<i class="chip info push" title="no push on the seesaw">⊘ push</i>';
+      case 'push': return c.k ? `<i class="chip mood push ${c.k === 'ai' ? 'ai' : 'pl'}" title="when played, pushes the seesaw 1 toward ${c.k === 'ai' ? 'the AI' : 'the planet'}">${c.k === 'ai' ? '◉ AI push' : '🌍 Planet push'}</i>` : '';
       case 'fx': return `<i class="chip fx ${c.before ? 'dn' : 'up'}" title="${c.before ? 'for everyone there, before the roll' : 'if it succeeds: the ' + esc(c.cz || 'Czar') + ' hands it to a leader who sent people, or keeps it'}">${esc(c.text)}</i>`;
       case 'goal': return c.n ? `<i class="chip up goal" title="your secret goal: ${esc(c.what)}">🎯+${c.n}</i>` : '';
       case 'rel': if (!c.n || c.to !== s0 && c.from !== s0) return ''; { const o = c.to === s0 ? c.from : c.to; return `<i class="${cls(up, 'rel')}" title="${c.to === s0 ? esc(P(o).name) + (up ? ' likes you more' : ' holds a grudge against you') : 'you think ' + (up ? 'better' : 'worse') + ' of ' + esc(P(o).name)} (${sgn(c.n)}): it tips tied seats and votes">${up ? '♥' : '☠'}${shortNm(o)}${sgn(c.n)}</i>`; }
@@ -162,13 +162,19 @@
   function ctlHtml() {
     const st = U.st, C = CG.control(st, me()), ph = phone(), s0 = me();
     const order = SEATS.slice().sort((a, b) => (b === s0) - (a === s0));
+    const PL = ['1st', '2nd', '3rd'], tie = C.rule === 'drawn' ? ' Tied for fewest: the one with more drawn out is last.' : C.rule === 'tied' ? ' Tied for fewest: none of them would pay.' : '';
     const rows = X.JOBS.map(j => {
-      const last = C.noPay.indexOf(j) >= 0, J = X.jobs[j], rk = (C.rank[j] || []).find(x => x.s === s0);
-      const who = ph ? '' : order.map(s => `<b style="color:${seatCol(s)}" title="${esc(nm(s))}: ${C.ctl[j][s].people} ${esc(X.tracks[J.fac].name)} people awake + ${C.ctl[j][s].runs} buildings they run">${C.ctl[j][s].n}</b>`).join(' ');
-      return `<div class="cr${last ? ' last' : ''}" data-job="${j}" style="--k:${J.color}" title="${esc(J.name)} (${J.word}): ${C.in[j]} in, ${C.out[j]} drawn out, ${C.left[j]} left${last ? ' — the fewest: pays nothing at the end' : ''}. Control: ${order.map(s => nm(s) + ' ' + C.ctl[j][s].n).join(', ')}">${cubeH(j, 'oc')}<span class="cl">${C.left[j]}${ph ? '' : `<small> ${C.in[j]}in·${C.out[j]}out</small>`}</span>${ph ? '' : `<span class="cw">${who}</span>`}${last ? '<span class="x">✖0</span>' : rk ? `<span class="pl" title="${['1st', '2nd', '3rd'][rk.place - 1]} in control">${'①②③'[rk.place - 1]}</span>` : ''}</div>`;
+      const last = C.noPay.indexOf(j) >= 0, J = X.jobs[j], place = s => { const r = (C.rank[j] || []).find(x => x.s === s); return r && !last ? r.place : 0; };
+      const tip = `${esc(J.name)} (${J.word}): ${C.in[j]} in, ${C.out[j]} drawn out, ${C.left[j]} left${last ? '. The fewest: pays nothing at the end' : ''}. Control: ${order.map(s => nm(s) + ' ' + C.ctl[j][s].n).join(', ')}`;
+      const own = place(s0);
+      if (ph) return `<div class="cr${last ? ' last' : ''}" data-job="${j}" style="--k:${J.color}" title="${tip}">${cubeH(j, 'oc')}<b>${C.left[j]}</b><span class="${last ? 'x' : 'pl'}">${last ? 'last' : own ? PL[own - 1] : '–'}</span></div>`;
+      const who = order.map(s => { const k = place(s), q = C.ctl[j][s]; return `<span class="cc p${k}" style="--s:${seatCol(s)}" title="${esc(nm(s))}: ${q.people} ${esc(X.tracks[J.fac].name)} people awake + ${q.runs} buildings they run${k ? '. ' + PL[k - 1] + ' in control' : ''}">${q.n}</span>`; }).join('');
+      return `<div class="cr${last ? ' last' : ''}" data-job="${j}" style="--k:${J.color}" title="${tip}">${cubeH(j, 'oc')}<span class="cl"><b>${C.left[j]}</b><small>${C.in[j]}−${C.out[j]}</small></span>${who}</div>`;
     }).join('');
-    const tie = C.rule === 'drawn' ? ' Tied for fewest: the one with more drawn out is last.' : C.rule === 'tied' ? ' Tied for fewest: none of them would pay.' : '';
-    return `<div id="ctl" title="Cubes left per colour and who controls it. At the end the 3 biggest colours pay their cubes 1/2, 1/3, 1/6 to the top 3 in control; the smallest pays nothing.${tie}">${ph ? '' : `<div class="ch"><span title="cubes left in the Volcano (in · drawn out)">▲${C.noPay.length > 1 || C.rule === 'drawn' ? ` <b class="x" title="${tie.trim()}">tie for last</b>` : ''}</span><span title="control: ${order.map(s => esc(nm(s))).join(', ')}">${order.map(s => `<b style="color:${seatCol(s)}" title="${esc(nm(s))}">■</b>`).join(' ')}</span></div>`}${rows}</div>`;
+    const head = ph ? '' : `<div class="cr ch"><span class="cl" title="cubes left in the Volcano: in − drawn out">Cubes</span>${order.map(s => `<b class="cc" style="color:${seatCol(s)}" title="${esc(nm(s))}'s control">${s === s0 ? 'You' : esc(shortNm(s))}</b>`).join('')}</div>`;
+    const top = Math.max(...SEATS.map(s => CG.total(st, s)));
+    const foot = ph ? '' : `<div class="cr cf" title="Points if the game ended now, before secret goals"><span class="cl">Points now</span>${order.map(s => `<b class="cc${top > 0 && CG.total(st, s) === top ? ' lead' : ''}" style="color:${seatCol(s)}">${CG.total(st, s)}</b>`).join('')}</div>`;
+    return `<div id="ctl" title="Each number is control: your awake people of that colour + buildings they run. At the end the 3 biggest colours pay their cubes 1/2, 1/3, 1/6 to the top 3; the smallest pays nothing.${tie}">${head}${rows}${foot}</div>`;
   }
   function towerFull() {
     const st = U.st, od = CG.bagOdds(st), c = CG.evCols(st), byKey = {}; for (const o of od) byKey[o.key] = o.p;
@@ -326,7 +332,7 @@
     renderTop(); renderLeft(); renderGrid(); renderCrew(); renderRivals(); renderPanel();
     document.body.classList.toggle('reck', !!st.reckoned);
     // a phone drafting its hand: the colony grid steps aside so every card is on screen at once
-    document.body.classList.toggle('handup', phone() && !!st.step && st.step.k === 'draft' && st.step.who === me() && !busy());
+    document.body.classList.toggle('handup', phone() && !!st.step && ['draft', 'please', 'side'].indexOf(st.step.k) >= 0 && st.step.who === me() && !busy());
     $('ai').classList.toggle('cracked', !!st.reckoned);
   }
   U.render = render;
@@ -405,7 +411,7 @@
     const st = U.st, s0 = me(), g = CG.goalProgress(st, s0), G = X.goals[g.goal];
     // one short line a side: what counts, how many now, and the next step (the full steps in the tooltip); once a
     // side is picked only it shows
-    const side = sd => { const S = G[sd], n = g.n[sd], k = g.step[sd], nx = S.steps[k]; return `<div class="gs${g.side === sd ? ' on' : ''}" title="${esc(S.text)}: ${S.steps.map((t, i) => t + ' for ' + X.goalPts[i]).join(', ')} points"><b>${sd === 'ai' ? '◉' : '🌍'}</b> ${esc(S.text)}: <b>${n}</b>${nx != null ? `<span class="tiny">/${nx}→${X.goalPts[k]}</span>` : ' <span class="ok">✓</span>'}</div>`; };
+    const side = sd => { const S = G[sd], n = g.n[sd], k = g.step[sd], nx = S.steps[k]; return `<div class="gs${g.side === sd ? ' on' : ''}" title="${esc(S.text)}: ${S.steps.map((t, i) => t + ' for ' + X.goalPts[i]).join(', ')} points"><b>${sd === 'ai' ? '◉' : '🌍'}</b> ${esc(S.text)}: <b>${n}</b>${nx != null ? `<span class="tiny">/${nx} for ${X.goalPts[k]} pts</span>` : ' <span class="ok">✓</span>'}</div>`; };
     const peek = (P(s0).peek || []).map(o => `<div class="tiny muted">${esc(nm(o))}: ${esc(X.goals[P(o).goal].name)} goal</div>`).join('');
     return `<div id="goal" data-goal="${g.goal}" title="Your secret goal. Only you see it. It pays ${X.goalPts.join(', ')} points at its steps; the side is picked after round ${X.goalSideAt - 1}."><h3>🎯 ${esc(G.name)} <small>${g.side ? '+' + g.pts : ''}</small></h3>${g.side ? side(g.side) : side('ai') + side('planet')}${peek}</div>`;
   }
@@ -489,7 +495,7 @@
   }
   function tileOut(b, crew) {
     const st = U.st, d = B[b.id];
-    if (!crew.length) return '<span style="opacity:.75" title="idle: nobody works it, and an idle building costs Forge">💤</span>';
+    if (!crew.length) return '<span style="opacity:.75" title="idle: nobody works it, so it makes nothing">💤</span>';
     const y = CG.yieldOf(st, b, crew.length ? crew : [null], { spec: d.slots[0] }), out = [];
     for (const k of Object.keys(y.make)) if (y.make[k]) out.push(`<span>+${y.make[k]}${X.res[k].icon}</span>`);
     if (y.clean) out.push(`<span title="clears Aether">−${y.clean}Æ</span>`);
@@ -854,7 +860,7 @@
     const st = U.st, P0 = CG.pool(st, loc); if (!P0.cards.length) return '';
     const give = P0.give.map(c => esc(c.text)).join(' · '), before = [P0.danger ? `danger ${P0.danger > 0 ? '+' : ''}${P0.danger}` : '', P0.safe ? 'nobody hurt' : '', P0.reroll ? 'reroll the lowest die' : ''].filter(Boolean).join(', ');
     const push = [P0.push.ai ? '◉' + P0.push.ai : '', P0.push.planet ? '🌍' + P0.push.planet : ''].filter(Boolean).join(' ');
-    return `<div class="pool" data-loc="${loc}" title="${P0.cards.map(c => esc(c.name) + ' (' + esc(nm(c.s)) + ')').join(', ')}"><b title="${P0.cards.length} card${P0.cards.length > 1 ? 's' : ''} played here, pooled">▤${P0.cards.length}</b> ${give ? `<span title="paid only if it succeeds, handed out by the Czar">✓ ${give}</span>` : 'no extras'}${before ? `; <span title="for everyone there, before the roll">${before}</span>` : ''}${push ? '; ' + push : ''}${P0.czar ? `; <span title="${esc(nm(P0.czar.s))} (${esc(X.czars[P0.czar.cz].name)}) hands out the extras">⚖${esc(shortNm(P0.czar.s))}</span>` : ''}</div>`;
+    return `<div class="pool" data-loc="${loc}" title="${P0.cards.map(c => esc(c.name) + ' (' + esc(nm(c.s)) + ')').join(', ')}"><b title="${P0.cards.length} card${P0.cards.length > 1 ? 's' : ''} played here, pooled">${P0.cards.length} card${P0.cards.length > 1 ? 's' : ''}</b> ${give ? `<span title="paid only if it succeeds, handed out by the Czar">if it works: ${give}</span>` : 'no extras'}${before ? `; <span title="for everyone there, before the roll">${before}</span>` : ''}${push ? '; ' + push : ''}</div>`;
   }
 
   // ---------- the side panel: what you can do now ----------
@@ -874,7 +880,7 @@
       ensurePlan();
       const idle = CG.blds(st, s0).filter(b => !CG.isDark(st, b) && !Object.values(U.plan).some(x => x === 'b:' + b.iid));
       const free = CG.awake(st, s0).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest'));
-      if (idle.length && free.length) return `Staff your ${B[idle[0].id].short}: idle costs Forge.`;
+      if (idle.length && free.length) return `Staff your ${B[idle[0].id].short}: it makes nothing empty.`;
       if (free.length >= 2) return `${free.length} free: send them on a mission.`;
       return 'Everyone has a job. Send them.';
     }
@@ -1193,7 +1199,7 @@
       case 'mis': assignToMission(el.dataset.mid); return;
       case 'autoplan': { const pl = CG.botAction(st, me()); if (pl && pl.plan) { U.plan = Object.assign({}, pl.plan); U.selC = null; Snd.play('pick'); render(); caption('A suggested plan: change anything you like, then send them.'); } return; }
       case 'clearplan': U.plan = {}; for (const k of Object.keys(st.step.forced || {})) U.plan[k] = st.step.forced[k]; render(); return;
-      case 'sendplan': { const idle = CG.blds(st, me()).filter(b => !CG.isDark(st, b) && !Object.values(U.plan).some(x => x === 'b:' + b.iid)); const free = CG.awake(st, me()).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest')); if (idle.length && free.length && !U.warned) { U.warned = 1; caption(`${idle.length} building${idle.length > 1 ? 's are' : ' is'} idle and ${free.length} people are free. Idle buildings cost Forge. Tap Send again to go anyway.`); return; } U.warned = 0; act({ type: 'assign', plan: U.plan }); return; }
+      case 'sendplan': { const idle = CG.blds(st, me()).filter(b => !CG.isDark(st, b) && !Object.values(U.plan).some(x => x === 'b:' + b.iid)); const free = CG.awake(st, me()).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest')); if (idle.length && free.length && !U.warned) { U.warned = 1; caption(`${idle.length} building${idle.length > 1 ? 's are' : ' is'} idle and ${free.length} people are free. Idle buildings make nothing. Tap Send again to go anyway.`); return; } U.warned = 0; act({ type: 'assign', plan: U.plan }); return; }
       case 'hurt': act({ type: 'hurt', cid: el.dataset.cid }); return;
       case 'sab': act({ type: 'sabotage', iid: el.dataset.iid }); return;
       case 'find': act({ type: 'find', choice: el.dataset.c }); return;
@@ -1609,7 +1615,7 @@
     if (st.step && st.step.k === 'wake' && st.step.open && st.step.who === me() && U.openShown !== st.seed + ':' + me()) {
       U.openShown = st.seed + ':' + me();
       const step = st.step; U.wsel = step.cur.slice(); U.wselKey = st.round + ':' + step.opts.join();
-      modal({ cls: 'ai', wake: 1, html: `<h2>Good morning.</h2><p style="font-family:var(--serif);font-style:italic">“I am HALCYON. You are home. Choose who wakes with you.”</p><div id="wopen">${openBody(step)}</div><p class="small">12 rounds. Rivals: ${SEATS.filter(x => x !== me()).map(x => { const ln = CG.leanOf(st, x); return `${who(x)}${CG.isHuman(st, x) ? ' 👤' : ''}${ln ? ' ' + trI(ln) : ''}`; }).join(' · ')}</p>`, ok: 'Wake up',
+      modal({ cls: 'ai', wake: 1, html: `<h2>Good morning.</h2><p style="font-family:var(--serif);font-style:italic">“I am HALCYON. You are home. Choose who wakes with you.”</p><div id="wopen">${openBody(step)}</div><p class="small">10 rounds. Rivals: ${SEATS.filter(x => x !== me()).map(x => { const ln = CG.leanOf(st, x); return `${who(x)}${CG.isHuman(st, x) ? ' 👤' : ''}${ln ? ' ' + trI(ln) : ''}`; }).join(' · ')}</p>`, ok: 'Wake up',
         on: { ok: () => { act({ type: 'wake', ids: (U.wsel && U.wsel.length === step.n ? U.wsel : step.cur).slice() }); U.wsel = null; let toured = false; try { toured = !!localStorage.getItem('cg:toured'); } catch (e) { /* blocked */ } if (!toured && !TEST) setTimeout(startTour, 300); } } });
     }
   }

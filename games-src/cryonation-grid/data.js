@@ -330,7 +330,7 @@
     ],
     forge: [
       { id: 'drive', name: 'Build drive', text: 'Every building costs 1 less metal, and adds 1 Aether to its corner when it goes up.' },
-      { id: 'iquota', name: 'Work quota', text: 'Metal buildings make +1. Every idle building costs its owner 1 Forge.' },
+      { id: 'iquota', name: 'Work quota', text: 'Metal buildings make +1.' },
       { id: 'openland', name: 'Open land', text: 'The President\'s land grant is 4 plots. Tier 1 buildings cost 1 less.' },
       { id: 'shifts', name: 'Double shifts', text: 'Miners need no rest after a mine. Every mine makes +1 Aether.' }
     ]
@@ -341,8 +341,8 @@
     { id: 'rebel', name: 'Rebel', min: -5, max: -4, color: '#5cc59a', icon: '✊', gets: 'Clean buildings make +1. Survivors come to you. Rivals\' planet-loyal people may come over.', costs: 'The AI punishes: your pods stay shut, and it switches off one of your buildings each round.' },
     { id: 'doubted', name: 'Doubted', min: -3, max: -2, color: '#9ac48a', icon: '?', gets: 'The planet skips you on small strikes. Your finds give +1 rare metal.', costs: 'The AI stops helping: no warnings of threats aimed at you, no supplies, a wake-up only every third round.' },
     { id: 'neutral', name: 'Neutral', min: -1, max: 1, color: '#c9c3b4', icon: '·', gets: 'A wake-up every other round.', costs: 'Nothing either way.' },
-    { id: 'favoured', name: 'Favoured', min: 2, max: 3, color: '#8fc0f0', icon: '◐', gets: 'A wake-up every round. The AI covers one shortage a game.', costs: 'Your Aether counts double when the planet picks a target.' },
-    { id: 'devoted', name: 'Devoted', min: 4, max: 5, color: '#5aa0ff', icon: '◉', gets: 'A wake-up every round, and a second one every third round. A free blueprint (skip one prerequisite). Supplies in every shortage.', costs: 'The AI takes your two best people for its mission, and each may be hurt. Threats aim at you first. Named a collaborator at the Reckoning: lose your Zenith and 10 more.' }
+    { id: 'favoured', name: 'Favoured', min: 2, max: 3, color: '#8fc0f0', icon: '◐', gets: 'Two wake-ups every three rounds. The AI covers one shortage a game.', costs: 'Your Aether counts double when the planet picks a target.' },
+    { id: 'devoted', name: 'Devoted', min: 4, max: 5, color: '#5aa0ff', icon: '◉', gets: 'Two wake-ups every three rounds. A free blueprint (skip one prerequisite). Supplies in every shortage.', costs: 'The AI takes your two best people for its mission, and each may be hurt. Threats aim at you first.' }
   ];
 
   // ---------- the seesaw: one shared bar, the AI's end to the planet's end, and the fear deck ----------
