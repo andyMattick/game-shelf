@@ -21,7 +21,7 @@
   const LINE_COL = { o2: '#8fd0ff', energy: '#f5d061', food: '#9fd88f', metal: '#c4cad2', waste: '#d9a273' };
   const RES4 = ['o2', 'food', 'energy', 'metal'];
   const U = G.__cg = { notes: [], st: null, ended: false, mq: [], modal: null, beats: [], beatUntil: 0, speed: 1, plan: {}, planKey: null, selC: null, bsel: null, rot: 0, hover: null, tap: null,
-    guide: null, tab: 'do', map: false, botAt: 0, aiN: 0, disp: {}, pbSel: null, out: {}, dice: [], trk: {}, needRender: false };
+    why: null, whys: [], was: null, tab: 'do', map: false, botAt: 0, aiN: 0, disp: {}, pbSel: null, out: {}, dice: [], trk: {}, needRender: false };
   try { const sp = +localStorage.getItem('cg:speed'); U.speed = [1, 2, 4].indexOf(sp) >= 0 ? sp : 1; U.fastBots = localStorage.getItem('cg:fast') === 'on'; } catch (e) { /* storage blocked */ }
   const pace = () => U.speed * (U.fastBots ? 2.5 : 1); // Fast bots shortens every beat of the rivals' turns
   if (TEST) U.speed = 4;
@@ -60,7 +60,7 @@
       case 'meter': if (!c.n || (c.s && c.s !== s0)) return ''; return `<i class="${cls(up, 'ai')}" title="the AI's view of you ${sgn(c.n)}">AI${sgn(c.n)}</i>`;
       case 'doubt': if (!c.n) return ''; return `<i class="chip mood ${c.n > 0 ? 'pl' : 'ai'}" title="pushes the seesaw ${Math.abs(c.n)} toward ${c.n > 0 ? 'the planet' : 'the AI'} (it never scores: it sets how hard each side bites at round end)">${pushW(c.n)}</i>`;
       case 'push': return c.k ? `<i class="chip mood push ${c.k === 'ai' ? 'ai' : 'pl'}" title="when played, pushes the seesaw 1 toward ${c.k === 'ai' ? 'the AI' : 'the planet'}">${c.k === 'ai' ? '◉ AI' : '🌍 Planet'}${phone() ? '' : ' push'}</i>` : '';
-      case 'fx': return `<i class="chip fx ${c.before ? 'dn' : 'up'}" title="${c.before ? 'for everyone there, before the roll' : 'if it succeeds: the ' + esc(c.cz || 'Czar') + ' hands it to a leader who sent people, or keeps it'}">${esc(c.text)}</i>`;
+      case 'fx': return `<i class="chip fx ${/more (danger|Aether)/.test(c.text) ? 'dn' : 'up'}" title="${c.before ? 'for everyone there, before the roll' : 'if it succeeds: the ' + esc(c.cz || 'Czar') + ' hands it to a leader who sent people, or keeps it'}">${esc(c.text)}</i>`;
       case 'goal': return c.n ? `<i class="chip up goal" title="your secret goal: ${esc(c.what)}">🎯+${c.n}</i>` : '';
       case 'rel': if (!c.n || c.to !== s0 && c.from !== s0) return ''; { const o = c.to === s0 ? c.from : c.to; return `<i class="${cls(up, 'rel')}" title="${c.to === s0 ? esc(P(o).name) + (up ? ' likes you more' : ' holds a grudge against you') : 'you think ' + (up ? 'better' : 'worse') + ' of ' + esc(P(o).name)} (${sgn(c.n)}): it tips tied seats and votes">${up ? '♥' : '☠'}${shortNm(o)}${sgn(c.n)}</i>`; }
       case 'odds': return `<i class="chip odds ${c.p >= 0.7 ? 'up' : c.p >= 0.4 ? 'mid' : 'dn'}" title="chance it succeeds: ${pct(c.p)} (dice + bonuses against ${c.need})">⚄${pct(c.p)}</i>`;
@@ -88,6 +88,44 @@
   function chipsH(list, lead) {
     const h = (list || []).map(chipH).join('');
     return `<span class="chips">${lead || ''}${h || '<i class="chip info" title="nothing changes now">=</i>'}</span>`;
+  }
+  // ---------- the game explains itself: plain sentences, and a Why? on anything it says (tell.js) ----------
+  const Tl = CG.tell, whyB = (w, cls) => w ? `<button class="whyb${cls ? ' ' + cls : ''}" data-a="why" data-t="${w[0]}"${w[1] != null ? ` data-v="${w[1]}"` : ''}>Why?</button>` : '';
+  const tellL = l => `<span class="tl${l.good ? ' good' : l.bad ? ' bad' : ''}">${l.c ? `<i class="ti">${l.c}</i>` : ''}<span>${esc(l.t)}</span></span>`;
+  // a choice: its name and what it does, in sentences; Why? sits beside it and lists each line with its own Why?
+  function tellOpt(btnHtml, lines) {
+    const ls = lines.filter(l => l && l.why), k = U.whys.push(ls) - 1;
+    return `<div class="topt">${btnHtml}${ls.length ? `<button class="whyb side" data-a="whys" data-k="${k}">Why?</button>` : ''}</div>`;
+  }
+  // chips as sentences: the chip's own picture, then what it means
+  function chipLines(list) {
+    const out = [], rest = [];
+    for (const c of list || []) { const x = Tl.chip(U.st, me(), c), h = chipH(c); if (x) out.push(Object.assign({ h, good: 0 }, x)); else if (h) rest.push(h); }
+    return { out, rest };
+  }
+  const chipTell = L => `${L.out.map(l => `<span class="tl">${l.h}<span>${esc(l.t)}</span></span>`).join('')}${L.rest.length ? `<span class="chips">${L.rest.join('')}</span>` : ''}${!L.out.length && !L.rest.length ? '<span class="tl"><i class="chip info">=</i><span>Nothing changes</span></span>' : ''}`;
+  // the sheet a Why? opens: one small answer, and Why? again, down to how you win
+  function whyDraw() {
+    const w = U.why, el = $('why'); if (!w) { el.hidden = true; el.innerHTML = ''; return; }
+    el.hidden = false;
+    if (w.lines) el.innerHTML = `<div class="whybox"><b class="wh">What this does</b>${w.lines.map(l => `<div class="wrow${l.good ? ' good' : l.bad ? ' bad' : ''}"><span>${esc(l.t)}</span>${whyB(l.why)}</div>`).join('')}<div class="wb"><button class="btn sm go" data-a="whyx">OK</button></div></div>`;
+    else { const more = w.n < w.chain.length; el.innerHTML = `<div class="whybox">${w.chain.slice(0, w.n).map((t, i) => `<p class="${i === w.n - 1 ? 'now' : ''}">${esc(t)}</p>`).join('')}<div class="wb">${more ? '<button class="btn sm why2" data-a="whymore">Why?</button>' : '<b class="wh">That is the whole game!</b>'}<button class="btn sm go" data-a="whyx">I get it</button></div></div>`; }
+    const b = el.querySelector('.whybox'); b.scrollTop = b.scrollHeight;
+  }
+  function tapWhy(el) {
+    const a = el.dataset.a; Snd.play('tap');
+    if (a === 'whyx') U.why = null;
+    else if (a === 'whymore') U.why.n++;
+    else if (a === 'whys') { const ls = U.whys[+el.dataset.k] || []; U.why = ls.length === 1 ? { chain: Tl.chain(U.st, me(), ...ls[0].why), n: 1 } : { lines: ls }; }
+    else U.why = { chain: Tl.chain(U.st, me(), el.dataset.t, el.dataset.v), n: 1 };
+    whyDraw();
+  }
+  // the round just finished: what happened to you, what is coming, and why
+  function recapModal() {
+    const st = U.st, was = U.was, s0 = me(); if (!was || was.r >= st.round) { U.was = U.was || Tl.snap(st, s0); return; }
+    const R = Tl.recap(st, s0, was); U.was = Tl.snap(st, s0);
+    const row = l => `<div class="wrow${l.good ? ' good' : l.bad ? ' bad' : ''}"><i class="ti">${l.c}</i><span>${esc(l.t)}</span>${whyB(l.why)}</div>`;
+    modal({ cls: 'recap', html: `<h2>Round ${st.round} of ${X.game.rounds}</h2><div class="wrow big"><span>${esc(R.head)}</span>${whyB(['best'])}</div>${R.happened.length ? `<h3>What happened to you</h3>${R.happened.map(row).join('')}` : ''}${R.next.length ? `<h3>What comes next</h3>${R.next.map(row).join('')}` : ''}`, ok: 'Go!' });
   }
   // this step's chips, worked out once per state and plan
   function chipsNow() {
@@ -195,7 +233,7 @@
     const cols = ['ai', 'planet'].filter(k => e.cols[k]).map(k => `<div><b>${k === 'ai' ? '◉ AI' : '🌍 Planet'}: ${esc(E[k].name)}</b> <span class="tiny">${e.cols[k]}</span><div class="small">${esc(evFill(E[k].text, e.cols[k]))}</div></div>`).join('');
     const why = ['ai', 'planet'].filter(k => e.cols[k]).map(k => esc(e.why[k])).join('; ');
     const ch = e.chooser ? `${e.chooser === s0 ? 'You' : esc(P(e.chooser).name)} (${esc(X.czars[e.cz].name)}) chose` : 'Nobody held the seat: the planet chose';
-    return `<div class="tevent"><div class="ecubes">${cubeH(e.cubes[0])}${cubeH(e.cubes[1])}</div><h2 class="ename">${esc(E.name)}</h2><div class="ecol">${cols}</div><p class="ewhy small">Why: ${why}.</p><p class="echooser small">${ch}.</p><p class="etarget"><b>${e.to.map(x => x === s0 ? 'You' : esc(P(x).name)).join(' and ')}</b> ${e.to.length > 1 || e.to[0] === s0 ? 'take' : 'takes'} it.</p></div>`;
+    return `<div class="tevent"><div class="ecubes">${cubeH(e.cubes[0])}${cubeH(e.cubes[1])}</div><h2 class="ename">${esc(E.name)}</h2><div class="ecol">${cols}</div><p class="ewhy small">Why: ${why}.</p><p class="echooser small">${ch}.</p><p class="etarget"><b>${e.to.map(x => x === s0 ? 'You' : esc(P(x).name)).join(' and ')}</b> ${e.to.length > 1 || e.to[0] === s0 ? 'get' : 'gets'} bitten.</p><div class="wrow"><span>${e.to.indexOf(s0) < 0 ? 'They did not pick you this time.' : 'That is you!'}</span>${CG.tell ? `<button class="whyb" data-a="why" data-t="bite">Why?</button>` : ''}</div></div>`;
   }
 
   // ---------- the AI's voice ----------
@@ -348,7 +386,7 @@
     $('rndT').textContent = st.round ? (phone() ? `R${st.round}/${X.game.rounds}` : `Round ${st.round} / ${X.game.rounds}`) : 'Landing';
     // a phone names the phase only while you wait: on your move the panel's heading names it
     const myMove = phone() && st.step && st.step.who === me();
-    $('phT').textContent = (myMove ? '' : PHNAME[ph] || '') + (phone() && st.round ? `${myMove ? '' : ' · '}★${proj(me())}` : '');
+    $('phT').textContent = (myMove ? '' : PHNAME[ph] || '') + (st.round ? `${myMove ? '' : ' · '}★${proj(me())} ${['', '1st', '2nd', '3rd', '4th'][Tl.table(st, me()).place]}` : '');
     for (const el of $('steps').children) { const k = +el.dataset.s; el.className = k === sn ? 'on' : k < sn ? 'done' : ''; }
     // the pot: numbers tick toward the real value
     const need = { o2: 0, food: 0, energy: 0 };
@@ -867,10 +905,6 @@
   }
 
   // ---------- the side panel: what you can do now ----------
-  function guideBox(k) {
-    if (!U.guide || U.guide.seen[k] || !X.guide[k]) return '';
-    return `<div class="guide">${esc(X.guide[k])}<br><button class="btn" data-a="gotit" data-k="${k}">Got it</button></div>`;
-  }
   // the 💡 advice line: one plain sentence on what to do now
   function advice() {
     const st = U.st, step = st.step, s0 = me(), p = P(s0);
@@ -904,9 +938,9 @@
     // a phone's draft: "Play 1/3", your move shown by the cards themselves
     const dr = phone() && mine && step.k === 'draft';
     $('nowPh').innerHTML = `<b>${dr ? `Play ${step.pass}/${step.of}` : esc(PHNAME[step ? step.k : ph] || '')}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}…</span>` : mine && !dr ? ' <span style="color:var(--gilt)">your move</span>' : ''}`;
-    { const ad = advice(); $('nowGoal').innerHTML = ad ? `<span class="adv">💡 ${esc(ad)}</span>` : ''; }
+    { const sy = mine && !st.over ? (step.k === 'assign' ? { t: advice(), why: ['building'] } : Tl.story(st, me())) : step && !st.over ? { t: `${P(step.who).name.split(' ').pop()} ${waitWhat(step)}`, why: Tl.waitWhy(step.k) } : { t: st.over ? 'The game is over.' : 'Watch the round.', why: ['win'] }; $('nowGoal').innerHTML = sy ? `<span class="adv">${esc(sy.t)}</span>${whyB(sy.why)}` : ''; }
     if (phone()) for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === U.tab);
-    let h = '';
+    let h = ''; U.whys = [];
     if (phone() && U.tab !== 'do') {
       h = U.tab === 'crew' ? `<div class="sec"><div style="display:flex;flex-wrap:wrap;gap:6px">${crewList().map(crewCard).join('')}</div></div>`
         : U.tab === 'colony' ? `<div class="box">${meHtml()}</div>`
@@ -938,18 +972,19 @@
   }
   const clip = (t, n) => { const w = String(t).split(/\s+/); return w.length > n ? w.slice(0, n).join(' ') + '…' : t; };
   function waitWhat(step) {
-    return ({ wake: step.open ? 'is choosing who wakes with them.' : 'is choosing who wakes.', place: 'is placing their starting buildings.', law: 'is choosing a law.', order: 'is reading the AI\'s private order.', recommend: 'is picking a mission to back.', draft: 'is playing a card.', pitboss: 'is choosing which missions run.', assign: 'is sending their people.', hurt: 'is choosing who gets hurt.', sabotage: 'is out doing night work.', find: 'found something.', meet: 'met survivors out on the ice.', grant: 'is handing out land.', perk: 'is choosing a blueprint.', build: 'is building.', approve: 'is weighing a metal request.', foodcut: 'is deciding on a food cut.', energycut: 'is deciding on a power cut.', punish: 'is picking who to blame for the shortage.', aim: 'is aiming the planet\'s next strike.', rep: 'is deciding whether to hold a strike back.' })[step.k] || 'is deciding.';
+    return ({ wake: step.open ? 'is choosing who wakes with them.' : 'is choosing who wakes.', place: 'is placing their starting buildings.', law: 'is choosing a law.', order: 'is reading the AI\'s private order.', recommend: 'is picking a mission to back.', draft: 'is playing a card.', pitboss: 'is choosing which missions run.', assign: 'is sending their people.', hurt: 'is choosing who gets hurt.', sabotage: 'is out doing night work.', find: 'found something.', meet: 'met survivors out on the ice.', grant: 'is handing out land.', perk: 'is choosing a gift.', side: 'is picking a side for a secret goal.', please: 'is choosing who to make happy.', hit: 'is picking who gets bitten.', give: 'is handing out an extra.', build: 'is building.', approve: 'is weighing a metal request.', foodcut: 'is deciding on a food cut.', energycut: 'is deciding on a power cut.', punish: 'is picking who to blame for the shortage.', aim: 'is aiming the planet\'s next strike.', rep: 'is deciding whether to hold a strike back.' })[step.k] || 'is deciding.';
   }
   const btn = (a, t, extra, cls) => `<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" ${extra || ''}>${t}</button>`;
   // an option button: its name, and its chips (what it does, by the rules); hover shows its seat forecast
-  const optB = (a, ck, title, extra, cls) => `<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" data-ck="${ck}" ${extra || ''}><span class="t">${title}</span>${chipsOf(ck)}</button>`;
+  const optB = (a, ck, title, extra, cls, more) => { const L = chipLines(chipsNow()[ck]), m = more || []; if (m.length && m[0].c === '♥') L.out = L.out.filter(l => l.t !== 'Nothing changes'); else if (m.length) for (const l of L.out) if (l.t === 'Nothing changes') l.t = 'But right now that does nothing'; return tellOpt(`<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" data-ck="${ck}" ${extra || ''}><span class="t">${title}</span>${m.map(tellL).join('')}${m.length && !L.out.length && !L.rest.length ? '' : chipTell(L)}</button>`, m.concat(L.out)); };
+  const optT = (a, title, lines, extra) => tellOpt(`<button class="btn opt" data-a="${a}" ${extra || ''}><span class="t">${title}</span>${lines.map(tellL).join('')}</button>`, lines);
   const who = s => `<b style="color:${seatCol(s)}">${esc(nm(s))}</b>`;
   const whoS = s => `<b style="color:${seatCol(s)}" title="${esc(P(s).name)}">${esc(s === me() ? 'You' : shortNm(s))}</b>`;
   function wcard(id, sel, opts) {
     const st = U.st, c = CG.cand(st, id); if (!c) return '';
     const loyK = c.lk ? c.loyal : c.guess, ch = (chipsNow()[id] || []).filter(x => ['spec', 'skill', 'loy'].indexOf(x.t) < 0 && !(x.t === 'seat' && st.step && st.step.open));
     return `<button class="wcard${sel ? ' on' : ''}${opts && opts.fixed ? ' fixed' : ''}" ${opts && opts.fixed ? '' : `data-a="wpick" data-cid="${id}"`} style="--k:${X.tracks[loyK].color}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, skill ${c.skill}, ${c.lk ? 'loyal to ' + X.tracks[c.loyal].name : 'seems ' + X.tracks[c.guess].name + ' (a guess)'}">
-      <span class="sp">${X.specs[c.spec].icon}</span><b>${esc(c.name.split(' ')[0])}</b><span class="pips">${'●'.repeat(c.skill)}${'○'.repeat(Math.max(0, 3 - c.skill))}</span><span class="loy" style="color:${X.tracks[loyK].color}">${X.tracks[loyK].icon}${c.lk ? '' : '?'}</span>${opts && opts.tag ? `<span class="wt">${opts.tag}</span>` : ''}${chipsH(ch.length ? ch : opts && opts.chips)}</button>`;
+      <span class="sp">${X.specs[c.spec].icon}</span><b>${esc(c.name.split(' ')[0])}</b><span class="pips">${'●'.repeat(c.skill)}${'○'.repeat(Math.max(0, 3 - c.skill))}</span><span class="loy" style="color:${X.tracks[loyK].color}">${X.tracks[loyK].icon}${c.lk ? '' : '?'}</span>${opts && opts.tag ? `<span class="wt">${opts.tag}</span>` : ''}${chipsH(ch.length ? ch : opts && opts.chips)}${opts && opts.fixed ? '' : `<span class="cubet">${esc(Tl.cand(st, me(), id))}</span>`}</button>`;
   }
   function wakeHtml(step) {
     const st = U.st;
@@ -961,20 +996,20 @@
   }
   // the round's end: the seesaw is locked, 2 cubes are out; please one side, and the other bites
   function pleaseHtml(step) {
-    const st = U.st, E = X.events[step.key], A = step.angry;
-    const opt = sd => { const g = A[sd], col = g.col, txt = evFill(E[col].short, g.str); return btn('please', `<span class="t">${sd === 'planet' ? '🌍 Please the planet' : '◉ Please the AI'}<span class="c">: ${col === 'ai' ? '◉ The AI' : '🌍 The planet'} bites, <b>${g.str}</b>: ${esc(E[col].name)} (${esc(txt)}). Gift: ${esc(CG.giftOf(sd))}.</span></span>`, `data-v="${sd}"`); };
-    return `${guideBox('please')}<div class="sec"><h3>${cubeH(step.cubes[0], 'oc')}${cubeH(step.cubes[1], 'oc')} ${esc(E.name)}: who do you please?</h3><p class="small">🔒 The seesaw is locked at <b>${esc(moodLabel(step.bar))}</b>: the further it leans one way, the harder the other side bites. Then you pick who takes it.</p>${opt('planet')}${opt('ai')}</div>`;
+    const E = X.events[step.key];
+    const opt = sd => optT('please', sd === 'planet' ? '🌍 Make the planet happy' : '◉ Make the AI happy', Tl.bite(U.st, me(), step, sd), `data-v="${sd}"`);
+    return `<div class="sec"><h3>${cubeH(step.cubes[0], 'oc')}${cubeH(step.cubes[1], 'oc')} ${esc(E.name)}</h3>${opt('planet')}${opt('ai')}</div>`;
   }
   // after round 3: your secret goal's side, hidden from everyone else
   function sideHtml(step) {
     const g = CG.goalProgress(U.st, me()), G = X.goals[step.goal];
-    const opt = sd => btn('side', `<span class="t">${sd === 'ai' ? '◉ The AI\'s side' : '🌍 The planet\'s side'}<span class="c">: ${esc(G[sd].text)}: ${g.n[sd]} now; ${G[sd].steps.map((t, i) => t + ' for ' + X.goalPts[i]).join(', ')} points</span></span>`, `data-v="${sd}"`);
-    return `${guideBox('side')}<div class="sec"><h3>🎯 Your secret goal: ${esc(G.name)}. Pick its side</h3><p class="small">Only you see this. It pays at the end, up to ${X.goalPts[2]} points.</p>${opt('ai')}${opt('planet')}</div>`;
+    const opt = sd => optT('side', sd === 'ai' ? '◉ The AI\'s side' : '🌍 The planet\'s side', [{ c: '🎯', t: `Count this: ${G[sd].text}. You have ${g.n[sd]} now`, why: ['goal'] }, { c: '★', good: 1, t: G[sd].steps.map((t, i) => `${t} pays ${X.goalPts[i]}`).join(', '), why: ['goal'] }], `data-v="${sd}"`);
+    return `<div class="sec"><h3>🎯 Your secret goal: ${esc(G.name)}. Pick its side</h3>${opt('ai')}${opt('planet')}</div>`;
   }
   // a card's extra, after a mission succeeded: hand it to a leader who sent people, or keep it
   function giveHtml(step) {
     const st = U.st, cd = CG.cardDef(step.card), cz = X.czars[step.cz] || X.czars.president, L = X.locs[step.loc];
-    return `${guideBox('give')}<div class="sec"><h3>${cz.icon} ${esc(L.name)} paid: hand out <b>${esc(cd.name)}</b></h3><p class="small">${esc(cd.text)}. Each crew already has its share. Giving it wins their regard; keeping it while others went costs it.</p>${step.opts.map(o => optB('give', o, o === 'keep' ? 'Keep it' : `Give to ${who(o)}`, `data-v="${o}"`)).join('')}</div>`;
+    return `<div class="sec"><h3>${cz.icon} ${esc(L.name)} paid: hand out <b>${esc(cd.name)}</b></h3>${step.opts.map(o => optB('give', o, o === 'keep' ? 'Keep it' : `Give it to ${who(o)}`, `data-v="${o}"`, '', (chipsNow()[o] || []).some(c => c.t === 'res' || c.t === 'land') ? [] : [{ c: '🎁', t: `${o === 'keep' || o === me() ? 'You get' : P(o).name.split(' ').pop() + ' gets'} it: ${cd.text}`, why: ['extra', step.cz] }])).join('')}</div>`;
   }
   // the opening sheet's body: who woke with you, the line-up to pick 3 from, and the standing they give you
   function openBody(step) {
@@ -995,38 +1030,32 @@
     if (k === 'give') return giveHtml(step);
     if (k === 'place') {
       if (!U.bsel || step.need.indexOf(U.bsel) < 0) U.bsel = step.need[0];
-      h += guideBox('place');
       h += `<div class="sec"><h3>Place your start</h3>${step.need.map(b => btn('pickb', `<span class="t">${B[b].glyph} ${esc(B[b].name)}</span><span class="chips">${Object.keys(B[b].make).map(k => `<i class="chip up pot">${resIco(k)}+${B[b].make[k]}</i>`).join('')}<i class="chip dn aeth">Æ+${B[b].aeth}</i><i class="chip info">${B[b].size.join('×')}</i></span>`, `data-b="${b}"`, U.bsel === b ? 'on' : '')).join('')}
         <div class="row"><button class="btn sm" data-a="rot">↻ Rotate</button></div></div><div id="prev"></div>`;
       return h;
     }
     if (k === 'law') {
-      h += guideBox('law');
       h += `<div class="sec"><h3 title="Pass one of the ruling faction's laws: it binds everyone until the next election">⚖ ${trI(st.ruling)} law</h3>${step.opts.map(id => { const l = lawDef(id); return optB('law', id, `${esc(l.name)}<span class="c">${esc(clip(l.text, phone() ? 6 : 9))}</span>`, `data-id="${id}" title="${esc(l.text)}"`); }).join('')}</div>`;
       return h;
     }
     if (k === 'order') {
       const o = st.order, quiet = st.fear && st.fear.id === 'quiet';
-      h += guideBox('order');
       h += `<div class="sec"><h3>HALCYON's private order</h3><div class="box" style="border-color:var(--ai);font-family:var(--serif);font-style:italic">“${esc(CG.orderText(st, o))}”</div>
         ${optB('order', 'obey', 'Obey', 'data-c="obey"')}${optB('order', 'change', 'Soften it', `data-c="change" title="${esc(CG.orderText(st, o, 'change'))}"`)}${optB('order', 'defy', 'Defy', 'data-c="defy"')}${quiet ? '' : optB('order', 'expose', 'Expose it', 'data-c="expose" title="tell the colony: you also draw a truth card"')}</div>`;
       return h;
     }
     if (k === 'recommend') {
-      h += guideBox('president');
       h += `<div class="sec"><h3>★ Back one mission</h3>${step.opts.map(m => missionCard(m, { a: 'rec', key: m })).join('')}</div>`;
       return h;
     }
     if (k === 'draft') return draftHtml(step);
     if (k === 'pitboss') {
       if (!U.pbSel) { U.pbSel = step.forced.slice(); for (const m of [st.recAI, st.recPres].concat(st.board)) if (m && U.pbSel.indexOf(m) < 0 && U.pbSel.length < X.runMax) U.pbSel.push(m); }
-      h += guideBox('pitboss');
       h += `<div class="sec"><h3>⛏ Run up to ${X.runMax}</h3>${st.board.map(m => missionCard(m, { a: 'pb', off: U.pbSel.indexOf(m) < 0, key: m })).join('')}<button class="btn go big" data-a="pbgo">Run ${U.pbSel.length}</button></div>`;
       return h;
     }
     if (k === 'assign') {
       ensurePlan();
-      h += guideBox('assign');
       const free = CG.awake(st, s0).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest'));
       if (Object.keys(step.forced || {}).length) h += `<div class="box small" style="border-color:var(--ai);margin-bottom:8px">◉ Devoted: the AI takes ${Object.keys(step.forced).map(c => esc(st.col[c].name.split(' ')[0])).join(', ')}.</div>`;
       h += `<div class="sec"><div class="row" style="margin-top:0"><button class="btn sm" data-a="autoplan">Suggest</button><button class="btn sm ghost" data-a="clearplan">Clear</button></div>${free.length ? `<p class="small">Free: ${free.map(c => `<a href="#" data-a="selc" data-cid="${c.id}" style="color:${U.selC === c.id ? '#fff' : 'var(--gilt)'}">${X.specs[c.spec].icon}${esc(c.name.split(' ')[0])}</a>`).join(' ')}</p>` : ''}</div>`;
@@ -1037,7 +1066,7 @@
       return h;
     }
     if (k === 'hurt') {
-      h += `<div class="sec"><h3>⚠ Accident: who is hurt?</h3>${step.pool.map(cid => { const c = st.col[cid]; return optB('hurt', cid, `<span style="color:${seatCol(c.owner)}">${esc(c.name.split(' ')[0])} (${esc(nm(c.owner))})</span>${c.health < 2 ? ' <span class="w">dies</span>' : ''}`, `data-cid="${cid}"`); }).join('')}</div>`;
+      h += `<div class="sec"><h3>⚠ Accident: who is hurt?</h3>${step.pool.map(cid => { const c = st.col[cid]; return optB('hurt', cid, `<span style="color:${seatCol(c.owner)}">${esc(c.name.split(' ')[0])} (${esc(nm(c.owner))})</span><span class="c"> ${esc(X.specs[c.spec].name)}, skill ${c.skill}</span>${c.health < 2 ? ' <span class="w">dies</span>' : ''}`, `data-cid="${cid}"`); }).join('')}</div>`;
       return h;
     }
     if (k === 'sabotage') {
@@ -1071,18 +1100,18 @@
     }
     if (k === 'foodcut' || k === 'energycut') {
       const food = k === 'foodcut';
-      h += `<div class="sec"><h3>${food ? '✿ Cut someone\'s food?' : 'ϟ Cut someone\'s power?'}</h3>${SEATS.filter(s => s !== s0).map(s => optB('cut', s, `<span style="color:${seatCol(s)}">${esc(P(s).name)}</span>`, `data-s="${s}" title="${food ? 'they lose 1 food (or owe the pot 1)' : 'their newest building makes 1 less next round'}"`)).join('')}${optB('cut', 'none', 'Nobody', 'data-s=""')}</div>`;
+      h += `<div class="sec"><h3>${food ? '✿ Cut someone\'s food?' : 'ϟ Cut someone\'s power?'}</h3>${SEATS.filter(s => s !== s0).map(s => optB('cut', s, `<span style="color:${seatCol(s)}">${esc(P(s).name)}</span>`, `data-s="${s}" `, '', Tl.cut(st, me(), s, food))).join('')}${optB('cut', 'none', 'Nobody', 'data-s=""', '', [{ c: '♥', t: 'Nobody gets cross with you', why: ['regard'] }])}</div>`;
       return h;
     }
     if (k === 'punish') {
       h += `<div class="sec"><h3>${esc(X.res[step.res].name)} short by ${step.n}: blame?</h3>
-        ${optB('punish', 'low', `${whoS(step.low)} <span class="c">made least (${P(step.low).made[step.res]})</span>`, 'data-p="low"')}
-        ${optB('punish', 'high', `${whoS(step.high)} <span class="c">used most (${P(step.high).use[step.res]})</span>`, 'data-p="high"')}</div>`;
+        ${optB('punish', 'low', `${whoS(step.low)} <span class="c">made least (${P(step.low).made[step.res]})</span>`, 'data-p="low"', '', Tl.blame(st, me(), step, 'low'))}
+        ${optB('punish', 'high', `${whoS(step.high)} <span class="c">used most (${P(step.high).use[step.res]})</span>`, 'data-p="high"', '', Tl.blame(st, me(), step, 'high'))}</div>`;
       return h;
     }
     if (k === 'hit') {
-      const E = X.events[step.key], fires = ['ai', 'planet'].filter(c => step.cols[c]);
-      h += `<div class="sec"><h3>${cubeH(step.cubes[0], 'oc')}${cubeH(step.cubes[1], 'oc')} ${esc(E.name)}: who takes it?</h3><p class="small">You pleased ${step.side === 'ai' ? 'the AI' : 'the planet'}.</p>${fires.map(c => `<p class="small">${c === 'ai' ? '◉' : '🌍'} <b>${esc(E[c].name)}</b>: ${esc(evFill(E[c].short, step.cols[c]))}</p>`).join('')}${step.opts.map(o => optB('hit', o, o.split('.').map(x => who(x)).join(' + '), `data-to="${o}"`)).join('')}<p class="tiny muted">${step.n > 1 ? 'Pick two. ' : ''}They will hold it against you (☠).</p></div>`;
+      const E = X.events[step.key];
+      h += `<div class="sec"><h3>${cubeH(step.cubes[0], 'oc')}${cubeH(step.cubes[1], 'oc')} ${esc(E.name)}: who gets bitten?</h3>${step.opts.map(o => optT('hit', o.split('.').map(x => who(x)).join(' + '), Tl.hit(st, me(), step, o), `data-to="${o}"`)).join('')}</div>`;
       return h;
     }
     if (k === 'aim') {
@@ -1100,19 +1129,19 @@
   function draftHtml(step) {
     const st = U.st, hand = st.draft.hands[me()] || [], cm = chipsNow(); // every chip, on a phone too
     const cards = hand.map(c => { const J = X.jobs[c.job], L = X.locs[c.loc], ch = cm[c.id] || [];
-      const cd = CG.cardDef(c.id) || {};
+      const cd = CG.cardDef(c.id) || {}, tc = Tl.card(st, me(), c.id);
       // on the card, in words: its name, its extra and its push; as chips only what matters most (your share, the
       // danger, who hands out the extras). The rest (standing, the pot's part, the cube) is in the tooltip, or all of
       // it with "Show everything"
       const key = x => x.t === 'fx' || x.t === 'push' || x.t === 'risk' || x.t === 'awarder' || (x.t === 'res' && !x.pot);
       const shown = U.dAll ? ch : ch.filter(key), rest = ch.filter(x => !key(x));
       const tip = rest.map(x => (chipsH([x], '').match(/title="([^"]*)"/) || [])[1]).filter(Boolean).join('; ');
-      return `<button class="dcard opt" data-a="draft" data-card="${c.id}" data-job="${c.job}" style="--k:${J.color}" title="${esc(cd.name || '')}: ${esc(J.name)} (${J.word}) at ${esc(L.name)}${tip ? '. Also: ' + tip : ''}"><span class="top">${cubeH(c.job, 'cube dc ji')}<span class="cn">${esc(cd.name || '')}</span></span><span class="loc">${esc(L.name)}</span>${chipsH(shown)}</button>`; }).join('');
-    return `${guideBox('draft') || guideBox('tower')}<div class="sec">${phone() ? '' : `<h3>Play ${step.pass}/${step.of}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">${phone() ? "" : "Rest "}→ ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
+      return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${U.whys.push(Tl.cardLines(st, me(), c.id, chipLines(ch).out)) - 1}">Why?</button><button class="dcard opt" data-a="draft" data-card="${c.id}" data-job="${c.job}" style="--k:${J.color}" title="${esc(cd.name || '')}: ${esc(J.name)} (${J.word}) at ${esc(L.name)}${tip ? '. Also: ' + tip : ''}"><span class="top">${cubeH(c.job, 'cube dc ji')}<span class="cn">${esc(cd.name || '')}</span></span><span class="loc">${esc(L.name)}</span>${chipsH(shown)}<span class="cubet${tc.cube.good === 2 ? ' good' : tc.cube.last ? ' bad' : ''}">${esc(tc.cube.t)}${tc.low.length ? `. <b>The pot needs this!</b>` : ''}</span></button></div>`; }).join('');
+    return `<div class="sec">${phone() ? '' : `<h3>Play ${step.pass}/${step.of}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">${phone() ? "" : "Rest "}→ ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
   }
   function buildHtml(step) {
     const st = U.st, s0 = me(), p = P(s0);
-    let h = guideBox('build');
+    let h = '';
     if (p.plots > 0 && CG.openable(st, s0).length) h += `<div class="box small" style="border-color:#7a9a4a;margin-bottom:8px" title="Tap a striped plot to open it">⊞ ${p.plots} ▸ striped plots</div>`;
     if (U.replacing && st.B[U.replacing] && U.bsel) { const o = B[st.B[U.replacing].id], back = Math.floor(o.cost / 2); h += `<div class="box small" style="border-color:#ff8a6a;margin-bottom:8px">Replacing your <b>${esc(o.short)}</b> with ${aN(B[U.bsel].short)} <b>${esc(B[U.bsel].short)}</b>: you get ${back} metal back and ${payTxt(CG.costOf(st, s0, U.bsel), back)}. Tap a lit plot over the old spot.<div class="row"><button class="btn sm ghost" data-a="unpick">Cancel</button></div></div>`; }
     if (U.bsel) h += `<div id="prev" style="display:none;margin:0 0 8px"></div>`;
@@ -1161,7 +1190,7 @@
     const a = el.dataset.a, st = U.st;
     Snd.unlock();
     switch (a) {
-      case 'gotit': U.guide.seen[el.dataset.k] = 1; Snd.play('tap'); render(); return;
+      case 'why': case 'whys': case 'whymore': case 'whyx': tapWhy(el); return;
       case 'th': if (U.thOpen === el.dataset.id) { U.thOpen = null; showCard('t', el.dataset.id); } else U.thOpen = el.dataset.id; render(); return;
       case 'rival': showCard('r', el.dataset.s); return;
       case 'log': logSheet(); return;
@@ -1274,7 +1303,7 @@
     let direct = !!mineAct && evs.some(e => e.t === 'acted');
     let pays = [], tracks = {}, mineT = [], mineS = [], mineR = [], tileT = {};
     // the round these events belong to (a 'round' event moves it on)
-    let curR = st.round; { const re = evs.find(e => e.t === 'round'); if (re) curR = re.r - 1; }
+    let recap = 0, curR = st.round; { const re = evs.find(e => e.t === 'round'); if (re) curR = re.r - 1; }
     // your stash shows its old numbers until each change's reason plays, then moves with it
     { const sev = evs.filter(e => e.t === 'stash' && e.s === s0); if (sev.length && !U.sshow) { U.sshow = {}; for (const k of STASHK) U.sshow[k] = stashNow(k) - sev.filter(e => e.k === k).reduce((a, e) => a + e.n, 0); } }
     const flushPays = () => {
@@ -1297,7 +1326,6 @@
           floatAt(e.iid, lines, null, i * 0.14, -8 * (lines.length - 1));
           i++; setTimeout(() => Snd.play('coin', i), i * 140 / U.speed);
         }
-        if (U.guide && !U.guide.seen.results) guideModal('results');
       });
       flushNotes();
     };
@@ -1351,11 +1379,11 @@
       if (!mine && evs.some(x => x.t === 'czar' && x.cz === e.cz && x.from === s0)) { beat(0.6, () => { note(curR, h, 0, sh); caption(h); }); return; }
       if (!mine) { note(curR, h, 1, sh); return; }
       // a seat you gain or lose matters: it waits for a tap
-      beat(0, () => { note(curR, h, 0, sh); renderLeft(); Snd.play(e.s === s0 ? 'good' : 'bad'); moment(`<h2>${d.icon} ${e.s === s0 ? 'You are ' + esc(d.name) : 'You lose ' + esc(d.name)}</h2><p>${esc(e.why)}.</p>${e.s === s0 ? `<p class="small">${esc(d.does)}</p>` : ''}`); });
+      beat(0, () => { note(curR, h, 0, sh); renderLeft(); Snd.play(e.s === s0 ? 'good' : 'bad'); moment(`<h2>${d.icon} ${e.s === s0 ? 'You are ' + esc(d.name) : 'You lose ' + esc(d.name)}</h2><div class="wrow big"><span>${e.s === s0 ? esc(Tl.job[e.cz]) : 'Someone else hands things out there now.'}</span>${whyB(['boss'])}</div><p class="small muted">How it was picked: ${esc(e.why)}.</p>`); });
     };
     for (const e of evs) {
       switch (e.t) {
-        case 'round': flushPays(); flushTracks(); curR = e.r; beat(0.2, () => { U.out = {}; syncCrowd(); }); beat(1.1, () => { caption(`<b>Round ${e.r}</b>`); aiSay('round'); if (U.guide && e.r === 2 && !U.guide.seen.end) guideModal('end'); }); break;
+        case 'round': flushPays(); flushTracks(); curR = e.r; beat(0.2, () => { U.out = {}; syncCrowd(); }); beat(1.1, () => { caption(`<b>Round ${e.r}</b>`); aiSay('round'); }); recap = 1; break;
         // HALCYON's pick joins the same line as the others who woke ("3 colonists woke"), with its reason
         case 'wake': if (e.s === s0 && e.why && !(/^HALCYON's pick/.test(e.why) && evs.some(x => x.t === 'wakes' && x.s === s0))) wakeNote([e.cid], e.why); break;
         case 'wakes': if (e.s === s0) { const ai = evs.filter(x => x.t === 'wake' && x.s === s0 && /^HALCYON's pick/.test(x.why || '')); wakeNote(e.cids.concat(ai.map(x => x.cid)), e.why + (ai.length ? '; +1 ' + ai[0].why : '')); } break;
@@ -1366,7 +1394,7 @@
         case 'draw': beat(1.6, () => { renderTop(); caption(`▲ The Volcano draws ${cubeH(e.cubes[0], 'oc')}${cubeH(e.cubes[1], 'oc')} <b>${esc(e.name)}</b>${e.chooser ? ` · ${esc(X.czars[e.cz].name)} ${e.chooser === s0 ? '(you)' : esc(shortNm(e.chooser))} hands it out` : ''}`, 'bad'); Snd.play('threat'); }); break;
         case 'tevent': flushNotes(); beat(0, () => { modal({ html: teventHtml(e), ok: 'OK', cls: 'evmodal' }); if (e.to.indexOf(s0) >= 0) shake(); }); break;
         case 'election': beat(0, () => electionModal(e)); break;
-        case 'law': if (e.s === s0) beat(0.6, () => caption(`⚖ You pass <b>${esc(lawDef(e.id).name)}</b>.`)); else beat(0, () => moment(`<h2>⚖ ${esc(lawDef(e.id).name)}</h2><p>${esc(lawDef(e.id).text)}</p><p class="small muted">${esc(nm(e.s))}'s law, binding everyone until the next election.</p>`)); break;
+        case 'law': if (e.s === s0) beat(0.6, () => caption(`⚖ You pass <b>${esc(lawDef(e.id).name)}</b>.`)); else beat(0, () => moment(`<h2>⚖ ${esc(lawDef(e.id).name)}</h2><p>${esc(lawDef(e.id).text)}</p><p class="small muted">${esc(nm(e.s))}'s law, for everybody, until the next vote.</p>${whyB(['law'])}`)); break;
         case 'expose': beat(2.0, () => { caption(`<b>${esc(nm(e.s))}</b> expose${e.s === s0 ? '' : 's'} the AI's order: “${esc(e.text)}”`, 'bad'); aiSay('expose'); Snd.play('fear'); }); break;
         case 'answer': if (e.s === s0 && e.choice === 'obey') beat(0.4, () => aiSay('obey')); if (e.s === s0 && e.choice === 'defy') beat(0.4, () => aiSay('defy')); break;
         case 'mission': if (!e.empty) { flushPays(); flushNotes(); missionBeat(e, evs.find(x => x.t === 'reward' && x.mid === e.mid)); } break;
@@ -1380,7 +1408,10 @@
         case 'peek': if (e.s === s0) beat(0, () => moment(`<h2>📡 Tap the Line</h2><p>${esc(nm(e.of))}'s secret goal is <b>${esc(X.goals[P(e.of).goal].name)}</b>.</p><p class="small muted">Their side stays hidden until they pick it, and after.</p>`)); break;
         case 'rel': if (e.to === s0) mineR.push({ o: e.from, dir: 1, n: e.n, why: e.why }); else if (e.from === s0) mineR.push({ o: e.to, dir: 0, n: e.n, why: e.why }); break;
         case 'picked': break;
-        case 'tobot': beat(1.0, () => { caption(`<b>${esc(P(e.s).name)}</b> has left the colony: a bot takes the seat.`); note(curR, `${esc(P(e.s).name)} left the colony; a bot plays their seat.`); }); break;
+        case 'tobot': { // told at once, even with a sheet open (the round's recap waits for a tap; this must not)
+          const t = `<b>${esc(P(e.s).name)}</b> has left the colony: a bot takes the seat.`; caption(t);
+          if (U.modal) { const d = document.createElement('p'); d.className = 'small'; d.innerHTML = t; $('mbox').prepend(d); }
+          note(curR, `${esc(P(e.s).name)} left the colony; a bot plays their seat.`); break; }
         case 'acted': if (direct) { flushNotes(true); direct = false; } break;
         case 'hurt': if (e.s === s0) beat(0.7, () => { const c = U.st.col[e.cid]; caption(`${esc(c.name)} is wounded.`, 'bad'); Snd.play('bad'); }); break; // a rival's wounded show on their card and in the log
         case 'dead': beat(1.4, () => { const c = U.st.col[e.cid]; caption(`<b>${esc(c.name)}</b> of ${esc(nm(e.s))} is ${e.harvest ? 'taken below and never comes back' : 'killed'}.`, 'bad'); if (e.s === s0) { Snd.play('bad'); shake(); } }); break;
@@ -1395,10 +1426,10 @@
           render();
         }); flushNotes(); break;
         case 'open': if (e.s === s0) beat(0.2, () => Snd.play('land')); break;
-        case 'burn': flushPays(); flushTracks(); beat(1.2, () => { const sh = Object.keys(e.short || {}); if (sh.length) { caption(`The colony runs short: ${sh.map(k => `${X.res[k].icon}${e.short[k]}`).join(' ')}.`, 'bad'); Snd.play('bad'); shake(); } else caption('The colony breathes easy: no shortage this round.', 'good'); if (U.guide && !U.guide.seen.burn) guideModal('burn'); }); break;
+        case 'burn': flushPays(); flushTracks(); beat(1.2, () => { const sh = Object.keys(e.short || {}); if (sh.length) { caption(`The colony runs short: ${sh.map(k => `${X.res[k].icon}${e.short[k]}`).join(' ')}.`, 'bad'); Snd.play('bad'); shake(); } else caption('The colony breathes easy: no shortage this round.', 'good'); }); break;
         case 'punish': if (e.s !== s0) { beat(0.8, () => caption(`${esc(shortNm(e.s))} ${e.covered ? 'blamed; the AI covers' : 'blamed for ' + esc(X.res[e.k].name.toLowerCase())}.`)); break; }
           beat(1.3, () => { caption(e.covered ? `${esc(nm(e.s))} ${e.s === s0 ? 'are' : 'is'} blamed, but the AI covers for ${e.s === s0 ? 'you' : 'them'}.` : `${esc(nm(e.s))} ${e.s === s0 ? 'are' : 'is'} blamed for the ${X.res[e.k].name.toLowerCase()} shortage: ${esc(e.what || 'nothing more')}.`, 'bad'); if (e.s === s0 && !e.covered) { Snd.play('bad'); shake(); } }); break;
-        case 'threat': beat(1.2, () => { const t = e.th, T = X.threats[t.kind]; Snd.play('threat'); caption(`${T.icon} <b>${esc(T.name)}</b> coming${t.all ? ' for everyone' : t.s ? ` at ${t.s === s0 ? 'your' : esc(P(t.s).name) + '\'s'} ${zoneName(t.z)} corner` : ''} in ${T.eta} round${T.eta > 1 ? 's' : ''}.`, t.s === s0 ? 'bad' : ''); render(); if (U.guide && !U.guide.seen.threats) guideModal('threats'); }); break;
+        case 'threat': beat(1.2, () => { const t = e.th, T = X.threats[t.kind]; Snd.play('threat'); caption(`${T.icon} <b>${esc(T.name)}</b> coming${t.all ? ' for everyone' : t.s ? ` at ${t.s === s0 ? 'your' : esc(P(t.s).name) + '\'s'} ${zoneName(t.z)} corner` : ''} in ${T.eta} round${T.eta > 1 ? 's' : ''}.`, t.s === s0 ? 'bad' : ''); render(); }); break;
         case 'strike': beat(e.fizzle ? 1.0 : 1.6, () => strikeFx(e)); break;
         case 'wreck': beat(0.8, () => caption(`The quake wrecks ${esc(poss(e.s))} ${esc(B[e.bid].name)}.`, 'bad')); break;
         case 'dark': if (e.s === s0 && e.why !== 'blackout') beat(0.6, () => caption(`Your ${esc(B[(U.st.B[e.iid] || { id: 'vault' }).id].short)} goes dark${e.why === 'ai' ? ': the AI switched it off' : e.why === 'sabotage' ? ': sabotage' : e.why === 'fear' ? ': cut cables' : e.why === 'tower' ? ': the tower\'s event' : ''}.`, 'bad')); break;
@@ -1419,9 +1450,8 @@
       }
     }
     flushPays(); flushTracks();
-    if (evs.some(e => e.t === 'round') && U.guide && !U.guide.seen.wake && U.st.round === 1) beat(0, () => guideModal('wake'));
+    if (recap) beat(0, recapModal);
   }
-  function guideModal(k) { if (!U.guide || U.guide.seen[k]) return; U.guide.seen[k] = 1; modal({ cls: 'good', html: `<h2>How it works</h2><p>${esc(X.guide[k])}</p>`, ok: 'Got it' }); }
   function showFear(e) {
     const c = fearDef(e.id); Snd.play('fear');
     const col = { 'deep trust': '#5aa0ff', trust: '#8fc0f0', uneasy: '#c9c3b4', doubt: '#e0a070', 'deep doubt': '#ef6a4a' }[e.side];
@@ -1431,10 +1461,10 @@
   }
   function electionModal(e) {
     const st = U.st, mx = Math.max(...TR.map(k => e.sums[k]));
-    modal({ html: `<h2>Election</h2><p class="small" title="A tie goes to a runoff on how many leaders lean each way; still tied, HALCYON votes Zenith if it is in it, or lots are drawn.">All standing, summed by track. The top track rules; its strongest leader is President.</p>
+    modal({ html: `<h2>Election</h2><div class="wrow big"><span>Each team counts how much everybody trusts it. The biggest number wins.</span>${whyB(['law'])}</div>
       <div class="bars">${TR.map(k => `<div class="b"><span>${trI(k)}</span><i style="width:${Math.max(4, 100 * e.sums[k] / mx)}%;background:${X.tracks[k].color}"></i><b>${e.sums[k]}</b></div>`).join('')}</div>
       ${e.tie ? `<p class="small"><b>A tie.</b> ${esc(e.tie.text)}.</p>` : ''}
-      <p><b style="color:${X.tracks[e.fac].color}">${esc(X.tracks[e.fac].name)}</b> rules. ★ <b style="color:${seatCol(e.s)}">${esc(nm(e.s))}</b>: President.</p>
+      <p><b style="color:${X.tracks[e.fac].color}">${esc(X.tracks[e.fac].name)}</b> rules. ★ <b style="color:${seatCol(e.s)}">${esc(nm(e.s))}</b>: President. ${e.s === me() ? 'That is you!' : ''}</p>
       ${U.presWhy && U.presWhy.s === e.s && (e.s === me() || U.presWhy.from === me()) ? `<p class="small">${esc(nm(e.s))} ${e.s === me() ? 'are' : 'is'} President${U.presWhy.from && U.presWhy.from !== e.s ? ` (was ${esc(nm(U.presWhy.from))})` : ''}: ${esc(e.tie ? U.presWhy.why.replace('; ' + e.tie.text, '') : U.presWhy.why)}.</p>` : ''}
       <p class="small muted">Next: ${X.game.elections.find(r => r > st.round) ? 'round ' + X.game.elections.find(r => r > st.round) : 'none'}.</p>` });
   }
@@ -1577,6 +1607,8 @@
   }
   U.pause = pause;
   $('lawBox').onclick = () => { const st = U.st; if (!st || !st.law) return; const l = lawDef(st.law.id); modal({ dismiss: 1, html: `<h2>⚖ ${esc(l.name)}</h2><p>${esc(l.text)}</p><p class="small muted">Passed by ${esc(nm(st.law.by))} in round ${st.law.round}, for ${esc(X.tracks[l.fac].name)}. Next election: round ${X.game.elections.find(r => r > st.round) || 'none'}.</p>`, ok: 'Close' }); };
+  $('rnd').onclick = () => { if (U.st) { U.why = { chain: Tl.chain(U.st, me(), 'best'), n: 1 }; whyDraw(); } };
+  $('pot').onclick = () => { if (U.st) { U.why = { chain: Tl.chain(U.st, me(), 'pot'), n: 1 }; whyDraw(); } };
   $('seesaw').onclick = () => {
     const st = U.st; if (!st) return;
     const L = st.lock === st.round, lean = st.doubt - X.doubt.max / 2;
@@ -1590,7 +1622,7 @@
 
   // ---------- saving ----------
   function saveInfo() { const st = U.st; return { label: `CryoNation · round ${st.round}`, detail: `${proj(me())} points so far` }; }
-  function payload() { return U.st && !U.net && !U.st.over && !U.ended ? { st: U.st, guide: U.guide, notes: U.notes.slice(-150) } : null; }
+  function payload() { return U.st && !U.net && !U.st.over && !U.ended ? { st: U.st, was: U.was, notes: U.notes.slice(-150) } : null; }
   function saveNow() { const p = payload(); if (p && GS) GS.saveLocal(p, saveInfo()); }
   U.saveNow = saveNow;
   // who an online game is waiting on (the shelf's "your turn" alerts): the person whose step it is
@@ -1604,9 +1636,7 @@
     opts = opts || {};
     U.st = st; U.ended = false; U.mq = []; U.modal = null; U.beats = []; U.beatUntil = 0; U.plan = {}; U.planKey = null; U.selC = null; U.bsel = null; U.disp = {}; U.out = {}; U.dice = []; U.pbSel = null; U.crowd = new CM.Crowd(); U.notes = (opts.notes || []).slice(); U.sshow = null; U.sdelta = null; U.replacing = null; U.presWhy = null;
     $('modal').classList.remove('on'); $('title').style.display = 'none';
-    let seen = false; try { seen = localStorage.getItem('cg:guide') === 'done'; } catch (e) { /* blocked */ }
-    U.guide = opts.guide !== undefined ? opts.guide : (opts.fresh && !seen && !TEST ? { seen: {} } : null);
-    if (U.guide && opts.fresh) try { localStorage.setItem('cg:guide', 'done'); } catch (e) { /* blocked */ }
+    U.why = null; whyDraw(); U.whys = []; U.was = opts.was || (st.round ? CG.tell.snap(st, me()) : null);
     setMap(false);
     requestAnimationFrame(() => { render(); aiSay('round'); });
     if (opts.fresh) openSheet();
@@ -1619,7 +1649,7 @@
       U.openShown = st.seed + ':' + me();
       const step = st.step; U.wsel = step.cur.slice(); U.wselKey = st.round + ':' + step.opts.join();
       modal({ cls: 'ai', wake: 1, html: `<h2>Good morning.</h2><p style="font-family:var(--serif);font-style:italic">“I am HALCYON. You are home. Choose who wakes with you.”</p><div id="wopen">${openBody(step)}</div><p class="small">10 rounds. Rivals: ${SEATS.filter(x => x !== me()).map(x => { const ln = CG.leanOf(st, x); return `${who(x)}${CG.isHuman(st, x) ? ' 👤' : ''}${ln ? ' ' + trI(ln) : ''}`; }).join(' · ')}</p>`, ok: 'Wake up',
-        on: { ok: () => { act({ type: 'wake', ids: (U.wsel && U.wsel.length === step.n ? U.wsel : step.cur).slice() }); U.wsel = null; let toured = false; try { toured = !!localStorage.getItem('cg:toured'); } catch (e) { /* blocked */ } if (!toured && !TEST) setTimeout(startTour, 300); } } });
+        on: { ok: () => { act({ type: 'wake', ids: (U.wsel && U.wsel.length === step.n ? U.wsel : step.cur).slice() }); U.wsel = null; } } });
     }
   }
   U.start = start;
@@ -1636,7 +1666,7 @@
     const p = sv && sv.payload; if (!p || !p.st || p.st.game !== 'cryonation-grid') return;
     // a colony saved before the Volcano update plays by rules that are gone: say so, and start fresh
     if (CG.retired(p.st)) { if (GS && GS.clearLocal) GS.clearLocal(); modal({ html: '<h2>A colony from an older version</h2><p>This save was made before the Volcano update changed the rules (10 rounds, the Volcano decides who bites, colours pay at the end). It can\'t carry on, sorry.</p><p class="small muted">Start a new colony from the title screen.</p>', ok: 'OK' }); if (U.card && U.card.refresh) U.card.refresh(); return; }
-    if (U.net) netStop(); start(p.st, { guide: p.guide || null, notes: p.notes || [] });
+    if (U.net) netStop(); start(p.st, { was: p.was || null, notes: p.notes || [] });
   }
   if (GS && GS.mountContinue) U.card = GS.mountContinue($('tMenu'), { local: resume, room: code => { showOnline(true); joinRoom(code); } });
   if (onShelf) $('back').hidden = false;

@@ -116,7 +116,8 @@ async function browser() {
     await ctx.close();
   }
   // 5-10. online games
-  for (const n of [2, 3, 4]) {
+  const ONE = process.argv.find(a => /^--people=/.test(a)); // --people=3: that game only
+  for (const n of ONE ? [+ONE.slice(9)] : [2, 3, 4]) {
     const ctx = await b.newContext(ctxOpts(1280, 800)), pages = [];
     for (let i = 0; i < n; i++) { const pg = await ctx.newPage(); pg.on('pageerror', e => errs.push(`tab ${i + 1}: ${e.message}`)); pages.push(pg); }
     const R = { started: false, seats: [], peek: [], wait: [0, []], refresh: null, left: null, stall: null, over: [], shots: 0, ownOpts: [] };

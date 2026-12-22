@@ -2064,7 +2064,7 @@
         if (m.find) ch.push({ t: 'find' });
         for (const k of Object.keys(m.rew)) if (m.rew[k] > 1 && k !== 'goods' && k !== 'rare') ch.push({ t: 'res', s, k, n: m.rew[k] - 1, ok: 1, pot: 1 });
         if (st.recAI === mid && !st.reckoned) ch.push({ t: 'ai', n: aiHard(st, mid) });
-        if (m.dg) ch.push({ t: 'risk', n: m.dg });
+        { const dg = cd.fx.safe ? 0 : m.dg + (cd.fx.danger || 0); if (dg > 0) ch.push({ t: 'risk', n: dg }); } // the danger with this card's own effect counted
         const aw = awarderOf(st, mid); if (aw) ch.push({ t: 'awarder', s: aw.s, cz: aw.cz });
         ch.push({ t: 'tower', k: c.job, n: 1 });
         put(c.id, { type: 'draft', card: c.id }, ch);

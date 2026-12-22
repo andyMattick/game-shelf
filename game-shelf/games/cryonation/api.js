@@ -1,4 +1,4 @@
-/* @load data.js engine.js bots.js */
+/* @load data.js engine.js tell.js bots.js */
 // CryoNation: the engine's one surface for a port or a test. State and actions are plain JSON.
 (function (G) {
   const CG = G.CG;
