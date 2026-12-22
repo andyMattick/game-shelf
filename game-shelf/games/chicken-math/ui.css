@@ -220,6 +220,7 @@ body.notmine #main .btn, body.notmine #main .stepper button { pointer-events: no
 #toasts { position: fixed; top: calc(64px + var(--safeT)); left: 50%; transform: translateX(-50%); z-index: 50; display: flex; flex-direction: column; gap: 6px; width: min(94vw, 520px); pointer-events: none; }
 .toast { background: #2f4a1c; color: #fff; border-radius: 12px; padding: 8px 12px; font-size: 14px; box-shadow: 0 6px 18px #0004; display: flex; align-items: center; gap: 6px; transition: opacity .5s, transform .5s; }
 .toast.warn { background: #8e3420; }
+.toast.ms { background: #7a5a0c; font-weight: 700; }
 .toast.gone { opacity: 0; transform: translateY(-8px); }
 
 /* night playback on the lot (SVG classes) */
@@ -540,3 +541,31 @@ details.worth summary b::after { content: ' ⓘ'; color: var(--muted); font-weig
 .mctr p { margin: 4px 0; }
 .ctrmini { display: flex; flex-direction: column; gap: 2px; font-size: 14px; margin-bottom: 6px; }
 .ctrmini .me { font-weight: 700; }
+/* two farms: the switcher above the lot, the second farm's trouble */
+.farmtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 0 6px; }
+.farmtabs button { min-height: 44px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px 8px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.farmtabs button[aria-pressed="true"] { border-color: var(--grass2); background: #e5f2d5; box-shadow: inset 0 0 0 1px var(--grass2); opacity: 1; }
+.trouble { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; padding: 6px 10px; border-radius: 12px; border: 2px solid #d98b6b; background: #fbeee6; font-size: 14px; }
+.trouble.ok { border-color: var(--grass2); background: #e5f2d5; }
+.trouble .btn { flex: none; }
+/* milestones */
+.mslist h3 { margin: 12px 0 4px; font-size: 15px; }
+.mslist .ms { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 2px 8px; padding: 5px 4px; border-bottom: 1px dashed var(--line); font-size: 14px; }
+.mslist .ms .mi { font-size: 20px; text-align: center; }
+.mslist .ms.done { color: var(--grass2); }
+.mslist .ms.done .mn { font-weight: 700; }
+.mslist .ms small { white-space: nowrap; }
+.msbar { grid-column: 2 / 4; height: 6px; border-radius: 3px; background: #efe4c8; overflow: hidden; }
+.msbar i { display: block; height: 100%; background: #e0a526; }
+.bigcard.ms .mscel p, .bigcard.fixed p { margin: 4px 0; font-size: 17px; }
+.mscel span { font-size: 22px; }
+/* run-down farms for sale, our story */
+.deal { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0; }
+.deal .dealpic { flex: 0 0 140px; max-width: 140px; }
+.deal .dealpic svg { width: 100%; height: auto; }
+.deal > div:last-child { flex: 1 1 180px; min-width: 0; }
+.deal h3 { margin: 0 0 4px; }
+.deal p { margin: 3px 0; font-size: 14px; }
+.story .best .brow { margin-top: 6px; }
+.story .endlot { text-align: center; }
+.story .endlot svg { width: 100%; height: auto; max-width: 240px; }

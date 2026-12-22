@@ -3,6 +3,10 @@ window.ARCADE_UPDATES = {
  "chicken-math": [
   {
    "date": "2026-12-21",
+   "text": "Eternal mode: choose it at New game and the farm never ends. Each Spring from year 2, two run-down farms come up for sale, each with one problem to fix: no protection, waterlogged, disease, rats, overcrowding or worn-out ground. Buy one and switch between the farms with tabs above the lot. Fix it and its land is worth much more. 52 milestones in both modes, with a to-do line when you're close to one. 'Our story' in the menu shows your best birds and years so far"
+  },
+  {
+   "date": "2026-12-21",
    "text": "Contracts: each Spring a board on the Rivals tab offers 3 or 4 jobs, such as a school trip, a petting zoo, wedding photos, a corn maze, movie filming, a restaurant, a market stand or a wildlife survey. Sign up for up to 2 a year, free. Each shows what it needs, its deadline and its prize, with every farm's points in plain numbers. The farm that does it best wins the prize; others that meet it get a smaller fee. The other farms go after them too, and you can see which ones"
   },
   {
@@ -516,4 +520,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":12,"unconventional-thief":1,"dead-reckoning":2,"cryonation":9,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"chicken-math":13,"unconventional-thief":1,"dead-reckoning":2,"cryonation":9,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":5,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
