@@ -23,7 +23,7 @@ async function play(b, w, h, seed) {
   await pg.goto(H.URL + '?seed=' + seed); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('cg:speed', '4'); localStorage.setItem('cg:fast', 'on'); }); await pg.reload(); await pg.click('#tNew');
   const put = (k, s) => { if (bad[k].indexOf(s) < 0) bad[k].push(s); };
   const t0 = Date.now(); let tabsDone = 0;
-  while (Date.now() - t0 < 55e3) {
+  while (Date.now() - t0 < 55e3 || (!BOARD.every(k => seen[k]) && Date.now() - t0 < 150e3)) { // (a round has more steps now: go on until each board step was seen)
     const I = await H.info(pg); if (!I || I.over) break;
     if (!I.modal && I.k) {
       const L = await pg.evaluate(LOOK), k = (L.mine ? '' : 'wait ') + L.k;

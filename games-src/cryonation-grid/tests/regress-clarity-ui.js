@@ -18,10 +18,12 @@
 //   node tests/regress-clarity-ui.js --baseline  (measures the word counts only and writes tests/words-baseline.json)
 const H = require('./helpers'), fs = require('fs'), path = require('path');
 const BASE = path.join(__dirname, 'words-baseline.json'), MK = process.argv.includes('--baseline'), CAP = 0.6, ROUNDS = 5;
+// (Scientists update, Dec 23) the opening shows 8 sleepers, was 6, and picks 5; the build and home steps also offer research and
+// lessons, so the opening may use 67% and those two 65%; the cap elsewhere stays
 // Andy, 2026-12-22: "let me tell you what's happening", "explaining the game to a 5 year old". The steps where you pick
 // between people or outcomes now say what each choice does in sentences instead of icon codes, so they may use about as
 // many words as the first screens did (110%); every other step keeps the 60% cap.
-const TOLD = ['order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = k => TOLD.indexOf(k) >= 0 ? 1.1 : CAP;
+const TOLD = ['order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = k => TOLD.indexOf(k) >= 0 ? 1.1 : k === 'opening' ? 0.67 : k === 'build' || k === 'assign' ? 0.65 : CAP;
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 
 // words in the viewport: text nodes with a letter or digit, visible, not scrolled out of a panel, not under the modal
@@ -125,8 +127,9 @@ async function play(b, w, h, seed, tag) {
   const b = await H.launch();
   const runs = [[1280, 800, 41, 'desk'], [1280, 800, 43, 'desk'], [390, 844, 42, 'phone'], [390, 844, 44, 'phone']];
   const W = { desk: {}, phone: {} }, UI = {}, errs = [];
-  for (const [w, h, seed, tag] of runs) {
-    const r = await play(b, w, h, seed, tag); errs.push(...r.errs);
+  const res = await Promise.all(runs.map(([w, h, seed, tag]) => play(b, w, h, seed, tag))); // (side by side: each game has its own page)
+  for (const [i, [, , seed, tag]] of runs.entries()) {
+    const r = res[i]; errs.push(...r.errs);
     for (const k of Object.keys(r.words)) (W[tag][k] = W[tag][k] || []).push(...r.words[k]);
     UI[tag + seed] = r.ui;
   }

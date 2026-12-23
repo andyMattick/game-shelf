@@ -142,12 +142,12 @@
 
   // ---------- the seat forecast: who holds each seat next round, and the next vote ----------
   function planProj() {
-    // standing your plan would bring if its missions succeed (shown in the forecast while you assign)
-    const st = U.st, step = st.step; if (!step || step.who !== me()) return null;
-    if (step.k !== 'assign') return null;
-    const cm = chipsNow(), tr = {}; let any = 0;
-    for (const mid of st.run) if (Object.keys(U.plan).some(c => U.plan[c] === 'm:' + mid)) for (const c of cm['m:' + mid] || []) if (c.t === 'tr' && c.s === me()) { tr[c.k] = (tr[c.k] || 0) + c.n; any = 1; }
-    return any ? { tr: { [me()]: tr } } : { tr: {} };
+    // standing your plan brings: the faction that runs the most of your buildings gains 1 (ties: each of them)
+    const st = U.st, step = st.step; if (!step || step.who !== me() || step.k !== 'assign') return null;
+    const n = {}, tr = {}, at = {}; for (const c of Object.keys(U.plan)) if (/^b:/.test(U.plan[c]) && st.col[c]) (at[U.plan[c]] = at[U.plan[c]] || {})[st.col[c].loyal] = 1;
+    for (const b of Object.values(at)) for (const k of Object.keys(b)) n[k] = (n[k] || 0) + 1;
+    const mx = Math.max(0, ...Object.values(n)); if (mx) for (const k of Object.keys(n)) if (n[k] === mx) tr[k] = 1;
+    return { tr: { [me()]: tr } };
   }
   function fcHtml() {
     const st = U.st; if (!st || st.over) return '';
@@ -494,7 +494,7 @@
     const st = U.st, s0 = me(), p = P(s0);
     return `<div class="ttree">${X.RK.map(k => { const R = X.research[k]; return `<div class="tcol" style="--k:${R.color}"><div class="th3">${R.icon} ${esc(R.name)} <b>${p.research[k]}</b><small>from ${esc(R.from)}</small></div>${X.TECHS.filter(id => X.techs[id].kind === k).map(id => { const T = X.techs[id], own = CG.tech(st, s0, id), why = CG.techWhy(st, s0, id); return `<button class="tt${own ? ' have' : !why ? ' can' : ''}" data-a="${buy && !own ? 'tech' : 'techinfo'}" data-id="${id}" title="${esc(own ? 'Yours for good' : why || 'You can learn this')}"><b>${own ? '✓ ' : ''}${esc(T.name)}<i>${own ? '' : CG.techCost(st, s0, id) + R.icon}</i></b><span>${esc(T.text)}</span></button>`; }).join('')}</div>`; }).join('')}</div>`;
   }
-  function techSheet() { modal({ dismiss: 1, html: `<h2>⚛ What you know</h2><p class="small">Scientists who go on a trip that works bring research home. In the Build step you spend it on one of these, for good. Each branch opens from the top down.</p>${techTree(0)}<div class="wrow"><span>Why learn things?</span>${whyB(['science'])}</div>`, ok: 'Close' }); }
+  function techSheet() { modal({ dismiss: 1, html: `<h2>⚛ What you know</h2><p class="small">Scientists who go on a trip that works bring research home. In the Build step you spend it on these, for good. Each branch opens from the top down.</p>${techTree(0)}<div class="wrow"><span>Why learn things?</span>${whyB(['science'])}</div>`, ok: 'Close' }); }
   function techBox() {
     const st = U.st, p = P(me()), n = CG.awake(st, me()).filter(c => c.spec === 'scientist').length;
     return `<div data-a="techtree"><h3>⚛ Research <small>${n} Scientist${n === 1 ? '' : 's'}</small></h3><div class="rsl">${X.RK.map(rsH).join('')}</div>${p.techs.length ? `<div class="tiny">${p.techs.map(id => `<span title="${esc(X.techs[id].text)}">✓ ${esc(X.techs[id].name)}</span>`).join(' · ')}</div>` : '<div class="tiny muted">Tap for the tech tree</div>'}</div>`;
@@ -1288,9 +1288,11 @@
     if (U.replacing && st.B[U.replacing] && U.bsel) { const o = B[st.B[U.replacing].id], back = Math.floor(o.cost / 2); h += `<div class="box small" style="border-color:#ff8a6a;margin-bottom:8px">Replacing your <b>${esc(o.short)}</b> with ${aN(B[U.bsel].short)} <b>${esc(B[U.bsel].short)}</b>: you get ${back} metal back and ${payTxt(CG.costOf(st, s0, U.bsel), back)}. Tap a lit plot over the old spot.<div class="row"><button class="btn sm ghost" data-a="unpick">Cancel</button></div></div>`; }
     if (U.bsel) h += `<div id="prev" style="display:none;margin:0 0 8px"></div>`;
     // what you hold to spend is in the top bar; the tech tree goes first when you can afford something on it
-    const sci = `<div class="sec"><h3>⚛ Learn something ${whyB(['tree'])}</h3>${techTree(1)}</div>`, first = X.TECHS.some(id => !CG.techWhy(st, s0, id));
-    h += (first ? sci : '') + `<div class="sec">${treeHtml()}</div>` + (first ? '' : sci);
-    h += `<div class="row">${U.bsel ? '<button class="btn sm" data-a="rot">↻ Rotate</button><button class="btn sm ghost" data-a="unpick">Cancel</button>' : ''}</div>`;
+    // (only what you can learn now is written out; the whole tree is one tap away)
+    const can = X.TECHS.filter(id => !CG.techWhy(st, s0, id)), whole = '<button class="btn sm" data-a="techtree">⚛ Tech tree</button>';
+    const sci = can.length ? `<div class="sec"><h3>⚛ You can learn ${whyB(['tree'])}</h3><div class="ttree now">${can.map(id => { const T = X.techs[id], R = X.research[T.kind]; return `<button class="tt can" data-a="tech" data-id="${id}" style="--k:${R.color}"><b>${esc(T.name)}<i>${CG.techCost(st, s0, id)}${R.icon}</i></b><span>${esc(T.text)}</span></button>`; }).join('')}</div>${whole}</div>` : '';
+    h += sci + `<div class="sec">${treeHtml()}</div>`;
+    h += `<div class="row">${can.length ? '' : whole}${U.bsel ? '<button class="btn sm" data-a="rot">↻ Rotate</button><button class="btn sm ghost" data-a="unpick">Cancel</button>' : ''}</div>`;
     const wd = st.flags['req' + s0], hoard = st.fear && st.fear.id === 'hoarding';
     const wn = st.law && st.law.id === 'freetrade' ? 3 : 2, rc = st.cz.resource && st.cz.resource !== s0 && !(st.law && st.law.id === 'freetrade') ? st.cz.resource : null;
     h += `<div class="row">${btn('withdraw', `<span class="t">Ask the pot</span>${chipsH([{ t: 'res', s: s0, k: 'metal', n: Math.min(wn, st.pot.metal) }].concat(rc ? [{ t: 'awarder', s: rc, cz: 'resource', metal: 1 }] : []))}`, (wd || hoard || !st.pot.metal ? 'disabled ' : '') + `title="${wd ? 'asked already' : hoard ? 'Hoarding: no withdrawals' : rc ? 'the Water Czar (' + esc(nm(rc)) + ') decides' : 'no approval needed'} · pot ${st.pot.metal}"`)}</div>`;
@@ -1569,7 +1571,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
         case 'mission': if (!e.empty) { flushPays(); flushNotes(); missionBeat(e, evs.find(x => x.t === 'reward' && x.mid === e.mid)); } break;
         case 'reward': break; // what your crew brings home shows as stash lines, each with the mission's name
         case 'lock': beat(1.0, () => { renderTop(); caption(`🔒 The seesaw locks at <b>${esc(moodLabel(e.doubt))}</b> for the draw.`); }); break;
-        case 'give': { const L = X.locs[CG.mdef(e.mid).loc] || { name: '' }, win = (e.cards || []).map(id => esc(CG.cardDef(id).text)).concat(Object.keys(e.bonus || {}).map(k => `+${e.bonus[k]} ${RESW[k]}`)); const mine = e.to === s0 || e.s === s0, h = `★ ${e.to === s0 ? 'You get' : esc(P(e.to).name) + ' gets'} the prize from ${esc(L.name)}${e.s ? `: ${e.tie.length} tied, and ${esc(nmL(e.s))} picked` : `, for sending the most (${e.n})`}${win.length ? `: ${win.join(' · ')}` : ''}`; if (mine) beat(1.2, () => { caption(h, e.to === s0 ? 'good' : ''); note(curR, h); }); else note(curR, h, 1); break; }
+        case 'give': { const L = X.locs[CG.mdef(e.mid).loc] || { name: '' }, win = (e.cards || []).map(id => esc(CG.cardDef(id).text)).concat(Object.keys(e.bonus || {}).map(k => `+${e.bonus[k]} ${RESW[k]}`)); const mine = e.to === s0 || e.s === s0, h = `★ ${e.to === s0 ? 'You get' : esc(P(e.to).name) + ' gets'} the prize from ${esc(L.name)}${e.s ? `: ${e.tie.length} tied, and ${esc(nmL(e.s))} picked` : `, for sending the most (${e.n})`}${win.length ? `: ${win.join(' · ')}` : ''}`; const hs = `★ ${e.to === s0 ? 'You win' : esc(nmL(e.to)) + ' wins'} the ${esc(L.name)} prize${win.length > 1 ? `: ${win.length} extras` : win.length ? `: ${win[0]}` : ''}`; if (mine) beat(1.2, () => { caption(h, e.to === s0 ? 'good' : ''); note(curR, h, 0, hs); }); else note(curR, h, 1, hs); break; }
         case 'extra': if (e.none) note(curR, `${esc(CG.cardDef(e.card).name)}: nothing (${esc(e.none)}).`, 1); break;
         case 'side': if (e.s === s0) beat(0.5, () => caption('🎯 Your goal\'s side is set. Only you see it.')); break;
         case 'peek': if (e.s === s0) beat(0, () => moment(`<h2>📡 Tap the Line</h2><p>${esc(nm(e.of))}'s secret goal is <b>${esc(X.goals[P(e.of).goal].name)}</b>.</p><p class="small muted">Their side stays hidden until they pick it, and after.</p>`)); break;
@@ -1603,7 +1605,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
         case 'perk': if (e.s !== s0) beat(0.4, () => {}); break;
         case 'poison': if (e.s === s0) beat(0.8, () => caption(`☠ ${zoneName(e.z)} corner poisoned (Æ6+): −1 output there.`, 'bad')); break;
         case 'defect': beat(1.0, () => caption(`${esc(U.st.col[e.cid].name)} leaves ${esc(nm(e.from))} for ${esc(nm(e.s))}.`)); break;
-        case 'trait': if (e.s === s0) beat(0.6, () => { const c = U.st.col[e.cid]; caption(`${esc(c.name)} is a ${esc(X.traits[c.trait].name)}: ${esc(X.traits[c.trait].text)}`); }); break;
+        case 'trait': if (e.s === s0) beat(0.6, () => { const c = U.st.col[e.cid]; caption(`${esc(c.name)} is ${aN(X.traits[c.trait].name)} ${esc(X.traits[c.trait].name)}: ${esc(X.traits[c.trait].text)}`); }); break;
         case 'skill': if (e.s === s0) beat(0.3, () => {}); break;
         case 'volunteer': if (e.s === s0) beat(0.8, () => caption(`${esc(U.st.col[e.cid].name)} goes below on the AI's errand.`)); break;
         case 'land': if (e.s === s0) beat(0.5, () => caption(`+${e.n} plots of land to open.`, 'good')); break;
