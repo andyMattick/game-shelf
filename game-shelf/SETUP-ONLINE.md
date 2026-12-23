@@ -47,6 +47,8 @@ If a game says "Online rooms need setup on this site", the keys in `config.js` a
 ## Good to know
 - **Private rooms:** untick "List rooms I create here so anyone can join" in a game's Online tab. Friends can still
   join with the code or the invite link.
+- **Closing a room:** on the shelf, under Continue playing, "close or leave". The host can close it any time, and anyone in it after
+  a day with no moves. It ends for everyone in it.
 - **Tidying up:** rooms nobody touches for a week can be cleared with `select arcade_rooms_cleanup();` in the SQL
   Editor. The list already hides waiting rooms after 15 quiet minutes.
 - **Pet World:** inside Pet World's Game Room the games use Pet World's own storage instead, and the open games list
