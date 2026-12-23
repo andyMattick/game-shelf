@@ -7,8 +7,8 @@ const { chromium } = require('playwright'), path = require('path');
   const fly = (type, o = {}) => p.evaluate(({ type, o }) => {
     const G = StickPilot, to = o.to ?? 1; G.manual(true); const job = { who: 'Ada Reed', type, to, wx: 'breezy', con: null, party: 0, pay: 200, limit: 999 };
     G.state = { exam: 3, flights: o.flights ?? 9, fares: 9, level: 3, cash: 3000, at: 0, fuel: 60, skill: o.skill || {}, jobs: [job] }; G.hangar(); const card = document.getElementById('panel').innerText; document.querySelector('[data-j="0"]').click();
-    const f = G.flight; f.ev = []; f.end = 'none'; const n = f.hoops.length, step = () => { f.vy = 0; f.th = .04; f.om = 0; f.vf = 43; f.onG = false; f.flown = true; G.step(1 / 120); };
-    f.comfort = 50; f.time = 100; let hits = 0; const ys = f.hoops.map(h => Math.round(h.y - G.ground(h.x)));
+    const f = G.flight; f.ev = []; f.end = 'none'; f.alien = 0; const n = f.hoops.length, step = () => { f.vy = 0; f.th = .04; f.om = 0; f.vf = 43; f.onG = false; f.flown = true; G.step(1 / 120); };
+    f.comfort = f.cw = 50; f.time = 100; let hits = 0; const ys = f.hoops.map(h => Math.round(h.y - G.ground(h.x)));
     f.hoops.forEach((h, i) => { f.x = h.x - h.d * .2; f.y = h.y - 1.5 + (o.miss?.includes(i) ? h.r + 4 : 0); step(); if (h.ok > 0) hits++; });
     const at = { n, hits, comfort: f.comfort, thrill: f.thrill, time: f.time, ys }; let T = null;
     if (o.tank) { f.x = G.STRIPS[to].x - 3400; f.y = G.ground(f.x) + 120; step(); T = f.tanker; at.met = !!T; if (T) { const f0 = f.fuel; let k = 0; while (f.tanker && !f.tanker.bye && k++ < 4000) { f.x = T.x - 34 - .3; f.y = T.y - 8.6; step(); } at.got = f.fuel - f0; at.secs = k / 120; } }
