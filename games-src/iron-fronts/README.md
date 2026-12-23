@@ -134,9 +134,11 @@ aiming at 1 in round 1, 2 by round 4, then 3 (4 from $50, 5 from $70: more dice,
   tools could test plans against them, as they could read the dice seed already.
 - **Balance** (see Test results): in simultaneous rounds the bots attack into defenders who move at the same time, and
   the Axis took far fewer cities. At the standard targets the Axis won 16% in the Eastern Front and 36% in the
-  Pacific over 360 all-bot wars. So each theater has `victory.simul`, a number of victory cities fewer the Axis needs
-  in simultaneous rounds (Eastern −3: 5 of 14 in a short war, approved by Andy on Dec 8; Pacific 0 since Andy's
-  border-clash rule, which helps Japan: −1 then gave Japan 77%), on top of easier/standard/harder.
+  Pacific over 360 all-bot wars. Since Dec 23 the Eastern Front answers that with a stronger opening army, not an
+  easier target: in simultaneous rounds Germany starts with 15 more units on the border (`simulSetup`: Poland, East
+  Prussia, Romania) and needs the same 8 of 14 as in take-turns (7 easier, 9 harder; 12 to the finish). Before that it
+  needed only 5 and started with 6, so it was winning before it moved; a war saved then keeps that target
+  (`victory.simulOld`). The Pacific needs no help since Andy's border-clash rule (`victory.simul` 0).
   The start screen shows the numbers for the mode chosen. The bots also learned two things for these rounds: count a
   share of the enemy troops next door as defenders (`REINF`), and keep one unit in a victory city, factory or capital
   the enemy could walk into.
@@ -693,6 +695,9 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - `node tests/regress-eastern-balance.js [game-dir]` (in `games-src/iron-fronts/tests/`; default: the live shelf copy):
   600 seeded all-bot Eastern wars; fails if the Axis is outside 40-55% or the Anvil is more than 10 points above the
   other Axis commanders (about 3-5 minutes on 4 cores).
+- `node tests/regress-eastern-simul.js [game-dir] [first-seed] [wars]`: simultaneous Eastern wars. Germany must end with
+  more cities than it starts with at every target, older saves keep theirs, and the Axis wins 40-60% of 160 wars (about
+  3 minutes; pass two halves to split it).
 - `node tests/simul.js`: the rules of simultaneous rounds on set-up positions (67 checks): every step, sealed buys and
   plans (nothing in the state but hashes), the codebreakers (deterministic, limited, set by the level), the revise,
   moves at once, a meeting at one place, border clashes, pulling back (alone and both at once in secret), income,
@@ -817,7 +822,7 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
   | Pacific, now | 59% | 41% | 12 cracks a war (319, 398, 348, 55, 61); 2.4 stations a war |
 
   Eastern moved toward the Allies: with Signals on (the default) the Soviets start at codebreaking level 2 and Germany
-  at 0, so Soviet cracks read deeper. Still inside 35-65; the victory shift (`victory.simul`, now −3) can move it back.
+  at 0, so Soviet cracks read deeper. Still inside 35-65; the victory shift (`victory.simul`, −3 then; since Dec 23 an opening army instead) can move it back.
   Rules tests: `tests/simul.js` 92/92 (no stations, die-to-order, a 5 with fewer than 5 orders, a 6, pairs and
   triples, the cap of 5 dice and 5 stations, the same war rolls the same dice, two enemy players' numbering, Signals on
   and off, the level floor), `tests/defenses.js` 54/54, `tests/signals.js` 70/70, `tests/explain.js` 46/46.
