@@ -61,8 +61,6 @@
     lineup: 8, pick: 5, first: 'farmer', inLineup: ['engineer', 'miner', 'farmer', 'scientist', 'soldier'], civilians: 3, aiZenith: 0.3 };
   // later wake-ups: you pick n from n + extra; HALCYON adds one of its own after its mission went short-handed
   X.wakeLine = { extra: 2, aiShort: 2 };
-  // who sends or stops a place's mission: the Czar for its colour (else the President)
-  X.award = { job: { miner: 'resource', engineer: 'energy', farmer: 'food', soldier: 'pitboss' } };
   X.rel = { min: -3, max: 3 };
   // beliefs: everybody holds four, 0 to max, one per faction, as arms of a shape. Zenith sits opposite Verdant and Dusk
   // opposite Forge. The middle (centroid) of the shape picks their side: the arm it sits nearest is their side, the arm
@@ -143,22 +141,22 @@
   X.burn = { per: 8, podsPerEnergy: 20, wake: { food: 1 }, settlers: 12 }; // 1 water and 1 food per 8 awake; pods: 1 energy per 20 asleep; each wake-up costs 1 food
 
   // ---------- missions ----------
-  // job: the colour, and the specialist who gets +1 there; specs: who a card for this place lets you send; need: the food
+  // job: the colour, and the specialist who gets +1 there; specs: the jobs that suit it (anybody may go); need: the food
   // and water it takes from the pot, plus 1 of each for every X.need.per people who go; tg: the crew's dice must reach it;
   // gr: the full reward; dg: the hazard (accident on that or less); rew: what it brings back; tr: standing; aeth: Aether it
   // leaves on the crews' grids; land: plots each leader who went opens.
   X.missions = [
     // the eight locations, two per colour. job: the colour (and the specialist who gets +1); loc: the map site.
-    { id: 'Lcaves', job: 'miner', loc: 'caves', fac: 'forge', name: 'Haul ore from the scarp', site: 'caves', tags: ['metal'], need: { food: 1, o2: 0 }, tg: 17, gr: 34, dg: 2, specs: ['miner', 'engineer'], rew: { metal: 4 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
-    { id: 'Lh1', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the shallow seam', site: 'hole1', level: 1, tags: ['metal'], need: { food: 0, o2: 1 }, tg: 16, gr: 33, dg: 2, specs: ['miner', 'scientist'], rew: { metal: 3 }, grew: { metal: 1 }, tr: 0, trk: { forge: 1 }, aeth: 1, research: 'planet', find: 'shallow' },
-    { id: 'Lh2', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the old galleries', site: 'hole2', level: 2, tags: ['metal'], need: { food: 0, o2: 1 }, tg: 18, gr: 35, dg: 2, specs: ['miner', 'scientist'], rew: { metal: 3 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 1, research: 'planet', find: 'middle' },
-    { id: 'Lh3', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the deep seam', site: 'hole3', level: 3, tags: ['metal'], need: { food: 1, o2: 1 }, tg: 20, gr: 37, dg: 3, specs: ['miner', 'scientist'], rew: { metal: 4 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 2, research: 'planet', find: 'deep' },
-    { id: 'Lspire', job: 'engineer', loc: 'spire', fac: 'zenith', name: 'Calibrate the deep sensors', site: 'spire', tags: ['energy'], need: { food: 0, o2: 1 }, tg: 16, gr: 33, dg: 1, specs: ['engineer', 'soldier'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 1, find: 'surface' },
-    { id: 'Lmirror', job: 'engineer', loc: 'heliostat', fac: 'zenith', name: 'Tend the mirror field', site: 'heliostat', tags: ['energy'], need: { food: 1, o2: 0 }, tg: 15, gr: 32, dg: 1, specs: ['engineer', 'farmer'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 2 },
-    { id: 'Ldome', job: 'farmer', loc: 'food', fac: 'verdant', name: 'Replant the frost meadow', site: 'food', tags: ['food'], need: { food: 0, o2: 1 }, tg: 15, gr: 32, dg: 1, specs: ['farmer', 'soldier'], rew: { food: 6 }, grew: { food: 3 }, tr: 2, aeth: 0 },
-    { id: 'Lvents', job: 'farmer', loc: 'vents', fac: 'verdant', name: 'Clear the vents', site: 'vents', tags: ['waste'], need: { food: 1, o2: 0 }, tg: 15, gr: 32, dg: 1, specs: ['farmer', 'engineer'], rew: { o2: 4 }, grew: { o2: 2 }, tr: 2, aeth: 0, clear: 3, gclear: 2 },
-    { id: 'Lwreck', job: 'soldier', loc: 'wreck', fac: 'dusk', name: 'Strip the old wreck', site: 'wreck', tags: ['military'], need: { food: 0, o2: 1 }, tg: 17, gr: 34, dg: 2, specs: ['soldier', 'scientist'], rew: { metal: 1, goods: 1 }, grew: { rare: 1 }, tr: 2, aeth: 0, research: 'old', find: 'surface', meet: 0.3 },
-    { id: 'Lcamp', job: 'soldier', loc: 'training', fac: 'dusk', name: 'Stake new ground', site: 'training', tags: ['military'], need: { food: 1, o2: 0 }, tg: 15, gr: 32, dg: 1, specs: ['soldier', 'engineer'], rew: {}, grew: { metal: 1 }, tr: 2, aeth: 0, land: 2 }
+    { id: 'Lcaves', job: 'miner', loc: 'caves', fac: 'forge', name: 'Haul ore from the scarp', site: 'caves', tags: ['metal'], need: { food: 1, o2: 0 }, tg: 19, gr: 41, dg: 2, specs: ['miner', 'engineer'], rew: { metal: 6 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
+    { id: 'Lh1', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the shallow seam', site: 'hole1', level: 1, tags: ['metal'], need: { food: 0, o2: 1 }, tg: 18, gr: 40, dg: 2, specs: ['miner', 'scientist'], rew: { metal: 4 }, grew: { metal: 1 }, tr: 0, trk: { forge: 1 }, aeth: 1, research: 'planet', find: 'shallow' },
+    { id: 'Lh2', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the old galleries', site: 'hole2', level: 2, tags: ['metal'], need: { food: 0, o2: 1 }, tg: 20, gr: 42, dg: 2, specs: ['miner', 'scientist'], rew: { metal: 5 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 1, research: 'planet', find: 'middle' },
+    { id: 'Lh3', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the deep seam', site: 'hole3', level: 3, tags: ['metal'], need: { food: 1, o2: 1 }, tg: 22, gr: 44, dg: 3, specs: ['miner', 'scientist'], rew: { metal: 6 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 2, research: 'planet', find: 'deep' },
+    { id: 'Lspire', job: 'engineer', loc: 'spire', fac: 'zenith', name: 'Calibrate the deep sensors', site: 'spire', tags: ['energy'], need: { food: 0, o2: 1 }, tg: 18, gr: 40, dg: 1, specs: ['engineer', 'soldier'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 1, find: 'surface' },
+    { id: 'Lmirror', job: 'engineer', loc: 'heliostat', fac: 'zenith', name: 'Tend the mirror field', site: 'heliostat', tags: ['energy'], need: { food: 1, o2: 0 }, tg: 17, gr: 39, dg: 1, specs: ['engineer', 'farmer'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 2 },
+    { id: 'Ldome', job: 'farmer', loc: 'food', fac: 'verdant', name: 'Replant the frost meadow', site: 'food', tags: ['food'], need: { food: 0, o2: 1 }, tg: 17, gr: 39, dg: 1, specs: ['farmer', 'soldier'], rew: { food: 6 }, grew: { food: 3 }, tr: 2, aeth: 0 },
+    { id: 'Lvents', job: 'farmer', loc: 'vents', fac: 'verdant', name: 'Clear the vents', site: 'vents', tags: ['waste'], need: { food: 1, o2: 0 }, tg: 17, gr: 39, dg: 1, specs: ['farmer', 'engineer'], rew: { o2: 3 }, grew: { o2: 1 }, tr: 2, aeth: 0, clear: 3, gclear: 2 },
+    { id: 'Lwreck', job: 'soldier', loc: 'wreck', fac: 'dusk', name: 'Strip the old wreck', site: 'wreck', tags: ['military'], need: { food: 0, o2: 1 }, tg: 19, gr: 41, dg: 2, specs: ['soldier', 'scientist'], rew: { metal: 1, goods: 1 }, grew: { rare: 1 }, tr: 2, aeth: 0, research: 'old', find: 'surface', meet: 0.3 },
+    { id: 'Lcamp', job: 'soldier', loc: 'training', fac: 'dusk', name: 'Stake new ground', site: 'training', tags: ['military'], need: { food: 1, o2: 0 }, tg: 17, gr: 39, dg: 1, specs: ['soldier', 'engineer'], rew: {}, grew: { metal: 1 }, tr: 2, aeth: 0, land: 2 }
   ];
   X.aiHarder = 3; // the AI's recommended mission needs this much more on the dice: it spends people
   X.need = { per: 5 };
@@ -178,11 +176,16 @@
   };
   X.LOCS = Object.keys(X.locs);
   // each round a deck of `copies` cards per location is shuffled; each leader is dealt `hand`, plays `plays` (one a
-  // pass, then passes the rest to the next seat), and the last card is thrown out. A card says where you send
-  // people and which specialists may go; you name who goes as you play it, up to `crewMax` a card.
-  // a crew's guaranteed share: 1 of each thing a mission brings for every X.haul.per of your people who went
-  X.haul = { per: 2 };
-  X.draft = { hand: 4, plays: 3, crewMax: 4 };
+  // pass, then passes the rest to the next seat), and the last card is thrown out. A card is a vote for
+  // a place. Nobody is sent yet: the Food and Water Czars say what they give, the Mission Czar announces the trips, and
+  // then everybody secretly sends whoever they like.
+  // a crew's guaranteed share: 1 of each thing a mission brings for every X.haul.per strength of the people you sent
+  X.haul = { per: 4 };
+  X.draft = { hand: 4, plays: 3 };
+  X.trips = 4; // the Mission Czar announces up to this many of the places with votes
+  // what each person adds to a leader's group on a trip: it sets their share and who picks a prize first
+  X.strength = { regular: 1, job: 2, right: 3 }; // a Civilian; somebody with a job; the job this trip is for
+  X.prizes = 3; // a trip that works has up to this many prizes: the strongest group picks first
   // ---------- the cards (the Volcano update) ----------
   // 24 of one colour (3 a place) and 24 mixed. One copy of each; 4 dealt to each leader a round. A card = a place (its colour cube) + a push on the seesaw (toward
   // the AI, toward the planet, or none) + an extra. Every card played at a place adds its extra to that place's pool. A push applies when the card is played. Danger
@@ -246,10 +249,7 @@
   for (const c of X.cards) { c.job = X.locs[c.loc].job; if (c.loc2) c.job2 = X.locs[c.loc2].job; }
   // the ends of a card: one place, or two on a mixed card
   X.ends = c => c.loc2 ? [c.loc, c.loc2] : [c.loc];
-  // who a card lets you send: the two jobs its place takes, or on a mixed card the jobs of its two colours (and Scientists,
-  // when an end is the Hole or the Wreck). Scientists may always go to HALCYON's mission (engine cardSpecs)
-  X.sends = c => { const d = X.cards.find(x => x.id === c.id) || c; if (!d.loc2) return X.missions.find(m => m.id === X.locs[d.loc].mid).specs.slice(); const o = [d.job, d.job2]; if (X.ends(d).some(l => l === 'hole' || l === 'wreck')) o.push('scientist'); return o; };
-  // the extras for whoever sent the most (the rest apply to everyone there, before the roll)
+  // the extras given out as prizes (the rest apply to everyone there, before the roll)
   X.cardBefore = ['danger', 'safe', 'reroll'];
 
   // ---------- the secret goals (the Volcano update) ----------
@@ -272,7 +272,7 @@
   X.win = { split: [3, 2, 1], of: 6 };
   // the Volcano's two bites. First the Aether: how hard by all the Aether on the four grids. Then HALCYON's answer: how hard
   // by how far the locked seesaw leans to On our own; while it leans to HALCYON by X.lean.gift or more, a gift instead.
-  X.lean = { restless: 2, angry: 5, gift: 3 };
+  X.lean = { restless: 2, angry: 5, gift: 3, reward: 3 }; // reward: metal, to the leader the President picks
   X.aether = { restless: 30, angry: 55 };
   // the World Tower is a bag (Andy: "at the end of each round, 2 colors are drawn, the remaining stay in the tower for
   // future rounds"). Every card played drops a cube of its colour in; at round end X.bag.draw cubes come out and the
@@ -316,12 +316,12 @@
   // ---------- the Czars ----------
   // can: a test on the four tracks (lowest/highest are single players; ties broken by the seat order drawn at the start)
   X.czars = {
-    president: { name: 'President', icon: '★', can: 'Elected: the most votes', does: 'Passes a law, hands out land, recommends a mission, fills empty seats. When crews tie, picks who gets the rewards. With a mixed Volcano draw, picks who takes it. Does the job of any empty seat.' },
+    president: { name: 'President', icon: '★', can: 'Elected: the most votes', does: 'Passes a law, hands out land, recommends a mission, fills empty seats. When groups tie, picks who goes first for a prize. After the Volcano, hands out what the Aether and HALCYON do. Does the job of any empty seat.' },
     admin:     { name: 'AI Systems Admin', icon: '◉', not: [['low', 'zenith'], ['high', 'dusk']], can: 'Not lowest Zenith or highest Dusk', does: 'Announces the AI\'s recommendation. The only one who sees its private orders.' },
-    food:      { name: 'Food Czar', icon: '✿', not: [['low', 'dusk'], ['high', 'forge']], can: 'Not lowest Dusk or highest Forge', does: 'Decides which missions get food. Sends or stops the green missions (Farm Dome, Vents). With a ❀❀ Volcano draw, picks who takes it. Punishes in a famine.' },
-    resource:  { name: 'Water Czar', icon: '💧', not: [['low', 'forge'], ['high', 'verdant']], can: 'Not lowest Forge or highest Verdant', does: 'Decides which missions get water. Sends or stops the brown missions (Ice Caves, the Hole). With a ⛏⛏ Volcano draw, picks who takes it. Approves metal from the pot; punishes when the water runs short.' },
-    energy:    { name: 'Energy Czar', icon: 'ϟ', not: [['low', 'verdant'], ['high', 'zenith']], can: 'Not lowest Verdant or highest Zenith', does: 'Sends or stops the blue missions (Spire, Mirror Field). With a ⚙⚙ Volcano draw, picks who takes it. Punishes in a blackout.' },
-    pitboss:   { name: 'Pit Boss', icon: '⛏', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Sends or stops the red missions (Wreck, Old Camp). With a ⛨⛨ Volcano draw, picks who takes it. Picks who is hurt.' }
+    food:      { name: 'Food Czar', icon: '✿', not: [['low', 'dusk'], ['high', 'forge']], can: 'Not lowest Dusk or highest Forge', does: 'Says how much food the trips get. Punishes in a famine.' },
+    resource:  { name: 'Water Czar', icon: '💧', not: [['low', 'forge'], ['high', 'verdant']], can: 'Not lowest Forge or highest Verdant', does: 'Says how much water the trips get. Approves metal from the pot; punishes when the water runs short.' },
+    energy:    { name: 'Energy Czar', icon: 'ϟ', not: [['low', 'verdant'], ['high', 'zenith']], can: 'Not lowest Verdant or highest Zenith', does: 'With a ⚙⚙ Volcano draw, picks who takes it. Punishes in a blackout.' },
+    pitboss:   { name: 'Mission Czar', icon: '➤', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Announces the trips, after everybody has voted with their cards. Picks who is hurt.' }
   };
   X.CZ = ['president', 'admin', 'food', 'resource', 'energy', 'pitboss'];
 

@@ -141,7 +141,7 @@
     v += { miner: 0.65, engineer: 0.25, farmer: -0.4, soldier: 0.15 }[c.job]; // metal is short, and the pot's food is everyone's worry
     if (cd.push && side) v += cd.push === side ? 0.5 : -0.2;
     if (cd.push === 'ai' && L === 'loyal') v += 0.4; if (cd.push === 'planet' && L === 'green') v += 0.4;
-    v += Math.min(4, CG.awake(st, s).filter(x => !CG.goWhy(st, s, x, c.id, c.loc)).length) * 0.6;
+    v += Math.min(4, CG.awake(st, s).filter(x => x.spec === c.job).length) * 0.4; // its own people are worth most there
     if (st.recAI === mid) v += L === 'loyal' ? 2 : L === 'green' ? 0.8 : 0.4; // the green goes to steal its secrets
     if ((st.tower || []).some(t => t.s === s && t.loc === c.loc)) v -= 1.2; else if ((st.tower || []).some(t => t.loc === c.loc)) v += 1; // a second card for the same place adds little; joining a crew that is going already makes it likelier to go
     return v + coin(st, s, 'card' + c.id) * 0.5;
@@ -151,22 +151,25 @@
     let best = null, bv = -1e9;
     // every end of every card (a mixed card has two)
     for (const h of hand) for (const loc of X.ends(CG.cardDef(h.id) || h)) { const c = { id: h.id, loc, job: X.locs[loc].job }, v = cardValue(st, s, c, want); if (v > bv) { bv = v; best = c; } }
-    return { type: 'draft', card: best.id, loc: best.loc, crew: crewFor(st, s, best.id, best.loc) };
+    return { type: 'draft', card: best.id, loc: best.loc };
   }
-  // who goes with a card: the buildings keep a worker each, the rest are spread over the cards still to play; the best hands
-  // first, and those who won't argue with the ones already named
-  function crewFor(st, s, id, loc, max) {
-    const mid = CG.locMission(st, loc), m = CG.mdef(mid), sent = st.draft.sent[s] || {}, out = Object.keys(sent).length;
-    const hands = CG.awake(st, s).filter(c => CG.canWork(st, c)).length, bs = CG.blds(st, s).filter(b => !CG.isDark(st, b)), slots = bs.reduce((a, b) => a + B[b.id].slots.length, 0);
-    const spare = Math.max(hands - out - Math.ceil(slots * 0.75), Math.ceil(hands * 0.55) - out), left = X.draft.plays - (st.draft.pass || 1) + 1;
-    const n = Math.min(max || X.draft.crewMax, Math.max(0, Math.min(X.draft.crewMax, Math.round(spare / left) + (st.draft.pass === 1 ? 1 : 0))));
-    const pool = CG.awake(st, s).filter(c => !CG.goWhy(st, s, c, id, loc)), crew = [];
-    const with0 = Object.keys(sent).filter(x => sent[x] === mid);
-    const val = c => (c.spec === m.job ? 1 : 0) + c.skill + (c.spec === 'scientist' && (m.research || st.recAI === mid) ? 3 : 0) + CG.mood(st, with0.concat(crew, c.id), s, m).n;
-    while (crew.length < n && pool.length) { pool.sort((a, b) => val(b) - val(a) || (a.id < b.id ? -1 : 1)); crew.push(pool.shift().id); }
-    return crew;
+  // who goes where, once the trips are announced: the buildings keep a worker each; then one by one, whoever suits a trip
+  // best, to the trips worth most, spread so that no group is too thin or too big for the food
+  function commit(st, s, step) {
+    const all = CG.awake(st, s).filter(c => CG.canWork(st, c)), free = all.filter(c => !CG.goWhy(st, s, c)), slots = CG.blds(st, s).filter(b => !CG.isDark(st, b)).reduce((a, b) => a + B[b.id].slots.length, 0);
+    const own = mid => CG.missionNeed(st, mid, 0), fed = ['food', 'o2'].map(k => Math.max(0, step[k] - step.mids.reduce((a, m) => a + own(m)[k], 0)) * X.need.per), share = Math.min(...fed) / SEATS.length;
+    let n = Math.max(all.length - Math.ceil(slots * 0.75), Math.ceil(all.length * 0.55)); n = Math.min(n, Math.max(2, Math.ceil(share) + 1), free.length);
+    const crew = {}, val = {}; for (const m of step.mids) { crew[m] = []; const loc = CG.mdef(m).loc; val[m] = missionValue(st, s, m, 1) + CG.pool(st, loc).give.length * 0.8 - Math.max(0, CG.mdef(m).tg + CG.aiHard(st, m) - 18) * 0.2; }
+    while (n-- > 0 && free.length) {
+      let best = null, bv = -1e9;
+      for (const c of free) for (const m of step.mids) {
+        const k = crew[m].length, v = val[m] * (k ? 1.1 : 0.8) / (1 + k * 0.16) + CG.strength(st, c, m) * 0.9 + c.skill * 0.4 + CG.mood(st, crew[m].concat(c.id), s, CG.mdef(m)).n * 0.5 + coin(st, s, 'go' + m) * 1.5;
+        if (v > bv || (v === bv && c.id < best.c.id)) { bv = v; best = { c, m }; }
+      }
+      crew[best.m].push(best.c.id); free.splice(free.indexOf(best.c), 1);
+    }
+    return { type: 'commit', crew };
   }
-  CG.crewFor = crewFor;
   // home: the buildings first, best fit to each; then train whoever is over (civilians first)
   function assign(st, s, step) {
     const plan = Object.assign({}, step.forced), p = st.P[s];
@@ -196,29 +199,21 @@
     for (const b of mine) { if (!free.length || st.round >= X.game.rounds) break; if (nt[b.iid]) continue; const c = free.find(c => B[b.id].slots.indexOf(c.spec) >= 0 && c.skill < 3) || free.find(c => c.spec === 'civilian'); if (!c) continue; const spec = c.spec === 'civilian' ? B[b.id].slots[0] : c.spec; plan[c.id] = 't:' + b.iid + ':' + spec; nt[b.iid] = 1; free = free.filter(x => x !== c); }
     return { type: 'assign', plan };
   }
-  // ---------- the Czars' two choices about missions ----------
-  // how much a bot wants a mission to go: its own people on it, what it brings the colony, and who else is on it
-  function wants(st, s, mid) {
-    const M = st.miss[mid], m = CG.mdef(mid), mine = M.crew.filter(c => st.col[c].owner === s).length, L = lean(st, s);
-    let v = 1 + mine * 1.2 + Object.values(m.rew).reduce((a, b) => a + b, 0) * 0.2 + (st.recPres === mid ? 0.6 : 0) + (st.recAI === mid ? (L === 'loyal' ? 1.5 : L === 'green' ? -0.6 : 0) : 0);
-    for (const x of SEATS) if (x !== s) { const n = M.crew.filter(c => st.col[c].owner === x).length; if (n) v += CG.relOf(st, s, x) * 0.15 - (CG.apart(st, s, x, s) === 2 ? 0.3 : 0) - (x === leader(st, s) ? 0.3 : 0); }
-    return v;
-  }
-  // what the pot should keep for tonight: what the colony will eat, less what the farms made last round
+  // ---------- the Czars' choices about missions ----------
+  // food or water for the trips: what the likely trips want, less what the pot should keep for tonight (what the colony
+  // will eat, less what the farms made last round)
   function supply(st, s, step) {
     const k = step.res, eat = SEATS.reduce((a, x) => a + Math.ceil(CG.awake(st, x).length / X.burn.per), 0), made = st.lastMade ? st.lastMade[k] : 10;
-    let left = Math.min(step.pot, Math.max(Math.round(step.pot * 0.6), step.pot - Math.max(0, eat - made)));
-    const val = mid => { const o = CG.oddsFor(st, s, mid, st.miss[mid].crew); return (o ? o.p : 0) * (wants(st, s, mid) + (CG.mdef(mid).rew[k] || 0) * 0.5) / st.miss[mid].need[k]; };
-    const out = []; for (const mid of step.mids.slice().sort((a, b) => val(b) - val(a))) { const n = st.miss[mid].need[k]; if (n > left) continue; const o = CG.oddsFor(st, s, mid, st.miss[mid].crew); if (o && o.p < 0.15) continue; left -= n; out.push(mid); }
-    return { type: 'supply', mids: out };
+    const can = Math.min(step.pot, Math.max(Math.round(step.pot * 0.6), step.pot - Math.max(0, eat - made))), likely = st.voted.slice(0, X.trips);
+    const people = SEATS.reduce((a, x) => a + CG.awake(st, x).length, 0) * 0.6, want = likely.reduce((a, v) => a + CG.missionNeed(st, v.mid, 0)[k], 0) + Math.ceil(people / X.need.per) + Math.ceil(likely.length / 2);
+    return { type: 'supply', n: Math.max(0, Math.min(can, want)) };
   }
-  function goPick(st, s, step) {
-    return { type: 'go', mids: step.mids.filter(mid => {
-      const M = st.miss[mid], o = CG.oddsFor(st, s, mid, M.crew, { lack: CG.lacks(M).length }), mine = M.crew.some(c => st.col[c].owner === s), L = lean(st, s); if (!o) return false;
-      // a rival's crew is the smuggler's and the baron's to gamble with
-      const bar = mine ? 0.3 : L === 'smug' ? 0.15 : L === 'baron' ? 0.25 : 0.3;
-      return o.p >= bar;
-    }) };
+  // the Mission Czar's trips: its own votes and what it wants first, then what the others asked for, as many as can be fed
+  function announce(st, s, step) {
+    const by = m => st.voted.find(v => v.mid === m).by, v = m => missionValue(st, s, m, 1) * 0.6 + by(m).length * 0.9 + by(m).filter(x => x === s).length * 1.2 + CG.pool(st, CG.mdef(m).loc).give.length * 0.5 + coin(st, s, 'tr' + m) * 0.4;
+    const l = step.mids.slice().sort((a, b) => v(b) - v(a)), out = []; let f = st.sup.food, w = st.sup.o2;
+    for (const m of l) { if (out.length >= step.max) break; const n = CG.missionNeed(st, m, 1); if (out.length >= 2 && (n.food > f || n.o2 > w)) continue; f -= n.food; w -= n.o2; out.push(m); }
+    return { type: 'announce', mids: out };
   }
 
   // ---------- everything else ----------
@@ -234,9 +229,15 @@
       return { type: 'wake', ids, as };
     }
     if (k === 'supply') return supply(st, s, step);
-    if (k === 'go') return goPick(st, s, step);
+    if (k === 'announce') return announce(st, s, step);
+    if (k === 'commit') return commit(st, s, step);
+    if (k === 'claim') {
+      // the prize worth most to this bot: what it is short of, and what its lean likes
+      const p = st.P[s], val = z => { let v = CG.prizeVal(z); const res = Object.assign({}, z.bonus); for (const id of z.cards) { const fx = CG.cardDef(id).fx; for (const r of Object.keys(fx.res || {})) res[r] = (res[r] || 0) + fx.res[r]; if (fx.clear && L === 'green') v += 1; if (fx.research) v += 0.5; if (fx.regard && L === 'smug') v += 0.5; } if (res.metal) v += res.metal * (p.stash.metal < 5 ? 0.6 : 0.2); if (z.find && L === 'smug') v += 1; return v; };
+      return { type: 'claim', i: step.opts.slice().sort((a, b) => val(step.prizes[b]) - val(step.prizes[a]) || a - b)[0] };
+    }
     if (k === 'give') {
-      // a tie: the President takes the prize if they are in it (they can be shamed out of it), else a friend first
+      // a tie: the President goes first if they are in it (they can be shamed out of it), else a friend first
       if (step.opts.indexOf(s) >= 0) return { type: 'give', to: s };
       const lead = leader(st, s); return { type: 'give', to: step.opts.slice().sort((a, b) => CG.relOf(st, s, b) - CG.relOf(st, s, a) || (a === lead) - (b === lead) || step.opts.indexOf(a) - step.opts.indexOf(b))[0] };
     }
@@ -247,14 +248,15 @@
       const tilt = L === 'loyal' ? 0.15 : L === 'green' ? -0.15 : 0;
       return { type: 'side', side: fr('ai') + tilt + (coin(st, s, 'side') - 0.5) * 0.3 >= fr('planet') ? 'ai' : 'planet' };
     }
-    if (k === 'hit') {
+    if (k === 'reply' && step.gift) { const f = SEATS.filter(x => x !== s).sort((a, b) => CG.relOf(st, s, b) - CG.relOf(st, s, a))[0]; return { type: 'reply', to: CG.relOf(st, s, f) >= 2 && f !== CG.standings(st, s)[0].s ? f : s }; } // a good friend, else itself
+    if (k === 'hit' || k === 'reply') {
       // who takes the tower's event: the loyalist hands it to whoever doubts HALCYON most, the baron to the richest, the
       // green to the dirtiest grid, the smuggler to whoever it likes least; a grudge (regard) always counts
       const rg = x => CG.relOf(st, s, x), r = coin(st, s, 'hit');
       const lead = CG.standings(st, s)[0].s;
       const sc = x => -rg(x) + CG.apart(st, s, x, s) * 0.6 + (x === lead ? 0.8 : 0) + (L === 'loyal' ? -st.P[x].meter * 0.6 : L === 'baron' ? CG.total(st, x) * 0.05 : L === 'green' ? CG.gridAeth(st, x) * 0.3 : (coin(st, x, 'hit' + s) - 0.5) * 2) + r * 0.01;
       const best = step.opts.map(o => ({ o, v: o.split('.').reduce((a, x) => a + sc(x), 0) })).sort((a, b) => b.v - a.v || (a.o < b.o ? -1 : 1))[0];
-      return { type: 'hit', to: best.o };
+      return { type: k, to: best.o };
     }
     if (k === 'place') { const bid = step.need[0], pl = bestPlace(st, s, bid); return { type: 'place', bid, x: pl.x, y: pl.y, rot: pl.rot }; }
     if (k === 'law') { const pr = LAWS[L]; return { type: 'law', id: step.opts.slice().sort((a, b) => (pr.indexOf(a) < 0 ? 99 : pr.indexOf(a)) - (pr.indexOf(b) < 0 ? 99 : pr.indexOf(b)))[0] }; }

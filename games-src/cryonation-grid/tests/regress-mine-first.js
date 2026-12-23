@@ -66,13 +66,13 @@ for (let g = 1; g <= 40; g++) {
           for (const s of Object.keys(e.crew)) {
             const c = e.crew[s];
             for (const k of Object.keys(m.rew)) if (m.rew[k] > 0) {
-              const w = Math.ceil(c / per) * (st.law && st.law.id === 'sealed' ? 2 : 1); owed[k] = (owed[k] || 0) + w;
+              const w = Math.ceil(e.str[s] / per) * (st.law && st.law.id === 'sealed' ? 2 : 1); owed[k] = (owed[k] || 0) + w;
               const got = (e.own[s] || {})[k] || 0;
               if (got !== w) bad1.push(`g${g} ${e.mid} ${s} (${c} sent): ${got} ${k}, owed ${w}`);
               const paid = evs.filter(x => x.t === 'stash' && x.s === s && x.k === k && /crew's share of/.test(x.why || '')).reduce((a2, x) => a2 + x.n, 0);
               if (paid < w) bad1.push(`g${g} ${e.mid} ${s}: ${paid} ${k} paid into the stash, owed ${w}`);
             }
-            (c >= 3 ? bySize.big : bySize.small).push(sum(e.own[s]));
+            (c >= 4 ? bySize.big : bySize.small).push(sum(e.own[s]));
             if (m.job) {
               const fac = D.jobs[m.job].fac, want = Math.min(c, D.standing.sentMax);
               trChecked++; const tr = evs.filter(x => x.t === 'track' && x.s === s && x.k === fac && x.mid === e.mid).reduce((a2, x) => a2 + x.n, 0);
@@ -88,8 +88,8 @@ for (let g = 1; g <= 40; g++) {
   } catch (e) { bad1.push(`g${g}: ${String(e.message || e).slice(0, 120)}`); }
 }
 const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
-ok(per > 0 && rewards > 100 && !bad1.length, `each leader's crew gets its guaranteed share, ceil(crew / ${per}) of each thing, into their stash (${rewards} rewards; ${bad1.length} wrong${bad1.length ? ': ' + bad1.slice(0, 3).join(' | ') : ''})`);
-ok(bySize.big.length > 20 && avg(bySize.big) > avg(bySize.small), `the share grows with the crew (1-2 sent: ${avg(bySize.small).toFixed(2)} on average, 3-4 sent: ${avg(bySize.big).toFixed(2)}; ${bySize.big.length} big crews)`);
+ok(per > 0 && rewards > 100 && !bad1.length, `each leader's crew gets its guaranteed share, ceil(strength / ${per}) of each thing, into their stash (${rewards} rewards; ${bad1.length} wrong${bad1.length ? ': ' + bad1.slice(0, 3).join(' | ') : ''})`);
+ok(bySize.big.length > 20 && avg(bySize.big) > avg(bySize.small), `the share grows with the crew (1-3 sent: ${avg(bySize.small).toFixed(2)} on average, 4 or more sent: ${avg(bySize.big).toFixed(2)}; ${bySize.big.length} big crews)`);
 ok(trChecked > 100 && !bad3.length, `standing comes from your own crew: min(crew, ${D.standing.sentMax}) on the place's colour (${trChecked} checked, ${bad3.length} wrong${bad3.length ? ': ' + bad3.slice(0, 3).join(' | ') : ''})`);
 ok(potChecked > 100 && !bad4.length, `the colony gets the rest in the pot (${potChecked} checked, ${bad4.length} wrong${bad4.length ? ': ' + bad4.slice(0, 3).join(' | ') : ''})`);
 ok(awards >= 15 && !bad5.length, `handing out an extra never takes a crew's share (${awards} give steps, ${opts} options tried; ${bad5.length} wrong${bad5.length ? ': ' + bad5.slice(0, 3).join(' | ') : ''})`);

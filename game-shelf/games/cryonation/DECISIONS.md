@@ -709,3 +709,41 @@ civilians woken as a specialist or trained in a building; "each player should st
 - **HALCYON helps when you lean on it** by 3 or more, and otherwise answers on whoever it likes least. Without the help there was no
   reason to stay on its side of the seesaw.
 - **Older games in progress cannot go on** under these rules; the title screen says so.
+
+## Up to three prizes a trip (2026-12-23)
+
+Andy: "Let's do it where there is multiple prizes (up to 3). Most takes first choice, second takes second, third takes what's
+left, 4ty gets nothing. If only 1 goes they take all. If two. Most takes first and third, second takes second."
+
+- **What a prize is.** Each card's extra, a full success's bonus and a find. This replaces "the prize goes to the biggest crew".
+- **More than three:** the smaller extras join the smallest prizes, so no card played is wasted and there are still three.
+- **Ties:** the President says who picks first (or next), as before for the single prize. They are liked more by the one they
+  pick and less by the others who tied. With no President, seat order decides.
+- **Fewer prizes than leaders:** they run out from the bottom.
+- **What a card did before the roll** (less danger, a reroll) is not a prize: it is done already.
+
+## Cards are votes; people go in secret; the President hands out the Volcano (2026-12-23)
+
+Andy: "me playing a card is me voting where the colony goes. I don't have to commit people until the mission czar identifies
+the troops I'm going to. [...] We all vote for places. Good people say what resources they'll commit, mission guy announces
+the trips, then each person privately commits their people and missions are attempted with rewards an aggregate of all rewards
+on cards played given to people based on the strength of the group they send (specialists have different values then regular)".
+And: "the double cube gets the ai response and the aether build up response after the volcano blows. Penalties distributed by
+President. Or ai rewards."
+
+- **The Mission Czar is one seat,** the old Pit Boss, renamed. Each colour's Czar no longer sends or stops its own trips.
+- **Up to 4 trips** of about 7 places with votes, so which votes count is a real choice. A leader who gets none of their votes
+  likes the Mission Czar 1 less.
+- **Supplies are one number each,** said before the trips are known. The trip with the most votes eats first.
+- **Anybody may go,** Civilians too, any number to any announced trip.
+- **Strength:** 1 for a Civilian, 2 for somebody with a job, 3 for the trip's own job (Scientists: the Hole, the Wreck and
+  HALCYON's trip). It sets who picks a prize first and the share brought home (1 of each thing for every 4).
+- **HALCYON's own takings** (a Devoted leader's best two) go on its trip even when it is not announced.
+- **Trips are harder** (2 more to succeed, 7 more for a full success), because fuller groups worked too easily.
+- **The Volcano:** every draw, a double or a mixed pair, brings the Aether and then HALCYON, and the President hands out both,
+  never to themselves. HALCYON's reward is 3 metal to one leader, and the President may keep it. HALCYON used to pick whoever
+  it liked least; with no President it still does. A leader with Lock it out can't be picked for its bite.
+- **Games in progress from version 18 cannot go on;** the title screen says so.
+
+- **More metal from the miners' trips** (the Hole and the Ice Caves, 1 to 2 more): stronger groups take a bigger share home, and
+  the pot had slipped under the 2 metal it should hold on average.

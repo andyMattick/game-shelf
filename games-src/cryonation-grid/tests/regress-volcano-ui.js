@@ -36,7 +36,7 @@ async function run(b, w, h, seed) {
       seen.hand = await pg.evaluate(() => [...document.querySelectorAll('.dcard')].map(c => ({ push: !!c.querySelector('.push') === !!((window.CG_DATA.cards.find(x => c.textContent.indexOf(x.name) >= 0) || {}).push), fx: ((c.querySelector('.fx') || {}).textContent || '').trim(), cube: !!c.querySelector('.cube, [data-job]') })));
       await shot('1-draft-hand');
     }
-    if (!seen.send && !I.modal && I.who === I.me && /^(supply|go)$/.test(I.k) && await pg.$('.trip')) {
+    if (!seen.send && !I.modal && I.who === I.me && /^(supply|announce|commit)$/.test(I.k) && await pg.$('.trip')) {
       seen.send = await pg.evaluate(() => [...document.querySelectorAll('#pbody .trip')].map(p => p.textContent.trim()));
       await shot('2-send-pools');
     }
