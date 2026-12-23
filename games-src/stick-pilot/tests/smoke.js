@@ -16,7 +16,7 @@ const OUT = process.argv[2] || '/tmp/stick-pilot-shots', URL = 'file://' + path.
     ok(x === await p.evaluate(() => StickPilot.flight.x), 'pause does not stop the flight'); await hit('#gsResume'); await p.waitForTimeout(400);
     ok(x < await p.evaluate(() => StickPilot.flight.x), 'resume does not go on'); await hit('#pause'); await hit('#gsQuit'); ok(await p.evaluate(() => !StickPilot.flight), 'leaving the flight');
     await p.evaluate(() => { StickPilot.state = { exam: 3, flights: 9, fares: 9, level: 3, cash: 3000 }; StickPilot.hangar(); });
-    for (const t of ['jobs', 'shop', 'career', 'people']) { await hit(`[data-tab=${t}]`); await fits(t); await shot('5-' + t); }
+    for (const t of ['jobs', 'shop', 'skills', 'career', 'people']) { await hit(`[data-tab=${t}]`); await fits(t); await shot('5-' + t); }
     await hit('[data-tab=jobs]'); await hit('#selfie'); await p.waitForTimeout(150); if (!await p.$('[data-part]')) await hit('#b1'); await hit('[data-part]'); await fits('part'); await shot('6-part');
     ok(!/undefined|NaN/.test(await p.innerText('#panel')), 'broken text'); await ctx.close();
   }
