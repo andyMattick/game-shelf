@@ -1,6 +1,7 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
  "stick-pilot": [
+  {"date": "2026-12-23", "text": "Things to do in the air. Fly through rings laid out the way your customer likes to travel, for extra cash. Learn to refuel from a tanker and it meets you on long fares at half price. And your fastest flight on each route now flies beside you as a ghost: beat it and get paid."},
   {"date": "2026-12-23", "text": "Eight new skill missions pay extra cash: take off and land in a wild headwind, in a wild tailwind, on a very short runway and on top of a mountain. Storm and night ratings are now yours for good once you pass. After that, your reputation decides which storm and night customers book you."},
   {"date": "2026-12-23", "text": "A and D now move the nose on a keyboard, with W and S for power. Each license test pays you: $100, $150 and $250. Pass a test once and you never take it again, even with a new company. After a crash, the replacement plane comes in working order."},
   {
@@ -548,4 +549,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":3,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":17,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":4,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":17,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
