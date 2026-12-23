@@ -5,7 +5,7 @@
 <title>Stick Pilot</title>
 <meta name="description" content="A side-view stick figure flying game. Pass the license test, then run a one-plane air taxi through wind, storms and bad advice from the tower.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%236cc5ea'/%3E%3Cpath d='M8 26l8 2 4 6h34q6 0 6 5t-8 5H22Q12 42 8 26z' fill='%23e2382c' stroke='%231b2430' stroke-width='3'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20261223b">
+<link rel="stylesheet" href="style.css?v=20261224a">
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="m" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f5f5"/><stop offset=".45" stop-color="#c3ccce"/><stop offset="1" stop-color="#7e8c90"/></linearGradient><linearGradient id="mh"><stop offset="0" stop-color="#8b999c"/><stop offset=".35" stop-color="#eef2f2"/><stop offset="1" stop-color="#8a979a"/></linearGradient><linearGradient id="dk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4d5c61"/><stop offset="1" stop-color="#1d292d"/></linearGradient><linearGradient id="rust" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d2b79c"/><stop offset=".5" stop-color="#a37e60"/><stop offset="1" stop-color="#624635"/></linearGradient><linearGradient id="blade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9eeee"/><stop offset=".5" stop-color="#b1bcbf"/><stop offset="1" stop-color="#6d7b7f"/></linearGradient></defs></svg>
 <div id="app">
@@ -14,6 +14,12 @@
   <div id="top" hidden><button id="pause">Pause</button><button id="mute">Sound on</button></div>
   <div id="goal" hidden><span id="goalt"></span></div>
   <div id="panel"></div>
+  <div id="online" hidden><div class="sheet mid">
+   <div id="onlineStart"><h2>Fly with friends</h2><p>Two to six pilots, each on their own phone or computer. Everybody plans at the same time, takes off together and shares the same sky.</p><p id="netFirst" hidden><b>New here?</b> Take the license test first. It teaches you to fly in five minutes.</p>
+    <p><label>Your name <input id="netName" maxlength="14"></label></p>
+    <h3>Start a room</h3><p class="row" id="netMode"></p><p class="row" id="netDays"></p><p><button class="go" id="createRoom">Create a room</button></p>
+    <h3>Join a room</h3><p class="row"><input id="joinCode" maxlength="8" placeholder="Room code" aria-label="Room code" autocapitalize="characters"><button id="joinRoom">Join</button></p></div>
+   <div id="lobby" hidden></div><p><button id="netBack">Back</button></p></div></div>
  </div>
  <div id="dash" hidden>
   <div class="pair"><button data-k="up">Nose up<small>A</small></button><button data-k="down">Nose down<small>D</small></button></div>
@@ -25,13 +31,15 @@
   <div class="pair"><button data-k="turn" style="flex:1">Turn round<small>Space</small></button></div>
  </div>
 </div>
-<!-- the Game Shelf kit: settings, rooms (unused, one player), save and continue -->
+<!-- the Game Shelf kit: settings, rooms, save and continue -->
 <script src="config.js"></script>
 <script src="net.js"></script>
 <script src="save.js?v=20261222a"></script>
 <!-- the workshop's parts and drawings, then the game -->
 <script src="bench.js?v=20261222a"></script>
-<script src="ui.js?v=20261223d"></script>
+<script src="ui.js?v=20261224a"></script>
 <script src="../../arcade-report.js"></script>
+<script src="net-rules.js?v=20261224a"></script>
+<script src="online.js?v=20261224a"></script>
 <script src="lobby.js"></script>
 </body></html>
