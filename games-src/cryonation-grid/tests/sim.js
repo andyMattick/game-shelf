@@ -3,16 +3,17 @@
 const { CG, D } = require('../tools/load.cjs')();
 const N = +(process.argv.find(a => /^\d+$/.test(a)) || 300), strict = process.argv.includes('--strict');
 function run(seed) {
-  const st = CG.newGame(seed, { noPlayer: true }); let acts = 0; const byR = [];
+  const st = CG.newGame(seed, { noPlayer: true }); let acts = 0; const byR = [], tally = {};
   while (!st.over) {
     const who = st.step.who, a = CG.botAction(st, who);
     const r = st.round;
     CG.applyInPlace(st, who, a);
     if (st.lastRefused) throw new Error(`seed ${seed}: bot refused ${JSON.stringify(a)}: ${st.lastRefused.why} at ${st.step && st.step.k}`);
+    for (const e of st.ev) { if (e.t === 'answer2') tally['ai ' + e.str] = (tally['ai ' + e.str] || 0) + 1; if (e.t === 'tevent') tally['aether ' + e.str] = (tally['aether ' + e.str] || 0) + 1; if (e.t === 'give') tally[e.tie ? 'prize tied' : 'prize'] = (tally[e.tie ? 'prize tied' : 'prize'] || 0) + 1; if (e.t === 'mission' && !e.empty) tally['crew'] = (tally.crew || 0) + e.rolls.length; }
     if (++acts > 20000) throw new Error('runaway ' + seed);
     if (st.round !== r && r > 0) byR[r] = { pot: Object.assign({}, st.pot), doubt: st.doubt, alive: CG.living(st).length, built: CG.SEATS.map(s => CG.blds(st, s).length).reduce((a, b) => a + b, 0), aeth: CG.SEATS.map(s => CG.gridAeth(st, s)).reduce((a, b) => a + b, 0) };
   }
-  return { st, acts, byR };
+  return { st, acts, byR, tally };
 }
 const rs = [], t0 = Date.now();
 for (let s = 1; s <= N; s++) rs.push(run(s * 7919 + 13));
@@ -26,16 +27,15 @@ const out = { games: N, ms: Date.now() - t0, acts: avg(rs.map(r => r.acts)),
   winShare: Object.fromEntries(Object.keys(win).sort().map(k => [k, Math.round(100 * win[k] / N)])),
   seatShare: Object.fromEntries(Object.keys(seatWin).sort().map(k => [k, Math.round(100 * seatWin[k] / N)])),
   scoreAvg: Object.fromEntries(Object.keys(scores).sort().map(k => [k, avg(scores[k])])),
-  // (Volcano update: the endings and the Reckoning are gone) which side each draw pleased, which goal side each
-  // leader picked, and which colour paid nothing
-  pleased: rs.reduce((a, r) => { for (const l of r.st.log) { const m = /pleases (the AI|the planet)/.exec(l.text); if (m) a[m[1] === 'the AI' ? 'ai' : 'planet'] = (a[m[1] === 'the AI' ? 'ai' : 'planet'] || 0) + 1; } return a; }, {}),
+  // how HALCYON answered each draw, which goal side each leader picked, and which colour paid nothing
+  answers: rs.reduce((a, r) => { for (const k of Object.keys(r.tally)) a[k] = (a[k] || 0) + r.tally[k]; return a; }, {}),
   goalSide: rs.reduce((a, r) => { for (const s of CG.SEATS) { const k = r.st.P[s].side || 'none'; a[k] = (a[k] || 0) + 1; } return a; }, {}),
   lastColour: rs.reduce((a, r) => { for (const j of CG.control(r.st).noPay) a[j] = (a[j] || 0) + 1; return a; }, {}),
   collapse: pct(r => r.st.collapsed),
   gapMedian: med(rs.map(r => r.st.final[0].score - r.st.final[3].score)),
   gapMedianBase: med(rs.map(r => { const b = r.st.final.map(x => x.base).sort((a, b) => b - a); return b[0] - b[3]; })),
   built: avg(rs.map(r => r.st.stats.built)), alive: avg(rs.map(r => CG.living(r.st).length)), killed: avg(rs.map(r => r.st.stats.killed)), hurt: avg(rs.map(r => r.st.stats.hurt)),
-  strikes: avg(rs.map(r => r.st.stats.strikes)), fizzled: avg(rs.map(r => r.st.stats.fizzled)), wrecked: avg(rs.map(r => r.st.stats.wrecked)),
+  trained: avg(rs.map(r => r.st.stats.trained)), techs: avg(rs.map(r => r.st.stats.techs)), stopped: avg(rs.map(r => r.st.stats.stopped)), dry: avg(rs.map(r => r.st.stats.dry)),
   missions: { ok: avg(rs.map(r => r.st.stats.ok)), great: avg(rs.map(r => r.st.stats.great)), fail: avg(rs.map(r => r.st.stats.fail)) },
   short: { o2: avg(rs.map(r => r.st.stats.short.o2)), food: avg(rs.map(r => r.st.stats.short.food)), energy: avg(rs.map(r => r.st.stats.short.energy)) },
   finds: avg(rs.map(r => r.st.stats.finds)), shared: avg(rs.map(r => r.st.stats.shared)), exposed: avg(rs.map(r => r.st.stats.exposed)), 
