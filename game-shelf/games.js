@@ -4,8 +4,8 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
-    id: 'stick-pilot', prefix: 'sp', name: 'Stick Pilot', players: '1 player, or 2 to 6 online', time: 'about 3 minutes a flight, a long career', band: '#e2382c',
-    blurb: 'Pass your pilot\'s license, then run an air taxi with one bad plane. Fight the wind, ice, fog and storms, listen to a tower that keeps changing its mind, and try to land softly enough to get paid. Check the parts yourself at inspections: a crack you miss flies with you. Save up for better planes, win over five contacts, and climb from Nobody to Legend. Pilots die. The company hires another one. Online, everybody plans at once, shares the same sky and races for rings.',
+    id: 'stick-pilot', prefix: 'sp', name: 'Stick Pilot', players: '1 player, alone or against bots, or 2 to 6 online', time: 'about 3 minutes a flight, a long career', band: '#e2382c',
+    blurb: 'Pass your pilot\'s license, then run an air taxi with one bad plane. Fight the wind, ice, fog and storms, listen to a tower that keeps changing its mind, and try to land softly enough to get paid. Check the parts yourself at inspections: a crack you miss flies with you. Save up for better planes, win over five contacts, and climb from Nobody to Legend. Fly between islands, land on aircraft carriers and on ships in the sky, drop crates, or buy a helicopter. Pilots die. The company hires another one. Online, everybody plans at once, shares the same sky and races for rings.',
     how: 'Phone or computer. Power makes you climb, the nose sets your speed. It is hard at first, on purpose. Saves after every flight.',
     added: '2026-12-22'
   },

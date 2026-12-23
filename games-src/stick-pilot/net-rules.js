@@ -5,7 +5,9 @@
  *   results  everybody is down: who earned what, and who beat whom
  *   over     after the last day: the company worth the most wins
  * Every third day of a taxi game is a ring race; a race game is all ring races.
- * make = { taxi(day, n), race(day) } builds a day's fares or course (ui.js knows the map; this file does not). */
+ * make = { taxi(day, n, g), race(day, g) } builds a day's fares or course (ui.js knows the map; this file does not).
+ * Bots are players with bot: true. make.botPick(g, p) chooses for them, make.botFly(g, p) says how the flight goes. They
+ * are always ready at once, so nobody ever waits for one. g.world = 0 to 3, or 'mix' for a different world every day. */
 (function (root) {
   'use strict';
   const RING = 40, HOME = [200, 100, 50], LATE = 0.75; // prize per ring, for landing first / second / third, and what the slower of two pilots on one fare hands back
@@ -14,8 +16,8 @@
   const inDay = g => g.players.filter(p => !p.gone);
 
   function newGame(o, make) {
-    const g = { mode: o.mode === 'race' ? 'race' : 'taxi', days: o.days || 6, day: 0, phase: 'results', v: 0,
-      players: o.seats.map((s, i) => ({ cid: s.cid, name: s.name, color: COLORS[i % COLORS.length], worth: 1500, won: 0, ready: null, res: null, next: false, gone: false })) };
+    const g = { mode: o.mode === 'race' ? 'race' : 'taxi', days: o.days || 6, world: o.world || 0, day: 0, phase: 'results', v: 0,
+      players: o.seats.map((s, i) => ({ cid: s.cid, name: s.name, color: COLORS[i % COLORS.length], bot: !!s.bot, skill: s.skill || null, worth: 1500, won: 0, ready: null, res: null, next: false, gone: false })) };
     startDay(g, make); return g;
   }
   const isRace = (g, day) => g.mode === 'race' || day % 3 === 0;
@@ -23,21 +25,24 @@
     g.v++;
     if (g.day >= g.days) { g.phase = 'over'; g.place = standings(g).map(p => p.cid); return; }
     g.day++; g.phase = 'hangar'; g.kind = isRace(g, g.day) ? 'race' : 'taxi';
-    const n = inDay(g).length; g.today = g.kind === 'race' ? make.race(g.day) : make.taxi(g.day, n); g.lines = {};
-    for (const p of g.players) { p.ready = p.gone ? { sit: true } : null; p.res = null; p.next = p.gone; p.adj = 0; }
+    const n = inDay(g).length; g.today = g.kind === 'race' ? make.race(g.day, g) : make.taxi(g.day, n, g); g.lines = {};
+    for (const p of g.players) { p.ready = p.gone ? { sit: true } : p.bot ? make.botPick(g, p) : null; p.res = null; p.next = p.gone || p.bot; p.adj = 0; }
   }
   const standings = g => g.players.slice().sort((a, b) => b.worth - a.worth || b.won - a.won);
 
   // pick: { job: index } or { sit: true }; worth: what the company is worth now
-  function ready(g, cid, pick, worth) {
+  function ready(g, cid, pick, worth, make) {
     const p = who(g, cid); if (!p || g.phase !== 'hangar') return false;
-    p.ready = pick; if (worth != null) p.worth = worth; takeOff(g); return true;
+    p.ready = pick; if (worth != null) p.worth = worth; takeOff(g, make); return true;
   }
   function unready(g, cid) { const p = who(g, cid); if (!p || g.phase !== 'hangar' || !p.ready) return false; p.ready = null; return true; }
-  function takeOff(g) {
+  function takeOff(g, make) {
     if (!g.players.every(p => p.ready)) return;
     for (const p of g.players) if (p.ready.sit) p.res = { kind: 'sat', sum: 0 };
-    g.phase = 'fly'; g.v++; settle(g);
+    g.phase = 'fly'; g.v++;
+    let lane = 0; for (const p of g.players) p.lane = p.ready.sit ? -1 : lane++; // whose level is whose, when mission command hands them out
+    for (const p of g.players) if (p.bot && !p.res) { p.res = make.botFly(g, p); p.worth += p.res.sum || 0; }
+    settle(g);
   }
   // res: taxi { kind, head, sum, paid, pay, air, to } or race { kind, home: seconds or null, rings: [seconds or 0] }; worth after the flight
   function landed(g, cid, res, worth) {
@@ -73,16 +78,16 @@
     const p = who(g, cid); if (!p || g.phase !== 'results') return false; p.next = true;
     if (g.players.every(q => q.next)) startDay(g, make); return true;
   }
-  const waitingOn = g => (g.phase === 'over' ? [] : g.players.filter(p => (g.phase === 'hangar' ? !p.ready : g.phase === 'fly' ? !p.res : !p.next)).map(p => p.cid));
+  const waitingOn = g => (g.phase === 'over' ? [] : g.players.filter(p => !p.bot && (g.phase === 'hangar' ? !p.ready : g.phase === 'fly' ? !p.res : !p.next)).map(p => p.cid));
   // the others have waited long enough: go on without the people who have not answered this step
   function goOn(g, make) {
     const late = waitingOn(g).map(c => who(g, c)); if (!late.length) return false;
-    if (g.phase === 'hangar') { for (const p of late) p.ready = { sit: true }; takeOff(g); }
+    if (g.phase === 'hangar') { for (const p of late) p.ready = { sit: true }; takeOff(g, make); }
     else if (g.phase === 'fly') { for (const p of late) p.res = { kind: 'late', sum: 0 }; settle(g); }
     else { for (const p of late) p.next = true; startDay(g, make); }
     return true;
   }
-  function quit(g, cid, make) { const p = who(g, cid); if (!p || p.gone) return false; p.gone = true; if (g.phase === 'hangar') { p.ready = { sit: true }; takeOff(g); } else if (g.phase === 'fly') { if (!p.res) p.res = { kind: 'late', sum: 0 }; settle(g); } else if (g.phase === 'results') { p.next = true; if (g.players.every(q => q.next)) startDay(g, make); } return true; }
+  function quit(g, cid, make) { const p = who(g, cid); if (!p || p.gone) return false; p.gone = true; if (g.phase === 'hangar') { p.ready = { sit: true }; takeOff(g, make); } else if (g.phase === 'fly') { if (!p.res) p.res = { kind: 'late', sum: 0 }; settle(g); } else if (g.phase === 'results') { p.next = true; if (g.players.every(q => q.next)) startDay(g, make); } return true; }
 
   const api = { newGame, ready, unready, landed, next, goOn, quit, waitingOn, standings, isRace, who, RING, HOME, LATE, COLORS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StickNet = api;

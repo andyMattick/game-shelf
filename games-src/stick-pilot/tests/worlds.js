@@ -1,0 +1,40 @@
+// the new worlds, ships, crates, levels and the helicopter, one rule at a time. Usage: node tests/worlds.js
+const { chromium } = require('playwright'), path = require('path');
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message));
+  await p.goto('file://' + path.join(__dirname, '..', 'index.html'));
+  const out = await p.evaluate(() => {
+    const G = StickPilot, K = StickKit, out = [], ok = (c, t) => out.push([!!c, t]); G.manual(true);
+    const go = (w, from, to, type, kind, x = {}) => { Object.assign(G.state, { eng: 100, gear: 100, frame: 100, fuel: 100, flights: 9, exam: 3, level: 5, plane: kind || 0, world: w, at: from, cash: 1000 }); G.world(w); for (const k in G.keys) G.keys[k] = 0; const wx = G.weather('breezy', from, to); wx.wind = x.wind || 0; wx.gust = 0; if (wx.cells) wx.cells = []; G.begin(Object.assign({ from, to, wx, job: { who: 'Ann', type: type || 'nervous', to, wx: 'breezy', party: 0, pay: 200, limit: 999, busy: x.busy || 0 } }, x.o)); const f = G.flight; f.ev = []; f.end = null; f.alien = 0; f.hoops = []; return f; };
+    const run = (f, s, each) => { for (let i = 0; i < s * 120 && !f.over; i++) { if (each && each(i) === false) break; G.step(1 / 120); } return f; };
+    // ---- decks ----
+    for (const w of [2, 3]) for (const [i, s] of G.WORLDS[w].strips.entries()) if (s.deck) {
+      let f = go(w, i, i < 4 ? i + 1 : 3); const y0 = f.y, e0 = K.STRIPS[i].e; run(f, 4); if (!(f.onG && Math.abs(f.y - K.STRIPS[i].e) < .1 && K.STRIPS[i].e !== e0)) ok(0, `${s.n}: the plane does not ride the deck, ${f.y} ${K.STRIPS[i].e} ${y0}`);
+      f = go(w, i, i < 4 ? i + 1 : 3); G.keys.more = 1; run(f, 12, () => { G.keys.up = f.V > 28 && f.th < .15 ? 1 : 0; return f.t < 10; }); ok(!f.over && !f.onG && f.y > K.STRIPS[i].e, `${s.n}: the catapult gets a full plane into the air`);
+    }
+    // landing: in the wires you stop on the deck, past them you roll on and must go round
+    const over = (at) => { const f = go(2, 1, 2), s = K.STRIPS[2]; StickWorlds.bob(K.STRIPS, 60); Object.assign(f, { onG: false, flown: true, cat: 0, x: s.x - s.len / 2 + s.len * at, y: s.e + .3, vf: 30, vy: -1.6, th: .02, thr: 0, t: 60, dir: 1, dc: 1 }); return f; };
+    let f = over(.3); run(f, 12); ok(f.over && f.over.kind === 'landed' && f.over.strip === 2, 'caught the wire and stopped on the deck' + (f.over && f.over.strip === 2 ? '' : JSON.stringify([f.over, f.wire, f.vf, f.x - K.STRIPS[2].x, f.y - K.STRIPS[2].e, f.thr]))); G.finish(); ok(JSON.stringify(G.state).includes('wire'), 'the wire milestone is given');
+    f = over(.85); let w = 0; run(f, 6, () => { w = w || f.wire; }); ok(!w && (!f.over || f.over.kind !== 'landed'), 'past the wires nothing holds you');
+    f = go(3, 0, 1); { const s = K.STRIPS[1]; StickWorlds.bob(K.STRIPS, 40); Object.assign(f, { onG: false, flown: true, cat: 0, x: s.x - s.len / 2 - 6, y: s.e - 8, vf: 42, th: .05, thr: .6, t: 40 }); run(f, 3); ok(f.over && f.over.kind === 'crash' && /side of/.test(f.over.cause), 'flying into the side of a sky ship is a crash ' + JSON.stringify(f.over || [f.x - s.x, f.y - s.e, s.deep, f.vf, f.vy])); }
+    f = go(3, 0, 1); { const s = K.STRIPS[1]; StickWorlds.bob(K.STRIPS, 40); Object.assign(f, { onG: false, flown: true, cat: 0, x: s.x - s.len / 2 - 30, y: s.e - s.deep - 45, vf: 42, th: .05, thr: .6, t: 40 }); run(f, 3); ok(!f.over, 'flying under one is not'); }
+    // ---- crates ----
+    for (const w of [0, 1, 2, 3]) { let got = [], n = 0; for (let k = 0; k < 6; k++) { f = go(w, 1, 2, 'drop', k % 2 ? 5 : 0, { wind: k * 2 - 5 }); n += f.load; run(f, 70, i => { const T = f.targets.find(q => !q.d); if (!T && f.crates.every(c => c.down)) return false; f.onG = false; f.flown = true; f.cat = 0; f.y = (T ? T.y : f.y - 45) + 45; f.vf = 40; f.vy = 0; f.th = .04; if (i === 0) f.x = f.targets[0].x - 400 * f.dir; if (T && i % 3 === 0) { const a = G.aim(f); if ((a.x - T.x) * f.dir > -1) { T.d = 1; G.press('drop', 1); } } }); got.push(...f.targets.map(t => t.got)); }
+      const bull = got.filter(v => v === 1).length; ok(n === 24 && bull / got.length > .5, `${G.WORLDS[w].n}: following the marker at 150 feet, ${bull} of ${got.length} crates hit the middle`); }
+    f = go(0, 1, 2, 'drop'); f.x = K.STRIPS[2].x; Object.assign(f, { onG: true, flown: true, y: K.STRIPS[2].e, vf: 0, t: 90 }); run(f, 5); G.finish(); ok(/Not one crate/.test(document.getElementById('panel').innerText), 'no crates, no fare');
+    // ---- levels ----
+    f = go(0, 0, 3, 'hurry', 0, { busy: 3 }); ok(f.lv && f.planes.length === 3 && new Set([f.lv.n - 1, ...f.planes.map(q => q.lv)]).size === 4, 'everybody in a busy sky has a level of their own');
+    f.planes = []; f.change = 0; run(f, 220, () => { if (Math.abs(K.STRIPS[3].x - f.x) < 400) return false; f.onG = false; f.flown = true; f.cat = 0; f.y += (Math.max(f.lv.y, 0) - f.y) * .02; f.vf = 45; f.vy = 0; f.th = .04; f.V = 45; }); ok(f.lv.all > 20 && f.lv.in / f.lv.all > .95, `holding the line counts: ${Math.round(f.lv.in / f.lv.all * 100)}% of ${Math.round(f.lv.all)} seconds`);
+    f = go(0, 0, 1, 'hurry', 0, { busy: 2 }); { const q = f.planes[0]; run(f, 60, () => { if (q.at && q.at.up && !q.at.ground && q.at.y > 90) { Object.assign(f, { onG: false, flown: true, x: q.at.x + 30 * q.at.dir, y: q.at.y, vf: 40, dir: -q.at.dir, dc: -q.at.dir, vy: 0, th: .04 }); return false; } }); run(f, 2, () => { f.y = q.at ? q.at.y : f.y; }); ok(f.over && /met /.test(f.over.cause), 'meeting another plane head on is a crash ' + JSON.stringify(f.over || [f.x, f.y, q.at, f.t])); }
+    // ---- helicopter ---- a simple pilot: tilt for speed, power for height
+    const heli = (f, wx, wy) => { const v = Math.max(-16, Math.min(34, (wx - f.x) * f.dir * .16)), th = Math.max(-.3, Math.min(.3, (f.vf - v) * .05)); G.keys.up = f.elev < th / .34 - .08 ? 1 : 0; G.keys.down = f.elev > th / .34 + .08 ? 1 : 0; const c = Math.max(-3, Math.min(4, (wy - f.y) * .3)), pw = .5 + (c) / 20 + (f.mass - 1) * .25 + .01; G.keys.more = f.thr < pw - .015 ? 1 : 0; G.keys.less = f.thr > pw + .015 ? 1 : 0; };
+    for (const w of [0, 1, 2, 3]) { f = go(w, 1, 2, 'rescue', 6, { wind: 4 }); const D = K.STRIPS[2], air = Math.max(...[0, .25, .5, .75, 1].map(q => K.ground(f.x + (D.x - f.x) * q))) + 40; let took = 0;
+      run(f, 300, () => { const T = f.res.got ? D.x : f.res.x, near = Math.abs(T - f.x) < 45; if (f.res.got && !took) took = f.t; heli(f, T, f.res.got ? (near && Math.abs(f.vf) < 8 ? D.e - (f.y - D.e < 6 ? 2 : 10) : Math.max(air, D.e + 30)) : near ? f.res.y + 14 : Math.max(air, f.res.y + 20)); if (f.onG && f.res.got) { G.keys.more = 0; G.keys.less = 1; } });
+      const k = f.over && f.over.kind; G.finish(); ok(took && k === 'landed' && f.over.strip === 2, `${G.WORLDS[w].n}: helicopter rescue, rope at ${Math.round(took)} s, ${k} after ${Math.round(f.t)} s${f.over && f.over.cause ? ', ' + f.over.cause : ''}`); if (took) ok(/Rescue/.test(document.getElementById('panel').innerText), 'and it is paid'); }
+    f = go(0, 1, 2, 'nervous', 6); Object.assign(f, { onG: false, flown: true, y: f.y + 90, x: f.x + 400, vf: 15, thr: .5, eng: 'dead' }); run(f, 40, () => { G.keys.more = !f.onG && f.y - K.ground(f.x) < 11 ? 1 : 0; G.keys.less = f.onG ? 1 : 0; }); ok(f.over && f.over.kind !== 'crash', 'a dead engine in the helicopter can be saved: ' + (f.over && (f.over.cause || f.over.kind)));
+    // ---- the map is put back ----
+    G.state.world = 3; G.state.exam = 0; G.world(3); G.exam(); ok(G.WORLD === 0, 'the license test is always at home'); G.state.exam = 3; G.state.world = 1; G.state.level = 5; G.state.cash = 500; G.travel(); ok(document.querySelectorAll('[data-w]').length === 4, 'four places to go'); document.querySelector('[data-w="0"]').click(); ok(G.WORLD === 0 && G.state.cash === 500, 'coming home is free');
+    return out;
+  });
+  for (const [c, t] of out) console.log((c ? 'PASS ' : 'FAIL ') + t); await b.close(); console.log('page errors', errs.length, errs.slice(0, 3)); process.exit(out.some(o => !o[0]) || errs.length ? 1 : 0);
+})().catch(e => { console.error(e.stack); process.exit(1); });

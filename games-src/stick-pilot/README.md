@@ -1,6 +1,6 @@
 # Stick Pilot
 
-One player, or two to six online. Pass a pilot's license test, then run a one-plane air taxi between five runways. Side view, stick figures,
+One player, or two to six pilots online, people or bots. Pass a pilot's license test, then run a one-plane air taxi between five runways. Side view, stick figures,
 hand-drawn look. Death and calamity are part of the joke: the company goes on with the next pilot, and there is a graveyard.
 
 Open `index.html` (no build step). On a computer: A and D move the nose up and down (the up and down arrows work
@@ -34,12 +34,19 @@ and a replacement plane that needs no repairs.)
   they jump: no fare, less reputation, less trust from a contact, but nobody is hurt. Thrill seekers and film crews stay.
 - **Saucer:** on some flights after the first few, more at night. It follows you with a beam. About two seconds in the beam and it
   keeps the plane; the pilot turns up in a field three days later. Dive for speed, turn round or climb over it.
-- **Planes:** The Beater, Sky Dart, Old Faithful, The Duchess, Stick Jet. Cabin fittings bring better customers.
+- **Worlds** (`worlds.js`): Home country, The Coconuts (islands and a volcano that throws hot air, level 2), The Big Water (four aircraft
+  carriers, level 3) and Cloud Country (five ships in the sky, level 4). Harder places pay 15%, 30% and 50% more. Decks bob. Full power fires
+  the catapult; touch down in the first two thirds of a deck and a wire stops you, past that you go round.
+- **Busy sky:** some fares share the sky with 2 to 4 bot planes. Mission command gives everybody a level (`mission`, `command`). Holding yours for
+  70% of the way pays 15% of the fare, 90% pays 25%. Bots keep to theirs, so only leaving yours puts you in front of one. They never hit you from behind.
+- **Crates:** drop them on the circles. A marker shows where one would land; gusts move it more the higher you are. Middle pays all, near misses less.
+- **Helicopter:** The Whirligig hovers, needs no runway and is the only one that gets rescue calls: hold still over them for 3.5 seconds.
+- **Planes:** The Beater, Sky Dart, Old Faithful, The Duchess, Stick Jet, The Stork (five crates), The Whirligig. Cabin fittings bring better customers.
 - **Inspections:** four parts, a set of tools, limited minutes. Call each part good, repair or replace, then sign. A
   fault you miss flies with you and can break in the air; the debrief names the clue and the test you skipped.
 - **Crashes:** insurance sends a plane in full working order: no worn parts, no hidden faults, five flights to the next
   inspection.
-- **Career:** six levels from Nobody to Legend, 22 milestones, five contacts with a lasting favour each at trust 3.
+- **Career:** six levels from Nobody to Legend, 29 milestones, five contacts with a lasting favour each at trust 3.
 - **Money:** more than $1,000 in debt and the bank sells a better plane, or closes the company if there is only The Beater.
 
 ## Online
@@ -50,6 +57,9 @@ the results. The next step starts when everybody is ready, or after a minute whe
   pilot's own flight clock, and a prize for landing first. Flying close behind another plane gives you a slipstream.
 - Planes don't collide. The company worth the most (cash plus half the plane) after the last day wins.
 - Everybody starts at level 3 with $1,500. Solo companies are not touched.
+- **Bots:** the host adds them in the lobby (Learner, Pilot, Ace), or "Just me against bots" plays the same game on this device with no server.
+  A bot's flight is decided at takeoff (`make.botFly`), so every screen draws it in the same place (`bots.js`). Nobody ever waits for one.
+- The host picks the world, or a new one every day. With three or more pilots each gets a level; crate planes stay low instead.
 - `net-rules.js` has the rules (no screens), `online.js` the rooms and the sky. The room holds the choices and results. In the air each
   pilot writes their own track beside the room about once a second (`<room key><A to F>`), so writes never collide; the others
   are drawn a moment smoothed.
@@ -71,6 +81,8 @@ node tests/regress-ratings.js   # ratings kept, their jobs tied to reputation, s
 node tests/regress-activities.js # rings and tanker: what they pay and do
 node tests/regress-chutes-aliens.js # parachutes and the saucer
 node tests/net-rules.js 2000     # whole online games by random pilots, rules only
+node tests/bots.js               # whole games against bots in every world, with no server; a broke company still gets its bill
+node tests/worlds.js             # ships, wires, crates, levels, helicopter
 node tests/online.js both        # three browsers play online through a pretend server on this machine
 node tests/regress-ghosts.js     # racing your own past flights
 node tests/activities.js        # a test pilot flies the rings and catches the tanker
