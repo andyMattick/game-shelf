@@ -20,9 +20,9 @@
         const d = (x - VOLCANO) / 430; h = Math.max(h, 215 * Math.exp(-d * d) - 14 - 38 * Math.exp(-(((x - VOLCANO) / 46) ** 2))); return Math.max(0, h);
       } },
     { n: 'The Big Water', lv: 3, cost: 200, more: 1.3, sea: true,
-      why: 'Open sea and aircraft carriers. The deck is a third of a runway and it moves. A catapult throws you off. Wires catch you, if you touch down in the first part of the deck.',
+      why: 'Open sea and aircraft carriers. The deck is a third of a runway, and the swell lifts it and drops it as you come in. A catapult throws you off. Wires catch you, if you touch down in the first part of the deck.',
       ditch: 'missed the boat', dead: 'That was the sea, Stick Seven.', wet: 'Stick Seven, the boat was right there. Can you swim?', swim: 'They fished you out with a net. The plane stays down there.',
-      strips: [{ n: 'Port Barnacle', x: 0, len: 620, e: 12, m: 20, w: 100 }, ship('The Stubborn', 3000, 270, 20, { amp: 1.3, per: 9 }), ship('The Rusty Duck', 6200, 250, 18, { amp: 1.6, per: 8 }), ship('The Big Lizzie', 9500, 300, 24, { amp: 1, per: 11 }), ship('The Sorry', 12800, 240, 17, { amp: 2, per: 8 })],
+      strips: [{ n: 'Port Barnacle', x: 0, len: 620, e: 12, m: 20, w: 100 }, ship('The Stubborn', 3000, 270, 20, { amp: 3.6, per: 17 }), ship('The Rusty Duck', 6200, 250, 18, { amp: 4.2, per: 16 }), ship('The Big Lizzie', 9500, 300, 24, { amp: 3.2, per: 21 }), ship('The Sorry', 12800, 240, 17, { amp: 5, per: 17 })],
       land: x => isle(x, 0, 460, 14 + 6 * Math.abs(Math.sin(x / 130)), 140) },
     { n: 'Cloud Country', lv: 4, cost: 300, more: 1.5, sky: true,
       why: 'Carriers that fly. They rise and sink, and there is nothing under them but cloud. You can fly underneath, but not through. More saucers live up here.',
@@ -32,6 +32,8 @@
   ];
   // where a ship's deck is at time t (seconds into the flight): the same on every screen
   const bob = (strips, t) => { for (let i = 0; i < strips.length; i++) { const s = strips[i]; if (s.deck) s.e = s.e0 + s.amp * Math.sin(t * 6.283 / s.per + i * 1.7); } };
-  const api = { WORLDS, bob };
+  // how fast a deck is going up (metres a second, minus = down)
+  const heave = (strips, i, t) => { const s = strips[i]; return s.deck ? s.amp * 6.283 / s.per * Math.cos(t * 6.283 / s.per + i * 1.7) : 0; };
+  const api = { WORLDS, bob, heave };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StickWorlds = api;
 })(typeof window !== 'undefined' ? window : globalThis);

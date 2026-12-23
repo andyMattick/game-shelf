@@ -9,7 +9,7 @@ const { chromium } = require('playwright'), path = require('path');
     const run = (f, s, each) => { for (let i = 0; i < s * 120 && !f.over; i++) { if (each && each(i) === false) break; G.step(1 / 120); } return f; };
     // ---- decks ----
     for (const w of [2, 3]) for (const [i, s] of G.WORLDS[w].strips.entries()) if (s.deck) {
-      let f = go(w, i, i < 4 ? i + 1 : 3); const y0 = f.y, e0 = K.STRIPS[i].e; run(f, 4); if (!(f.onG && Math.abs(f.y - K.STRIPS[i].e) < .1 && K.STRIPS[i].e !== e0)) ok(0, `${s.n}: the plane does not ride the deck, ${f.y} ${K.STRIPS[i].e} ${y0}`);
+      let f = go(w, i, i < 4 ? i + 1 : 3); const y0 = f.y, e0 = K.STRIPS[i].e; let lo = 999, hi = 0; run(f, 21, () => { lo = Math.min(lo, K.STRIPS[i].e); hi = Math.max(hi, K.STRIPS[i].e); }); if (w === 2) ok(hi - lo > 6, `${s.n} rises and falls ${(hi - lo).toFixed(1)} metres`); if (!(f.onG && Math.abs(f.y - K.STRIPS[i].e) < .1 && K.STRIPS[i].e !== e0)) ok(0, `${s.n}: the plane does not ride the deck, ${f.y} ${K.STRIPS[i].e} ${y0}`);
       f = go(w, i, i < 4 ? i + 1 : 3); G.keys.more = 1; run(f, 12, () => { G.keys.up = f.V > 28 && f.th < .15 ? 1 : 0; return f.t < 10; }); ok(!f.over && !f.onG && f.y > K.STRIPS[i].e, `${s.n}: the catapult gets a full plane into the air`);
     }
     // landing: in the wires you stop on the deck, past them you roll on and must go round
