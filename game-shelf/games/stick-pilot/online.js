@@ -57,7 +57,7 @@
   function botRoute(g, p) { const T = g.today, f = p.fly; return B.route({ a: STRIPS[T.field], z: STRIPS[f.to], level: f.level, v: f.v, delay: f.delay, rings: f.errs && T.rings, errs: f.errs }); }
   function botNow(p, t) {
     const k = p.cid + g().day; let r = routes.get(k); if (!r) routes.set(k, r = { p, day: g().day, bot: true, k: g().kind === 'race' ? 0 : [0, 1, 2, 5][p.cid.length % 4], route: botRoute(g(), p) });
-    const o = B.at(r.route, t, K.ground), c = p.fly.crash; r.gone = c && t > c; Object.assign(r, { p, px: o.x, py: o.y, th: o.th, dir: o.dir, left: o.left, still: !o.up, up: !r.gone, h: r.route.rings ? r.route.rings.filter((h, i) => h.t < t && p.res.rings[i]).length : 0, w: 'up' }); return r;
+    const o = B.at(r.route, t, K.ground), c = p.fly.crash; r.gone = c && t > c; Object.assign(r, { p, px: o.x, py: o.y + ((near.get(p.cid + g().day) || {}).lift || 0), th: o.th, dir: o.dir, left: o.left, still: !o.up, up: !r.gone, h: r.route.rings ? r.route.rings.filter((h, i) => h.t < t && p.res.rings[i]).length : 0, w: 'up' }); return r;
   }
   // the same customer pays each pilot by their own plane and name
   const mult = () => (.75 + K.S.rep * .1) * (1 + K.comfy() * .05) * (K.S.cert ? 1.1 : 1);
@@ -92,11 +92,20 @@
       if (f.hold > 0) { c.font = '90px "Gochi Hand",cursive'; c.textAlign = 'center'; c.lineWidth = 10; c.strokeStyle = '#fff'; c.fillStyle = '#e2382c'; const s = f.hold > 3 ? 'Ready' : String(Math.ceil(f.hold)); c.strokeText(s, K.W() / 2, 300); c.fillText(s, K.W() / 2, 300); }
       else if (f.slip && f.t - f.slip < .4) { c.font = '18px "Patrick Hand",cursive'; c.textAlign = 'center'; c.fillStyle = '#17703a'; c.fillText('Slipstream', K.X(f.x), K.Y(f.y) + 24); }
     },
+    // the others are really there: fly into one and you both know it
+    meet(dt) {
+      for (const r of rivals()) {
+        const f = K.F, o = r.meet = near.get(r.p.cid + g().day) || {}; near.set(r.p.cid + g().day, o); if (!r.up || r.px == null || r.still) continue;
+        const was = o.lift || 0, b = { x: r.px, y: r.py - (r.bot ? was : 0), dir: r.dir }, dx = (r.px - f.x) * f.dir;
+        if (!o.warn && o.clear && !f.onG && dx > 30 && dx < (r.dir === f.dir ? 130 : 600) && Math.abs(r.py - f.y) < 9) { o.warn = 1; K.say('You', r.dir === f.dir ? `Careful, that is ${r.p.name} right in front!` : `${r.p.name} is coming straight at us!`, 1); }
+        if (K.meet(o, b, r.p.name, dt, r.bot)) return;
+      }
+    },
     map(dot) { for (const r of rivals()) if (r.up && r.px != null) dot(r.px, r.py, r.p.color); }
   };
 
   // ---------- the shared sky: my track out, theirs in ----------
-  const tracks = new Map(); let out = null, outRev = 0, lastSample = -1;
+  const near = new Map(), tracks = new Map(); let out = null, outRev = 0, lastSample = -1;
   const tkey = i => (window.GAME_CONFIG && window.GAME_CONFIG.prefix || 'sp') + '-room-' + room.code + 'ABCDEF'[i], idx = c => g().players.findIndex(p => p.cid === c);
   const rivals = () => { if (!g() || g().phase !== 'fly') return []; const t = K.F ? K.F.t : (Date.now() - (seen[g().v] || Date.now())) / 1000 - 4; return g().players.filter(p => p.cid !== ME && !p.gone).map(p => (p.bot ? (p.fly && !p.ready.sit ? botNow(p, t) : null) : tracks.get(p.cid))).filter(r => r && r.day === g().day); };
   function sample() { // four times a second while in the air

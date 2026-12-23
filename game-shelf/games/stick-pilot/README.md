@@ -42,6 +42,8 @@ and a replacement plane that needs no repairs.)
   All three passed: fares there pay 10% more.
 - **The net:** miss the wires with the power off and a net at the end of the deck catches you: $150, reputation down 0.1. Over about 52 knots you go
   through it: $400, down 0.2, bent wings, and usually the sea. Full power drops the net so you can go round. It fails a landing test.
+- **Hits:** no plane flies through another, online or not (`meet` in `ui.js`). Run into the one in front or meet one head on and you crash. One that
+  comes up behind you goes over or under. Nobody counts until the two of you have been apart once, as everybody starts on one runway.
 - **Busy sky:** some fares share the sky with 2 to 4 bot planes. Mission command gives everybody a level (`mission`, `command`). Holding yours for
   70% of the way pays 15% of the fare, 90% pays 25%. Bots keep to theirs, so only leaving yours puts you in front of one. They never hit you from behind.
 - **Crates:** drop them on the circles. A marker shows where one would land; gusts move it more the higher you are. Middle pays all, near misses less.
@@ -88,6 +90,7 @@ node tests/regress-chutes-aliens.js # parachutes and the saucer
 node tests/net-rules.js 2000     # whole online games by random pilots, rules only
 node tests/bots.js               # whole games against bots in every world, with no server; a broke company still gets its bill
 node tests/world-tests.js        # a test pilot flies the tests in the other worlds; the net; locked fares
+node tests/bump.js               # you cannot fly through another plane
 node tests/worlds.js             # ships, wires, crates, levels, helicopter
 node tests/online.js both        # three browsers play online through a pretend server on this machine
 node tests/regress-ghosts.js     # racing your own past flights
