@@ -35,7 +35,7 @@ and a replacement plane that needs no repairs.)
 - **Saucer:** on some flights after the first few, more at night. It follows you with a beam. About two seconds in the beam and it
   keeps the plane; the pilot turns up in a field three days later. Dive for speed, turn round or climb over it.
 - **Worlds** (`worlds.js`): Home country, The Coconuts (islands and a volcano that throws hot air, level 2), The Big Water (four aircraft
-  carriers, level 3) and Cloud Country (five ships in the sky, level 4). Harder places pay 15%, 30% and 50% more. Decks bob. Full power fires
+  carriers, level 3) and Cloud Country (five ships in the sky, level 4). Harder places pay 15%, 30% and 50% more. Ships rise and fall 6 to 10 metres on the swell (`bob`, `heave`), and the hint line says which way the deck is going. Full power fires
   the catapult; touch down in the first two thirds of a deck and a wire stops you, past that you go round.
 - **World tests:** three in each other world (`SK` entries with `w`): island landing, over the volcano, air drop; ship landing, ship takeoff,
   crowded sky; sky landing, refill in the sky, balloon drop. The landing one opens the fares there. Kept for good in `sp:ratings`, like a rating.

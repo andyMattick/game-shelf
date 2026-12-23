@@ -331,7 +331,7 @@ function settle(dt,agl,a,V,stalled){const f=F,pp=f.P,dc=f.dc;
  if(f.missed)net(agl);
  // ground
  const g=ground(f.x),sl=slope(f.x)*dc,strip=stripAt(f.x);
- if(f.y<=g){const vn=f.vy-f.vf*sl,sink=-vn,rel=f.th-Math.atan(sl),was=f.onG;
+ if(f.y<=g){const lift=strip>=0?StickWorlds.heave(STRIPS,strip,f.t):0,vn=f.vy-f.vf*sl-(f.onG?0:lift),sink=-vn,rel=f.th-Math.atan(sl),was=f.onG;
   if(!was){touch(sink,rel,strip,g);if(f.over)return}
   f.y=g;f.onG=true;if(sink>0)f.vy=f.vf*sl+(!was&&sink>1.3&&!f.noGear?sink*.36:0);if(!was&&sink>1.3)f.y+=.02}
  else if(f.y-g>.35){f.onG=false;if(f.y-g>6&&!f.flown){f.flown=true;if(f.job&&!f.race&&aboard(f))say(f.job.who,pick(['Is it supposed to make that noise?','Should that be flapping?','I have never been this high. I hate it.']))}}
@@ -539,7 +539,7 @@ function scene(f,t){const wx=f.wx,n=!!wx.night,sk=SKY[wx.k],gr=x.createLinearGra
   if(h<.72){line([[a,b],[a,b-5*k]],Math.max(2,k*.5));shape([[a-2.6*k,b-3*k],[a,b-(9+h*5)*k],[a+2.6*k,b-3*k]],n?'#12302b':h<.35?'#2f7d4a':'#3f9455',Math.max(1.5,k*.3))}else if(h>.93){shape([[a-4*k,b],[a-4*k,b-4*k],[a,b-7*k],[a+4*k,b-4*k],[a+4*k,b]],n?'#334467':'#fff',2);x.fillStyle=n?'#ffe48a':'#6cc5ea';x.fillRect(a-1*k,b-3*k,2*k,2*k)}}
  // strips
  STRIPS.forEach((s,i)=>{const a=X(s.x-s.len/2),b=X(s.x+s.len/2),yy=Y(s.e);if(b<-200||a>W+200)return;if(s.deck)hull(s,a,b,yy,t,n);x.fillStyle='#4b5563';x.fillRect(a,yy-2,b-a,Math.max(6,cam.s*2.2));x.fillStyle='#fff';for(let u=s.x-s.len/2+10;u<s.x+s.len/2-10;u+=30)x.fillRect(X(u),yy+cam.s*.5,14*cam.s,Math.max(1.5,cam.s*.45));
-  const k=Math.max(cam.s,1.8),tx=X(s.x+s.len/2+(s.deck?-24:42));line([[tx,yy],[tx,yy-14*k]],k*1.6);shape([[tx-4*k,yy-14*k],[tx-5*k,yy-19*k],[tx+5*k,yy-19*k],[tx+4*k,yy-14*k]],n?'#ffe9a0':'#d9f3ff',2.5);stick(tx,yy-14*k,3.8*k,{wave:f.closed===i?2:0,t});shape([[tx-6*k,yy-19*k],[tx,yy-22*k],[tx+6*k,yy-19*k]],'#e2382c',2.5);
+  if(s.deck&&!WO().sky)island(s,b,yy,t,n);const k=Math.max(cam.s,1.8),tx=X(s.x+s.len/2+(s.deck?-24:42));line([[tx,yy],[tx,yy-14*k]],k*1.6);shape([[tx-4*k,yy-14*k],[tx-5*k,yy-19*k],[tx+5*k,yy-19*k],[tx+4*k,yy-14*k]],n?'#ffe9a0':'#d9f3ff',2.5);stick(tx,yy-14*k,3.8*k,{wave:f.closed===i?2:0,t});shape([[tx-6*k,yy-19*k],[tx,yy-22*k],[tx+6*k,yy-19*k]],'#e2382c',2.5);
   if(i===0&&S.level>5){const a=X(s.x+s.len/2+85);shape([[a-4*k,yy],[a-3*k,yy-6*k],[a+3*k,yy-6*k],[a+4*k,yy]],'#c5cfd8',2.5);stick(a,yy-6*k,9*k,{hat:1,wave:1,t:0})}
   const sx=X(s.x-s.len/2+(s.deck?5:-30)),fw=wx.wind+gust.u*.7,dr=cl(Math.abs(fw)/14,.1,1),sg=Math.sign(fw)||1;line([[sx,yy],[sx,yy-8*k]],2.5);shape([[sx,yy-8*k],[sx+sg*6*k*dr,yy-(7.4*dr+3*(1-dr))*k],[sx+sg*6*k*dr,yy-(6.8*dr+2.4*(1-dr))*k],[sx,yy-6.4*k]],'#ff8a1f',2);
   x.font='22px "Gochi Hand",cursive';x.textAlign='center';x.fillStyle=n||s.deck?'#fff':INK;x.fillText(s.n+(f.closed===i?' (CLOSED)':''),cl((Math.max(a,0)+Math.min(b,W))/2,70,W-70),yy+cam.s*2.2+(s.deck?21:26));
@@ -556,6 +556,9 @@ function surf(t,n){const y=Y(0)-3;if(WO().sky){const k=Math.max(16,cam.s*13),o=M
  x.strokeStyle=n?'rgba(190,215,255,.4)':'rgba(255,255,255,.75)';x.lineWidth=2.5;x.beginPath();const o=Math.floor(cam.x/22);for(let i=0;i<W/cam.s/22+2;i++){const wx=(i+o)*22,a=X(wx+Math.sin(t+i+o)*2),b=y+8+((i+o)*37%5)*9;if(land(wx)>0)continue;x.moveTo(a,b);x.quadraticCurveTo(a+3*cam.s,b-4,a+6*cam.s,b)}x.stroke()}
 function volcano(t,n){const v=WO().volcano;if(!v)return;const a=X(v),b=Y(land(v)+8);if(a<-400||a>W+400)return;const k=Math.max(cam.s,.9);for(let i=0;i<9;i++){const q=(t*.22+i/9)%1;x.globalAlpha=.55*(1-q);dot(a+(F?F.wx.wind:4)*q*9*k+Math.sin(i*3+t)*6*k,b-q*170*k,(12+q*44)*k,n?'#4a4f63':'#8b8f98')}x.globalAlpha=1;dot(a,b+3*k,20*k,'#ff8a1f');for(let i=0;i<4;i++){const q=(t*.7+i/4)%1;dot(a+(i-1.5)*17*q*k,b-(70*q-80*q*q)*k,2.6*k,'#ff5a2a',1.5)}}
 function netting(yy){const f=F;if(!f||!f.missed||f.demo)return;const s=STRIPS[f.missed-1],a=X(netX(s)),k=cam.s,h=(f.up?5.4:.5)*k,lean=f.net===1?f.dir*2.2*k:0;if(f.net>1)return;line([[a,yy],[a,yy-h]],Math.max(3,k*.5),'#ff8a1f');if(f.up)for(let i=1;i<6;i++)line([[a,yy-h*i/6],[a+lean,yy-h*(i-.5)/6]],1.5,'#fff');for(let i=0;i<4;i++)line([[a-2+lean*i/4,yy],[a+2+lean*i/4,yy-h]],2,'#ff8a1f')}
+// what stands on a ship: the bridge with its turning radar, a flag, and two planes that never fly
+function island(s,b,yy,t,n){const k=cam.s,x1=b-30*k,c=n?'#33415c':'#a9b3bd';shape([[x1-26*k,yy],[x1-26*k,yy-9*k],[x1-19*k,yy-9*k],[x1-19*k,yy-14*k],[x1-5*k,yy-14*k],[x1-5*k,yy-6*k],[x1,yy-6*k],[x1,yy]],c,2.5);for(let i=0;i<4;i++){x.fillStyle=n?'#ffe9a0':'#d9f3ff';x.fillRect(x1-(17.5-3.2*i)*k,yy-12.4*k,2.2*k,2*k)}
+ const mx=x1-12*k,q=Math.cos(t*1.6)*4*k;line([[mx,yy-14*k],[mx,yy-20*k]],Math.max(2,k*.6));line([[mx-q,yy-20*k],[mx+q,yy-20*k]],Math.max(3,k*1.1),'#e2382c');line([[x1-22*k,yy-9*k],[x1-22*k,yy-17*k]],Math.max(1.5,k*.4));const w=Math.sin(t*4)*k*.6;shape([[x1-22*k,yy-17*k],[x1-28*k,yy-16*k+w],[x1-22*k,yy-14.4*k]],'#ffd23f',1.5)}
 function hull(s,a,b,yy,t,n){const k=cam.s,w=b-a,c=n?'#33415c':'#8a97a4',c2=n?'#28344c':'#6f7c8a';
  if(WO().sky){const d=s.deep*k;for(let i=0;i<4;i++){const px=a+w*(.14+.24*i),q=Math.abs(Math.sin(t*9+i))*.9+.1;line([[px,yy+d*.7],[px,yy+d*1.35]],Math.max(3,k*1.6));x.fillStyle='rgba(27,36,48,.35)';x.beginPath();x.ellipse(px,yy+d*1.4,w*.085*q+3,Math.max(3,k*1.3),0,0,7);x.fill()}
   shape([[a-6*k,yy],[b+6*k,yy],[b-w*.06,yy+d*.75],[b-w*.16,yy+d],[a+w*.16,yy+d],[a+w*.06,yy+d*.75]],c,3);for(let i=0;i<Math.floor(w/(22*k));i++)dot(a+w*.1+i*w*.8/Math.floor(w/(22*k)),yy+d*.62,Math.max(2,k*1.6),n?'#ffe9a0':'#d9f3ff',2);return}
@@ -643,6 +646,7 @@ function dash(){const f=F,agl=f.y-ground(f.x),bl=f.blind>0,w=(f.wu||0)*f.dir;
   else if(f.lv&&f.closed<0&&!f.lv.free){const l=f.lv,o=l.y-f.y;s=Math.abs(o)<BAND?`Level ${l.n}, hold it here. ${l.end?((l.end-f.x)/1609).toFixed(1)+' mi to go':`${D.n} ${d.toFixed(1)} mi`}`:`Your level is ${hint(o)}`}
   else if(f.job){const i=f.hoops.findIndex(o=>!o.ok);if(i>=0&&(f.hoops[i].x-f.x)*f.dir>0)s=`Ring ${i+1} of ${f.hoops.length}: ${hint(f.hoops[i].y-f.y-1.5)}`}
   if(f.job&&CLOCK.includes(f.job.type))s+=`. Clock ${Math.max(0,Math.ceil(f.job.limit-f.time))}s`;if(f.ghost&&!(T&&!T.bye)&&f.closed<0){const l=Math.round(lead(f));s+=l?`. ${Math.abs(l)}s ${l>0?'ahead of':'behind'} your ghost`:'. Level with your ghost'}}
+ if(D.deck&&f.flown&&!f.onG&&!f.over&&d<.55&&!climb(f)&&(!f.lv||f.lv.free)&&!(f.cargo&&f.exam)&&!f.tanker){const v=StickWorlds.heave(STRIPS,f.target,f.t);s=`${D.n}, ${Math.round(d*5280/50)*50} feet. Deck ${Math.abs(v)<.35?D.e>D.e0?'at the top':'at the bottom':v>0?'coming UP':'going down'}`}
  $('goal').hidden=!s;if($('goalt').textContent!==s)$('goalt').textContent=s}
 
 /* ---------- on the ground ---------- */
