@@ -396,7 +396,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const ids = specs.map(sp => { const c = newColonist(st, s, sp, true, wpick(st, lw), true); c.guess = c.loyal; return c.id; }); // asleep: nobody knows whose side they are on yet
     const mid = aiFirstMission(st), m = mdef(mid), aspec = m.specs[Math.floor(rand(st) * m.specs.length)];
     const ac = newColonist(st, s, aspec, true, rand(st) < S.aiZenith ? 'zenith' : pick(st, TR.filter(k => k !== 'zenith'))); ac.lk = true; ac.guess = ac.loyal; ac.aiPick = 1; st.P[s].tr[ac.loyal]++;
-    for (let i = 0; i < S.civilians; i++) { const c = newColonist(st, s, 'civilian', true, wpick(st, lw)); c.lk = true; c.guess = c.loyal; }
+    for (let i = 0; i < S.civilians; i++) { const c = newColonist(st, s, 'civilian', true, wpick(st, lw)); c.lk = true; c.guess = c.loyal; st.P[s].tr[c.loyal]++; }
     const ai = { cid: ac.id, mid, why: `wants ${/^[AEIOU]/.test(X.specs[aspec].name) ? 'an' : 'a'} ${X.specs[aspec].name} for ${m.name}` };
     st.P[s].lineup = { open: 1, n: S.pick, ids, ai, cur: [] };
     setPicks(st, s, autoPicks(st, s, ids, S.pick, lean));
@@ -575,7 +575,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         if (bs.length) { bs[0].dark = st.round; ev(st, { t: 'dark', s, iid: bs[0].iid, why: 'ai' }); log(st, `The AI switches off ${st.P[s].name}'s ${B[bs[0].id].short}.`, { s }); }
         if (rand(st) < 0.3) {
           const turn = Object.values(st.col).filter(c => c.owner !== s && c.state === 'awake' && c.loyal === 'verdant' && aiZone(st, c.owner) !== 'rebel');
-          if (turn.length && room(st, s)) { const c = pick(st, turn); const from = c.owner; unassign(st, c); c.owner = s; c.lk = true; log(st, `${c.name} leaves ${fname(st, from)} and comes over to ${fname(st, s)}: they were loyal to the planet all along.`, { s }); ev(st, { t: 'defect', s, from, cid: c.id }); }
+          if (turn.length && room(st, s)) { const c = pick(st, turn); const from = c.owner; unassign(st, c); c.owner = s; c.lk = true; log(st, `${c.name} leaves ${fname(st, from)} and comes over to ${fname(st, s)}: they were Verdant all along.`, { s }); ev(st, { t: 'defect', s, from, cid: c.id }); }
         }
       }
     }
@@ -694,7 +694,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   function evCols(st) {
     const A = aetherLevel(st), lean = barAt(st) - X.doubt.max / 2, ai = strengthOf(st, 'ai');
     return { cols: { ai, planet: A.str }, aether: A.n, lean,
-      why: { planet: `${A.n} Aether on the four grids`, ai: lean > 0 ? `the colony leans ${lean} to On our own` : lean < 0 ? `the colony leans ${-lean} to HALCYON` : 'the seesaw is level' } };
+      why: { planet: `${A.n} dirty air on the four grids`, ai: lean > 0 ? `the colony leans ${lean} to our own way` : lean < 0 ? `the colony leans ${-lean} to HALCYON` : 'the seesaw is level' } };
   }
   CG.evCols = evCols;
   // the odds of each pair if the draw were now, likeliest first
@@ -1404,11 +1404,11 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   function doFind(st, s, step, choice) {
     const f = X.finds[step.tier].find(x => x.id === step.id), p = st.P[s];
     const item = f.item, extra = !st.reckoned && aiZone(st, s) === 'doubted' ? 1 : 0;
-    const give = () => { if (item === 'bp') stash(st, s, 'bps', 1, 'kept a find quiet'); else stash(st, s, item, 1, 'kept a find quiet'); if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet adds a rare metal'); };
+    const give = () => { if (item === 'bp') stash(st, s, 'bps', 1, 'kept a find quiet'); else stash(st, s, item, 1, 'kept a find quiet'); if (extra) stash(st, s, 'rare', 1, 'Doubted: you kept a rare metal too'); };
     if (choice === 'keep') { give(); p.rec.kept++; p.g.buried++; meter(st, s, 1, 'buried the evidence'); doubt(st, -1, s, 'a find buried'); if (item !== 'bp') track(st, s, 'dusk', 1, 'kept a find'); log(st, `${p.name} keeps a find quiet.`, { s }); ev(st, { t: 'buried', s }); }
-    if (choice === 'sell') { if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet adds a rare metal'); p.rec.sold++; track(st, s, 'dusk', 1, 'sold a find'); const take = Math.min(3, st.pot.metal); st.pot.metal -= take; stash(st, s, 'metal', take, 'sold a find on the black market'); stash(st, s, 'goods', 1, 'sold a find on the black market'); log(st, `${p.name} sells a find on the black market.`, { s }); }
+    if (choice === 'sell') { if (extra) stash(st, s, 'rare', 1, 'Doubted: you kept a rare metal too'); p.rec.sold++; track(st, s, 'dusk', 1, 'sold a find'); const take = Math.min(3, st.pot.metal); st.pot.metal -= take; stash(st, s, 'metal', take, 'sold a find on the black market'); stash(st, s, 'goods', 1, 'sold a find on the black market'); log(st, `${p.name} sells a find on the black market.`, { s }); }
     if (choice === 'share') {
-      if (item === 'bp') { for (const o of SEATS) stash(st, o, 'bps', 1, o === s ? 'shared a blueprint find with everyone' : fname(st, s) + ' shared a blueprint find'); } else { st.pot[item] = (st.pot[item] || 0) + 1; if (extra) stash(st, s, 'rare', 1, 'Doubted: the planet adds a rare metal'); }
+      if (item === 'bp') { for (const o of SEATS) stash(st, o, 'bps', 1, o === s ? 'shared a blueprint find with everyone' : fname(st, s) + ' shared a blueprint find'); } else { st.pot[item] = (st.pot[item] || 0) + 1; if (extra) stash(st, s, 'rare', 1, 'Doubted: you kept a rare metal too'); }
       p.rec.shared++; p.g.shown++; st.stats.shared++; track(st, s, 'verdant', 1, 'shared a find'); meter(st, s, -1, 'shared a find');
       doubt(st, step.tier === 'deep' ? 2 : 1, s, 'a find shared');
       log(st, `${p.name} shows the colony what they found: ${f.name}. ${f.text}`, { s, big: 1 });
@@ -1753,7 +1753,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     for (const s of SEATS) {
       if (!has(st, s, 'hospital')) { const n = Math.floor(awake(st, s).length / X.burn.settlers) + ((st.mods[s] && st.mods[s].settA) || 0); if (n > 0) addAeth(st, s, busiestZone(st, s), n, 'settlers'); }
       if (!st.reckoned) for (let z = 0; z < 4; z++) if (st.zA[s][z] >= 1) { st.zA[s][z]--; st.drunk++; }
-      if (lawIs(st, 'due') && gridAeth(st, s) >= 10) { const p = st.P[s]; if (p.stash.metal) { stash(st, s, 'metal', -1, 'The planet\'s due (law): 10+ Aether on your grid'); st.pot.metal++; } }
+      if (lawIs(st, 'due') && gridAeth(st, s) >= 10) { const p = st.P[s]; if (p.stash.metal) { stash(st, s, 'metal', -1, 'Dirty air tax (law): 10+ Aether on your grid'); st.pot.metal++; } }
     }
     return null;
   };

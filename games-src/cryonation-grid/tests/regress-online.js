@@ -8,7 +8,7 @@
 //      there are no bots; CG.humans(st) lists them, and an old save (st.player only) reads as [st.player]
 //   3. every person gets every choice a lone person gets: across seeded games with 2 people, each human seat is asked
 //      to wake, place, draft, assign, build and pick their goal's side (the Volcano update: 'side'), and at least one
-//      extra to hand out ('give') or tower choice ('please' / 'hit') comes to a person
+//      extra to hand out ('give') or tower choice ('hit') comes to a person
 //   4. a person who leaves hands their seat to a bot (CG.toBot): it gets a bot leader, is no longer a person, and the
 //      game plays on to the end
 // Browser (skip with --engine), on the local adapter only (localStorage between tabs; never the live service):
@@ -90,7 +90,7 @@ const fn = k => typeof CG[k] === 'function';
   }
   const each = k => asked[k] && asked[k].size >= 4;
   const need = ['open', 'place', 'draft', 'assign', 'build', 'side'];
-  ok(fn('humans') && need.every(each) && (each('give') || each('please') || each('hit')) && !bad.length, `every person gets every choice (${need.concat(['give', 'please', 'hit']).map(k => k + ' ' + (asked[k] ? asked[k].size : 0)).join(', ')}${bad.length ? '; ' + bad.slice(0, 3).join(' | ') : ''})`);
+  ok(fn('humans') && need.every(each) && (each('give') || each('hit')) && each('supply') && each('go') && !bad.length, `every person gets every choice (${need.concat(['give', 'hit', 'supply', 'go']).map(k => k + ' ' + (asked[k] ? asked[k].size : 0)).join(', ')}${bad.length ? '; ' + bad.slice(0, 3).join(' | ') : ''})`);
   ok(leftOk === 2, `a person who leaves hands their seat to a bot and the game plays to the end (${leftOk}/2)`);
 }
 

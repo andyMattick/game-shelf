@@ -24,7 +24,9 @@ async function move(pg, mobile) {
   }
   if (I.k === 'wake') { if (await click('[data-a="wakego"]')) return I; }
   if (I.k === 'assign') { await click('[data-a="autoplan"]'); await click('[data-a="sendplan"]'); await click('[data-a="sendplan"]'); return I; }
-  if (I.k === 'pitboss') { await click('[data-a="pbgo"]'); return I; }
+  if (await pg.$('#pbody [data-a="dgo"]')) { await click('[data-a="dauto"]'); await click('[data-a="dgo"]'); return I; } // a card is picked: say who goes
+  if (I.k === 'supply') { await click('[data-a="supauto"]'); await click('[data-a="supgo"]'); return I; }
+  if (I.k === 'go') { await click('[data-a="gogo"]'); return I; }
   if (await click('#pbody [data-a="perk"]')) return I;
   const opts = await pg.$$('#pbody .opt:not([disabled]), #pbody .mcard');
   if (opts.length) { const el = opts[Math.floor(Math.random() * opts.length)]; try { if (mobile) await el.tap(); else await el.click(); } catch (e) { /* moved */ } }

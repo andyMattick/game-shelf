@@ -81,14 +81,16 @@ const z = mk('z', 'dusk', B(1, 6, 0, 0)); s.col.z = z; z.pals = { b: 2 }; ok(CG.
   ok(CG.apart(s, SEATS[0], SEATS[1]) === 2 && CG.gap(s, SEATS[0], SEATS[2]) < CG.gap(s, SEATS[0], SEATS[1]), 'the opposite side is far, a neighbour is nearer');
 }
 { // over real games: the side always matches the shape, beliefs stay 0-10, sides do change but not wildly, rolls add up
-  let bad = '', flips = 0, G = 12, hit = 0, far = [0, 0, 0], opt = [0, 0, 0], roll = '';
+  let ppl = 0, bad = '', flips = 0, G = 12, hit = 0, far = [0, 0, 0], opt = [0, 0, 0], roll = '';
   for (let g = 1; g <= G; g++) play(g * 71 + 5, { before(st, who, a) {
     for (const c of Object.values(st.col)) { const b = CG.bel(st, c); if (TR.some(k => !(b[k] >= 0 && b[k] <= X.beliefs.max))) bad = 'out of range'; if (CG.sidesOf(b, c.loyal).first !== c.loyal) bad = 'side and shape differ'; }
     for (const e of st.ev || []) if (!e._b) { e._b = 1; if (e.t === 'belief') { if (!e.why) bad = 'no reason'; if (e.from !== e.to) flips++; } if (e.t === 'mission' && e.rolls && e.mood && e.sum !== e.rolls.reduce((x, r) => x + r.d + r.b, 0) + e.extra.reduce((x, r) => x + r.d, 0) + e.mood.n) roll = 'sum off'; }
     if (st.step.k === 'hit') { for (const o of st.step.opts) for (const x of o.split('.')) opt[CG.apart(st, who, x, who)]++; for (const x of a.to.split('.')) far[CG.apart(st, who, x, who)]++; hit++; }
   } });
+  for (let g = 1; g <= 1; g++) { const st = play(g * 71 + 5); ppl = CG.living(st).length * G; }
   ok(!bad && !roll, `beliefs hold together through ${G} games${bad || roll ? ': ' + bad + roll : ''}`);
-  ok(flips / G >= 6 && flips / G <= 32, `people change sides, not wildly (${(flips / G).toFixed(1)} a game)`);
+  // (Scientists update: per person now. It was 6 to 32 a game among 43 people; a game has about 100 people now)
+  ok(flips / ppl >= 6 / 43 && flips / ppl <= 32 / 43, `people change sides, not wildly (${(flips / G).toFixed(1)} a game, ${(flips / ppl).toFixed(2)} a person)`);
   const r = i => far[i] / Math.max(1, opt[i]); ok(r(2) > r(0), `leaders hurt the far ones more (picked ${far.map((n, i) => Math.round(100 * r(i)) + '%').join(' / ')} near / between / far, ${hit} picks)`);
 }
 { // an older save: people without beliefs

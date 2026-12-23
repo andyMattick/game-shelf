@@ -6,10 +6,11 @@
 //   2. at the end of each round 2 cubes are drawn (a 'draw' event naming both), once a round, while 2 or more are in
 //   3. the pair picks its event: X.events has one for each of the 10 pairs, each with a name, an AI effect and a
 //      Planet effect; the draw's key and id match the pair (CG.evKey)
-//   4. (Volcano update; was: the column follows the seesaw and the planet's level) exactly one column fires: the chooser
-//      pleases one side and the other bites ("please the planet: the AI is angry ... please the AI: the planet is
-//      angry"), at the strength the LOCKED bar gives it: the further it leans toward the other side, the harder
-//      (X.lean: restless ×1.5, angry ×2, else mild)
+//   4. (Scientists update; was: the chooser pleases one side and the other bites. Andy: "Let's remove the planet as an
+//      entity and just check the ether level for the 2 cubes drawn and apply (president or czar) THEN the ai response to
+//      2 cubes drawn.") Both fire, in that order: the Aether effect at the strength the Aether on the four grids gives
+//      it (X.aether), on whoever the chooser picks, then HALCYON's answer to the same two cubes at the strength the
+//      LOCKED bar gives it (X.lean), on whoever it likes least; leaning to it by X.lean.gift, it helps the pot instead
 //   5. the chooser: a double is that colour's Czar's (Mining: Resource, Energy: Energy, Food: Food, Soldiers: Pit Boss),
 //      else the President; a mixed pair, the President
 //   6. the chosen leader takes it: every target named by the chooser gets at least one effect ('hitfx'), Hunting
@@ -39,7 +40,7 @@ const seedOf = g => g * 2741 + 3;
 }
 
 const b1 = [], b2 = [], b3 = [], b4 = [], b5 = [], b6 = [], b7 = [];
-let draws = 0, rounds = 0, events = 0, fired = { ai: 0, planet: 0, both: 0 }, bags = [], picked = new Set(), spec = {};
+let draws = 0, rounds = 0, events = 0, fired = { gift: 0, mild: 0, restless: 0, angry: 0, none: 0 }, bags = [], picked = new Set(), spec = {};
 for (let g = 1; g <= 30; g++) {
   let st = CG.newGame(seedOf(g), { noPlayer: true }), n = 0; const drawsIn = {};
   try {
@@ -75,17 +76,26 @@ for (let g = 1; g <= 30; g++) {
         const exp = cz && czs[cz] && !e.czOff ? czs[cz] : czs.president || null;
         if (!exp || e.chooser !== exp) b5.push(`g${g} r${before.round}: ${x}+${y} chosen by ${e.chooser} (${e.cz}), expected ${exp}`);
       }
+      // 4. the Aether first, then HALCYON's answer to the same cubes, each at its own strength
+      { const ti = evs.findIndex(e => e.t === 'tevent'), ai = evs.findIndex(e => e.t === 'answer2');
+        if ((ti >= 0) !== (ai >= 0) || (ti >= 0 && ai < ti)) b4.push(`g${g} r${before.round}: Aether at ${ti}, HALCYON at ${ai}`);
+        if (ti >= 0) {
+          const A = CG.SEATS.reduce((a, s) => a + before.zA[s].reduce((x, y) => x + y, 0), 0), wa = A >= D.aether.angry ? 'angry' : A >= D.aether.restless ? 'restless' : 'mild';
+          const lean = before.lockAt - D.doubt.max / 2, wh = lean >= D.lean.angry ? 'angry' : lean >= D.lean.restless ? 'restless' : lean <= -D.lean.gift ? 'gift' : 'mild';
+          const T = evs[ti], R = evs[ai];
+          if (before.step.k === 'hit' && T.str !== wa) b4.push(`g${g} r${before.round}: ${A} Aether bit ${T.str}, want ${wa}`);
+          if (before.step.k === 'hit' && R.str !== wh) b4.push(`g${g} r${before.round}: lean ${lean}: HALCYON ${R.str}, want ${wh}`);
+          if (wh === 'gift' ? !R.gift : !R.none && !(R.to || []).length) b4.push(`g${g} r${before.round}: answer ${JSON.stringify(R)}`);
+          for (const s of R.to || []) if (CG.tech(before, s, 'lockout')) b4.push(`g${g} r${before.round}: HALCYON hit ${s}, who locked it out`);
+          fired[R.none ? 'none' : R.str]++;
+        } }
       // 6. the chosen take it
-      for (const e of evs.filter(e => e.t === 'tevent')) {
+      for (const e0 of evs.filter(e => e.t === 'tevent' || (e.t === 'answer2' && e.to))) {
+        const e = Object.assign({}, e0, { cols: { [e0.t === 'tevent' ? 'planet' : 'ai']: e0.str } });
         events++;
-        // 4. (Volcano update) one column: the side NOT pleased bites, at the strength the locked bar gives it
-        { const half = D.doubt.max / 2, bar = before.lockAt, angry = e.side === 'planet' ? 'ai' : 'planet', lean = angry === 'ai' ? bar - half : half - bar;
-          const want = { [angry]: lean >= D.lean.angry ? 'angry' : lean >= D.lean.restless ? 'restless' : 'mild' };
-          if (JSON.stringify(want) !== JSON.stringify(e.cols) || !e.why || !e.why[angry]) b4.push(`g${g} r${before.round}: pleased ${e.side}, bar ${bar}: ${JSON.stringify(e.cols)} vs ${JSON.stringify(want)}`);
-          fired[angry]++; }
         const to = e.to || []; if (!to.length) { b6.push(`g${g}: ${e.id} with nobody hit`); continue; }
         for (const s of to) {
-          const fx = evs.filter(x => x.t === 'hitfx' && x.s === s);
+          const fx = evs.filter(x => x.t === 'hitfx' && x.s === s && x.col === (e.cols.ai ? 'ai' : 'planet'));
           if (!fx.length) b6.push(`g${g} r${before.round} ${e.id}: ${s} chosen, no effect`);
           const k = e.id + ':' + (e.cols.ai ? 'ai' : '') + (e.cols.planet ? 'planet' : '');
           if (e.cols.planet && e.id === 'curfew') { spec.hunt = (spec.hunt || 0) + 1; if (!evs.some(x => (x.t === 'hurt' || x.t === 'dead') && x.s === s) && CG.awake(before, s).some(c => c.health === 2)) b6.push(`g${g} ${k}: ${s} not hurt`); }
@@ -103,7 +113,7 @@ const avg = a => a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1)
 ok(rounds > 100 && !b1.length, `the tower keeps undrawn cubes from round to round (${rounds} rounds; ${avg(bags)} cubes in the bag at a draw on average; ${b1.length} wrong${b1.length ? ': ' + b1.slice(0, 3).join(' | ') : ''})`);
 ok(draws > 100 && !b2.length, `2 cubes are drawn each round (${draws} draws; ${b2.slice(0, 3).join(' | ')})`);
 ok(draws > 100 && !b3.length, `the pair drawn picks its event (${b3.slice(0, 3).join(' | ')})`);
-ok(draws > 100 && !b4.length && fired.ai && fired.planet, `one column fires, the side not pleased, at the locked bar's strength (AI ${fired.ai}, planet ${fired.planet}, both ${fired.both}; ${b4.length} wrong${b4.length ? ': ' + b4.slice(0, 3).join(' | ') : ''})`);
+ok(draws > 100 && !b4.length && fired.gift && fired.mild && fired.restless && fired.angry, `the Aether bites at its level, then HALCYON answers at the locked bar's (${JSON.stringify(fired)}; ${b4.length} wrong${b4.length ? ': ' + b4.slice(0, 3).join(' | ') : ''})`);
 ok(draws > 100 && !b5.length, `a double is its colour's Czar's to give out, a mixed pair the President's (${b5.length} wrong${b5.length ? ': ' + b5.slice(0, 3).join(' | ') : ''})`);
 ok(events > 100 && !b6.length && Object.keys(spec).length >= 3, `the chosen leader takes the effect (${events} events; checked ${JSON.stringify(spec)}; ${b6.length} wrong${b6.length ? ': ' + b6.slice(0, 3).join(' | ') : ''})`);
 ok(picked.size >= 3 && !b7.length, `bots pick someone else, and different leaders get picked (${picked.size} picked; ${b7.slice(0, 2).join(' | ')})`);

@@ -5,7 +5,7 @@
 //   1. nothing scrolls the whole app, and the tabs row is fully on screen at every step
 //   2. your move: the choices have real room (100px with the board, 200px without; smallest phone 80 and 150)
 //   3. landing, building, sending: the whole board is on screen, with plots at least 30px wide
-//   4. waiting: Skip is on screen; the Crew, You, Threats and Seats tabs have room to read
+//   4. waiting: Skip is on screen; the Crew, You, Tech and Seats tabs have room to read
 // Do not loosen the checks to make a change pass.  node tests/regress-phone-fit.js [shots dir]
 const H = require('./helpers.js'), fs = require('fs');
 const OUT = process.argv[2]; if (OUT) fs.mkdirSync(OUT, { recursive: true });
@@ -37,7 +37,7 @@ async function play(b, w, h, seed) {
         if (!seen[k]) { seen[k] = 1; if (OUT) await pg.screenshot({ path: `${OUT}/${k.replace(' ', '-')}-${t}.png` }); }
         if (L.mine && L.k === 'assign' && !tabsDone) {
           tabsDone = 1;
-          for (const n of ['crew', 'colony', 'threats', 'seats']) {
+          for (const n of ['crew', 'colony', 'tech', 'seats']) {
             await pg.evaluate(n => document.querySelector(`#tabs [data-t="${n}"]`).click(), n); const M = await pg.evaluate(LOOK);
             if (M.body.seen < (small ? 150 : 200)) put('tab', `${n} ${Math.round(M.body.seen)}px`); if (OUT) await pg.screenshot({ path: `${OUT}/tab-${n}-${t}.png` });
           }
@@ -51,7 +51,7 @@ async function play(b, w, h, seed) {
   const say = (k, m) => ok(!bad[k].length, `${t}: ${m}${bad[k].length ? ' (not at: ' + bad[k].slice(0, 6).join(', ') + ')' : ''}`);
   ok(BOARD.every(k => seen[k]) && Object.keys(seen).filter(k => !/^wait/.test(k)).length >= 6, `${t}: the test reached landing, building, sending and other choices (${Object.keys(seen).filter(k => !/^wait/.test(k)).join(' ')})`);
   say('scroll', 'the screen itself never scrolls'); say('tabs', 'the tabs are on screen at every step'); say('room', 'your choices have room at every step');
-  say('board', 'the whole board is on screen when you need it'); say('skip', 'Skip is on screen while you wait'); say('tab', 'Crew, You, Threats and Seats have room');
+  say('board', 'the whole board is on screen when you need it'); say('skip', 'Skip is on screen while you wait'); say('tab', 'Crew, You, Tech and Seats have room');
   ok(tabsDone && !errs.length, `${t}: tabs opened, no page errors ${errs.slice(0, 2).join(' | ')}`);
 }
 (async () => {

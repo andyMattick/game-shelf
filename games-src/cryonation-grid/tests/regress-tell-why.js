@@ -71,7 +71,7 @@ async function checkStashShown(pg) {
       const shown = (t0, needs) => seen.some(s => s.t >= t0 - 50 && s.t <= t0 + 30000 && needs.every(n => s.x.indexOf(String(n).toLowerCase()) >= 0));
       const shownRe = (t0, re) => seen.some(s => s.t >= t0 - 50 && s.t <= t0 + 30000 && re.test(s.x));
       const out = { track: [0, []], czar: [0, []], wake: [0, []], stash: [0, []], stashSum: [], applies: W.__applies.length };
-      const RESW = { metal: 'metal', rare: 'rare', art: 'artifact', goods: 'goods', food: 'food', o2: 'oxygen', energy: 'energy', bps: 'blueprint' };
+      const RESW = { metal: 'metal', rare: 'rare', art: 'artifact', goods: 'goods', food: 'food', o2: 'water', energy: 'energy', bps: 'blueprint' };
       for (const A of W.__applies) {
         const me = A.ev.filter(e => e.s === 's0');
         for (const e of me.filter(e => e.t === 'track')) { out.track[0]++; if (!shown(A.t, [X.tracks[e.k].name, e.why])) out.track[1].push(`r${A.a.round} ${e.n > 0 ? '+' : ''}${e.n} ${X.tracks[e.k].name}: ${e.why}`); }
@@ -154,7 +154,7 @@ async function checkStashShown(pg) {
       const out = [];
       for (const kind of ['vault', 'relay']) {
         for (let i = 0; i < 36; i++) {
-          if (!free(i)) continue; const x = i % N, y = Math.floor(i / N);
+          if (!free(i) || out.some(o => o.cells.indexOf(i) >= 0)) continue; const x = i % N, y = Math.floor(i / N);
           const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => [x + dx, y + dy]).filter(([u, v]) => u >= 0 && v >= 0 && u < N && v < N && free(v * N + u));
           if (!nb.length) continue;
           const iid = 'bt' + kind; st.B[iid] = { iid, id: kind, owner: 's0', x, y, w: 1, h: 1, crew: [], dark: 0, half: 0, built: st.round };
@@ -176,7 +176,7 @@ async function checkStashShown(pg) {
         txt = (await gh.textContent()).replace(/\s+/g, ' '); break found;
       }
       const corner = /\b(NW|NE|SW|SE)\b/.test(txt) && /Æ\s*\d/.test(txt);
-      const nbOk = S.kind === 'vault' ? /shield/i.test(txt) : /relay/i.test(txt);
+      const nbOk = S.kind === 'vault' ? /shield|Vault keeps/i.test(txt) : /relay/i.test(txt);
       ok(corner && nbOk, `ghost beside a ${S.kind} names the corner and the ${S.kind}'s effect: "${txt.slice(0, 140)}"`);
     }
   }

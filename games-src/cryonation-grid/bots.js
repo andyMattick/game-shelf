@@ -133,12 +133,12 @@
   const LEAN_JOB = { baron: 'miner', green: 'farmer', loyal: 'engineer', smug: 'soldier' };
   function cardValue(st, s, c, want) {
     const L = lean(st, s), mid = CG.locMission(st, c.loc), cd = CG.cardDef(c.id) || {}, side = st.P[s].side;
-    let v = (c.job === LEAN_JOB[L] ? (L === 'smug' ? 2 : 1.5) : 0) + missionValue(st, s, mid, 1) * 0.5;
+    let v = (c.job === LEAN_JOB[L] ? ({ smug: 2.4, green: 1.9 }[L] || 1.5) : 0) + missionValue(st, s, mid, 1) * 0.5;
     // the cube: a colour this bot controls is worth more left in the tower at the end
     v += want[c.job] * (L === 'smug' ? 0.3 : 1.2);
     // the extra, and the push: toward the side its goal is on (the bar decides how hard the angry side bites)
     if (cd.fx) { if (cd.fx.res) v += Object.values(cd.fx.res).reduce((a, b) => a + b, 0) * 0.5; if (cd.fx.safe || cd.fx.danger < 0) v += 0.6; if (cd.fx.clear) v += CG.gridAeth(st, s) * 0.08; if (cd.fx.recruit || cd.fx.plot || cd.fx.research) v += 0.8; }
-    v += { miner: 0.9, engineer: 0.3, farmer: -0.4, soldier: 0 }[c.job]; // metal is short, and the pot's food is everyone's worry
+    v += { miner: 0.65, engineer: 0.25, farmer: -0.4, soldier: 0.15 }[c.job]; // metal is short, and the pot's food is everyone's worry
     if (cd.push && side) v += cd.push === side ? 0.5 : -0.2;
     if (cd.push === 'ai' && L === 'loyal') v += 0.4; if (cd.push === 'planet' && L === 'green') v += 0.4;
     v += Math.min(4, CG.awake(st, s).filter(x => !CG.goWhy(st, s, x, c.id, c.loc)).length) * 0.6;

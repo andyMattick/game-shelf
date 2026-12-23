@@ -120,22 +120,18 @@ function watch(g, opts, on) {
   for (let g = 20; g <= 30; g++) {
     try {
       watch(g, {}, (st, who, a) => {
-        if (st.step.k === 'assign') {
-          const mine = (st.tower || []).filter(t => t.s === who), cap = {}, MAX = (D.draft && D.draft.crewMax) || 0;
-          for (const t of mine) { const mid = fn('locMission') ? CG.locMission(st, t.loc) : null; cap[mid] = (cap[mid] || 0) + MAX; }
-          const sent = {}; for (const cid of Object.keys(a.plan || {})) { const j = a.plan[cid]; if (/^m:/.test(j) && !(st.step.forced || {})[cid]) sent[j.slice(2)] = (sent[j.slice(2)] || 0) + 1; }
-          for (const mid of Object.keys(sent)) if (!(sent[mid] <= (cap[mid] || 0))) cbad.push(`g${g} r${st.round} ${who}: ${sent[mid]} sent to ${mid}, cards allow ${cap[mid] || 0}`); else { capOk++; sizes[sent[mid]] = 1; }
+        // (Scientists update: people are named as the card is played. Andy: "I want the card to indicate what specialists
+        // you are allowed to send And I state who I'm sending")
+        if (st.step.k === 'draft') {
+          const MAX = D.draft.crewMax, card = st.draft.hands[who].find(c => c.id === a.card), loc = a.loc || card.loc, takes = CG.cardSpecs(st, a.card, loc);
+          capOk++; sizes[(a.crew || []).length] = 1;
+          if ((a.crew || []).length > MAX || (a.crew || []).some(c => st.col[c].owner !== who || takes.indexOf(st.col[c].spec) < 0)) cbad.push(`g${g} r${st.round} ${who}: sent ${(a.crew || []).map(c => st.col[c].spec)} on a card for ${takes}`);
           if (who === 's0') {
-            const notMine = Object.keys(D.locs || {}).map(k => fn('locMission') ? CG.locMission(st, k) : null).find(mid => mid && !cap[mid]);
-            const c = CG.awake(st, who).find(c => CG.canWork(st, c) && !(st.step.forced || {})[c.id]);
-            if (notMine && c) { const r = CG.apply(st, who, { type: 'assign', plan: Object.assign({}, st.step.forced, { [c.id]: 'm:' + notMine }) }); if (!r.lastRefused) cbad.push(`g${g} r${st.round}: sent to ${notMine} without a card`); }
-            const pm = Object.keys(cap)[0];
-            if (pm) {
-              // (a Lockdown Drill from the tower keeps a leader's Soldiers off missions for a round: they are not free to send)
-              const free = CG.awake(st, who).filter(c => CG.canWork(st, c) && !(st.step.forced || {})[c.id] && (!CG.mayGo || CG.mayGo(st, c)));
-              for (const k of [1, Math.min(free.length, cap[pm])]) { const pl = Object.assign({}, st.step.forced); for (const c of free.slice(0, k)) pl[c.id] = 'm:' + pm; const r = CG.apply(st, who, { type: 'assign', plan: pl }); if (r.lastRefused) cbad.push(`g${g} r${st.round}: a crew of ${k} refused: ${r.lastRefused.why}`); else anySize++; }
-              if (free.length > cap[pm]) { const pl = Object.assign({}, st.step.forced); for (const c of free.slice(0, cap[pm] + 1)) pl[c.id] = 'm:' + pm; const r = CG.apply(st, who, { type: 'assign', plan: pl }); if (!r.lastRefused) cbad.push(`g${g} r${st.round}: ${cap[pm] + 1} sent, over the cap of ${cap[pm]}`); }
-            }
+            const all = CG.awake(st, who), free = all.filter(c => !CG.goWhy(st, who, c, a.card, loc)), no = all.find(c => CG.goWhy(st, who, c, a.card, loc)), go = crew => CG.apply(st, who, { type: 'draft', card: a.card, loc, crew }).lastRefused;
+            for (const c of free) if (takes.indexOf(c.spec) < 0) cbad.push(`g${g} r${st.round}: a ${c.spec} may go on a card for ${takes}`);
+            for (const k of [0, 1, Math.min(free.length, MAX)]) { if (k > free.length) continue; anySize++; const r = go(free.slice(0, k).map(c => c.id)); if (r) cbad.push(`g${g} r${st.round}: a crew of ${k} refused: ${r.why}`); }
+            if (free.length > MAX && !go(free.slice(0, MAX + 1).map(c => c.id))) cbad.push(`g${g} r${st.round}: ${MAX + 1} sent on one card`);
+            if (no && !go([no.id])) cbad.push(`g${g} r${st.round}: ${no.name} went: ${CG.goWhy(st, who, no, a.card, loc)}`);
           }
         }
       });
@@ -145,9 +141,9 @@ function watch(g, opts, on) {
   }
   // cumulative: missions rolled with people of more than one leader
   for (let g = 40; g <= 52; g++) { let st = CG.newGame(seedOf(g), { noPlayer: true }), acts = 0; while (!st.over) { const w = st.step.who; CG.applyInPlace(st, w, CG.botAction(st, w)); for (const e of st.ev) { if (e.t === 'mission' && !e.empty && e.seats.length > 1) multi++; if (e.t === 'give') splits++; } if (++acts > 30000) break; } }
-  ok((D.draft && D.draft.crewMax) >= 3 && capOk > 50 && anySize > 20 && !cbad.length, `crews go only where your cards say, any size from 1 to the cap (${capOk} checked, ${anySize} sizes tried; ${cbad.length} wrong${cbad.length ? ': ' + cbad.slice(0, 3).join('; ') : ''})`);
+  ok((D.draft && D.draft.crewMax) >= 3 && capOk > 50 && anySize > 20 && !cbad.length, `you may send only the jobs a card takes, any number from 0 to the cap (${capOk} checked, ${anySize} sizes tried; ${cbad.length} wrong${cbad.length ? ': ' + cbad.slice(0, 3).join('; ') : ''})`);
   ok(Object.keys(sizes).length >= 3, `crews of different sizes go out (${Object.keys(sizes).join(', ')})`);
-  ok(multi >= 40 && splits >= 20, `crews from several leaders roll together at one location, and one leader hands out the pooled extras (Volcano update: the base share is never split; ${multi} shared missions, ${splits} gives in 13 games)`);
+  ok(multi >= 40 && splits >= 20, `crews from several leaders roll together at one location, and one leader gets the pooled extras (${multi} shared missions, ${splits} prizes in 13 games)`);
 }
 
 // ---------- 6-7. the response and its forecast: replaced ----------
@@ -182,22 +178,20 @@ function watch(g, opts, on) {
   ok(probes > 200 && !peeks.length, `bots draft without peeking at other hands or hidden plays (${probes} probes, ${peeks.length} peeks${peeks.length ? ': ' + peeks.slice(0, 3).join('; ') : ''})`);
 }
 
-// ---------- 9. who hands out a place's extras: its colour's Czar, else the President ----------
-// (Volcano update: the award split is gone; Andy: "with the green czar determining who gets what". The give step takes
-// its place: same Czar per colour.)
+// ---------- 9. who sends a trip or stops it: its colour's Czar, else the President ----------
+// (Scientists update; was who hands out the extras. Andy: "then the mission czars will determine which missions will go
+// through (they can send a mission without the required resources...)")
 {
   const CZ = { miner: 'resource', engineer: 'energy', farmer: 'food', soldier: 'pitboss' }; const bad = []; let n = 0;
-  for (let g = 1; g <= 20; g++) {
+  for (let g = 1; g <= 10; g++) {
     try {
       watch(g, { noPlayer: true }, (st, who) => {
-        if (st.step.k !== 'give') return;
-        const m = CG.mdef(st.step.mid); if (!m.job) { bad.push(`g${g}: give for ${m.id}, not a location mission`); return; }
-        n++; const cz = CZ[m.job], want = st.cz[cz] && !CG.czarOff(st, cz) ? cz : 'president';
-        if ((st.step.cz || 'president') !== want) bad.push(`g${g} r${st.round}: ${m.job} extras handed out by ${st.step.cz}, not ${want}`);
+        if (st.step.k !== 'go') return;
+        for (const mid of st.step.mids) { n++; const cz = CZ[CG.mdef(mid).job], want = st.cz[cz] && !CG.czarOff(st, cz) ? cz : 'president'; if (st.cz[want] !== who) bad.push(`g${g} r${st.round}: ${mid} is ${who}'s, not ${want}'s`); }
       });
     } catch (e) { bad.push(String(e.message || e).slice(0, 120)); }
   }
-  ok(n >= 30 && !bad.length, `a place's extras are handed out by its colour's Czar, else the President (${n} gives; ${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''})`);
+  ok(n >= 100 && !bad.length, `a trip is sent or stopped by its colour's Czar, else the President (${n} trips; ${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''})`);
 }
 
 // ---------- 10. old saves: retired politely (Volcano update) ----------

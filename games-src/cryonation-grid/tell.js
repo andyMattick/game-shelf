@@ -28,7 +28,7 @@
     const C = CG.control(st, me), l = SEATS.map(s => ({ s, n: points(st, me, s, C) })).sort((a, b) => b.n - a.n || (a.s === me ? -1 : b.s === me ? 1 : 0));
     const my = l.find(x => x.s === me).n; return { C, l, my, place: 1 + l.filter(x => x.n > my).length, tied: l.filter(x => x.n === my).length > 1, top: l.find(x => x.s !== me) };
   }
-  T.points = points; T.table = table;
+  T.HARD = HARD; T.points = points; T.table = table;
   const placeIn = (C, j, s) => { const r = C.rank[j].find(x => x.s === s); return r ? r.place : 0; };
   const needs = st => { const n = { o2: 0, food: 0, energy: 0 }; for (const s of SEATS) { const u = CG.needs(st, s); for (const k of Object.keys(n)) n[k] += u[k]; } n.energy += Math.ceil(st.pods / X.burn.podsPerEnergy); return n; };
   T.needs = needs;
@@ -78,14 +78,14 @@
     stuff: () => ({ ask: 'What is my own stash for?', t: 'It is yours, not the pot\'s. If you get blamed when the pot runs out, you pay with it.', next: ['blame', null, 'Who gets blamed?'] }),
     trip: () => ({ ask: 'What is a trip for?', t: 'People you send on a trip bring things home, for you first and then for the pot. Whoever sends the most people also gets the prize.', next: ['need', null, 'So why not send everybody?'] }),
     need: () => ({ ask: 'What does a trip need?', t: `Every trip needs food or water from the shared pot, and more when more people go. The Food Czar and the Water Czar pick who gets some. Then the boss of the trip's colour sends it or stops it.`, next: ['lack', null, 'What if a trip gets none?'] }),
-    lack: () => ({ ask: 'What if a trip gets none?', t: `It can still go. But everybody on it rolls ${X.lack.dice} lower for each thing they lack, it is more dangerous, and one more person gets hurt if it goes wrong.`, next: ['hands', null, 'What do I lose then?'] }),
+    lack: () => ({ ask: 'What if a trip gets none?', t: `It can still go. But everybody on it rolls ${X.lack.dice} lower for each thing they lack. It is more dangerous too, and when somebody gets hurt, one more person does.`, next: ['hands', null, 'What do I lose then?'] }),
     stopped: () => ({ ask: 'What if a trip is stopped?', t: 'Its people stay home and you can give them another job. Leaders get cross when you stop their people.', next: ['regard', null, 'Does it matter if they are cross?'] }),
     prize: () => ({ ask: 'Who gets the prize?', t: 'The leader who sent the most people gets the prize: every card\'s extra, and anything special they find. If leaders tie, the President picks one of them.', next: ['boss', null, 'What else does a boss do?'] }),
     who: () => ({ ask: 'Who can go?', t: 'Each card says which jobs it takes. A Civilian has no job yet, so they stay home until they learn one.', next: ['train', null, 'How do they learn a job?'] }),
-    train: (st, me) => ({ ask: 'How do people learn?', t: `Your buildings teach. A farm teaches Farmers, a mine teaches Miners, a Lab teaches Scientists. ${CG.teaches(st, me) > 1 ? 'Two people' : 'One person'} a round in each building, and they do nothing else that round.`, next: ['level', null, 'Can they get better too?'] }),
-    level: () => ({ ask: 'What is a level?', t: 'A number they add to their die on a trip. They go up by learning in a building, or by trips that work. 3 is the top.', next: ['trip', null, 'What is a trip for?'] }),
+    train: (st, me) => ({ ask: 'How do people learn?', t: `Your buildings teach. A farm teaches Farmers, a mine teaches Miners, a Lab teaches Scientists. ${CG.teaches(st, me) > 1 ? 'Two people' : 'One person'} a round in each building, and they do nothing else that round.`, next: ['people', null, 'What are more people good for?'] }),
+    level: () => ({ ask: 'What is a level?', t: 'A number they add to their die on a trip. They go up by learning in a building, or by trips that work. 3 is the top.', next: ['people', null, 'What are more people good for?'] }),
     science: (st, me) => { const r = st.P[me].research; return { ask: 'What do Scientists do?', t: `They bring research home from a trip that works. The Hole teaches about the planet, the Wreck about the colonies before us, and HALCYON's own trip about HALCYON. You have ${r.planet} planet, ${r.old} old colony and ${r.ai} AI.`, next: ['tree', null, 'What do I do with research?'] }; },
-    tree: () => ({ ask: 'What is the tech tree?', t: 'You spend research to learn things nobody can take away. The AI branch lets you do for yourself what HALCYON does for you, like waking your own people.', next: ['meter', null, 'Why would I want that?'] }),
+    tree: () => ({ ask: 'What is the tech tree?', t: 'You spend research to learn things nobody can take away. The AI branch lets you do for yourself what HALCYON does for you, like waking your own people.', next: ['people', null, 'What are more people good for?'] }),
     pot: st => { const n = needs(st); return { ask: 'What is the shared pot?', t: `Everybody drinks, eats and uses power from one shared pot. This round that takes ${n.o2} water, ${n.food} food and ${n.energy} power. The pot has ${st.pot.o2}, ${st.pot.food} and ${st.pot.energy}.`, next: ['blame', null, 'What if it runs out?'] }; },
     blame: () => ({ ask: 'What if the pot runs out?', t: 'One leader gets blamed: the one who made the least, or used the most. They pay for it.', next: ['win', null, 'So how do I win?'] }),
     danger: (st, me, n) => ({ ask: 'How likely is that?', t: `A die is rolled on the trip. If it shows ${n > 1 ? `${n} or less` : '1'}, someone gets hurt. If the trip fails, the danger is 1 higher.`, next: ['hurt', null, 'What if someone gets hurt?'] }),
@@ -127,7 +127,7 @@
     const c2 = () => `${word(sp.cubes[0])} and ${word(sp.cubes[1])}`, cz = sp.cz && X.czars[sp.cz] ? X.czars[sp.cz].name : 'boss';
     switch (sp.k) {
       case 'place': return { t: 'You just landed. Put your first buildings on the ice.', why: ['building'] };
-      case 'wake': return { t: sp.open ? `People are asleep in the pods. You may wake ${sp.n}.` : `You may wake ${sp.n}. They wake as Civilians, or with a job for ${X.wakeAs} metal.`, why: ['people'] };
+      case 'wake': return { t: sp.open ? `People are asleep in the pods. You may wake ${sp.n}.` : `You may wake ${sp.n}. A Civilian can wake with a job for ${X.wakeAs} metal.`, why: ['people'] };
       case 'draft': return { t: `Pick a card, then pick who goes. Nobody sees until everyone has played.`, why: ['trip'] };
       case 'assign': return { t: 'Give everyone at home something to do: run a building, or learn a job in one.', why: ['train'] };
       case 'build': { const n = needs(st), low = ['o2', 'food', 'energy'].filter(k => st.pot[k] < n[k]).sort((a, b) => (st.pot[a] - n[a]) - (st.pot[b] - n[b])); return { t: `You have ${st.P[me].stash.metal} metal. ${low.length ? `The pot is short of ${RES[low[0]]}, so making ${RES[low[0]]} helps.` : 'Build, or save it.'}`, why: low.length ? ['pot'] : ['metal'] }; }

@@ -679,3 +679,33 @@ the other 2 quadrants"; and "telling people why the beliefs have shifted".
 - **Who leads a side:** the leader deepest in its quarter, steps out along its line less steps off it. Closest to the line
   came first, but someone barely off the middle could then lead a side; Andy suggested measuring from the diagonal.
 - Balance, 300 games: baron 25, green 18, loyal 27, smug 30; the planet is pleased 60%; the last colour is 43/17/23/18.
+
+## Dec 23, 2026: Scientists, crews named with the card, and no more planet
+Andy: "add a role for the civilians as a scientist"; "I want the card to indicate what specialists you are allowed to send
+And I state who I'm sending"; then a list of what each mission needs, the food and water czars "independently" choosing who
+gets it, and the mission czars sending or stopping ("they can send a mission without the required resources, but it will
+probably fail and will hurt more"); "President determines where the rewards go if there is a tie"; "a tech tree for the
+scientists that will also include the ability to take things the ai does and allows us to do it instead"; "remove the planet
+as an entity and just check the ether level for the 2 cubes drawn and apply (president or czar) THEN the ai response";
+civilians woken as a specialist or trained in a building; "each player should start with 10 people and go towards a max of 25".
+- **Oxygen is Water now.** Andy named a water czar and there was none; the supply that did the same work took the name and the
+  Resource Czar became the Water Czar. Buildings that made oxygen make water.
+- **The Planet Rep's seat, the threat list, rationing and power cuts are gone**, with every place that asked who to please. The
+  two sides of a goal and of the seesaw are HALCYON's and our own.
+- **Civilians stay home.** That is what makes a job worth something. Waking somebody with a job costs 2 metal, about a round of a
+  mine; learning is free but costs the round.
+- **A crew is up to 4 a card,** so up to 12 a leader, and people already out cannot be sent twice.
+- **Needs grow with every 5 people** so four leaders piling on one place is not free. People at home eat and drink 1 per 8 (it was
+  more), or 100 people would starve the colony whatever anybody did.
+- **Going without:** 2 off every die and 2 more danger for each supply missing, and one more person hurt. Over 660 trips of 3 or
+  more, the middle one works 100% of the time fed, 84% with one missing and 2% with both. A trip with one supply is a gamble; one
+  with none is nearly always a mistake.
+- **The supply Czars choose blind,** as Andy said "independently". So a trip can end up with food and no water, and a mission Czar has
+  something to decide.
+- **The prize goes to the biggest crew.** It had to go somewhere without a tie: whoever risked the most people. That replaced the
+  colour's Czar handing out each extra.
+- **Tech:** three branches of three, one a kind of research, 6 research a branch. The AI branch is Our own pod codes (you wake 2 a
+  round whatever it thinks of you), Our own stores (3 food a round) and Lock it out.
+- **HALCYON helps when you lean on it** by 3 or more, and otherwise answers on whoever it likes least. Without the help there was no
+  reason to stay on its side of the seesaw.
+- **Older games in progress cannot go on** under these rules; the title screen says so.

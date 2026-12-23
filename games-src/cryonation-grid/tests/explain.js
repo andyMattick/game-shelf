@@ -1,4 +1,4 @@
-// The game explains itself: How to play, the tour (from the menu), the line that says what is happening, threat intents and cards,
+// The game explains itself: How to play, the tour (from the menu), the line that says what is happening, the tech tree,
 // building and rival cards, and the checklist on a building you can't build yet. node tests/explain.js
 const H = require('./helpers');
 // close whatever sheet is open (and any queued behind it) before the next look
@@ -14,9 +14,7 @@ const clear = async pg => { for (let i = 0; i < 40; i++) { const m = await pg.ev
   ok(!(await pg.$('#coach:not([hidden])')), 'no tour pops up in a first game (Andy, 2026-12-22: turn off the tutorial)');
   for (let i = 0; i < 600; i++) { const I = await H.info(pg); if (I.who === I.me && !I.busy && !I.modal) break; if (I.modal) await clear(pg); await pg.evaluate(() => window.__cg.skipAll()); await pg.waitForTimeout(50); }
   const adv = await pg.textContent('#nowGoal').catch(() => ''); ok(/Why\?/.test(adv) && adv.length > 20, 'what is happening, with a Why?: ' + adv.trim().slice(0, 80));
-  for (let i = 0; i < 2000; i++) { const n = await pg.evaluate(() => window.__cg.st.threats.length); if (n) break; const I = await H.move(pg, false); if (I && I.r > 4) break; await pg.waitForTimeout(40); }
-  const ints = await pg.evaluate(() => window.__cg.threatIntents(window.__cg.st)), ik = Object.keys(ints); ok(ik.length > 0, `threat intents listed (${ik.length}): ${ik.length ? ints[ik[0]].slice(0, 70) : ''}`);
-  if (ik.length) { await clear(pg); await pg.evaluate(i => window.__cg.showCard('t', i), ik[0]); ok(await pg.$('#mbox .small, #mbox p'), 'a threat card says what it does and what stops it: ' + (await pg.textContent('#mbox')).trim().slice(0, 70)); await clear(pg); }
+  await pg.click('#threatBox'); await pg.waitForTimeout(200); const tt = await pg.textContent('#mbox').catch(() => ''); ok(await pg.evaluate(() => window.CG_DATA.TECHS.every(k => document.getElementById('mbox').textContent.indexOf(window.CG_DATA.techs[k].name) >= 0)), 'the tech box opens the whole tree: ' + tt.trim().slice(0, 80)); await clear(pg); // (Scientists update; were the planet's threats)
   await pg.evaluate(() => window.__cg.showCard('r', 's1')); ok(/lean|leans|wants/i.test(await pg.textContent('#mbox')), 'a rival card says what that leader leans towards'); await clear(pg);
   await pg.evaluate(() => window.__cg.showCard('b', 'mine')); ok((await pg.textContent('#mbox')).length > 40, 'a building card explains the building'); await clear(pg);
   const locked = await pg.evaluate(() => ['fcore', 'smelter', 'bioox', 'hub'].find(b => window.__cg.whyNot && (() => { try { return window.__cg.whyNot(b).some(x => !x[0]); } catch (e) { return false; } })()));
