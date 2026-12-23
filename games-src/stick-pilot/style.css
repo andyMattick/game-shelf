@@ -32,6 +32,9 @@ button.go{background:var(--red);color:#fff;font-size:22px}button.go:hover{backgr
 #radio{position:absolute;left:10px;top:66px;width:min(430px,calc(100% - 100px));background:#fff;border:3px solid var(--ink);border-radius:12px;padding:6px 12px;line-height:1.25;pointer-events:none}
 #radio b{display:block;font-size:15px;color:#4a5866;font-weight:400}#radio.urgent{background:var(--red);color:#fff}#radio.urgent b{color:#fff}
 #goal{position:absolute;left:0;right:0;bottom:8px;text-align:center;pointer-events:none}
+#goal span.now{background:var(--sun);color:var(--ink)}#goal span.good{background:#1f7a43}#goal span.bad{background:#b3261e}
+#g i s{position:absolute;top:0;bottom:0;width:5px;margin-left:-2px;background:#4be07f;box-shadow:0 0 0 1.5px #14202c}
+#drop.now{outline:4px solid #fff;transform:scale(1.06)}
 #goal span{display:inline-block;background:var(--ink);color:#fff;border-radius:10px;padding:3px 12px;max-width:94%}
 #dash{background:var(--dash);color:#fff;border-top:4px solid var(--ink);display:flex;gap:10px;padding:10px max(10px,env(safe-area-inset-left));justify-content:center;align-items:stretch}
 .pair{display:flex;flex-direction:column;gap:8px;flex:none}

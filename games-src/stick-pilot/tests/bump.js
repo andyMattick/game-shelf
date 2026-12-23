@@ -17,9 +17,15 @@ const { chromium } = require('playwright'), path = require('path');
         out[n] = { over: f.over && f.over.cause, gap: Math.round(gap), seen };
       };
       go('behind', -80, 62, true, 12); go('head', 260, 40, false, 6); go('pass', 100, 30, true, 16);
+      // but not on takeoff: straight through another one 300 metres after leaving the ground, and again once well clear of the runway
+      for (const [n, far] of [['off', 300], ['clear', 900]]) {
+        const f = Object.assign(JSON.parse(keep), { P }), D = StickKit.STRIPS[f.to]; f.dir = f.dc = Math.sign(D.x - f.x); StickKit.F = f; Object.assign(f, { hold: 0, ev: [], alien: 0, ufo: null, lv: null, flown: true, onG: false, cat: 0, gx: f.x, x: f.x + f.dir * far, hoops: [] });
+        const o = { clear: 1 }; f.y = StickKit.ground(f.x) + 40; f.vf = 40; f.vy = 0; f.th = 0; G.step(1 / 120); StickKit.meet(o, { x: f.x + f.dir * 2, y: f.y, dir: f.dir }, 'Bob', 1 / 60, 0); out[n] = f.over && f.over.cause;
+      }
       return out;
     });
     ok(/flew into the back of/.test(r.behind.over), `${w}: from behind: ${r.behind.over}`); ok(/coming the other way/.test(r.head.over), `${w}: head on: ${r.head.over}`);
+    ok(!r.off && /back of Bob/.test(r.clear), `${w}: nobody is hit on takeoff (${r.off || 'no crash'}), and it counts once you are clear (${r.clear})`);
     ok(!r.pass.over && r.pass.seen && r.pass.gap >= 9, `${w}: a faster bot goes over or under you (${r.pass.gap} metres), ${r.pass.over || 'no crash'}`);
   }));
   // a ring race: everybody starts on the same runway at the same moment, and nobody is hit for that
