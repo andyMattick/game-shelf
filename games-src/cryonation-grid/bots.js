@@ -235,8 +235,13 @@
     }
     if (k === 'supply') return supply(st, s, step);
     if (k === 'go') return goPick(st, s, step);
+    if (k === 'claim') {
+      // the prize worth most to this bot: what it is short of, and what its lean likes
+      const p = st.P[s], val = z => { let v = CG.prizeVal(z); const res = Object.assign({}, z.bonus); for (const id of z.cards) { const fx = CG.cardDef(id).fx; for (const r of Object.keys(fx.res || {})) res[r] = (res[r] || 0) + fx.res[r]; if (fx.clear && L === 'green') v += 1; if (fx.research) v += 0.5; if (fx.regard && L === 'smug') v += 0.5; } if (res.metal) v += res.metal * (p.stash.metal < 5 ? 0.6 : 0.2); if (z.find && L === 'smug') v += 1; return v; };
+      return { type: 'claim', i: step.opts.slice().sort((a, b) => val(step.prizes[b]) - val(step.prizes[a]) || a - b)[0] };
+    }
     if (k === 'give') {
-      // a tie: the President takes the prize if they are in it (they can be shamed out of it), else a friend first
+      // a tie: the President goes first if they are in it (they can be shamed out of it), else a friend first
       if (step.opts.indexOf(s) >= 0) return { type: 'give', to: s };
       const lead = leader(st, s); return { type: 'give', to: step.opts.slice().sort((a, b) => CG.relOf(st, s, b) - CG.relOf(st, s, a) || (a === lead) - (b === lead) || step.opts.indexOf(a) - step.opts.indexOf(b))[0] };
     }

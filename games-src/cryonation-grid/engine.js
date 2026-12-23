@@ -1268,7 +1268,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   function reward(st, m, mid, cr, seats, great) {
     // your people first: each leader who sent a crew gets a guaranteed share into their own stash, ceil(crew / X.haul.per)
     // of each thing the mission brings (twice under Sealed stashes). The colony gets the rest of the haul in the pot.
-    // A full success's bonus, the cards' extras and any find go to the leader who sent the most; in a tie the President picks.
+    // A full success's bonus, the cards' extras and any find are the prizes (PH.prize).
     const crew = {}; for (const cid of cr) { const o = st.col[cid].owner; crew[o] = (crew[o] || 0) + 1; }
     const order = seats.slice().sort((a, b) => (crew[b] || 0) - (crew[a] || 0));
     const haul = {}; for (const k of Object.keys(m.rew)) if (m.rew[k] > 0) haul[k] = m.rew[k];
@@ -1310,7 +1310,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       if (m.sabotage) push(st, 'sabotage:' + s + ',' + (st.nTok = (st.nTok || 0) + 1));
     }
     if (m.fac === 'hole' && st.hole < 3 && m.level === st.hole) { st.hole++; log(st, `The Hole opens a level deeper.`); }
-    // the prize: the bonus, the cards' extras and a find
+    // the prizes (up to X.prizes): the bonus, the cards' extras and a find
     const PL = m.loc ? pool(st, m.loc) : null, cards = [];
     if (PL) for (const c of PL.give) { if (c.fx.ifMiner && !cr.some(cid => st.col[cid].spec === 'miner')) { ev(st, { t: 'extra', card: c.id, mid, none: 'no miner went' }); continue; } cards.push(c.id); }
     let find = null;
@@ -1319,13 +1319,23 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       else { const fs = X.finds[m.find]; find = { id: fs[Math.floor(rand(st) * fs.length)].id, tier: m.find }; st.stats.finds++; }
     }
     if (!Object.keys(bonus).length && !cards.length && !find) return;
-    const mx = Math.max(...seats.map(s => crew[s])), top = order.filter(s => crew[s] === mx);
-    st.gives = st.gives || {}; st.gives[mid] = { mid, bonus, cards, find, top, n: mx };
-    if (top.length === 1 || !st.cz.president) doGive(st, null, mid, top[0]); else push(st, 'give:' + mid);
+    st.gives = st.gives || {}; st.gives[mid] = { mid, prizes: bundle(bonus, cards, find), crew, left: order.slice(), line: [], n: order.length, turn: 0 };
+    push(st, 'prize:' + mid + ',' + (st.nTok = (st.nTok || 0) + 1));
+  }
+  // what a prize is worth to anyone, roughly: only used to share many extras out into X.prizes even prizes
+  const FX_VAL = { find2: 3.5, tap: 1.5, dim: 1, relight: 1.5, heal: 1, regard: 1.5, plot: 2, shield: 2, recruit: 2.5 }, RES_VAL = { rare: 3, art: 3, goods: 1.5, bps: 2 };
+  function fxVal(fx) { let v = 0; for (const k of Object.keys(fx.res || {})) v += fx.res[k] * (RES_VAL[k] || 1); for (const k of Object.keys(fx.research || {})) v += fx.research[k] * 2; v += (fx.clear || 0) * 0.7 - (fx.aeth || 0) * 0.5; for (const k of Object.keys(FX_VAL)) if (fx[k]) v += FX_VAL[k]; return v; }
+  CG.prizeVal = p => p.cards.reduce((a, id) => a + fxVal(cardDef(id).fx), 0) + fxVal({ res: p.bonus }) + (p.find ? 3 : 0);
+  // each extra, the full success's bonus and a find is a prize; past X.prizes of them, the smaller ones join the smallest prizes
+  function bundle(bonus, cards, find) {
+    const l = cards.map(id => ({ cards: [id], bonus: {}, find: null })); if (Object.keys(bonus).length) l.push({ cards: [], bonus, find: null }); if (find) l.push({ cards: [], bonus: {}, find });
+    l.sort((a, b) => CG.prizeVal(b) - CG.prizeVal(a)); const out = l.splice(0, X.prizes);
+    for (const p of l) { const t = out.reduce((a, b) => CG.prizeVal(b) <= CG.prizeVal(a) ? b : a); t.cards.push(...p.cards); for (const k of Object.keys(p.bonus)) t.bonus[k] = (t.bonus[k] || 0) + p.bonus[k]; if (p.find) t.find = p.find; }
+    return out;
   }
   function study(st, s, k, n, why) { st.P[s].research[k] += n; ev(st, { t: 'research', s, k, n, why }); }
   // the cards played at a place this round, pooled:
-  // the danger and protection for everyone there, the extras for whoever sent the most, and the pushes
+  // the danger and protection for everyone there, the extras (prizes), and the pushes
   function pool(st, loc) {
     const cards = (st.tower || []).filter(t => t.loc === loc).map(t => Object.assign({ s: t.s }, cardDef(t.id))).filter(c => c.fx);
     const out = { loc, cards, danger: 0, safe: 0, reroll: 0, give: [], push: { ai: 0, planet: 0 } };
@@ -1339,16 +1349,48 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return out;
   }
   CG.pool = pool;
-  // a tie for the biggest crew: the President says who gets the prize
-  PH.give = (st, mid) => { const G = st.gives && st.gives[mid]; if (!G) return null; return { k: 'give', who: st.cz.president, cz: 'president', mid, loc: mdef(mid).loc, bonus: Object.assign({}, G.bonus), cards: G.cards.slice(), find: G.find ? 1 : 0, n: G.n, opts: G.top.slice() }; };
-  function doGive(st, who, mid, to) {
-    const G = st.gives[mid], m = mdef(mid), place = X.locs[m.loc].name; delete st.gives[mid];
-    if (who) { if (to !== who) rel(st, to, who, 1, `gave them the prize from ${place}`); for (const o of G.top) if (o !== to && o !== who) rel(st, o, who, -1, `gave the prize from ${place} to ${fname(st, to)}`); }
-    ev(st, { t: 'give', s: who, to, mid, cards: G.cards, bonus: G.bonus, n: G.n, tie: who ? G.top : null });
-    log(st, `${who ? `A tie at ${place}: ${fname(st, who)} gives the prize to ${fname(st, to)}.` : `${fname(st, to)} sent the most to ${place} and gets the prize.`}`, { s: to });
-    for (const k of Object.keys(G.bonus)) stash(st, to, k, G.bonus[k], `the prize from ${place}: a full success`);
-    for (const id of G.cards) extra(st, to, cardDef(id), m, who);
-    if (G.find) push(st, (G.find.meet ? 'meet:' + to : 'find:' + to + ',' + G.find.id + ',' + G.find.tier) + ',' + (st.nTok = (st.nTok || 0) + 1));
+  // Andy: "Most takes first choice, second takes second, third takes what's left, 4th gets nothing. If only 1 goes they take
+  // all. If two: most takes first and third, second takes second." In a tie the President says who picks first.
+  PH.prize = (st, arg) => {
+    const mid = arg.split(',')[0], G = st.gives && st.gives[mid]; if (!G) return null;
+    from18(G);
+    const loc = mdef(mid).loc;
+    for (;;) {
+      const open = G.prizes.map((p, i) => i).filter(i => !G.prizes[i].to);
+      if (!open.length) { delete st.gives[mid]; return null; }
+      if (G.turn >= G.line.length && G.left.length) {
+        const mx = Math.max(...G.left.map(s => G.crew[s])), tie = G.left.filter(s => G.crew[s] === mx);
+        if (tie.length > 1 && st.cz.president) return { k: 'give', who: st.cz.president, cz: 'president', mid, loc, prizes: shown(G), place: G.turn + 1, n: mx, opts: tie };
+        inLine(G, tie[0]);
+      }
+      const s = G.line[G.turn] || G.line[0], all = G.n === 1; // two went: the first picks again
+      if (all || open.length === 1) { for (const i of open) award(st, mid, s, i, open.length === 1 && G.turn > 0); if (!all) G.turn++; continue; }
+      return { k: 'claim', who: s, mid, loc, prizes: shown(G), place: G.turn + 1, crew: Object.assign({}, G.crew), line: G.line.slice(), n: G.crew[s], opts: open };
+    }
+  };
+  PH.give = PH.prize;
+  // a tie saved in version 18, which had one prize
+  function from18(G) { if (G.prizes) return; const top = G.top; Object.assign(G, { prizes: bundle(G.bonus, G.cards, G.find), crew: Object.fromEntries(top.map(s => [s, G.n])), left: top.slice(), line: [], n: top.length, turn: 0 }); }
+  const shown = G => G.prizes.map(p => ({ cards: p.cards.slice(), bonus: Object.assign({}, p.bonus), find: p.find ? 1 : 0, to: p.to || null }));
+  function inLine(G, s) { G.line.push(s); G.left = G.left.filter(x => x !== s); }
+  const again = (st, mid) => push(st, 'prize:' + mid + ',' + (st.nTok = (st.nTok || 0) + 1));
+  // the President settles a tie: who picks next
+  function doGive(st, who, sp, to) {
+    const G = st.gives[sp.mid], place = X.locs[sp.loc].name;
+    from18(G);
+    if (to !== who) rel(st, to, who, 1, `gave them first pick at ${place}`); for (const o of sp.opts) if (o !== to && o !== who) rel(st, o, who, -1, `gave first pick at ${place} to ${fname(st, to)}`);
+    ev(st, { t: 'give', s: who, to, mid: sp.mid, tie: sp.opts.slice(), place: sp.place, n: sp.n }); log(st, `A tie at ${place}: ${fname(st, who)} lets ${fname(st, to)} pick first.`, { s: to });
+    inLine(G, to); again(st, sp.mid);
+  }
+  function doClaim(st, who, sp, i) { const G = st.gives[sp.mid]; award(st, sp.mid, who, i); G.turn++; again(st, sp.mid); }
+  function award(st, mid, to, i, last) {
+    const G = st.gives[mid], m = mdef(mid), p = G.prizes[i], place = X.locs[m.loc].name; p.to = to;
+    const none = G.prizes.every(x => x.to) ? Object.keys(G.crew).filter(s => !G.prizes.some(x => x.to === s)) : [];
+    ev(st, { t: 'prize', to, mid, cards: p.cards.slice(), bonus: Object.assign({}, p.bonus), find: p.find ? 1 : 0, place: G.n === 1 ? 0 : G.turn + 1, n: G.crew[to], of: G.prizes.length, last: last ? 1 : 0, none });
+    log(st, `${fname(st, to)} ${G.n === 1 ? 'went alone to' : last ? 'takes what is left at' : 'picks a prize at'} ${place}.`, { s: to });
+    for (const k of Object.keys(p.bonus)) stash(st, to, k, p.bonus[k], `a prize from ${place}: a full success`);
+    for (const id of p.cards) extra(st, to, cardDef(id), m, null);
+    if (p.find) push(st, (p.find.meet ? 'meet:' + to : 'find:' + to + ',' + p.find.id + ',' + p.find.tier) + ',' + (st.nTok = (st.nTok || 0) + 1));
   }
   // one card's extra, to the leader it was given to
   function extra(st, s, cd, m, by) {
@@ -1981,7 +2023,8 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         doHit(st, who, a.to.split('.')); break;
       }
       case 'side': if (t !== 'side' || s.opts.indexOf(a.side) < 0) return refuse('HALCYON\'s side or the free colony\'s'); st.P[who].side = a.side; ev(st, { t: 'side', s: who }); break;
-      case 'give': if (t !== 'give' || s.opts.indexOf(a.to) < 0) return refuse('give it to one of the leaders who tied'); doGive(st, who, s.mid, a.to); break;
+      case 'give': if (t !== 'give' || s.opts.indexOf(a.to) < 0) return refuse('pick one of the leaders who tied'); doGive(st, who, s, a.to); break;
+      case 'claim': if (t !== 'claim' || s.opts.indexOf(a.i) < 0) return refuse('pick one of the prizes left'); doClaim(st, who, s, a.i); break;
       case 'hurt': if (t !== 'hurt' || s.pool.indexOf(a.cid) < 0) return refuse('pick who is hurt'); hurt(st, a.cid, s.mid); rel(st, st.col[a.cid].owner, who, -1, 'picked their colonist to be hurt'); break;
       case 'sabotage': {
         if (t !== 'sabotage') return refuse('pick a building to switch off');
@@ -2028,7 +2071,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     advance(st);
     return st;
   };
-  const ONE = { draft: 1, give: 1, order: 1, recommend: 1, go: 1, assign: 1, hurt: 1, sabotage: 1, find: 1, meet: 1, grant: 1, perk: 1, approve: 1, punish: 1 };
+  const ONE = { draft: 1, give: 1, claim: 1, order: 1, recommend: 1, go: 1, assign: 1, hurt: 1, sabotage: 1, find: 1, meet: 1, grant: 1, perk: 1, approve: 1, punish: 1 };
   CG.apply = function (st, who, a) { return CG.applyInPlace(clone(st), who, a); };
   // ---------- the forecast: who holds which seat next, and who wins the next election ----------
   // Runs the same rules on a light copy: a crisis so far costs its seat at the round's end; the election (if one is
@@ -2119,6 +2162,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   const KIND_ACTS = {
     hit: sp => sp.opts.map(x => ({ key: x, a: { type: 'hit', to: x } })),
     give: sp => sp.opts.map(x => ({ key: x, a: { type: 'give', to: x } })),
+    claim: sp => sp.opts.map(i => ({ key: 'z' + i, a: { type: 'claim', i } })),
     punish: sp => ['low', 'high'].map(k => ({ key: k, a: { type: 'punish', pick: k } })),
     law: sp => sp.opts.map(id => ({ key: id, a: { type: 'law', id } })),
     order: () => ['obey', 'change', 'defy', 'expose'].map(c => ({ key: c, a: { type: 'order', choice: c } })),

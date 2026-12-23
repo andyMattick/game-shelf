@@ -76,11 +76,11 @@
     land: () => ({ ask: 'What is land for?', t: 'You can only build on open land.', next: ['building', null, 'What is a building for?'] }),
     goods: () => ({ ask: 'What is it for?', t: 'You can swap it for something you need.', next: ['win', null, 'So how do I win?'] }),
     stuff: () => ({ ask: 'What is my own stash for?', t: 'It is yours, not the pot\'s. If you get blamed when the pot runs out, you pay with it.', next: ['blame', null, 'Who gets blamed?'] }),
-    trip: () => ({ ask: 'What is a trip for?', t: 'People you send on a trip bring things home, for you first and then for the pot. Whoever sends the most people also gets the prize.', next: ['need', null, 'So why not send everybody?'] }),
+    trip: () => ({ ask: 'What is a trip for?', t: 'People you send on a trip bring things home, for you first and then for the pot. Whoever sends the most people also picks a prize first.', next: ['need', null, 'So why not send everybody?'] }),
     need: () => ({ ask: 'What does a trip need?', t: `Every trip needs food or water from the shared pot, and more when more people go. The Food Czar and the Water Czar pick who gets some. Then the boss of the trip's colour sends it or stops it.`, next: ['lack', null, 'What if a trip gets none?'] }),
     lack: () => ({ ask: 'What if a trip gets none?', t: `It can still go. But everybody on it rolls ${X.lack.dice} lower for each thing they lack. It is more dangerous too, and when somebody gets hurt, one more person does.`, next: ['hands', null, 'What do I lose then?'] }),
     stopped: () => ({ ask: 'What if a trip is stopped?', t: 'Its people stay home and you can give them another job. Leaders get cross when you stop their people.', next: ['regard', null, 'Does it matter if they are cross?'] }),
-    prize: () => ({ ask: 'Who gets the prize?', t: 'The leader who sent the most people gets the prize: every card\'s extra, and anything special they find. If leaders tie, the President picks one of them.', next: ['boss', null, 'What else does a boss do?'] }),
+    prize: () => ({ ask: 'Who gets the prize?', t: 'A trip that works has up to 3 prizes: the cards\' extras and anything special they find. Whoever sent the most picks first, then the second, and the third takes what is left. The fourth gets none. If only two went, the first gets two. If you go alone, you take them all.', next: ['boss', null, 'What else does a boss do?'] }),
     who: () => ({ ask: 'Who can go?', t: 'Each card says which jobs it takes. A Civilian has no job yet, so they stay home until they learn one.', next: ['train', null, 'How do they learn a job?'] }),
     train: (st, me) => ({ ask: 'How do people learn?', t: `Your buildings teach. A farm teaches Farmers, a mine teaches Miners, a Lab teaches Scientists. ${CG.teaches(st, me) > 1 ? 'Two people' : 'One person'} a round in each building, and they do nothing else that round.`, next: ['people', null, 'What are more people good for?'] }),
     level: () => ({ ask: 'What is a level?', t: 'A number they add to their die on a trip. They go up by learning in a building, or by trips that work. 3 is the top.', next: ['people', null, 'What are more people good for?'] }),
@@ -134,7 +134,8 @@
       case 'supply': { const ask = sp.mids.reduce((a, m) => a + st.miss[m].need[sp.res], 0); return { t: `${sp.cz === 'president' ? `The ${X.czars[sp.job].name}'s seat is empty, so you do it` : `You are the ${cz}`}. The trips ask for ${ask} ${RES[sp.res]}. The pot has ${sp.pot}. Pick who gets some.`, why: ['need'] }; }
       case 'go': return { t: `You are the ${cz}. Pick which of your trips go. The rest stay home.`, why: ['need'] };
       case 'hit': return { t: `The Volcano threw out ${sp.cubes[0] === sp.cubes[1] ? '2 ' + word(sp.cubes[0]) + ' cubes' : c2()}. ${X.events[sp.key].planet.name}! Pick who it hits${sp.n > 1 ? ' (2 leaders)' : ''}. They will be cross with you.`, why: ['chooser'] };
-      case 'give': return { t: `The trip to ${X.locs[sp.loc].name} worked, and ${list(sp.opts.map(s => s === me ? 'you' : short(st, s)))} sent the most: ${sp.n} each. You are President, so you pick who gets the prize.`, why: ['prize'] };
+      case 'give': return { t: `The trip to ${X.locs[sp.loc].name} worked, and ${list(sp.opts.map(s => s === me ? 'you' : short(st, s)))} sent ${sp.n} each. You are President, so you say who picks a prize ${sp.place > 1 ? 'next' : 'first'}.`, why: ['prize'] };
+      case 'claim': return { t: `The trip to ${X.locs[sp.loc].name} worked! ${sp.place === 1 ? 'You sent the most, so you pick first' : `${short(st, sp.line[0])} picked first. Now you pick`}.${Object.keys(sp.crew).length === 2 && sp.prizes.length === 3 && sp.place === 1 ? ' You also get the one that is left at the end.' : ''}`, why: ['prize'] };
       case 'side': return { t: 'You have a secret goal. Pick which way you want to win it.', why: ['goal'] };
       case 'law': return { t: 'You are President! Make one rule for everybody.', why: ['law'] };
       case 'order': return { t: 'The AI whispers to you. It wants a favour.', why: ['order'] };
@@ -151,7 +152,7 @@
     }
   };
 
-  T.waitWhy = k => ({ draft: ['colours'], assign: ['trip'], build: ['building'], place: ['building'], wake: ['people'], supply: ['need'], go: ['need'], hit: ['draw'], give: ['prize'], law: ['law'], order: ['meter'], find: ['find'], hurt: ['hurt'], punish: ['blame'], side: ['goal'] })[k] || ['boss'];
+  T.waitWhy = k => ({ draft: ['colours'], assign: ['trip'], build: ['building'], place: ['building'], wake: ['people'], supply: ['need'], go: ['need'], hit: ['draw'], give: ['prize'], claim: ['prize'], law: ['law'], order: ['meter'], find: ['find'], hurt: ['hurt'], punish: ['blame'], side: ['goal'] })[k] || ['boss'];
 
   // ---------- a chip as a sentence ----------
   T.chip = function (st, me, c) {
@@ -349,7 +350,7 @@
   };
   // what each boss gets to do
   T.job = {
-    president: 'You make a rule and give out land. If leaders tie for the most people on a trip, you pick who gets the prize. If the Volcano throws out two different colours, you pick who it hits. You also do the job of any empty seat.',
+    president: 'You make a rule and give out land. If leaders tie on a trip, you say who picks a prize first. If the Volcano throws out two different colours, you pick who it hits. You also do the job of any empty seat.',
     admin: 'The AI tells you its secret wishes. You choose if you do them.',
     food: 'You pick which trips get food, and which green trips go. If the Volcano throws out two greens, you pick who it hits.',
     resource: 'You pick which trips get water, and which brown trips go. If the Volcano throws out two browns, you pick who it hits.',

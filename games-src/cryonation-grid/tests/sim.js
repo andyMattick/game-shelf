@@ -9,7 +9,7 @@ function run(seed) {
     const r = st.round;
     CG.applyInPlace(st, who, a);
     if (st.lastRefused) throw new Error(`seed ${seed}: bot refused ${JSON.stringify(a)}: ${st.lastRefused.why} at ${st.step && st.step.k}`);
-    for (const e of st.ev) { if (e.t === 'answer2') tally['ai ' + e.str] = (tally['ai ' + e.str] || 0) + 1; if (e.t === 'tevent') tally['aether ' + e.str] = (tally['aether ' + e.str] || 0) + 1; if (e.t === 'give') tally[e.tie ? 'prize tied' : 'prize'] = (tally[e.tie ? 'prize tied' : 'prize'] || 0) + 1; if (e.t === 'mission' && !e.empty) tally['crew'] = (tally.crew || 0) + e.rolls.length; }
+    for (const e of st.ev) { if (e.t === 'answer2') tally['ai ' + e.str] = (tally['ai ' + e.str] || 0) + 1; if (e.t === 'tevent') tally['aether ' + e.str] = (tally['aether ' + e.str] || 0) + 1; if (e.t === 'give') tally['prize tied'] = (tally['prize tied'] || 0) + 1; if (e.t === 'prize') tally.prize = (tally.prize || 0) + 1; if (e.t === 'mission' && !e.empty) tally['crew'] = (tally.crew || 0) + e.rolls.length; }
     if (++acts > 20000) throw new Error('runaway ' + seed);
     if (st.round !== r && r > 0) byR[r] = { pot: Object.assign({}, st.pot), doubt: st.doubt, alive: CG.living(st).length, built: CG.SEATS.map(s => CG.blds(st, s).length).reduce((a, b) => a + b, 0), aeth: CG.SEATS.map(s => CG.gridAeth(st, s)).reduce((a, b) => a + b, 0) };
   }

@@ -69,8 +69,9 @@ pods, take more food, lock it out. `X.techs` in data.js.
    and its leaders like that Czar less.
 5. **Jobs at home.** Everybody else runs a building or learns a job.
 6. **Results.** Missions roll on the planet map; staffed buildings pay out. Each leader's crew brings home 1 of each thing
-   for every 2 who went, into their stash; the pot gets the rest. Whoever sent the most people gets the prize: every card's
-   extra, a full success's bonus and any find. In a tie the President picks.
+   for every 2 who went, into their stash; the pot gets the rest. The cards' extras, a full success's bonus
+   and any find make up to 3 prizes. Whoever sent the most picks first, then the second, and the third takes what is left; the
+   fourth gets none. If two went, the first gets two of three; one alone takes all. In a tie the President says who picks first.
 7. **Build.** Spend metal on the next building in your tech lines and research on the tech tree, open new land, ask the pot
    for metal, or scrap or replace an old building. Then everybody eats and drinks (1 per 8 people); shortages are blamed on
    someone.

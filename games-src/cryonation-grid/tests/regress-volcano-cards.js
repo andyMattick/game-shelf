@@ -55,12 +55,9 @@ for (let g = 1; g <= 6; g++) {
         if (st.step.k === 'give') { R.gives++; const s = st.step; if (s.who !== st.cz.president || s.opts.length < 2) R.giveBad.push(`r${st.round} ${s.loc}: ${s.who} asked, ${s.opts.length} tied`); st._tie = s.opts.slice(); }
       },
       after(st, prev, who, a) {
-        // (Scientists update) the prize goes to whoever sent the most; only a tie is asked, and only the President
-        for (const e of st.ev) if (e.t === 'give') {
-          const M = CG.mdef(e.mid), miss = (prev.miss || {})[e.mid], sent = {}; for (const c of (miss || { crew: [] }).crew) { const o = prev.col[c] && prev.col[c].owner; if (o) sent[o] = (sent[o] || 0) + 1; }
-          const mx = Math.max(...Object.values(sent)), top = Object.keys(sent).filter(x => sent[x] === mx); R.prize++;
-          if (!e.s && (top.length !== 1 || top[0] !== e.to)) R.giveBad.push(`r${st.round} ${M.name}: to ${e.to}, sent ${JSON.stringify(sent)}`);
-          if (e.s && (top.length < 2 || top.indexOf(e.to) < 0)) R.giveBad.push(`r${st.round} ${M.name}: a tie given to ${e.to}, sent ${JSON.stringify(sent)}`);
+        // (prizes update; regress-prizes.js checks the order) a prize goes to somebody who went, and pays what it says
+        for (const e of st.ev) if (e.t === 'prize') {
+          R.prize++; if (!st.ev.concat(prev.ev || []).length || !(e.n > 0)) R.giveBad.push(`r${st.round} ${e.mid}: to ${e.to}, who sent ${e.n}`);
           if (e.cards.indexOf('strip') >= 0) { R.strip++; if (!st.ev.some(x => x.t === 'stash' && x.s === e.to && x.k === 'metal' && x.n === 2)) R.stripBad.push(`r${st.round}: Strip Everything to ${e.to}, no +2 metal`); }
         }
         for (const e of st.ev) {
@@ -108,7 +105,7 @@ ok(R.push >= 50 && !R.pushBad.length, `a card's push moves the bar 1 toward its 
 ok(R.pools >= 50 && !R.poolBad.length, `CG.pool gives each place's played cards (${R.pools}; ${R.poolBad.slice(0, 2).join(' | ')})`);
 ok(R.dg >= 50 && !R.dgBad.length, `danger cards apply to everyone there, before the roll (${R.dgBad.slice(0, 3).join(' | ')})`);
 ok(!R.meltBad.length, `Melt It Slowly: nobody there is hurt (${R.melt} seen; ${R.meltBad.slice(0, 2).join(' | ')})`);
-ok(R.prize >= 50 && R.gives >= 5 && !R.giveBad.length && !R.noGiveFail.length, `on success whoever sent the most gets every extra (Andy: "President determines where the rewards go if there is a tie"); none on a failure (${R.prize} prizes, ${R.gives} ties; ${R.giveBad.concat(R.noGiveFail).slice(0, 3).join(' | ')})`);
+ok(R.prize >= 50 && R.gives >= 5 && !R.giveBad.length && !R.noGiveFail.length, `on success the extras are prizes for those who went, and the President settles ties; none on a failure (${R.prize} prizes, ${R.gives} ties; ${R.giveBad.concat(R.noGiveFail).slice(0, 3).join(' | ')})`);
 ok(!R.stripBad.length, `the chosen gets the extra (Strip Everything: +2 metal; ${R.strip} seen; ${R.stripBad.slice(0, 2).join(' | ')})`);
 ok(R.share >= 30 && !R.shareBad.length, `each crew's base share is unchanged: ceil(crew / 2) of each thing (${R.shareBad.slice(0, 2).join(' | ')})`);
 done();

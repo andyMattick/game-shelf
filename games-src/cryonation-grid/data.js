@@ -183,6 +183,7 @@
   // a crew's guaranteed share: 1 of each thing a mission brings for every X.haul.per of your people who went
   X.haul = { per: 2 };
   X.draft = { hand: 4, plays: 3, crewMax: 4 };
+  X.prizes = 3; // a trip that works has up to this many prizes: whoever sent the most picks first
   // ---------- the cards (the Volcano update) ----------
   // 24 of one colour (3 a place) and 24 mixed. One copy of each; 4 dealt to each leader a round. A card = a place (its colour cube) + a push on the seesaw (toward
   // the AI, toward the planet, or none) + an extra. Every card played at a place adds its extra to that place's pool. A push applies when the card is played. Danger

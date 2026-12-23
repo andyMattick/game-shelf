@@ -709,3 +709,15 @@ civilians woken as a specialist or trained in a building; "each player should st
 - **HALCYON helps when you lean on it** by 3 or more, and otherwise answers on whoever it likes least. Without the help there was no
   reason to stay on its side of the seesaw.
 - **Older games in progress cannot go on** under these rules; the title screen says so.
+
+## Up to three prizes a trip (2026-12-23)
+
+Andy: "Let's do it where there is multiple prizes (up to 3). Most takes first choice, second takes second, third takes what's
+left, 4ty gets nothing. If only 1 goes they take all. If two. Most takes first and third, second takes second."
+
+- **What a prize is.** Each card's extra, a full success's bonus and a find. This replaces "the prize goes to the biggest crew".
+- **More than three:** the smaller extras join the smallest prizes, so no card played is wasted and there are still three.
+- **Ties:** the President says who picks first (or next), as before for the single prize. They are liked more by the one they
+  pick and less by the others who tied. With no President, seat order decides.
+- **Fewer prizes than leaders:** they run out from the bottom.
+- **What a card did before the roll** (less danger, a reroll) is not a prize: it is done already.

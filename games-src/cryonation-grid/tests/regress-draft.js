@@ -140,10 +140,10 @@ function watch(g, opts, on) {
     for (const l of st.log) if (/: \d+ against \d+/.test(l.text)) missions++;
   }
   // cumulative: missions rolled with people of more than one leader
-  for (let g = 40; g <= 52; g++) { let st = CG.newGame(seedOf(g), { noPlayer: true }), acts = 0; while (!st.over) { const w = st.step.who; CG.applyInPlace(st, w, CG.botAction(st, w)); for (const e of st.ev) { if (e.t === 'mission' && !e.empty && e.seats.length > 1) multi++; if (e.t === 'give') splits++; } if (++acts > 30000) break; } }
+  for (let g = 40; g <= 52; g++) { let st = CG.newGame(seedOf(g), { noPlayer: true }), acts = 0; while (!st.over) { const w = st.step.who; CG.applyInPlace(st, w, CG.botAction(st, w)); for (const e of st.ev) { if (e.t === 'mission' && !e.empty && e.seats.length > 1) multi++; if (e.t === 'prize') splits++; } if (++acts > 30000) break; } }
   ok((D.draft && D.draft.crewMax) >= 3 && capOk > 50 && anySize > 20 && !cbad.length, `you may send only the jobs a card takes, any number from 0 to the cap (${capOk} checked, ${anySize} sizes tried; ${cbad.length} wrong${cbad.length ? ': ' + cbad.slice(0, 3).join('; ') : ''})`);
   ok(Object.keys(sizes).length >= 3, `crews of different sizes go out (${Object.keys(sizes).join(', ')})`);
-  ok(multi >= 40 && splits >= 20, `crews from several leaders roll together at one location, and one leader gets the pooled extras (${multi} shared missions, ${splits} prizes in 13 games)`);
+  ok(multi >= 40 && splits >= 20, `crews from several leaders roll together at one location, and share out the pooled extras (${multi} shared missions, ${splits} prizes in 13 games)`);
 }
 
 // ---------- 6-7. the response and its forecast: replaced ----------
