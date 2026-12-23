@@ -1,6 +1,6 @@
 // node tests/skills.js [flights of each, default 24]: a plain test pilot flies every skill mission, half the time carefully
 // and half the time badly (slow to react, and yanks the nose up on takeoff; off the mountain it never lets go). Fails on a page error, a bad number,
-// (the refuelling one is in activities.js) or a mission the pilot never passes (impossible), or when the hard landings are all passed (no test at all). Needs Playwright.
+// (the refuelling one is in activities.js, the other worlds' tests are in world-tests.js) or a mission the pilot never passes (impossible), or when the hard landings are all passed (no test at all). Needs Playwright.
 const { chromium } = require('playwright'), path = require('path');
 const N = +process.argv[2] || 24, PAGES = 4;
 (async () => {
@@ -8,7 +8,7 @@ const N = +process.argv[2] || 24, PAGES = 4;
   await Promise.all(Array.from({ length: PAGES }, async (_, w) => {
     const p = await b.newPage({ viewport: { width: 900, height: 640 } }); p.on('pageerror', e => errs.push(e.message));
     await p.goto('file://' + path.join(__dirname, '..', 'index.html'));
-    const keys = await p.evaluate(() => Object.keys(StickPilot.SK).filter(k => k !== 'refuel'));
+    const keys = await p.evaluate(() => Object.keys(StickPilot.SK).filter(k => k !== 'refuel' && !StickPilot.SK[k].w));
     for (let i = w; i < N * keys.length; i += PAGES) {
       const id = keys[i % keys.length], r = await p.evaluate(({ id, sloppy }) => {
         const G = StickPilot, sk = G.SK[id], k = G.keys; G.manual(true); G.state = { exam: 3, level: 6 }; G.exam(id); document.getElementById('b1').click();
