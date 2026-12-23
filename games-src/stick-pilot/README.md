@@ -3,23 +3,27 @@
 One player. Pass a pilot's license test, then run a one-plane air taxi between five runways. Side view, stick figures,
 hand-drawn look. Death and calamity are part of the joke: the company goes on with the next pilot, and there is a graveyard.
 
-Open `index.html` (no build step). On a computer: up and down arrows move the nose, W and S change the power, Space
-turns round, P pauses. On a phone: the buttons under the picture.
+Open `index.html` (no build step). On a computer: A and D move the nose up and down (the up and down arrows work
+too), W and S change the power, Space turns round, P pauses. On a phone: the buttons under the picture.
 
 ## What it should feel like
 Andy, Dec 22, 2026: "let's not make landing easy, and let's not make flying easy either", with wind, weather, fighting
 the controls and a tower that diverts you. After playing it: "really tough to finish, but I like the slow build up", and
 "i should feel like its going to take some time to get used to everything." **Keep it hard.** Don't ease the difficulty
-unless Andy asks.
+unless Andy asks. (Dec 23, 2026, Andy asked for: a test passed once is never repeated, money for each skill passed,
+and a replacement plane that needs no repairs.)
 
 ## How it plays
-- **License:** three tests (take off, hold it steady, land). Storm and night ratings later open better jobs.
+- **License:** three tests (take off, hold it steady, land) that pay $100, $150 and $250. Each skill passed is kept for good
+  (`sp:license` in storage): a new company skips the tests already passed and starts with $600 plus their pay. Storm and night ratings later open better jobs.
 - **Flying:** power makes you climb or sink, the nose sets your speed. Too slow or too steep and the wing stalls. Six
   weathers. Something goes wrong on most trips: birds, traffic, a truck on the runway, a closed strip, a failing engine.
 - **Fares:** each passenger wants something different (speed, a smooth ride, a wild one). Reputation moves the pay.
 - **Planes:** The Beater, Sky Dart, Old Faithful, The Duchess, Stick Jet. Cabin fittings bring better customers.
 - **Inspections:** four parts, a set of tools, limited minutes. Call each part good, repair or replace, then sign. A
   fault you miss flies with you and can break in the air; the debrief names the clue and the test you skipped.
+- **Crashes:** insurance sends a plane in full working order: no worn parts, no hidden faults, five flights to the next
+  inspection.
 - **Career:** six levels from Nobody to Legend, 18 milestones, five contacts with a lasting favour each at trust 3.
 - **Money:** more than $1,000 in debt and the bank sells a better plane, or closes the company if there is only The Beater.
 
@@ -35,6 +39,7 @@ unless Andy asks.
 ```bash
 node tests/sim.js 1000          # bot flights: every plane, weather and fault; page errors, bad numbers, landing rate
 node tests/smoke.js /tmp/shots  # phone upright, phone sideways, desktop: taps through, with screenshots
+node tests/regress-license.js   # keys, the license kept, pay for each skill, the replacement plane
 node tests/save-test.js         # kills the page and comes back, damaged save, leaving a flight, score pad
 ```
 There is no `api.js` (the pipeline's standard engine API): this is a real-time flying game with live gusts, not a game of
