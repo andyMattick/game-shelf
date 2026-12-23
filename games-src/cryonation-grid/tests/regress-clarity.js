@@ -93,7 +93,8 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
       // the election is held before the new President's law (a decision), so it is checked at the decision before it
       const elected = (n.ev || []).find(e => e.t === 'election');
       if (elected && !n.over) {
-        const chance = (n.ev || []).some(e => (e.t === 'strike' && !e.fizzle) || e.t === 'punish' || e.t === 'dead');
+        // (nor can anyone know who volunteers for HALCYON as the new round opens: they are gone before the vote)
+        const chance = (n.ev || []).some(e => (e.t === 'strike' && !e.fizzle) || e.t === 'punish' || e.t === 'dead' || e.t === 'volunteer');
         // people vote by what they believe at that moment: a trip or a friend in between can change that, or who is awake
         // (the last decision before a vote is often who wakes up, so the new people are added, as they were before the vote moved them)
         const upTo = n.ev.slice(0, n.ev.indexOf(elected)), t = clone(st);
@@ -219,9 +220,9 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
           for (const key of Object.keys(real)) if (/s0|doubt/.test(key) && shown[key] === undefined) wrong.push(`${k} ${o.key}: ${key} ${real[key]} has no chip`);
         }
       }
-      // (Scientists update) odds against what happens: as shown to the Czar who sends the trip, supplies and all
-      if (k === 'go') for (const m of a.mids) { const M = st.miss[m]; ps[m] = CG.oddsFor(st, who, m, M.crew, { lack: ['food', 'o2'].filter(f => M.need[f] > 0 && !M.got[f]).length }).p; }
+      // (Scientists update) odds against what happens: as shown once everybody has sent people, supplies and all
       st = CG.apply(st, who, a); if (st.lastRefused) throw new Error('bot refused ' + st.lastRefused.why);
+      for (const e of st.ev || []) if (e.t === 'muster') for (const M of e.list) ps[M.mid] = CG.oddsFor(st, 's0', M.mid, M.crew, { lack: ['food', 'o2'].filter(f => M.need[f] > 0 && !M.got[f]).length }).p; // as shown on Who went where
       for (const e of st.ev || []) if (e.t === 'mission' && !e.empty && ps[e.mid] !== undefined) { odds.push([ps[e.mid], e.ok ? 1 : 0]); delete ps[e.mid]; }
       if (++acts > 30000) throw new Error('runaway');
     }

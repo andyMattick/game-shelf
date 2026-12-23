@@ -11,8 +11,7 @@
 //      2 cubes drawn.") Both fire, in that order: the Aether effect at the strength the Aether on the four grids gives
 //      it (X.aether), on whoever the chooser picks, then HALCYON's answer to the same two cubes at the strength the
 //      LOCKED bar gives it (X.lean), on whoever it likes least; leaning to it by X.lean.gift, it helps the pot instead
-//   5. the chooser: a double is that colour's Czar's (Mining: Resource, Energy: Energy, Food: Food, Soldiers: Pit Boss),
-//      else the President; a mixed pair, the President
+//   5. (was: a double is its colour's Czar's) the President hands out the Aether and then HALCYON's bite or reward
 //   6. the chosen leader takes it: every target named by the chooser gets at least one effect ('hitfx'), Hunting
 //      Season hurts each target's people (one already wounded is spared: if all are, nobody is hurt), Ration Audit takes food from the target's stash, Power Grab and Lightning
 //      Strike put a target's building out next round, Curfew keeps a target's colonist home next round
@@ -46,7 +45,7 @@ for (let g = 1; g <= 30; g++) {
   try {
     while (!st.over) {
       const who = st.step.who, a = CG.botAction(st, who);
-      if (st.step.k === 'hit' && a.to) { const tos = String(a.to).split('.'); if (tos.indexOf(who) >= 0) b7.push(`g${g} r${st.round}: ${who} picks itself`); tos.forEach(x => picked.add(x)); }
+      if ((st.step.k === 'hit' || (st.step.k === 'reply' && !st.step.gift)) && a.to) { const tos = String(a.to).split('.'); if (tos.indexOf(who) >= 0) b7.push(`g${g} r${st.round}: ${who} picks itself`); tos.forEach(x => picked.add(x)); }
       const before = st, prev = (before.bag || []).map(c => c.id);
       const n1 = CG.apply(st, who, a); if (n1.lastRefused) throw new Error('bot refused: ' + n1.lastRefused.why);
       const evs = n1.ev || [];
@@ -72,25 +71,28 @@ for (let g = 1; g <= 30; g++) {
         const key = CG.evKey(e.cubes[0], e.cubes[1]);
         if (e.key !== key || !D.events[key] || e.id !== D.events[key].id) b3.push(`g${g}: ${e.cubes.join('+')} gave ${e.key}/${e.id}`);
         // 5. chooser (the seats as they stood at the draw)
-        const [x, y] = e.cubes, cz = x === y ? CZ[x] : null, czs = e.seats || {};
-        const exp = cz && czs[cz] && !e.czOff ? czs[cz] : czs.president || null;
-        if (!exp || e.chooser !== exp) b5.push(`g${g} r${before.round}: ${x}+${y} chosen by ${e.chooser} (${e.cz}), expected ${exp}`);
+        if (!e.seats.president || e.chooser !== e.seats.president) b5.push(`g${g} r${before.round}: ${e.cubes} handed out by ${e.chooser}`);
       }
       // 4. the Aether first, then HALCYON's answer to the same cubes, each at its own strength
-      { const ti = evs.findIndex(e => e.t === 'tevent'), ai = evs.findIndex(e => e.t === 'answer2');
-        if ((ti >= 0) !== (ai >= 0) || (ti >= 0 && ai < ti)) b4.push(`g${g} r${before.round}: Aether at ${ti}, HALCYON at ${ai}`);
-        if (ti >= 0) {
+      // (Andy, 2026-12-23: "the double cube gets the ai response and the aether build up response after the volcano blows.
+      // Penalties distributed by President. Or ai rewards"): two steps now, both the President's
+      { const T = evs.find(e => e.t === 'tevent'), R = evs.find(e => e.t === 'answer2'), pres = before.cz.president, id = `g${g} r${before.round}`;
+        if (T) {
           const A = CG.SEATS.reduce((a, s) => a + before.zA[s].reduce((x, y) => x + y, 0), 0), wa = A >= D.aether.angry ? 'angry' : A >= D.aether.restless ? 'restless' : 'mild';
+          if (before.step.k !== 'hit' || T.str !== wa) b4.push(`${id}: ${A} Aether bit ${T.str} at ${before.step.k}, want ${wa}`);
+          if (T.chooser !== pres || T.to.indexOf(pres) >= 0) b5.push(`${id}: the Aether handed out by ${T.chooser} to ${T.to}`);
+          if (!R && (!n1.step || n1.step.k !== 'reply' || n1.step.who !== pres)) b4.push(`${id}: no HALCYON after the Aether`);
+        }
+        if (R) {
           const lean = before.lockAt - D.doubt.max / 2, wh = lean >= D.lean.angry ? 'angry' : lean >= D.lean.restless ? 'restless' : lean <= -D.lean.gift ? 'gift' : 'mild';
-          const T = evs[ti], R = evs[ai];
-          if (before.step.k === 'hit' && T.str !== wa) b4.push(`g${g} r${before.round}: ${A} Aether bit ${T.str}, want ${wa}`);
-          if (before.step.k === 'hit' && R.str !== wh) b4.push(`g${g} r${before.round}: lean ${lean}: HALCYON ${R.str}, want ${wh}`);
-          if (wh === 'gift' ? !R.gift : !R.none && !(R.to || []).length) b4.push(`g${g} r${before.round}: answer ${JSON.stringify(R)}`);
-          for (const s of R.to || []) if (CG.tech(before, s, 'lockout')) b4.push(`g${g} r${before.round}: HALCYON hit ${s}, who locked it out`);
+          if (R.str !== wh) b4.push(`${id}: lean ${lean}: HALCYON ${R.str}, want ${wh}`);
+          if (!R.none && (before.step.k !== 'reply' || R.chooser !== pres)) b5.push(`${id}: HALCYON's part handed out by ${R.chooser}`);
+          if (wh === 'gift') { const x = evs.find(e => e.t === 'stash' && e.s === R.to[0] && e.k === 'metal' && e.n === D.lean.reward); if (!R.gift || !x || before.step.opts.length !== 4) b4.push(`${id}: reward ${JSON.stringify(R)}`); }
+          else for (const s of R.to || []) if (CG.tech(before, s, 'lockout') || s === pres) b4.push(`${id}: HALCYON hit ${s}`);
           fired[R.none ? 'none' : R.str]++;
         } }
       // 6. the chosen take it
-      for (const e0 of evs.filter(e => e.t === 'tevent' || (e.t === 'answer2' && e.to))) {
+      for (const e0 of evs.filter(e => e.t === 'tevent' || (e.t === 'answer2' && e.to && !e.gift))) {
         const e = Object.assign({}, e0, { cols: { [e0.t === 'tevent' ? 'planet' : 'ai']: e0.str } });
         events++;
         const to = e.to || []; if (!to.length) { b6.push(`g${g}: ${e.id} with nobody hit`); continue; }
@@ -114,7 +116,7 @@ ok(rounds > 100 && !b1.length, `the tower keeps undrawn cubes from round to roun
 ok(draws > 100 && !b2.length, `2 cubes are drawn each round (${draws} draws; ${b2.slice(0, 3).join(' | ')})`);
 ok(draws > 100 && !b3.length, `the pair drawn picks its event (${b3.slice(0, 3).join(' | ')})`);
 ok(draws > 100 && !b4.length && fired.gift && fired.mild && fired.restless && fired.angry, `the Aether bites at its level, then HALCYON answers at the locked bar's (${JSON.stringify(fired)}; ${b4.length} wrong${b4.length ? ': ' + b4.slice(0, 3).join(' | ') : ''})`);
-ok(draws > 100 && !b5.length, `a double is its colour's Czar's to give out, a mixed pair the President's (${b5.length} wrong${b5.length ? ': ' + b5.slice(0, 3).join(' | ') : ''})`);
+ok(draws > 100 && !b5.length, `the President hands out both, a double or a mixed pair, never to themselves (${b5.length} wrong${b5.length ? ': ' + b5.slice(0, 3).join(' | ') : ''})`);
 ok(events > 100 && !b6.length && Object.keys(spec).length >= 3, `the chosen leader takes the effect (${events} events; checked ${JSON.stringify(spec)}; ${b6.length} wrong${b6.length ? ': ' + b6.slice(0, 3).join(' | ') : ''})`);
 ok(picked.size >= 3 && !b7.length, `bots pick someone else, and different leaders get picked (${picked.size} picked; ${b7.slice(0, 2).join(' | ')})`);
 

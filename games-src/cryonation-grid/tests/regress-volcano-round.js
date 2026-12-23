@@ -9,9 +9,9 @@
 //   4. (Scientists update; was: the chooser pleases the planet or the AI and the other bites, with a gift from the happy
 //      side. Andy: "Let's remove the planet as an entity and just check the ether level for the 2 cubes drawn and apply
 //      (president or czar) THEN the ai response to 2 cubes drawn.") Nobody is asked to please anybody. Each round: the
-//      chooser (two colours: the President; a double: that colour's Czar, else the President) picks who takes the Aether
-//      effect, then HALCYON answers once. Strengths are checked in tests/regress-tower-bag.js
-//   5. leaning on HALCYON by X.lean.gift or more turns its answer into 3 of what the pot has least of
+//      President picks who takes the Aether effect, then who takes HALCYON's answer (Andy, 2026-12-23: "Penalties
+//      distributed by President. Or ai rewards"). Strengths are checked in tests/regress-tower-bag.js
+//   5. leaning on HALCYON by X.lean.gift or more turns its answer into a reward for whoever the President picks
 // Seeds are fixed. Do not loosen the checks to make a change pass.  node tests/regress-volcano-round.js
 const { CG, D, SEATS, play, checker } = require('./volcano-lib');
 const { ok, done } = checker();
@@ -25,7 +25,7 @@ for (let g = 1; g <= GAMES; g++) {
     const st = play(seedOf(g), {
       before(st, who, a) {
         if (st.step.k === 'please') R.pleaseBad.push(`r${st.round}: asked who to please`);
-        if (st.step.k === 'hit') { R.pleaseSeen++; const c = st.step.cubes, ch = CG.chooserOf(st, c[0], c[1]); if (!ch || ch.s !== st.step.who || st.step.opts.some(o => o.split('.').indexOf(st.step.who) >= 0)) R.hitBad.push(`r${st.round}: asked ${st.step.who}, rule says ${ch && ch.s}; ${st.step.opts}`); }
+        if (st.step.k === 'hit' || st.step.k === 'reply') { R.pleaseSeen++; const ch = { s: st.cz.president }; if (ch.s !== st.step.who || !st.step.gift && st.step.opts.some(o => o.split('.').indexOf(st.step.who) >= 0)) R.hitBad.push(`r${st.round}: asked ${st.step.who}, rule says ${ch && ch.s}; ${st.step.opts}`); }
       },
       after(st, prev) {
         for (const e of st.ev) {
@@ -36,7 +36,7 @@ for (let g = 1; g <= GAMES; g++) {
           if (e.t === 'tevent') { R.bites = (R.bites || 0) + 1; if (!lastDraw || e.key !== lastDraw.key) R.colBad.push(`r${st.round}: bit without its draw`); pleased = e; }
           if (e.t === 'answer2') {
             R.answers = (R.answers || 0) + 1; if (!pleased) R.colBad.push(`r${st.round}: HALCYON answers before the Aether bites`); pleased = null;
-            if (e.gift) { R.gifts.ai++; if (e.n !== 3 || locked.doubt - D.doubt.max / 2 > -D.lean.gift) R.giftBad.push(`r${st.round}: a gift of ${e.n} at ${locked.doubt}`); }
+            if (e.gift) { R.gifts.ai++; if (e.n !== D.lean.reward || locked.doubt - D.doubt.max / 2 > -D.lean.gift) R.giftBad.push(`r${st.round}: a gift of ${e.n} at ${locked.doubt}`); }
           }
         }
         // nothing moves the bar between the lock and the next round
@@ -52,7 +52,7 @@ ok(R.ends.length === GAMES && R.ends.every(r => r === 10), `every game ends afte
 ok(R.perRound.length >= GAMES * 10 && R.perRound.every(n => n === 12), `12 cubes go in each round (${[...new Set(R.perRound)].join(', ')})`);
 ok(R.bagEnd.every(n => n === 100), `100 cubes are left after round 10 (${R.bagEnd.join(', ')})`);
 ok(R.lockSeen >= GAMES * 10 && !R.lockBad.length && !R.lockOrder.length, `the bar locks before the draw and does not move until the next round (${R.lockSeen} locks; ${R.lockBad.concat(R.lockOrder).slice(0, 3).join(' | ')})`);
-ok(R.pleaseSeen >= GAMES * 8 && !R.pleaseBad.length && !R.hitBad.length, `the chooser (President, or the double's Czar) picks who takes it, never themselves, and nobody is asked who to please (${R.pleaseSeen} asked; ${R.pleaseBad.concat(R.hitBad).slice(0, 3).join(' | ')})`);
+ok(R.pleaseSeen >= GAMES * 8 && !R.pleaseBad.length && !R.hitBad.length, `the President hands out both parts, never a bite to themselves, and nobody is asked who to please (${R.pleaseSeen} asked; ${R.pleaseBad.concat(R.hitBad).slice(0, 3).join(' | ')})`);
 ok(R.bites === GAMES * 10 && R.answers === GAMES * 10 && !R.colBad.length, `every round: the Aether bites, then HALCYON answers (${R.bites} and ${R.answers}; ${R.colBad.slice(0, 3).join(' | ')})`);
-ok(R.gifts.ai > 0 && !R.giftBad.length, `HALCYON gives 3 to the pot only when the colony leans on it (${R.gifts.ai} gifts; ${R.giftBad.slice(0, 3).join(' | ')})`);
+ok(R.gifts.ai > 0 && !R.giftBad.length, `HALCYON gives a reward only when the colony leans on it (${R.gifts.ai} gifts; ${R.giftBad.slice(0, 3).join(' | ')})`);
 done();

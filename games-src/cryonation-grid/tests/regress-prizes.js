@@ -4,15 +4,16 @@
 // dropped in 3 cubes." Seeded games, bots in every seat:
 //   1. a trip has 1 to X.prizes prizes, and nothing earned is lost when more than that are bundled
 //   2. who gets how many: alone all; of two, the first gets the first and the third; of three or four, one each down the line
-//   3. the line runs from the most people sent to the fewest; a tie is the President's to settle, and only theirs
+//   3. the line runs from the strongest group to the weakest; a tie is the President's to settle, and only theirs
 //   4. whoever's turn it is picks any prize left, gets it, and cannot take one that is gone
-//   5. a trip saved in version 18 in the middle of a tie still pays out
+//   5. "given to people based on the strength of the group they send (specialists have different values then regular)": the
+//      line goes by strength, 1 for a Civilian, 2 for somebody with a job, 3 for the trip's own job (Scientists: research)
 //   6. everyone plays exactly 3 cards a round from a hand of 4 that passes on, the 4th is thrown out, and 3 cubes each go in
 // Seeds are fixed. Do not loosen the checks to make a change pass.  node tests/regress-prizes.js
 const { CG, D: X, SEATS, play, checker } = require('./volcano-lib');
 const { ok, done } = checker(), bad = {}, n = {}, hit = k => { n[k] = (n[k] || 0) + 1; }, put = (k, s) => (bad[k] = bad[k] || []).push(s);
 const say = (k, min, m) => ok((n[k] || 0) >= min && !bad[k], `${m} (${n[k] || 0} seen${bad[k] ? '; ' + bad[k].length + ' wrong: ' + bad[k].slice(0, 3).join(' | ') : ''})`);
-let cur = {}, legacy = 0;
+let cur = {};
 const J = JSON.stringify;
 for (let g = 1; g <= 12; g++) { cur = {}; let cubes = 0, plays = {}; play(g * 4447 + 9, { opts: g % 2 ? {} : { noPlayer: true },
   before(st, who, a) {
@@ -21,12 +22,6 @@ for (let g = 1; g <= 12; g++) { cur = {}; let cubes = 0, plays = {}; play(g * 44
       hit('tie'); const G = st.gives[sp.mid], c = G.crew, inn = G.line;
       const left = Object.keys(c).filter(s => inn.indexOf(s) < 0), mx = Math.max(...left.map(s => c[s])), want = left.filter(s => c[s] === mx);
       if (who !== st.cz.president || want.length < 2 || J(want.sort()) !== J(sp.opts.slice().sort())) put('tie', `${id}: ${J(sp.opts)} of ${J(c)}`);
-      if (sp.place === 1 && legacy < 5) { // 5
-        legacy++; const t = JSON.parse(J(st)); for (const k of ['prizes', 'place']) delete t.step[k];
-        t.gives[sp.mid] = { mid: sp.mid, bonus: { metal: 1 }, cards: ['boost'], find: null, top: sp.opts.slice(), n: sp.n };
-        const r = CG.apply(t, who, { type: 'give', to: sp.opts[0] }); hit('old');
-        if (r.lastRefused) put('old', `${id}: ${r.lastRefused.why}`);
-      }
     }
     if (sp.k === 'claim') {
       for (const i of sp.opts) { const r = CG.apply(st, who, { type: 'claim', i }); hit('pick'); const e = r.ev.find(e => e.t === 'prize'); if (r.lastRefused || !e || e.to !== who || J([e.cards, e.bonus]) !== J([sp.prizes[i].cards, sp.prizes[i].bonus])) put('pick', `${id} ${i}`); }
@@ -36,7 +31,8 @@ for (let g = 1; g <= 12; g++) { cur = {}; let cubes = 0, plays = {}; play(g * 44
   },
   after(st, prev) {
     for (const e of st.ev) {
-      if (e.t === 'reward') cur[e.mid] = { crew: e.crew, got: [], bonus: e.bonus };
+      if (e.t === 'reward') cur[e.mid] = { crew: e.str, got: [], bonus: e.bonus };
+      if (e.t === 'reward') for (const s of Object.keys(e.crew)) { hit('str'); const mm = CG.mdef(e.mid), w = st.crews[e.mid].map(c => st.col[c]).filter(c => c.owner === s && c.spec).reduce((a, c) => a + (c.spec === 'civilian' ? 1 : c.spec === mm.job || (c.spec === 'scientist' && (mm.research || prev.recAI === e.mid)) ? 3 : 2), 0); if (w !== e.str[s]) put('str', `g${g} ${e.mid} ${s}: ${e.str[s]}, want ${w}`); }
       if (e.t === 'reveal') { for (const p of e.plays) plays[p.s] = (plays[p.s] || 0) + 1; hit('reveal'); if (e.plays.length !== 4) put('cards', `g${g}: ${e.plays.length} played in a pass`); if (e.p === 3) { hit('cards'); if (SEATS.some(s => plays[s] !== 3)) put('cards', `g${g}: ${J(plays)}`); plays = {}; } }
       if (e.t === 'prize') {
         const c = cur[e.mid], id = `g${g} r${prev.round} ${e.mid}`; if (!c) { put('who', id + ': no trip'); continue; }
@@ -59,7 +55,7 @@ for (let g = 1; g <= 12; g++) { cur = {}; let cubes = 0, plays = {}; play(g * 44
   } }); }
 say('one', 200, `a trip that works has 1 to ${X.prizes} prizes`); say('lost', 40, 'no card played there is wasted'); ok(n.many > 5, `even with more than 3 extras (${n.many || 0})`);
 say('who', 100, 'one alone takes all, of two the first takes first and third, then one each'); ok([1, 2, 3].every(k => n['who' + k] > 5) && n.fourth > 0, `seen with 1, 2, 3 and 4 leaders (${[1, 2, 3, 4].map(k => n['who' + k] || 0).join(', ')})`);
-say('line', 100, 'most people sent picks first, and the fewest go without'); say('tie', 20, 'a tie is the President\'s to settle');
-say('pick', 200, 'any prize left can be picked, and it is what they get'); say('gone', 30, 'a prize that is gone stays gone'); say('old', 3, 'a tie saved in version 18 still pays out');
-say('cards', 60, 'everyone plays 3 cards a round'); say('disc', 60, 'the 4th card is thrown out, and each leader put in 3 cubes');
+say('line', 100, 'the strongest group picks first, and the weakest go without'); say('tie', 20, 'a tie is the President\'s to settle');
+say('pick', 200, 'any prize left can be picked, and it is what they get'); say('gone', 30, 'a prize that is gone stays gone');
+say('str', 200, 'strength: 1 for a Civilian, 2 with a job, 3 with the right one'); say('cards', 60, 'everyone plays 3 cards a round'); say('disc', 60, 'the 4th card is thrown out, and each leader put in 3 cubes');
 done();

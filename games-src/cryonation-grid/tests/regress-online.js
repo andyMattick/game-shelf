@@ -73,7 +73,7 @@ const fn = k => typeof CG[k] === 'function';
 // 3. every person gets every choice; 4. leaving hands the seat to a bot
 {
   const asked = {}, bad = []; let leftOk = 0;
-  if (fn('humans') && fn('toBot')) for (let g = 1; g <= 6; g++) {
+  if (fn('humans') && fn('toBot')) for (let g = 1; g <= 12; g++) { // (12 games, was 6: one Mission Czar announces for everybody now, so each seat is asked less often)
     const hs = g % 2 ? ['s1', 's3'] : ['s0', 's2'];
     const st = CG.newGame(g * 911 + 5, { humans: hs, names: { [hs[0]]: 'Ann', [hs[1]]: 'Bo' } }); let n = 0, left = false;
     try {
@@ -90,8 +90,8 @@ const fn = k => typeof CG[k] === 'function';
   }
   const each = k => asked[k] && asked[k].size >= 4;
   const need = ['open', 'place', 'draft', 'assign', 'build', 'side'];
-  ok(fn('humans') && need.every(each) && (each('give') || each('hit')) && each('supply') && each('go') && !bad.length, `every person gets every choice (${need.concat(['give', 'hit', 'supply', 'go']).map(k => k + ' ' + (asked[k] ? asked[k].size : 0)).join(', ')}${bad.length ? '; ' + bad.slice(0, 3).join(' | ') : ''})`);
-  ok(leftOk === 2, `a person who leaves hands their seat to a bot and the game plays to the end (${leftOk}/2)`);
+  ok(fn('humans') && need.every(each) && (each('give') || each('hit')) && each('supply') && each('announce') && each('commit') && !bad.length, `every person gets every choice (${need.concat(['give', 'hit', 'supply', 'announce', 'commit', 'reply']).map(k => k + ' ' + (asked[k] ? asked[k].size : 0)).join(', ')}${bad.length ? '; ' + bad.slice(0, 3).join(' | ') : ''})`);
+  ok(leftOk === 8, `a person who leaves hands their seat to a bot and the game plays to the end (${leftOk}/8)`);
 }
 
 // ---------- the browser ----------

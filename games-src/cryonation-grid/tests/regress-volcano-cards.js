@@ -17,7 +17,7 @@
 //   6. on success every other extra is handed out: one 'give' step per extra for the colour's Czar (else the
 //      President), whose options are the leaders who sent people, or 'keep'; the chosen gets it (Strip Everything:
 //      +2 metal to the chosen's stash). On failure no extra is handed out
-//   7. each crew's guaranteed base share is unchanged: ceil(crew / 2) of each thing the mission brings
+//   7. each crew's guaranteed base share is unchanged: ceil(strength / 4) of each thing the mission brings
 // Seeds are fixed. Do not loosen the checks to make a change pass.  node tests/regress-volcano-cards.js
 const { CG, D, SEATS, play, checker, fn } = require('./volcano-lib');
 const { ok, done } = checker();
@@ -90,7 +90,7 @@ for (let g = 1; g <= 6; g++) {
             if (ids.indexOf('melt') >= 0) { R.melt++; if (st.ev.some(x => (x.t === 'hurt' || x.t === 'dead') && x.mid === e.mid)) R.meltBad.push(`r${st.round}: hurt at ${loc} under Melt It Slowly`); if (!P.safe) R.meltBad.push('pool.safe not set'); }
             if (!e.ok && st.todo.some(t => /^give:/.test(t) && t.indexOf(e.mid) >= 0)) R.noGiveFail.push(`r${st.round} ${loc}: extras on a failure`);
             const rw = st.ev.find(x => x.t === 'reward' && x.mid === e.mid);
-            if (rw) { R.share++; for (const s of Object.keys(rw.crew)) for (const k of Object.keys(m.rew).filter(k => m.rew[k] > 0)) { const w = Math.ceil(rw.crew[s] / D.haul.per) * (CG.lawIs(prev, 'sealed') ? 2 : 1), got = (rw.own[s] || {})[k] || 0; if (got !== w) R.shareBad.push(`r${st.round} ${m.name}: ${s} crew ${rw.crew[s]} got ${got} ${k}, want ${w}`); } }
+            if (rw) { R.share++; for (const s of Object.keys(rw.crew)) for (const k of Object.keys(m.rew).filter(k => m.rew[k] > 0)) { const w = Math.ceil(rw.str[s] / D.haul.per) * (CG.lawIs(prev, 'sealed') ? 2 : 1), got = (rw.own[s] || {})[k] || 0; if (got !== w) R.shareBad.push(`r${st.round} ${m.name}: ${s} strength ${rw.str[s]} got ${got} ${k}, want ${w}`); } }
             st.lastMission = { seats: e.seats };
           }
         }
@@ -107,5 +107,5 @@ ok(R.dg >= 50 && !R.dgBad.length, `danger cards apply to everyone there, before 
 ok(!R.meltBad.length, `Melt It Slowly: nobody there is hurt (${R.melt} seen; ${R.meltBad.slice(0, 2).join(' | ')})`);
 ok(R.prize >= 50 && R.gives >= 5 && !R.giveBad.length && !R.noGiveFail.length, `on success the extras are prizes for those who went, and the President settles ties; none on a failure (${R.prize} prizes, ${R.gives} ties; ${R.giveBad.concat(R.noGiveFail).slice(0, 3).join(' | ')})`);
 ok(!R.stripBad.length, `the chosen gets the extra (Strip Everything: +2 metal; ${R.strip} seen; ${R.stripBad.slice(0, 2).join(' | ')})`);
-ok(R.share >= 30 && !R.shareBad.length, `each crew's base share is unchanged: ceil(crew / 2) of each thing (${R.shareBad.slice(0, 2).join(' | ')})`);
+ok(R.share >= 30 && !R.shareBad.length, `each crew's base share is unchanged: ceil(strength / 4) of each thing (${R.shareBad.slice(0, 2).join(' | ')})`);
 done();

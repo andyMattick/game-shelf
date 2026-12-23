@@ -335,7 +335,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
 
   // ---------- a new game ----------
   // the rules' version: a save from before (the Volcano update had 2; scientists and named crews are 3) is retired, not loaded
-  const VV = 3;
+  const VV = 4;
   CG.VV = VV;
   CG.retired = st => !!st && st.game === 'cryonation-grid' && st.vv !== VV;
   CG.newGame = function (seed, opts) {
@@ -507,11 +507,13 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (!st.reckoned) seq.push('order');
     seq.push('board', 'recommend', 'deal');
     const order = byBotsFirst(st);
-    // the draft: each pass every leader plays one card and names who goes (hidden until all have), then the hands pass on.
-    // Then the missions' needs are added up, the Food and Water Czars each say who gets what, and each colour's Czar sends
-    // or stops its missions. Only then does everyone still at home get a job
+    // the draft: each pass every leader plays one card, a vote for a place (hidden until all have), then the hands pass on.
+    // The Food and Water Czars each say how much the trips get, the Mission Czar announces the trips, and every leader
+    // secretly sends people. Then all is shown and fed, and everyone still at home gets a job
     for (let p = 1; p <= X.draft.plays; p++) { for (const s of order) seq.push('draft:' + p + ',' + s); seq.push('pass:' + p); }
-    seq.push('needs', 'supply:food', 'supply:o2', 'supplied');
+    seq.push('votes', 'supply:food', 'supply:o2', 'pledged', 'announce');
+    for (const s of order) seq.push('commit:' + s);
+    seq.push('muster');
     for (const s of order) seq.push('assign:' + s);
     seq.push('resolve', 'grant', 'produce');
     if (r === 7) for (const s of order) seq.push('perkOffer:' + s + '-r7');
@@ -708,19 +710,15 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     }
     return out.sort((x, y) => y.p - x.p || (x.key < y.key ? -1 : 1));
   };
-  // "the czars/president dole them out": a double is that colour's Czar's to hand out, a mixed pair the President's
-  function chooserOf(st, a, b) {
-    const cz = a === b ? X.jobs[a].czar : null;
-    if (cz && st.cz[cz] && !czarOff(st, cz)) return { s: st.cz[cz], cz };
-    return st.cz.president ? { s: st.cz.president, cz: 'president' } : null;
-  }
+  // Andy: "Penalties distributed by President": both what the Aether does and what HALCYON does, whatever the two cubes
+  function chooserOf(st) { return st.cz.president ? { s: st.cz.president, cz: 'president' } : null; }
   CG.chooserOf = chooserOf;
   // lingering effects: { r: the round it bites, k, s (null: everyone), n }
   function hitOn(st, k, s) { let n = 0; for (const h of st.hits || []) if (h.r === st.round && h.k === k && (!h.s || !s || h.s === s)) n += h.n || 1; return n; }
   CG.hitOn = hitOn;
   // Lockdown: a leader's Soldiers stay off missions
   CG.mayGo = (st, c) => !(c.spec === 'soldier' && (st.hits || []).some(h => h.r === st.round && h.k === 'nosol' && h.s === c.owner));
-  // first bite: whoever the colour (or the President) answers to picks who takes the Aether effect. Walk softly: not them
+  // first bite: the President picks who takes the Aether effect. Walk softly: not them
   const openTo = (st, not) => { const l = SEATS.filter(x => x !== not && !tech(st, x, 'quiet')); return l.length ? l : SEATS.filter(x => x !== not); };
   function hitStep(st) {
     const H = st.hit, others = openTo(st, H.who), opts = [], n = Math.min(H.n, others.length);
@@ -740,17 +738,16 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   PH.side = (st, s) => st.P[s].side ? null : { k: 'side', who: s, goal: st.P[s].goal, opts: ['ai', 'planet'] };
   PH.tower = st => {
     const H = st.hit;
-    if (H && H.r === st.round) { if (!H.who) return null; if (!H.done) return hitStep(st); doAnswer(st); return null; }
+    if (H && H.r === st.round) { if (!H.who) return null; return H.done ? replyStep(st) : hitStep(st); }
     st.bag = st.bag || [];
     if (st.bag.length < X.bag.draw) return null;
     const ids = [], cubes = [];
     for (let i = 0; i < X.bag.draw; i++) { const c = st.bag.splice(Math.floor(rand(st) * st.bag.length), 1)[0]; ids.push(c.id); cubes.push(c.job); st.cubesOut[c.job] = (st.cubesOut[c.job] || 0) + 1; }
-    const key = evKey(cubes[0], cubes[1]), E = X.events[key], ch = chooserOf(st, cubes[0], cubes[1]);
-    const czD = cubes[0] === cubes[1] ? X.jobs[cubes[0]].czar : null;
+    const key = evKey(cubes[0], cubes[1]), E = X.events[key], ch = chooserOf(st);
     st.hit = { r: st.round, key, id: E.id, cubes, cols: { planet: strengthOf(st, 'planet') }, why: { planet: evCols(st).why.planet }, who: ch ? ch.s : null, cz: ch ? ch.cz : null, n: E.n };
-    ev(st, { t: 'draw', r: st.round, ids, cubes, key, id: E.id, name: E.name, doubt: st.doubt, seats: clone(st.cz), czOff: !!(czD && czarOff(st, czD)), chooser: ch ? ch.s : null, cz: ch ? ch.cz : null, left: st.bag.length });
-    log(st, `The tower draws ${cubes.map(j => X.jobs[j].icon).join(' ')}: ${E.name}. ${ch ? `The ${X.czars[ch.cz].name}, ${st.P[ch.s].name}, picks who takes it.` : ''}`, { big: 1 });
-    if (!ch) { doHit(st, null, aimList(st).slice(0, E.n)); doAnswer(st); return null; }
+    ev(st, { t: 'draw', r: st.round, ids, cubes, key, id: E.id, name: E.name, doubt: st.doubt, seats: clone(st.cz), chooser: ch ? ch.s : null, cz: ch ? ch.cz : null, left: st.bag.length });
+    log(st, `The tower draws ${cubes.map(j => X.jobs[j].icon).join(' ')}: ${E.name}. ${ch ? `The ${X.czars[ch.cz].name}, ${st.P[ch.s].name}, hands out what comes.` : ''}`, { big: 1 });
+    if (!ch) { doHit(st, null, aimList(st).slice(0, E.n)); replyStep(st); return null; }
     return hitStep(st);
   };
   // the chosen take the Aether effect, at the strength the colony's Aether gives it
@@ -762,26 +759,38 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     evEffect(st, H.id, 'planet', H.cols.planet, tos);
     if (who) for (const x of tos) hurtSide(st, who, x, `${fname(st, who)} handed them ${E.planet.name}`);
   }
-  // then HALCYON answers the same two cubes. It picks whoever it likes least; who trusts it gets a gift instead
+  // then HALCYON answers the same two cubes: a bite, or a reward while the colony leans on it. The President hands out either.
+  // Who has locked it out can't be picked for a bite. With no President it goes by who HALCYON likes least (or best)
   function aiPicks(st, n) {
     const l = SEATS.filter(s => !tech(st, s, 'lockout'));
     return l.sort((a, b) => st.P[a].meter - st.P[b].meter || st.prio.indexOf(a) - st.prio.indexOf(b)).slice(0, n);
   }
   CG.aiPicks = aiPicks;
-  function doAnswer(st) {
-    const H = st.hit, E = X.events[H.key]; if (H.answered) return; H.answered = 1;
-    const str = strengthOf(st, 'ai'), why = evCols(st).why.ai;
-    if (str === 'gift') {
-      const ks = ['o2', 'food', 'energy', 'metal'], k = ks.slice().sort((a, b) => st.pot[a] - st.pot[b] || ks.indexOf(a) - ks.indexOf(b))[0];
-      st.pot[k] += 3; ev(st, { t: 'answer2', gift: k, n: 3, str, why }); log(st, `HALCYON looks after those who trust it: 3 ${X.res[k].name.toLowerCase()} for the pot.`, { big: 1 }); return;
-    }
-    const tos = aiPicks(st, E.n); if (!tos.length) { ev(st, { t: 'answer2', none: 1, str, why }); return; }
-    H.cols.ai = str; H.aiTo = tos.slice();
-    ev(st, { t: 'answer2', id: H.id, key: H.key, name: E.ai.name, str, why, to: tos.slice() });
-    log(st, `HALCYON answers with ${E.ai.name}, on ${tos.map(x => st.P[x].name).join(' and ')}.`, { big: 1 });
-    evEffect(st, H.id, 'ai', str, tos);
+  function replyStep(st) {
+    const H = st.hit; if (H.answered) return null;
+    const E = X.events[H.key], str = strengthOf(st, 'ai'), gift = str === 'gift' ? 1 : 0, all = aiPicks(st, SEATS.length);
+    if (!H.who) { doReply(st, null, str, gift ? [SEATS.slice().sort((a, b) => st.P[b].meter - st.P[a].meter)[0]] : all.slice(0, E.n)); return null; }
+    const who = gift ? SEATS.slice() : all.filter(s => s !== H.who), n = gift ? 1 : Math.min(E.n, who.length), opts = []; if (!n) { doReply(st, null, str, []); return null; }
+    if (n >= 2) { for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) opts.push(who[i] + '.' + who[j]); } else opts.push(...who);
+    return { k: 'reply', who: H.who, cz: H.cz, key: H.key, id: H.id, cubes: H.cubes.slice(), gift, n, str, why: evCols(st).why.ai, opts };
   }
-    function evEffect(st, id, col, str, tos) {
+  function doReply(st, who, str, tos) {
+    const H = st.hit, E = X.events[H.key], why = evCols(st).why.ai; H.answered = 1;
+    if (!tos.length) { ev(st, { t: 'answer2', none: 1, str, why }); return; }
+    const by = who ? fname(st, who) + ' hands it to ' : '', names = tos.map(x => fname(st, x)).join(' and ');
+    if (str === 'gift') {
+      ev(st, { t: 'answer2', gift: 'metal', n: X.lean.reward, str, why, to: tos.slice(), chooser: who }); log(st, `HALCYON rewards those who trust it with ${X.lean.reward} metal. ${by}${names}.`, { big: 1 });
+      stash(st, tos[0], 'metal', X.lean.reward, 'HALCYON\'s reward'); if (who && who !== tos[0]) rel(st, tos[0], who, 1, 'gave them HALCYON\'s reward'); return;
+    }
+    H.cols.ai = str; H.aiTo = tos.slice();
+    ev(st, { t: 'answer2', id: H.id, key: H.key, name: E.ai.name, str, why, to: tos.slice(), chooser: who });
+    log(st, `HALCYON answers with ${E.ai.name}. ${by}${names}.`, { big: 1 });
+    for (const x of tos) if (who) rel(st, x, who, -1, `handed them ${E.ai.name}`);
+    evEffect(st, H.id, 'ai', str, tos);
+    if (who) for (const x of tos) hurtSide(st, who, x, `${fname(st, who)} handed them ${E.ai.name}`);
+  }
+  // what one side does to the chosen
+  function evEffect(st, id, col, str, tos) {
     const m = X.bag.mult[str] || 1, sc = n => Math.max(1, Math.round(n * m)), R = st.round + 1, name = X.events[evKey(...st.hit.cubes)][col].name;
     const hits = st.hits = st.hits || [];
     const fx = (s, what, o) => ev(st, Object.assign({ t: 'hitfx', s, what, id, col }, o || {}));
@@ -939,7 +948,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   }
   PH.board = st => {
     const r = st.round, shut = hitOn(st, 'holeShut'), out = X.LOCS.filter(l => !(shut && l === 'hole')).map(l => locMission(st, l)); // a Cave-in shuts the Hole
-    st.board = out; st.run = out.slice();
+    st.board = out; st.run = out.slice(); st.trips = []; st.voted = []; st.miss = {};
     if (!st.reckoned && !(st.fear && st.fear.id === 'static')) {
       const ws = { hunger: ['zenith', 'forge'], loop: ['zenith', 'hole'], bait: ['hole', 'zenith'], seed: ['forge', 'zenith'] }[st.secret];
       st.recAI = aiLoc(st, ws[0] === 'hole' && shut ? ws[1] : ws[0], r + st.seed);
@@ -958,15 +967,15 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const deck = X.cards.filter(c => !(X.ends(c).indexOf('hole') >= 0 && hitOn(st, 'holeShut'))).map(c => ({ id: c.id, loc: c.loc, job: c.job }));
     shuffle(st, deck);
     const hands = {}, played = {}; for (const s of SEATS) { hands[s] = deck.splice(0, X.draft.hand); played[s] = []; }
-    st.draft = { r: st.round, hands, pend: {}, played, disc: [], pass: 1, sent: {}, forced: {} };
+    st.draft = { r: st.round, hands, pend: {}, played, disc: [], pass: 1, forced: {} };
     st.tower = [];
     // Devoted: HALCYON takes your two best specialists for its mission. Conscription (the Volcano): it takes the one it named
     for (const s of SEATS) {
-      const sent = st.draft.sent[s] = {}, fc = st.draft.forced[s] = {};
+      const fc = st.draft.forced[s] = {};
       if (st.reckoned || !st.recAI || st.run.indexOf(st.recAI) < 0 || tech(st, s, 'lockout')) continue;
       const n = (aiZone(st, s) === 'devoted' ? 2 : 0) + hitOn(st, 'conscript', s); if (!n) continue;
       const best = awake(st, s).filter(c => canWork(st, c) && c.spec !== 'civilian').sort((a, b) => b.skill - a.skill || (a.id < b.id ? -1 : 1)).slice(0, n);
-      for (const c of best) { sent[c.id] = st.recAI; fc[c.id] = st.recAI; }
+      for (const c of best) fc[c.id] = st.recAI;
       if (best.length) ev(st, { t: 'taken', s, cids: best.map(c => c.id), mid: st.recAI });
     }
     ev(st, { t: 'deal', r: st.round });
@@ -979,19 +988,6 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (!d || d.pend[s] || !(d.hands[s] || []).length) return null;
     return { k: 'draft', who: s, pass: +p, to: nextSeat(s), of: X.draft.plays };
   };
-  // who may go on a card: the jobs it takes (X.sends), and a Scientist to HALCYON's own mission whatever the card
-  CG.cardSpecs = (st, id, loc) => { const l = X.sends({ id }); if (loc && st.recAI && !st.reckoned && locMission(st, loc) === st.recAI && l.indexOf('scientist') < 0) l.push('scientist'); return l; };
-  // null, or why this person can't go with this card
-  function goWhy(st, s, c, id, loc) {
-    if (!c || c.owner !== s) return 'not your colonist';
-    if (c.spec === 'civilian') return `${c.name} is a Civilian: train them first`;
-    if (!canWork(st, c)) return `${c.name} cannot work this round`;
-    if (!CG.mayGo(st, c)) return 'Lockdown: your Soldiers stay in this round';
-    const sent = (st.draft.sent || {})[s] || {}; if (sent[c.id]) return `${c.name} is on another mission already`;
-    const l = CG.cardSpecs(st, id, loc); if (l.indexOf(c.spec) < 0) return `this card takes ${l.map(x => X.specs[x].name + 's').join(' and ')}, and ${c.name} is a${/^[AE]/.test(X.specs[c.spec].name) ? 'n' : ''} ${X.specs[c.spec].name}`;
-    return null;
-  }
-  CG.goWhy = goWhy;
   // everyone has played: the plays are shown and go into the tower, and each hand passes to the next seat; after the
   // last pass the card left in each hand is thrown out
   PH.pass = (st, arg) => {
@@ -1000,8 +996,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     for (const s of SEATS) {
       const c = d.pend[s]; if (!c) continue;
       d.hands[s] = d.hands[s].filter(x => x.id !== c.id);
-      const crew = (c.crew || []).filter(x => st.col[x]), t = { s, id: c.id, loc: c.loc, job: c.job, p, crew };
-      for (const x of crew) d.sent[s][x] = locMission(st, c.loc);
+      const t = { s, id: c.id, loc: c.loc, job: c.job, p };
       st.tower.push(t); d.played[s].push(t); shown.push(t);
       (st.bag = st.bag || []).push({ id: 'q' + (st.nQ = (st.nQ || 0) + 1), job: c.job, s, r: st.round }); // a cube of its colour into the tower
     }
@@ -1009,7 +1004,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     d.hands = hs; d.pend = {}; d.pass = p + 1;
     if (p >= X.draft.plays) for (const s of SEATS) { d.disc.push(...d.hands[s]); d.hands[s] = []; }
     ev(st, { t: 'reveal', p, plays: shown });
-    log(st, `Draft ${p}: ${shown.map(t => `${st.P[t.s].name} ${X.jobs[t.job].icon} ${(cardDef(t.id) || {}).name || X.locs[t.loc].name}${t.crew.length ? ` (${t.crew.length} go)` : ''}`).join(', ')}.`);
+    log(st, `Draft ${p}: ${shown.map(t => `${st.P[t.s].name} ${X.jobs[t.job].icon} ${(cardDef(t.id) || {}).name || X.locs[t.loc].name}`).join(', ')}.`);
     // each card's push moves the seesaw when it is played, whatever happens at its place
     for (const t of shown) { const cd = cardDef(t.id); if (cd && cd.push) doubt(st, cd.push === 'ai' ? -1 : 1, t.s, `${st.P[t.s].name} played ${cd.name}`, { card: cd.id }); }
     return null;
@@ -1019,60 +1014,78 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return { k: 'recommend', who: pr, opts: st.board.filter(m => m !== st.recAI) };
   };
   // ---------- after the draft: what each mission needs, who gets it, and which missions go ----------
-  // food and water for a crew of n: the place's own, plus 1 of each for every X.need.per who go
+  // food and water for a crew of n: the place's own, plus 1 of each for every full X.need.per who go
   function missionNeed(st, mid, n) {
     const m = mdef(mid), out = {};
-    for (const k of ['food', 'o2']) out[k] = ((m.need || {})[k] || 0) + Math.ceil(n / X.need.per);
+    for (const k of ['food', 'o2']) out[k] = ((m.need || {})[k] || 0) + Math.floor(n / X.need.per);
     if (lawIs(st, 'ration')) out.food++;
     if (st.fear && st.fear.id === 'slowdown') out.o2++;
     return out;
   }
   CG.missionNeed = missionNeed;
-  PH.needs = st => {
-    st.miss = {}; st.sup = {};
-    for (const s of SEATS) for (const cid of Object.keys(st.draft.sent[s] || {})) { const mid = st.draft.sent[s][cid]; if (st.run.indexOf(mid) < 0) continue; const M = st.miss[mid] = st.miss[mid] || { mid, crew: [], got: { food: 0, o2: 0 }, go: 1 }; M.crew.push(cid); }
-    const l = st.run.filter(mid => st.miss[mid]);
-    for (const mid of l) st.miss[mid].need = missionNeed(st, mid, st.miss[mid].crew.length);
-    ev(st, { t: 'needs', list: l.map(mid => ({ mid, n: st.miss[mid].crew.length, need: Object.assign({}, st.miss[mid].need) })) });
+  // the places with votes (cards played there), most votes first: { mid, by: [seat, ...] }
+  CG.votes2 = st => { const v = {}; for (const t of st.tower || []) { const m = locMission(st, t.loc); (v[m] = v[m] || []).push(t.s); } return st.run.filter(m => v[m]).map(m => ({ mid: m, by: v[m] })).sort((a, b) => b.by.length - a.by.length); };
+  PH.votes = st => { st.miss = {}; st.sup = {}; st.commit = {}; st.trips = []; st.voted = CG.votes2(st); ev(st, { t: 'votes', list: clone(st.voted) }); return null; };
+  // what one person adds to their leader's group on a trip
+  CG.strength = (st, c, mid) => { const m = mdef(mid), S2 = X.strength; return c.spec === 'civilian' ? S2.regular : c.spec === m.job || (c.spec === 'scientist' && (m.research || (st.recAI === mid && !st.reckoned))) ? S2.right : S2.job; };
+  // null, or why this person can't go on a trip
+  function goWhy(st, s, c) {
+    if (!c || c.owner !== s) return 'not your colonist';
+    if (!canWork(st, c)) return `${c.name} cannot work this round`;
+    if (!CG.mayGo(st, c)) return 'Lockdown: your Soldiers stay in this round';
+    if (((st.draft.forced || {})[s] || {})[c.id]) return `HALCYON has taken ${c.name} for its own trip`;
     return null;
-  };
+  }
+  CG.goWhy = goWhy;
   // the Czar who does a job, or the President when the seat is empty or sits the round out
   function doer(st, cz) { if (st.cz[cz] && !czarOff(st, cz)) return { s: st.cz[cz], cz }; return st.cz.president ? { s: st.cz.president, cz: 'president' } : null; }
   CG.doer = doer;
-  const asking = (st, k) => st.run.filter(mid => st.miss[mid] && st.miss[mid].need[k] > 0);
+  // the Food and the Water Czar each say how much the trips get, without seeing the other's number
   PH.supply = (st, k) => {
-    if (st.sup[k]) return null;
-    const l = asking(st, k), d = doer(st, k === 'food' ? 'food' : 'resource');
-    if (!l.length) { st.sup[k] = []; return null; }
-    if (!d) { let left = st.pot[k]; st.sup[k] = l.filter(mid => { const n = st.miss[mid].need[k]; if (n > left) return false; left -= n; return true; }); return null; }
-    return { k: 'supply', who: d.s, cz: d.cz, job: k === 'food' ? 'food' : 'resource', res: k, mids: l, pot: st.pot[k] };
+    if (st.sup[k] != null) return null;
+    const d = doer(st, k === 'food' ? 'food' : 'resource'); if (!st.pot[k]) { st.sup[k] = 0; return null; }
+    if (!d) { st.sup[k] = Math.floor(st.pot[k] / 2); return null; }
+    return { k: 'supply', who: d.s, cz: d.cz, job: k === 'food' ? 'food' : 'resource', res: k, pot: st.pot[k] };
   };
-  // both have chosen without seeing the other's choice: now it is shown, and paid from the pot
-  PH.supplied = st => {
-    if (st.flags.supplied) return null; st.flags.supplied = 1;
-    for (const k of ['food', 'o2']) for (const mid of st.sup[k] || []) {
-      const M = st.miss[mid], n = M.need[k]; M.got[k] = n; st.pot[k] -= n;
-      for (let i = 0; i < n; i++) { const p = st.P[st.col[M.crew[i % M.crew.length]].owner]; p.use[k]++; p.paid[k]++; } // whose crew ate it
+  PH.pledged = st => { ev(st, { t: 'pledged', food: st.sup.food, o2: st.sup.o2 }); log(st, `The trips get ${st.sup.food} food and ${st.sup.o2} water.`); return null; };
+  // the Mission Czar announces the trips: up to X.trips of the places with votes. Whoever HALCYON took goes on its own trip anyway
+  PH.announce = st => {
+    if (st.trips.length) return null;
+    const d = doer(st, 'pitboss'), l = st.voted.map(v => v.mid);
+    if (!d) { announce(st, null, null, l.slice(0, X.trips)); return null; }
+    return { k: 'announce', who: d.s, cz: d.cz, mids: l, max: Math.min(X.trips, l.length) };
+  };
+  function announce(st, who, cz, mids) {
+    const pick = st.voted.filter(v => mids.indexOf(v.mid) >= 0), out = st.voted.filter(v => mids.indexOf(v.mid) < 0), n = v => X.locs[mdef(v.mid).loc].name;
+    st.trips = pick.map(v => v.mid);
+    if (SEATS.some(s => Object.keys(st.draft.forced[s] || {}).length) && st.trips.indexOf(st.recAI) < 0) st.trips.push(st.recAI);
+    st.stats.stopped += out.length;
+    if (who) for (const s of SEATS) if (s !== who && !pick.some(v => v.by.indexOf(s) >= 0)) rel(st, s, who, -1, 'announced none of the places they voted for');
+    ev(st, { t: 'announced', s: who, cz, trips: st.trips.slice(), out: out.map(v => v.mid) });
+    log(st, `The trips: ${st.trips.map(m => X.locs[mdef(m).loc].name).join(', ')}.${out.length ? ` Not going: ${out.map(n).join(', ')}.` : ''}`, { big: 1 });
+  }
+  PH.commit = (st, s) => st.commit[s] ? null : { k: 'commit', who: s, mids: st.trips.slice(), food: st.sup.food, o2: st.sup.o2 };
+  // everybody's people are shown, and fed from what the Czars gave: the trip with the most votes eats first
+  PH.muster = st => {
+    if (st.flags.muster) return null; st.flags.muster = 1;
+    for (const mid of st.trips) {
+      const crew = []; for (const s of SEATS) { for (const c of Object.keys(st.draft.forced[s] || {})) if (st.draft.forced[s][c] === mid && st.col[c] && canWork(st, st.col[c])) crew.push(c); crew.push(...((st.commit[s] || {})[mid] || [])); }
+      if (crew.length) st.miss[mid] = { mid, crew, need: missionNeed(st, mid, crew.length), got: { food: 0, o2: 0 }, go: 1 };
     }
-    const l = st.run.filter(mid => st.miss[mid]);
-    ev(st, { t: 'supplied', list: l.map(mid => ({ mid, need: Object.assign({}, st.miss[mid].need), got: Object.assign({}, st.miss[mid].got) })) });
-    const by = {}; for (const mid of l) { const a = awarderOf(st, mid); if (a) (by[a.cz] = by[a.cz] || []).push(mid); }
-    push(st, ...X.CZ.filter(cz => by[cz]).map(cz => 'go:' + cz + ',' + by[cz].join('.')));
+    const l = st.trips.filter(mid => st.miss[mid]);
+    for (const k of ['food', 'o2']) {
+      let left = Math.min(st.sup[k], st.pot[k]);
+      for (const mid of l) {
+        const M = st.miss[mid], n = M.need[k]; if (n > left) continue; left -= n; M.got[k] = n; st.pot[k] -= n;
+        for (let i = 0; i < n; i++) { const p = st.P[st.col[M.crew[i % M.crew.length]].owner]; p.use[k]++; p.paid[k]++; } // whose crew ate it
+      }
+    }
+    ev(st, { t: 'muster', list: l.map(mid => ({ mid, crew: st.miss[mid].crew.slice(), need: Object.assign({}, st.miss[mid].need), got: Object.assign({}, st.miss[mid].got) })) });
+    log(st, `Sent: ${l.map(mid => `${X.locs[mdef(mid).loc].name} ${st.miss[mid].crew.length}`).join(', ') || 'nobody'}.`);
     return null;
   };
   const lacks = M => ['food', 'o2'].filter(k => M.got[k] < M.need[k]);
   CG.lacks = lacks;
-  PH.go = (st, arg) => { const [cz, l] = arg.split(','); return { k: 'go', who: st.cz[cz], cz, mids: l.split('.') }; };
-  function doGo(st, who, sp, go) {
-    const stop = sp.mids.filter(m => go.indexOf(m) < 0);
-    for (const mid of stop) {
-      const M = st.miss[mid]; M.go = 0; st.stats.stopped++;
-      for (const k of ['food', 'o2']) { st.pot[k] += M.got[k]; for (let i = 0; i < M.got[k]; i++) { const p = st.P[st.col[M.crew[i % M.crew.length]].owner]; p.use[k]--; p.paid[k]--; } M.got[k] = 0; }
-      for (const s of uniq(M.crew.map(c => st.col[c].owner))) if (s !== who) rel(st, s, who, -1, `stopped their mission to ${X.locs[mdef(mid).loc].name}`);
-    }
-    ev(st, { t: 'went', s: who, cz: sp.cz, go: go.slice(), stop });
-    log(st, `${st.P[who].name} (${X.czars[sp.cz].name}) ${go.length ? 'sends ' + go.map(m => X.locs[mdef(m).loc].name).join(', ') : 'sends nobody'}${stop.length ? '; stops ' + stop.map(m => X.locs[mdef(m).loc].name).join(', ') : ''}.`);
-  }
   const uniq = a => a.filter((x, i) => a.indexOf(x) === i);
 
   // who may do what this round
@@ -1111,7 +1124,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         used['t' + iid] = (used['t' + iid] || 0) + 1;
         if (used['t' + iid] > teaches(st, s)) return `the ${B[b.id].short} can teach ${teaches(st, s) > 1 ? 'two people' : 'one person'} a round`;
       } else if (/^m:/.test(t)) {
-        if (!(forced && forced[cid] === t)) return 'crews are named when you play a card';
+        if (!(forced && forced[cid] === t)) return 'trips leave before the jobs at home';
       } else return 'bad job';
     }
     for (const cid of Object.keys(forced || {})) if (plan[cid] !== forced[cid]) return `${st.col[cid].name} is out on a mission`;
@@ -1266,11 +1279,11 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   }
   CG.aiHard = aiHard;
   function reward(st, m, mid, cr, seats, great) {
-    // your people first: each leader who sent a crew gets a guaranteed share into their own stash, ceil(crew / X.haul.per)
+    // your people first: each leader who sent a crew gets a guaranteed share into their own stash, ceil(their strength / X.haul.per)
     // of each thing the mission brings (twice under Sealed stashes). The colony gets the rest of the haul in the pot.
     // A full success's bonus, the cards' extras and any find are the prizes (PH.prize).
-    const crew = {}; for (const cid of cr) { const o = st.col[cid].owner; crew[o] = (crew[o] || 0) + 1; }
-    const order = seats.slice().sort((a, b) => (crew[b] || 0) - (crew[a] || 0));
+    const crew = {}, str = {}; for (const cid of cr) { const o = st.col[cid].owner; crew[o] = (crew[o] || 0) + 1; str[o] = (str[o] || 0) + CG.strength(st, st.col[cid], mid); }
+    const order = seats.slice().sort((a, b) => str[b] - str[a]);
     const haul = {}; for (const k of Object.keys(m.rew)) if (m.rew[k] > 0) haul[k] = m.rew[k];
     const bonus = {}, rest = {}, add = (k, n) => { if (n > 0) bonus[k] = (bonus[k] || 0) + n; };
     if (great) for (const k of Object.keys(m.grew)) add(k, m.grew[k]);
@@ -1283,15 +1296,15 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     }
     const own = {}, taken = {};
     for (const s of order) for (const k of Object.keys(haul)) {
-      const w = Math.ceil((crew[s] || 0) / X.haul.per) * (lawIs(st, 'sealed') ? 2 : 1); if (!w) continue;
+      const w = Math.ceil(str[s] / X.haul.per) * (lawIs(st, 'sealed') ? 2 : 1); if (!w) continue;
       (own[s] = own[s] || {})[k] = w; taken[k] = (taken[k] || 0) + w;
       stash(st, s, k, w, `crew's share of ${m.name}`);
     }
     for (const k of Object.keys(haul)) { const n = Math.max(0, haul[k] - (taken[k] || 0)); if (n) rest[k] = n; }
     const pot = {};
-    // the rest to the pot (goods and rare metal, which the pot does not hold, to the biggest crew)
+    // the rest to the pot (goods and rare metal, which the pot does not hold, to the strongest group)
     for (const k of Object.keys(rest)) { if (k === 'goods' || k === 'rare') stash(st, order[0], k, rest[k], `the rest of ${m.name}`); else { pot[k] = rest[k]; st.pot[k] = (st.pot[k] || 0) + rest[k]; } }
-    ev(st, { t: 'reward', mid, crew, own, pot, bonus });
+    ev(st, { t: 'reward', mid, crew, str, own, pot, bonus });
     // each Scientist brings research home (2 from level 2): the place's kind, and AI research from HALCYON's own mission
     for (const s of seats) {
       const n = cr.reduce((a, cid) => { const c = st.col[cid]; return a + (c.owner === s && c.spec === 'scientist' ? (c.skill >= 2 ? 2 : 1) : 0); }, 0); if (!n) continue;
@@ -1319,7 +1332,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       else { const fs = X.finds[m.find]; find = { id: fs[Math.floor(rand(st) * fs.length)].id, tier: m.find }; st.stats.finds++; }
     }
     if (!Object.keys(bonus).length && !cards.length && !find) return;
-    st.gives = st.gives || {}; st.gives[mid] = { mid, prizes: bundle(bonus, cards, find), crew, left: order.slice(), line: [], n: order.length, turn: 0 };
+    st.gives = st.gives || {}; st.gives[mid] = { mid, prizes: bundle(bonus, cards, find), crew: str, left: order.slice(), line: [], n: order.length, turn: 0 };
     push(st, 'prize:' + mid + ',' + (st.nTok = (st.nTok || 0) + 1));
   }
   // what a prize is worth to anyone, roughly: only used to share many extras out into X.prizes even prizes
@@ -1350,10 +1363,9 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   }
   CG.pool = pool;
   // Andy: "Most takes first choice, second takes second, third takes what's left, 4th gets nothing. If only 1 goes they take
-  // all. If two: most takes first and third, second takes second." In a tie the President says who picks first.
+  // all. If two: most takes first and third, second takes second." "Most" is strength since the trips are announced (CG.strength).
   PH.prize = (st, arg) => {
     const mid = arg.split(',')[0], G = st.gives && st.gives[mid]; if (!G) return null;
-    from18(G);
     const loc = mdef(mid).loc;
     for (;;) {
       const open = G.prizes.map((p, i) => i).filter(i => !G.prizes[i].to);
@@ -1369,15 +1381,12 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     }
   };
   PH.give = PH.prize;
-  // a tie saved in version 18, which had one prize
-  function from18(G) { if (G.prizes) return; const top = G.top; Object.assign(G, { prizes: bundle(G.bonus, G.cards, G.find), crew: Object.fromEntries(top.map(s => [s, G.n])), left: top.slice(), line: [], n: top.length, turn: 0 }); }
   const shown = G => G.prizes.map(p => ({ cards: p.cards.slice(), bonus: Object.assign({}, p.bonus), find: p.find ? 1 : 0, to: p.to || null }));
   function inLine(G, s) { G.line.push(s); G.left = G.left.filter(x => x !== s); }
   const again = (st, mid) => push(st, 'prize:' + mid + ',' + (st.nTok = (st.nTok || 0) + 1));
   // the President settles a tie: who picks next
   function doGive(st, who, sp, to) {
     const G = st.gives[sp.mid], place = X.locs[sp.loc].name;
-    from18(G);
     if (to !== who) rel(st, to, who, 1, `gave them first pick at ${place}`); for (const o of sp.opts) if (o !== to && o !== who) rel(st, o, who, -1, `gave first pick at ${place} to ${fname(st, to)}`);
     ev(st, { t: 'give', s: who, to, mid: sp.mid, tie: sp.opts.slice(), place: sp.place, n: sp.n }); log(st, `A tie at ${place}: ${fname(st, who)} lets ${fname(st, to)} pick first.`, { s: to });
     inLine(G, to); again(st, sp.mid);
@@ -1410,9 +1419,6 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (fx.recruit && st.pods > 0 && room(st, s)) { const c = newColonist(st, s); st.pods--; ev(st, { t: 'wake', s, cid: c.id, why: `Recruit (${X.locs[m.loc].name})` }); }
     ev(st, { t: 'extra', s, card: cd.id, mid: m.id, by: by || null });
   }
-  // who sends or stops a mission: the Czar for its colour (X.award), else the President
-  function awarderOf(st, mid) { const m = mdef(mid); return doer(st, X.award.job[m.job]); }
-  CG.awarderOf = awarderOf;
   const areaTrack = m => m.job ? X.jobs[m.job].fac : TR.indexOf(m.fac) >= 0 ? m.fac : m.fac === 'hole' ? 'dusk' : 'verdant';
   CG.areaTrack = areaTrack;
   PH.hurt = (st, arg) => {
@@ -1996,20 +2002,26 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         // a mixed card: the end you play (a.loc) names the place and the cube
         const ends = X.ends(cardDef(c.id) || c), loc = a.loc || c.loc;
         if (ends.indexOf(loc) < 0) return refuse('pick one end of the card');
-        const crew = uniq(a.crew || []); if (!Array.isArray(a.crew || []) || crew.length > X.draft.crewMax) return refuse(`a card sends up to ${X.draft.crewMax} people`);
-        for (const x of crew) { const w = goWhy(st, who, st.col[x], c.id, loc); if (w) return refuse(w); }
-        d.pend[who] = { id: c.id, loc, job: X.locs[loc].job, crew }; ev(st, { t: 'drafted', s: who }); break;
+        d.pend[who] = { id: c.id, loc, job: X.locs[loc].job }; ev(st, { t: 'drafted', s: who }); break;
       }
       case 'recommend': if (t !== 'recommend' || s.opts.indexOf(a.mid) < 0) return refuse('recommend one of the missions'); st.recPres = a.mid; log(st, `The President recommends ${mdef(a.mid).name}.`, { s: who }); break;
-      case 'supply': {
-        if (t !== 'supply' || !Array.isArray(a.mids)) return refuse('pick which missions get it');
-        const ms = uniq(a.mids); if (ms.some(m => s.mids.indexOf(m) < 0)) return refuse('only the missions that asked');
-        const n = ms.reduce((x, m) => x + st.miss[m].need[s.res], 0); if (n > st.pot[s.res]) return refuse(`the pot has ${st.pot[s.res]} ${X.res[s.res].name.toLowerCase()}, and that takes ${n}`);
-        st.sup[s.res] = ms; ev(st, { t: 'supplies', s: who, res: s.res }); break;
+      case 'supply':
+        if (t !== 'supply' || !Number.isInteger(a.n) || a.n < 0 || a.n > st.pot[s.res]) return refuse(`say how much, from 0 to ${st.pot[s.res]}`);
+        st.sup[s.res] = a.n; ev(st, { t: 'supplies', s: who, res: s.res }); break;
+      case 'announce': {
+        const ms = t === 'announce' && Array.isArray(a.mids) ? uniq(a.mids) : [];
+        if (!ms.length || ms.length > s.max || ms.some(m => s.mids.indexOf(m) < 0)) return refuse(`announce 1 to ${s.max} of the places with votes`);
+        announce(st, who, s.cz, ms); break;
       }
-      case 'go': {
-        if (t !== 'go' || !Array.isArray(a.mids) || a.mids.some(m => s.mids.indexOf(m) < 0)) return refuse('send or stop each of your missions');
-        doGo(st, who, s, s.mids.filter(m => a.mids.indexOf(m) >= 0)); break;
+      case 'commit': {
+        if (t !== 'commit' || !a.crew || typeof a.crew !== 'object') return refuse('say who goes');
+        const out = {}, seen = {};
+        for (const mid of Object.keys(a.crew)) {
+          if (s.mids.indexOf(mid) < 0 || !Array.isArray(a.crew[mid])) return refuse('only the trips that were announced');
+          for (const x of a.crew[mid]) { const w = seen[x] ? 'one trip each' : goWhy(st, who, st.col[x]); if (w) return refuse(w); seen[x] = 1; }
+          if (a.crew[mid].length) out[mid] = a.crew[mid].slice();
+        }
+        st.commit[who] = out; ev(st, { t: 'committed', s: who }); break;
       }
       case 'assign': {
         if (t !== 'assign' || !a.plan || typeof a.plan !== 'object') return refuse('send your people');
@@ -2022,6 +2034,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         if (t !== 'hit' || s.opts.indexOf(a.to) < 0) return refuse(s.n > 1 ? 'pick two leaders to take it' : 'pick a leader to take it');
         doHit(st, who, a.to.split('.')); break;
       }
+      case 'reply': if (t !== 'reply' || s.opts.indexOf(a.to) < 0) return refuse(s.gift ? 'pick who gets the reward' : s.n > 1 ? 'pick two leaders to take it' : 'pick a leader to take it'); doReply(st, who, s.str, a.to.split('.')); break;
       case 'side': if (t !== 'side' || s.opts.indexOf(a.side) < 0) return refuse('HALCYON\'s side or the free colony\'s'); st.P[who].side = a.side; ev(st, { t: 'side', s: who }); break;
       case 'give': if (t !== 'give' || s.opts.indexOf(a.to) < 0) return refuse('pick one of the leaders who tied'); doGive(st, who, s, a.to); break;
       case 'claim': if (t !== 'claim' || s.opts.indexOf(a.i) < 0) return refuse('pick one of the prizes left'); doClaim(st, who, s, a.i); break;
@@ -2071,7 +2084,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     advance(st);
     return st;
   };
-  const ONE = { draft: 1, give: 1, claim: 1, order: 1, recommend: 1, go: 1, assign: 1, hurt: 1, sabotage: 1, find: 1, meet: 1, grant: 1, perk: 1, approve: 1, punish: 1 };
+  const ONE = { reply: 1, draft: 1, give: 1, claim: 1, order: 1, recommend: 1, go: 1, assign: 1, hurt: 1, sabotage: 1, find: 1, meet: 1, grant: 1, perk: 1, approve: 1, punish: 1 };
   CG.apply = function (st, who, a) { return CG.applyInPlace(clone(st), who, a); };
   // ---------- the forecast: who holds which seat next, and who wins the next election ----------
   // Runs the same rules on a light copy: a crisis so far costs its seat at the round's end; the election (if one is
@@ -2161,6 +2174,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   CG.oddsFor = oddsFor;
   const KIND_ACTS = {
     hit: sp => sp.opts.map(x => ({ key: x, a: { type: 'hit', to: x } })),
+    reply: sp => sp.opts.map(x => ({ key: x, a: { type: 'reply', to: x } })),
     give: sp => sp.opts.map(x => ({ key: x, a: { type: 'give', to: x } })),
     claim: sp => sp.opts.map(i => ({ key: 'z' + i, a: { type: 'claim', i } })),
     punish: sp => ['low', 'high'].map(k => ({ key: k, a: { type: 'punish', pick: k } })),
@@ -2199,7 +2213,6 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         // the card's own extra (pooled with every card played here) and its push, first: they are what this card adds
         ch.push({ t: 'fx', text: cd.text, before: Object.keys(cd.fx).every(k => X.cardBefore.indexOf(k) >= 0) ? 1 : 0 });
         ch.push({ t: 'push', k: cd.push || null });
-        ch.push({ t: 'sends', specs: CG.cardSpecs(st, c.id, loc) });
         if (m.research) ch.push({ t: 'research', k: m.research }); if (st.recAI === mid && !st.reckoned) ch.push({ t: 'research', k: 'ai' });
         for (const k of Object.keys(m.rew)) if (m.rew[k] > 0) ch.push({ t: 'res', s, k, n: 1, ok: 1, per: X.haul.per });
         ch.push({ t: 'tr', s, k: X.jobs[m.job].fac, n: 1, ok: 1, per: X.standing.sentMax });
@@ -2209,7 +2222,6 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         for (const k of Object.keys(m.rew)) if (m.rew[k] > 1 && k !== 'goods' && k !== 'rare') ch.push({ t: 'res', s, k, n: m.rew[k] - 1, ok: 1, pot: 1 });
         if (st.recAI === mid && !st.reckoned) ch.push({ t: 'ai', n: aiHard(st, mid) });
         { const dg = cd.fx.safe ? 0 : m.dg + (cd.fx.danger || 0); if (dg > 0) ch.push({ t: 'risk', n: dg }); } // the danger with this card's own effect counted
-        const aw = awarderOf(st, mid); if (aw) ch.push({ t: 'awarder', s: aw.s, cz: aw.cz });
         ch.push({ t: 'tower', k: c.job, n: 1 });
         put(loc === h.loc ? c.id : c.id + '@' + loc, { type: 'draft', card: c.id, loc, crew: [] }, ch); // a mixed card's other end: id@place
       }

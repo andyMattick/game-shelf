@@ -57,29 +57,30 @@ pods, take more food, lock it out. `X.techs` in data.js.
    for leaders it likes, and adds its own pick when its mission went out short-handed; those passed over go back to
    sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 3, 5, 7 and 9 there
    is an election (see Elections). The AI sends the Systems Admin a private order: obey, change it, defy it, or expose it.
-2. **Cards and crews.** Each leader is dealt 4 of 48 cards: 24 of one colour and 24 mixed (two places of different colours;
-   whoever plays it picks an end, which sets the place and the cube). A card says which jobs it takes. Play one face down
-   and name who goes, up to 4 people; when all have played, the plays and crews are shown, each pushes the seesaw and drops
-   a cube of its colour in the Volcano, and each hand passes to the next leader. Three plays; the last card is thrown out:
-   12 cubes a round.
-3. **What the trips need.** Everybody at a place goes together. The list shows the food and water each trip needs (more for
-   every 5 people). The Food Czar picks who gets food and the Water Czar who gets water, neither seeing the other's choice.
-4. **Go or stop.** Each colour's Czar sends or stops its trips. One without its supplies may go: for each of the two it
-   lacks everybody rolls 2 lower, danger is 2 higher, and one more person gets hurt. A stopped trip gives its supplies back
-   and its leaders like that Czar less.
+2. **Vote.** Each leader is dealt 4 of 48 cards: 24 of one colour and 24 mixed (two places of different colours; whoever
+   plays it picks an end, which sets the place and the cube). A card is a vote for a place. Play one face down; when all have
+   played, the cards are shown, each pushes the seesaw and drops a cube of its colour in the Volcano, and each hand passes to
+   the next leader. Three plays; the last card is thrown out: 12 cubes a round. Nobody is sent yet.
+3. **Supplies.** The Food Czar says how much food the trips get and the Water Czar how much water, neither seeing the other's
+   number.
+4. **The trips.** The Mission Czar sees the votes and announces up to 4 trips. A leader who gets none of their votes likes
+   that Czar less. Then every leader secretly sends any of their people, and all is shown at once. A trip needs its own food
+   or water, and 1 more of each for every 5 people; the trip with the most votes eats first. For each of the two a trip lacks
+   everybody rolls 2 lower, danger is 2 higher, and one more person gets hurt.
 5. **Jobs at home.** Everybody else runs a building or learns a job.
-6. **Results.** Missions roll on the planet map; staffed buildings pay out. Each leader's crew brings home 1 of each thing
-   for every 2 who went, into their stash; the pot gets the rest. The cards' extras, a full success's bonus
-   and any find make up to 3 prizes. Whoever sent the most picks first, then the second, and the third takes what is left; the
+6. **Results.** Missions roll on the planet map; staffed buildings pay out. A leader's group is as strong as its people:
+   1 for a Civilian, 2 for somebody with a job, 3 for the trip's own job. It brings home 1 of each thing for every 4 strength,
+   into their stash; the pot gets the rest. The cards' extras, a full success's bonus
+   and any find make up to 3 prizes. The strongest group picks first, then the second, and the third takes what is left; the
    fourth gets none. If two went, the first gets two of three; one alone takes all. In a tie the President says who picks first.
 7. **Build.** Spend metal on the next building in your tech lines and research on the tech tree, open new land, ask the pot
    for metal, or scrap or replace an old building. Then everybody eats and drinks (1 per 8 people); shortages are blamed on
    someone.
 8. **The Volcano.** The seesaw locks. 2 cubes come out (the rest stay: 100 left after round 10) and name one of 10 events.
-   First the Aether bites: mild, hard from 30 Aether on the four grids (×1.5), very hard from 55 (×2). The chooser (a double:
-   that colour's Czar; a mixed pair: the President) picks who takes it. Then HALCYON answers the same two cubes, on whoever
-   it likes least, harder the further the seesaw leans to our own way; if the colony leans on it by 3 or more it adds 3 of
-   what the pot has least of instead. The next Czars and President are chosen at the start of the next round.
+   First the Aether bites: mild, hard from 30 Aether on the four grids (×1.5), very hard from 55 (×2). The President picks who
+   takes it. Then HALCYON answers the same two cubes, harder the further the seesaw leans to our own way, and the President
+   picks who takes that too; if the colony leans on HALCYON by 3 or more it gives a reward instead, 3 metal, to whoever the
+   President picks. The next Czars and President are chosen at the start of the next round.
 
 10 rounds. After round 3 each leader picks a side for their secret goal.
 
