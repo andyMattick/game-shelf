@@ -10,7 +10,14 @@ const $=i=>document.getElementById(i),cl=(v,a,b)=>v<a?a:v>b?b:v,R=(a=1,b)=>b===u
 const STRIPS=[
  {n:'Dustbowl Field',x:0,len:700,e:30},{n:'Lake Wobble',x:3000,len:560,e:14},{n:'Pinto Flats',x:6000,len:800,e:40},
  {n:'Goat Ridge',x:9600,len:430,e:150},{n:'Port Dismal',x:13000,len:640,e:16}];
-function ground(x){
+// four worlds share this map. Home is written out here, the other three are in worlds.js. STRIPS always holds the five of the world you are in.
+const {WORLDS,bob}=window.StickWorlds,Bots=window.StickBots;WORLDS[0].strips=STRIPS.slice();let WORLD=0;const WO=()=>WORLDS[WORLD];
+function world(w){w=WORLDS[w]?w:0;if(w===WORLD)return;WORLD=w;STRIPS.splice(0,STRIPS.length,...WO().strips)}
+const deckAt=x=>WORLD>1?STRIPS.find(s=>s.deck&&Math.abs(x-s.x)<=s.len/2):undefined;
+// what holds you up at x: a ship's deck, unless you are below it, or the land
+function ground(x){const s=deckAt(x);return s&&!(F&&!F.onG&&F.y<s.e-4)?s.e:land(x)}
+function land(x){
+ if(WORLD){let h=WO().land(x);for(const s of STRIPS)if(!s.deck){const d=Math.abs(x-s.x)-s.len/2-s.m;if(d<s.w&&h>0)h=mix(s.e,h,sm(d/s.w))}return h}
  let h=42+26*Math.sin(x/410+1)+17*Math.sin(x/173+2)+8*Math.sin(x/71)+195*Math.exp(-(((x-7850)/430)**2))+110*Math.exp(-(((x-11300)/380)**2));
  h-=90*Math.exp(-(((x-4150)/420)**2));
  for(const s of STRIPS){const w=x>s.x&&s.far||s.w||480,d=Math.abs(x-s.x)-s.len/2-(s.m||70);if(d<w)h=mix(s.e,h,sm(d/w))}
@@ -37,7 +44,7 @@ const COURSE={
 const NERVE={nervous:1,star:.8,boss:.8,money:.8,lesson:.65,heavy:.65,hurry:.55,medic:.55,shady:.45,parcel:.45};
 COURSE.race={t:'the race course',why:'',ask:'Rings, everybody. First one through each ring gets the money.',yes:'Every ring. Now land it: first one down gets paid too.',no:'That was the last ring. Now land it: first one down gets paid too.'};
 const RIDE={race:'race',thrill:'wild',film:'wild',hurry:'low',medic:'low',shady:'low',parcel:'low'},course=j=>COURSE[RIDE[j.type]||'calm'];
-const slope=x=>(ground(x+2)-ground(x-2))/4;
+const slope=x=>WORLD>1&&!land(x)?0:(land(x+2)-land(x-2))/4;
 const stripAt=x=>STRIPS.findIndex(s=>Math.abs(x-s.x)<=s.len/2);
 const nearest=(x,not=-1)=>STRIPS.map((s,i)=>i).filter(i=>i!==not).sort((a,b)=>Math.abs(STRIPS[a].x-x)-Math.abs(STRIPS[b].x-x))[0];
 
@@ -54,6 +61,8 @@ const FARE={
  heavy:{t:'Far too much luggage',why:'Good fare, but the plane is heavy: longer takeoff, faster landing.',pay:1.3},
  shady:{t:'Will not say why',why:'Triple fare, but only at the strip they asked for. Whatever the tower says.',pay:3},
  thrill:{t:'Wants a wild ride',why:'Tips for every stomach drop. Hates a boring flight.'},
+ drop:{t:'Crates to drop',why:'Press Drop to push a crate out over each circle. The nearer the middle, the more you are paid. The yellow marker shows where it will land, give or take a gust.',pay:2},
+ rescue:{t:'Stuck and waving',why:'Hover low over them until the rope has them, then bring them home. Only the helicopter can.',pay:2.4},
  boss:{t:'Business trip',why:'Double fare. Tips if you beat the clock without spilling their coffee.',pay:2,comfort:2},
  star:{t:'Famous',why:'Triple fare. Smooth ride and soft landing, or they tell everybody.',pay:3,comfort:5},
  medic:{t:'Carrying a very cold box',why:'Beat the clock or the box is no good to anyone.',pay:1.7,goal:'Arrive before the clock runs out'},
@@ -68,7 +77,9 @@ const PLANES=[
  {n:'Sky Dart',c:1500,lv:2,why:'Fast. Beats every clock. Small wings, so it also lands fast.',pw:1.4,dr:.72,wing:.88,vn:1.25,soft:.95,tough:1,wear:1,safe:.95,comf:1,seats:1,tank:115,bars:[4,1,1]},
  {n:'Old Faithful',c:2200,lv:2,why:'Two pairs of wings and thick wheels. Lands slowly, breaks rarely, and people walk away from it.',pw:1.2,dr:1.05,wing:1.25,vn:.95,soft:.75,tough:1.45,wear:.5,safe:.45,comf:1,seats:2,tank:120,bars:[2,5,1]},
  {n:'The Duchess',c:4500,lv:3,why:'Two engines and three proper seats. Whole groups will book you.',pw:1.4,dr:.8,wing:1.02,vn:1.15,soft:.6,tough:1.2,wear:.75,safe:.7,comf:3,seats:3,tank:150,bars:[3,3,4]},
- {n:'Stick Jet',c:9000,lv:5,why:'Four seats and no propeller. Flaps drop when you cut the power. The fastest way to anywhere, including the ground.',pw:1.9,dr:.55,wing:.86,vn:1.5,soft:.55,tough:1.15,wear:.9,safe:.7,comf:4,seats:4,tank:210,bars:[5,3,5]}];
+ {n:'Stick Jet',c:9000,lv:5,why:'Four seats and no propeller. Flaps drop when you cut the power. The fastest way to anywhere, including the ground.',pw:1.9,dr:.55,wing:.86,vn:1.5,soft:.55,tough:1.15,wear:.9,safe:.7,comf:4,seats:4,tank:210,bars:[5,3,5]},
+ {n:'The Stork',c:2800,lv:2,why:'A flying shed with doors in the floor. Carries five crates instead of three, and crates pay the most here. Slow, steady, hard to break.',pw:1.35,dr:1.05,wing:1.15,vn:1,soft:.7,tough:1.35,wear:.7,safe:.55,comf:0,seats:2,tank:150,crates:5,bars:[2,4,1]},
+ {n:'The Whirligig',c:3600,lv:3,heli:1,why:'A helicopter. No runway needed, and it can hover, so people who are stuck will call you. Slower than the planes, thirsty, and the wind pushes it about.',pw:1,dr:1,wing:1,vn:.8,soft:.8,tough:1.1,wear:.9,safe:.75,comf:1,seats:2,tank:140,bars:[2,3,2]}];
 const INSIDE={seats:{t:'Seats with padding',c:350,why:'The old one was a bucket.'},snack:{t:'Snack trolley',c:500,why:'It only rolls backwards when you climb.'},quiet:{t:'Soundproofing',c:700,why:'They can no longer hear the engine, or you.'},loo:{t:'A toilet',c:900,why:'You will never clean that seat again.'}};
 /* contacts: do three jobs their way and you get the favour for as long as they are alive */
 const CON={
@@ -86,6 +97,7 @@ const LV=[null,{n:'Nobody'},
  {n:'Charter captain',cash:600,need:[['Fares delivered',()=>S.fares,15],['Own a better plane than The Beater',()=>S.plane?1:0,1],['Pass a storm or night test',()=>Object.keys(S.rate).length,1]],gives:'Penny Banks and Rex Reel want to meet you.'},
  {n:'Airline of one',cash:1000,need:[['Fares delivered',()=>S.fares,25],['Milestones',msN,7],['Contacts who trust you fully',trusted,1]],gives:'The Stick Jet is for sale.'},
  {n:'Legend',cash:2500,need:[['Fares delivered',()=>S.fares,40],['Contacts who trust you fully',trusted,3],['Own the Stick Jet',()=>S.plane===4?1:0,1]],gives:'Dustbowl Field has put up a statue of you. It is not very detailed.'}];
+const seenIn=w=>Object.keys(S.seen).filter(k=>Math.floor(k/10)===w).length;
 const ready=()=>LV[S.level+1]&&LV[S.level+1].need.every(n=>n[1]()>=n[2]);
 /* milestones: c = {o ending, f flight, j job, down on a runway, paid} */
 const MS=[['first','First fare','Get somebody where they were going',50,c=>c.paid],['feather','Like a feather','Touch down softer than 200 feet a minute',100,c=>c.down&&c.f.maxSink*196.85<200],
@@ -93,7 +105,7 @@ const MS=[['first','First fare','Get somebody where they were going',50,c=>c.pai
  ['glider','Glider pilot','Land on a runway with a dead engine',200,c=>c.down&&c.f.eng==='dead'],['belly','Who needs wheels','Stop on a runway after the wheels fold',150,c=>c.down&&c.f.noGear],
  ['ice','Flying ice cube','Land with ice on the wings',150,c=>c.down&&c.f.ice>.25],['fumes','On fumes','Land with almost no fuel',150,c=>c.down&&c.f.fuel<6],
  ['closed','Selective hearing','Land on a closed runway and live',100,c=>c.down&&c.o.strip===c.f.closed],['goose','Sorry, goose','Hit a goose and still land',100,c=>c.down&&c.f.birds&&c.f.birds.hit],
- ['swim','Strong swimmer','Put it in the lake and swim out',100,c=>c.o.wet&&!c.o.dead],['all','Been everywhere','Land at all five strips',300,()=>Object.keys(S.seen).length>4],
+ ['swim','Strong swimmer','Put it in the lake and swim out',100,c=>c.o.wet&&!c.o.dead],['all','Been everywhere','Land at all five strips at home',300,()=>seenIn(0)>4],['isles','Island hopper','Land on all five islands of The Coconuts',300,()=>seenIn(1)>4],['wire','Caught the wire','Land on a ship at sea',200,c=>c.down&&WORLD===2&&c.o.strip>0],['cloud','Nowhere to fall','Land on a ship in the sky',250,c=>c.down&&WORLD===3],['bull','Special delivery','Land a crate in the middle of the circle',150,c=>c.f.bulls>0],['level','Good listener','Hold the height mission command gave you, nearly all the way',150,c=>c.down&&c.f.lv&&c.f.lv.all>4&&c.f.lv.in/c.f.lv.all>.9],['rope','Hold on tight','Rescue somebody with the helicopter',200,c=>c.paid&&c.j.type==='rescue'],
  ['streak','Ten in a row','Ten flights, ten runways, no crashes',400,()=>S.streak>9],['clean','Model citizen','Pass three inspections',300,()=>S.passes>2],
  ['eyes','Eagle eyes','Find eight different faults in inspections',300,()=>Object.keys(S.found).length>7],['book','Perfect sign-off','Get every part right in an inspection',150,()=>S.perfect>0],
  ['rich','Real money','Earn $5,000 in total',300,()=>S.earned>=5000],['skills','Show-off','Pass every skill mission',300,()=>Object.keys(SK).every(k=>S.skill[k])],['rings','Threading the needle','Fly through every ring on one fare',150,c=>c.down&&c.f.hoops.length>2&&c.f.hit===c.f.hoops.length],['ghost','Faster than yourself','Beat your own ghost on a route',150,c=>c.f.beat],['jumper','Their stop','Somebody jumps out of your plane',50,c=>c.f.jumped],['ufo','They let you go','Get out of a beam that had hold of you, and land',200,c=>c.down&&c.f.esc],['sip','Long drink','Fill up from the tanker on a fare',150,c=>c.down&&c.f.drank>25],['undertaker','Loyal customer','Hold five funerals',50,()=>S.graves.length>4]];
@@ -113,13 +125,13 @@ const license=n=>{had=Math.max(licensed(),n);try{localStorage.setItem('sp:licens
 let rated={};const ratings=()=>{try{Object.assign(rated,JSON.parse(localStorage.getItem('sp:ratings')||'{}'))}catch(e){}return{...rated}};
 const rate=r=>{rated={...ratings(),...r};try{localStorage.setItem('sp:ratings',JSON.stringify(rated))}catch(e){}};
 // your fastest flight on each route, kept for good: {t seconds, k plane, p pilot, d: x,y for every second in the air}
-let best={};const ghosts=()=>{try{Object.assign(best,JSON.parse(localStorage.getItem('sp:ghosts')||'{}'))}catch(e){}return best},ghost=(a,b)=>ghosts()[a+'>'+b];
-const keepGhost=(a,b,g)=>{ghosts()[a+'>'+b]=g;try{localStorage.setItem('sp:ghosts',JSON.stringify(best))}catch(e){}};
+let best={};const ghosts=()=>{try{Object.assign(best,JSON.parse(localStorage.getItem('sp:ghosts')||'{}'))}catch(e){}return best},gk=(a,b)=>(WORLD?WORLD+':':'')+a+'>'+b,ghost=(a,b)=>ghosts()[gk(a,b)];
+const keepGhost=(a,b,g)=>{ghosts()[gk(a,b)]=g;try{localStorage.setItem('sp:ghosts',JSON.stringify(best))}catch(e){}};
 const raceG=(g,s)=>{const n=g.d.length/2-1,i=cl(Math.floor(s),0,n),k=Math.min(n,i+1),q=cl(s-i,0,1),X=j=>g.d[j*2],Y=j=>g.d[j*2+1];return{x:mix(X(i),X(k),q),y:mix(Y(i),Y(k),q),th:k>i?Math.atan2(Y(k)-Y(i),Math.max(8,Math.abs(X(k)-X(i)))):0,home:s>=g.t}};
 // seconds you are ahead of the ghost (minus = behind): when was it where you are now?
 const lead=f=>{const g=f.ghost,d=Math.sign(STRIPS[f.to].x-STRIPS[f.from].x),n=g.d.length/2;for(let i=0;i<n;i++)if((g.d[i*2]-f.x)*d>=0){const a=i?g.d[i*2-2]:g.d[0],w=Math.abs(g.d[i*2]-a);return(i?i-1+(w?Math.abs(f.x-a)/w:1):0)-f.air}return g.t-f.air};
 const prize=j=>Math.max(10,Math.round(j.pay*.1/5)*5);
-const fresh=(n=licensed(),r=ratings())=>({id:Date.now(),had:n,open:0,cash:600+bonus(n),rep:2.5,at:0,flights:0,pilot:name(),pflights:0,exam:n,rate:r,skill:{},fuel:100,eng:72,gear:82,frame:85,mech:false,up:{},graves:[],examiners:0,insp:4,cert:false,grounded:false,plane:0,inside:{},level:1,fares:0,earned:0,con:{},ms:{},seen:{},streak:0,passes:0,bugs:[],check:null,found:{},perfect:0,jobs:null});
+const fresh=(n=licensed(),r=ratings())=>({id:Date.now(),had:n,open:0,cash:600+bonus(n),rep:2.5,at:0,world:0,flights:0,pilot:name(),pflights:0,exam:n,rate:r,skill:{},fuel:100,eng:72,gear:82,frame:85,mech:false,up:{},graves:[],examiners:0,insp:4,cert:false,grounded:false,plane:0,inside:{},level:1,fares:0,earned:0,con:{},ms:{},seen:{},streak:0,passes:0,bugs:[],check:null,found:{},perfect:0,jobs:null});
 const load=v=>{const n=Object.assign(fresh(0,{}),v);if(n.exam)license(n.exam);if(Object.keys(n.rate).length)rate(n.rate);n.rate=ratings();if(v&&v.fares===undefined&&v.flights)n.fares=Math.floor(v.flights*.6);if(!PLANES[n.plane])n.plane=0;return n};
 // the shelf's save kit: keeps backups, and lists the company under Continue. A company nobody has flown for is not worth keeping.
 const GS=window.GameSave;GS.whoMoves=()=>[]; // one player: nobody to alert
@@ -152,28 +164,61 @@ function hum(){if(!A)return;const t=A.c.currentTime,on=F&&!F.over&&!paused;
 let F=null,paused=false;const keys={up:0,down:0,more:0,less:0};
 function weather(k,from,to){const w={...WX[k],k},sg=Math.random()<.5?-1:1,x0=STRIPS[from].x,x1=STRIPS[to].x;w.wind*=sg*R(.75,1.2);w.cells=[];
  if(w.storm)for(let i=0;i<2;i++)w.cells.push({x:mix(x0,x1,i?R(.62,.75):R(.3,.45)),r:R(280,380),v:w.wind*.3});return w}
-function begin(o){ // o: from,to,wx,job,exam
+function begin(o){ // o: from,to,wx,job,exam,level
+ world(o.exam?0:S.world);if(WORLD>1)bob(STRIPS,0);
  const s=STRIPS[o.from],dir=o.dir||(STRIPS[o.to].x>=s.x?1:-1);
- const pl=o.exam||o.race?PLANES[0]:P();F={P:pl,kind:o.exam||o.race?0:S.plane,race:o.race||null,hold:NET?4:0,party:o.job?o.job.party||0:0,t:0,x:s.x-dir*(s.len/2-35),y:s.e,vf:0,vy:0,th:0,om:0,dir,turn:0,elev:0,thr:0,rpm:0,trim:.045,ice:0,gust:0,lift:0,V:0,n:1,shake:0,
+ const pl=o.exam||o.race?PLANES[0]:P();F={P:pl,kind:o.exam||o.race?0:S.plane,race:o.race||null,cargo:!!o.job&&o.job.type==='drop',heli:!o.exam&&!o.race&&!!P().heli,lv:null,planes:[],crates:[],load:0,targets:[],bulls:0,res:null,cat:0,wire:0,spin:1,hold:NET?4:0,party:o.job?o.job.party||0:0,t:0,x:s.x-dir*(s.len/2-35),y:s.e,vf:0,vy:0,th:0,om:0,dir,turn:0,elev:0,thr:0,rpm:0,trim:.045,ice:0,gust:0,lift:0,V:0,n:1,shake:0,
   onG:true,flown:false,still:0,eng:'ok',engT:0,armed:false,out:false,fuel:S.fuel,wE:S.eng,wG:S.gear,wF:S.frame,mass:1,comfort:100,thrill:0,
   from:o.from,to:o.to,target:o.to,wx:o.wx,job:o.job||null,exam:o.exam,ev:[],obst:[],birds:null,traffic:null,door:0,blind:0,shear:null,parts:[],dolls:[],hurt:{pow:1,rough:0,leak:0,sag:0,woozy:0},bug:null,
   hoops:[],hit:0,miss:0,nerve:100,cw:100,calmT:0,jumped:false,chutes:[],ufo:null,alien:0,esc:0,tanker:null,drank:0,air:0,rec:[],ghost:null,pops:[],over:null,overT:0,warn:false,rip:false,noGear:false,flash:0,said:{},closed:-1,best:99,time:0,pdead:false,stallT:0};
  q.length=0;msgT=0; // clear old radio calls before the new flight adds its own
- if(o.job){F.mass=(o.job.type==='heavy'?1.24:1)+F.party*.05;plan()}
+ if(o.job){F.mass=(o.job.type==='heavy'?1.24:1)+F.party*.05;plan();if(!o.race)mission(o)}
+ if(s.deck&&!F.heli&&!o.exam)F.cat=1;
  if(o.race){F.fuel=100;F.wE=F.wG=F.wF=95;F.ev=[];F.end='none';F.bug=null;F.alien=0;F.meet=false;F.hoops=o.race.map(h=>({...h,ok:0}))}
+ if(o.level)F.lv={...o.level,in:0,all:0,on:0},F.hoops=[];
  if(NET){F.ghost=null;if(!o.race)F.alien=NET.alien()}
  if(o.exam){F.fuel=70;F.wE=F.wG=F.wF=90;examSetup(o.exam)}
  cam.s=0;
  $('dash').hidden=$('top').hidden=$('goal').hidden=false;$('panel').hidden=true;$('panel').innerHTML='';paused=false;keys.up=keys.down=keys.more=keys.less=0;audio();fit();
- if(o.job){const w=F.wx.wind*F.dir;say(tower(o.from),`Stick Seven, wind ${kts(F.wx.wind)}, ${w>0?'behind you':'on your nose'}. ${F.wx.k==='breezy'?'':F.wx.k==='night'?'It is dark up there. ':F.wx.t+' reported. '}Cleared for takeoff. Try to come back.`);if(S.grounded)say(tower(o.from),'Hang on. Stick Seven, are you not GROUNDED? Stick Seven?')}
+ if(o.job){const w=F.wx.wind*F.dir;say(tower(o.from),`Stick Seven, wind ${kts(F.wx.wind)}, ${w>0?'behind you':'on your nose'}. ${F.wx.k==='breezy'?'':F.wx.k==='night'?'It is dark up there. ':F.wx.t+' reported. '}${F.lv?`Mission command wants you on level ${F.lv.n}. Stay on the dashed line. `:''}${F.cat?'Full power, and the catapult throws you. ':''}Cleared for takeoff. Try to come back.`);if(F.cargo)say('Load master',`${F.load} crates. ${TOUCH?'Press Drop':'Press F'} when the yellow marker is on the circle. The lower you are, the less the gusts can move them.`);if(S.grounded)say(tower(o.from),'Hang on. Stick Seven, are you not GROUNDED? Stick Seven?')}
 }
 const kts=v=>Math.round(Math.abs(v)*KT)+' knots',tower=i=>STRIPS[i].n+' tower';
 function plan(){ // every flight gets trouble on the way, and usually trouble at the end
- const n=S.flights,mids=['birds','traffic','engine','door','gusts'].sort(()=>R()-.5);
+ const n=S.flights,mids=['birds','traffic','engine','door','gusts'].filter(k=>!(k==='door'&&(F.cargo||F.heli||F.job.type==='rescue'))).sort(()=>R()-.5);
  F.ev=[{f:R(.2,.34),k:mids[0]},{f:R(.48,.6),k:mids[1]}];
  let e=n===0?'truck':n===1?'divert':pick(['divert','divert','truck','shear','shear','none']);
  if(strict(F.job))e='divert';F.end=e;const b=S.bugs.length&&R()<.55?pick(S.bugs):null;if(b)F.bug={...b,at:R(.15,.6)};
- if(n>1)F.hoops=rings(F.job,F.from,F.to,F.wx);F.meet=meets(F.job,F.from);if(n>4&&R()<(F.wx.night?.3:.12))F.alien=R(.25,.5);F.ghost=ghost(F.from,F.to)||null}
+ if(n>1)F.hoops=rings(F.job,F.from,F.to,F.wx);F.meet=meets(F.job,F.from);if(n>4&&R()<(F.wx.night?.3:.12)*(WORLD===3?2:1))F.alien=R(.25,.5);F.ghost=ghost(F.from,F.to)||null}
+/* mission command. busy = how many other planes share the sky: everybody gets a level (levels are 30 m apart, above the
+ * highest land on the way) and holding yours pays. Then the jobs with something to do on the way: crates and rescues. */
+const STEP=30,BAND=11,levelY=(from,to,i)=>{const a=Math.min(STRIPS[from].x,STRIPS[to].x),b=Math.max(STRIPS[from].x,STRIPS[to].x);return Math.round(high((a+b)/2,(a-b)/2,(b-a)/2)+40+i*STEP)},level=(from,to,i)=>({n:i+1,y:levelY(from,to,i)}),
+ // how far from the field you may leave your level to come down, and whether a hop is long enough to bother
+ letdown=(l,to)=>Math.max(1050,(l.y-STRIPS[to].e)*7.5+250),worth=(from,to,n)=>{const l=level(from,to,n);return Math.abs(STRIPS[to].x-STRIPS[from].x)-letdown(l,to)-(l.y-STRIPS[from].e)*8-300>500};
+// where a circle or a stranded person is: on the ground, on the sea, or in the sky world hanging from a balloon
+const afloat=(x,a,b)=>WO().sky?Math.round(mix(a.e0,b.e0,Math.abs(x-a.x)/Math.abs(b.x-a.x))-25):land(x);
+function mission(o){const f=F,j=o.job,a=STRIPS[o.from],b=STRIPS[o.to],d=Math.sign(b.x-a.x),L=Math.abs(b.x-a.x);
+ if(!NET&&j.busy){const n=j.busy,mine=Math.floor(R(Math.min(worth(o.from,o.to,2)?3:worth(o.from,o.to,1)?2:1,n+1)));f.lv={...level(o.from,o.to,mine),in:0,all:0,on:0};f.hoops=[];f.change=R()<.4?R(.4,.55):0;
+  const nm=Bots.NAMES.slice().sort(()=>R()-.5);let k=0;for(let i=0;i<=n;i++){if(i===mine)continue;const back=k%2===0;f.planes.push({n:nm[k],lv:i,k:[0,1,2,3,5][Math.floor(R(5))],c:['#2f6fd0','#2ea05a','#ff8a1f','#8e4ec6','#1fa3a3'][k%5],r:Bots.route({a:back?b:a,z:back?a:b,level:levelY(o.from,o.to,i),v:R(38,46),delay:back?R(L/45*.3):R(3,9)+k*2})});k++}}
+ if(f.cargo){f.load=f.P.crates||3;f.hoops=[];f.mass=1+f.load*.05;const x0=a.x+d*(a.len/2+750),x1=b.x-d*(b.len/2+750);for(let i=0;i<f.load;i++){const x=mix(x0,x1,f.load>1?i/(f.load-1):.5);f.targets.push({x,y:afloat(x,a,b),got:0})}}
+ if(j.type==='rescue'){f.hoops=[];const x=mix(a.x,b.x,R(.42,.6));f.res={x,y:afloat(x,a,b),t:0,got:false,s:R(9)}}}
+function command(dt,agl,total){const f=F,l=f.lv,D=STRIPS[f.to],left=Math.abs(D.x-f.x),me=tower(nearest(f.x));
+ const off=f.y-l.y;if(!l.on&&f.flown&&(Math.abs(off)<BAND||left<total*.55))l.on=1;
+ const low=letdown(l,f.to);if(!l.free&&f.flown&&left<low){l.free=1;f.change=0;if(l.on)say('Mission command',`Stick Seven, you may leave level ${l.n}. Come down for ${D.n}.`)}
+ if(l.on&&!l.free&&!f.onG&&f.closed<0){if(l.wait>0&&Math.abs(off)>BAND)l.wait-=dt;else{l.wait=0;l.all+=dt;if(Math.abs(off)<BAND)l.in+=dt}l.off=Math.abs(off)>BAND?(l.off||0)+dt:0;if(l.off>5&&!(l.wait>0)){l.off=-9;say('Mission command',`Stick Seven, you are ${off>0?'above':'below'} your level. ${off>0?'Come down':'Climb'} ${Math.round(Math.abs(off)*FT/10)*10} feet.`,1)}}
+ if(f.change&&left<total*(1-f.change)&&left>low+700){const taken=f.planes.map(p=>p.lv);let i=0;while(taken.includes(i)||i===l.n-1)i++;f.change=0;Object.assign(l,level(f.from,f.to,i),{wait:14});say('Mission command',`Stick Seven, change of plan. Go to level ${i+1}, now. Somebody with a bigger plane wants yours.`,1)}
+ for(const p of f.planes){const b=p.at=Bots.at(p.r,f.t,ground);if(!b.up)continue;const dx=(b.x-f.x)*f.dir,dy=Math.abs(b.y-f.y);
+  // they keep clear of you when they come up behind, so it is only ever the one in front of you
+  if(Math.abs(dx)<7&&dy<3.6&&!b.ground&&agl>5&&(b.dir!==f.dir||dx>0&&f.vf>b.v))return crash(b.dir===f.dir?`flew into the back of ${p.n}`:`met ${p.n} coming the other way`,40,1);
+  if(!p.warn&&dx>0&&dx<620&&dy<16&&!b.ground&&agl>20){p.warn=1;say('Mission command',`Traffic! ${p.n} is right in front of you at your height. ${Math.abs(off)>BAND?`Get back to level ${l.n}!`:'Climb or dive!'}`,1)}}}
+// crates: a second of falling, then the parachute opens and the wind has it
+function fall(c,dt,wind){c.t+=dt;if(c.t<.7)c.vy-=9.8*dt;else{c.vy+=(-8-c.vy)*2.2*dt;c.vx+=(wind-c.vx)*1.1*dt}c.x+=c.vx*dt;c.y+=c.vy*dt}
+const floorAt=(f,x)=>{const q=WO().sky&&f.targets.find(q=>Math.abs(q.x-x)<95);return q?q.y:ground(x)};
+function aim(f){const c={x:f.x,y:f.y+.5,vx:f.vf*f.dc,vy:f.vy,t:0};for(let i=0;i<900&&c.y>floorAt(f,c.x);i++)fall(c,1/20,f.wx.wind*.8);return c}
+function drop(){const f=F;if(!f||f.over||paused||!f.cargo||!f.load)return;if(f.onG||f.y-ground(f.x)<8)return say('Load master','Not yet. We are still on the ground.');if(f.t-(f.dropT||-9)<.6)return;f.dropT=f.t;f.load--;f.mass-=.05;burst(.15,.5,900);f.crates.push({x:f.x,y:f.y+.5,vx:f.vf*f.dc,vy:f.vy,t:0,w:f.wx.wind*.8+gauss()*1.6})}
+function crates(dt){const f=F;for(const c of f.crates){if(c.down)continue;fall(c,dt,c.w);const g=floorAt(f,c.x);if(c.y<=g){c.y=g;c.down=1;puff(c.x,g,6);let T=null;for(const q of f.targets)if(!T||Math.abs(q.x-c.x)<Math.abs(T.x-c.x))T=q;const d=Math.abs(T.x-c.x),v=d<=14?1:d<=42?.65:d<=95?.3:0;if(v===1)f.bulls++;const gain=Math.max(0,v-T.got);T.got=Math.max(T.got,v);
+   f.pops.push({x:c.x,y:g+14,t:0,s:v===1?'Bullseye!':v>.5?'Close':v?'Near enough':'Lost'});say('Load master',v===1?'BULLSEYE! Right on the X.':v?`${Math.round(d*FT/10)*10} feet out. They can reach it.`:gain===0&&T.got?'That circle has one already.':`${Math.round(d*FT/10)*10} feet out. That one belongs to the ${WO().sky?'clouds':WO().sea?'fish':'cows'} now.`)}}}
+// the rope: hold still, low, right above them
+function rope(dt,agl){const f=F,r=f.res;if(r.got)return;const h=f.y-r.y,ok=Math.abs(f.x-r.x)<13&&h>5&&h<30&&Math.abs(f.vf)<7;r.on=ok;if(ok&&!r.said){r.said=1;say('You','Rope is going down. Hold it there!',1)}r.t=ok?r.t+dt:Math.max(0,r.t-dt*.5);if(r.t>3.5){r.got=true;f.mass+=.05;say(f.job.who,'I have been waving for two days! TWO DAYS!',1)}}
 // a tanker meets you on fares of more than three miles once you have the skill. Not in ice or storms: it has more sense than you
 const far=(j,at)=>Math.abs(STRIPS[j.to].x-STRIPS[at].x)>5000&&j.wx!=='ice'&&j.wx!=='storm',meets=(j,at)=>!!S.skill.refuel&&far(j,at);
 // highest land near x, for placing rings and the tanker
@@ -202,10 +247,11 @@ function airAt(x,y){const g=Math.max(0,y-ground(x)),w=F.wx;let u=w.wind*(.45+.55
  for(const c of w.cells){const d=Math.abs(x-c.x)/c.r;if(d<1.15){const k=sm(1.15-d);rain=Math.max(rain,k);
   if(y<430){v-=8*k;tb+=2.8*k;if(y-g>125)cloud=k}else tb+=.6*k}}
  if(F.shear){const d=(x-F.shear.x)/260;if(Math.abs(d)<1.6){const k=Math.exp(-d*d*1.6)*cl(g/25,0,1);u+=F.shear.m*d*9*Math.exp(-d*d);v-=5.5*k;tb+=1}}
+ const vo=WO().volcano;if(vo){const d=(x-vo)/190;if(Math.abs(d)<2.2){const k=Math.exp(-d*d);v+=5*k*Math.exp(-g/420);tb+=1.7*k}}
  return{u,v,tb,rain,cloud}}
 
 const gust={u:0,v:0};
-function step(dt){const f=F;if(f.hold>0){f.hold-=dt;return}f.t+=dt;if(f.over){f.overT+=dt;debris(dt);return}
+function step(dt){const f=F;if(f.hold>0){f.hold-=dt;return}f.t+=dt;if(WORLD>1)bob(STRIPS,f.t);if(f.over){f.overT+=dt;debris(dt);return}
  // controls ramp, so you feel the stick move
  const want=keys.up-keys.down;f.elev+=cl(want-f.elev,-3.2*dt,3.2*dt);f.trim=cl(f.trim+f.elev*.012*dt,.02,.1);
  f.thr=cl(f.thr+(keys.more-keys.less)*.8*dt,0,1);
@@ -225,17 +271,27 @@ function step(dt){const f=F;if(f.hold>0){f.hold-=dt;return}f.t+=dt;if(f.over){f.
  const st=.28,lost=(1-f.ice*.4)*(f.rip?.12:1)*(.82+.18*f.wF/100);let CL=.2+5.2*al;
  if(al>st)CL=Math.max(.5,1.66-(al-st)*7);if(al<-.2)CL=-.84;if(Math.abs(al)>1)CL=.2*Math.sign(al);CL*=lost;
  const stalled=al>st&&V>8&&!f.onG,qk=.0135*V*V*pp.wing,L=qk*CL*(f.turn?.78:1)/f.mass,
-  D=qk/pp.wing*(.04*pp.dr+.055*Math.min(CL*CL,3)+f.ice*.05+.045*[1,1.6,2.1,2.1,2.5][f.kind]*(1-Math.min(1,f.rpm*2.2))+(f.door?.03:0)+(Math.abs(al)>st?.35:0))/f.mass,
+  D=qk/pp.wing*(.04*pp.dr+.055*Math.min(CL*CL,3)+f.ice*.05+.045*[1,1.6,2.1,2.1,2.5,1.6,1][f.kind]*(1-Math.min(1,f.rpm*2.2))+(f.door?.03:0)+(Math.abs(al)>st?.35:0))/f.mass,
   T=6*pp.pw*(NET&&NET.slip(f)?1.18:1)*f.rpm*Math.max(0,1-V/95/pp.vn)/f.mass;
- f.warn=!f.onG&&(al>st-.055||V<24.5*Math.sqrt(f.mass/pp.wing));
+ if(f.cat){f.vf=0;f.th=Math.max(0,f.th);if(f.thr>.95){f.cat+=dt;if(f.cat>1.5){f.cat=0;f.shot=1;burst(.7,1,700);f.shake=2;say('You','WAAAAAH!',1)}}}
+ if(f.shot){f.vf+=19*dt;if(f.V>37*Math.sqrt(f.mass/pp.wing)||!f.onG)f.shot=0}
+ f.warn=!f.onG&&!f.heli&&(al>st-.055||V<24.5*Math.sqrt(f.mass/pp.wing));
  const ct=Math.cos(f.th),sn=Math.sin(f.th),cg=Math.cos(gm),sg=Math.sin(gm);
  const ax=T*ct-D*cg-L*sg,ay=T*sn-D*sg+L*cg-9.81;f.n=L/9.81;
+ if(f.heli)return whirl(dt,a,agl,wu,wv);
  // pitch: the plane wants to weathervane, you argue with it
  const Q=cl((V/40)**2,0,2.2);let M=f.elev*1.55*Q-6*Q*Math.sin(al-f.trim)-2.6*(.25+V/45)*f.om+.22*f.rpm*(1-Q*.3)+gauss()*a.tb*.028/Math.sqrt(dt)*nz*Math.min(1,Q);
  M-=(100-f.wF)*.0025+f.hurt.sag*Math.min(1,Q);if(f.hurt.woozy){f.hurt.woozy=Math.min(1,f.hurt.woozy+dt/25);M+=Math.sin(f.t*1.4)*.55*f.hurt.woozy*Math.min(1,Q)}if(f.hurt.shake)M+=gauss()*.5;if(stalled)M-=1.1-gauss()*.5;if(f.rip)M+=Math.sin(f.t*5)*5;
  f.shake=mix(f.shake,stalled?1.2:a.tb*.12+a.cloud*.5+(f.n>1.8?.4:0)+(f.hurt.shake?1:0),.05);
  f.vf+=ax*dt;f.vy+=ay*dt;f.om+=M*dt;f.th+=f.om*dt;if(f.th>Math.PI)f.th-=6.2832;if(f.th<-Math.PI)f.th+=6.2832;
- f.x+=f.vf*dc*dt;f.y+=f.vy*dt;f.time+=f.flown?dt:0;if(f.flown&&f.job){if(f.air>=f.rec.length/2&&f.rec.length<800)f.rec.push(Math.round(f.x),Math.round(f.y*10)/10);f.air+=dt}
+ move(dt);settle(dt,agl,a,V,stalled)}
+function move(dt){const f=F;f.x+=f.vf*f.dc*dt;f.y+=f.vy*dt;f.time+=f.flown?dt:0;if(f.flown&&f.job){if(f.air>=f.rec.length/2&&f.rec.length<800)f.rec.push(Math.round(f.x),Math.round(f.y*10)/10);f.air+=dt}}
+/* the helicopter: power past half climbs, under half sinks. Nose down goes forward, nose up brakes and then backs up. It keeps
+ * drifting until you stop it, and the wind takes it along. With a dead engine it falls slowly; Power up near the ground cushions it, once. */
+function whirl(dt,a,agl,wu,wv){const f=F,live=f.eng==='ok',af=f.vf-wu*f.dir;f.th+=((f.onG?0:f.elev*.34)-f.th)*3.2*dt+gauss()*a.tb*.012*Math.sqrt(dt);f.om=0;f.V=Math.abs(af);
+ if(!f.onG)f.vf+=(-Math.sin(f.th)*11.5-af*(.05+.0013*Math.abs(af)))*dt;let up=-11;if(live)up=(f.thr-.5)*20*f.hurt.pow*(f.hurt.rough&&Math.sin(f.t*3.1)>.6?.2:1)-(f.mass-1)*5;else if(keys.more&&f.spin>0&&agl<40){up=-2.4;f.spin-=dt/3}
+ const ay=(up+wv*1.1-f.vy)*1.7;f.n=1+ay/9.81;f.vy+=ay*dt;f.warn=false;f.fuel=Math.max(0,f.fuel-.14*dt);f.shake=mix(f.shake,a.tb*.1+a.cloud*.5+(f.hurt.shake?1:0),.05);move(dt);settle(dt,agl,a,f.V,false)}
+function settle(dt,agl,a,V,stalled){const f=F,pp=f.P,dc=f.dc;
  // passengers notice
  if(!f.onG){const b=Math.abs(f.n-1);if(b>.65)f.comfort-=b*2.4*dt,f.thrill+=b*4*dt;if(stalled)f.comfort-=5*dt,f.thrill+=7*dt;if(Math.abs(f.th)>1.2)f.comfort-=16*dt,f.thrill+=18*dt;
   f.stallT=stalled?f.stallT+dt:0;if(f.stallT>.7&&!f.said.stall){f.said.stall=1;say(f.exam?'Examiner':'You','Stalling! Nose DOWN, full power!',1)}
@@ -248,20 +304,23 @@ function step(dt){const f=F;if(f.hold>0){f.hold-=dt;return}f.t+=dt;if(f.over){f.
  for(const c of f.wx.cells)c.x+=c.v*dt*.4;
  events(dt,agl);
  if(f.over)return;
+ // ships: the side of one, and the wires on the deck
+ const sh=deckAt(f.x);if(sh&&!f.onG&&f.y<sh.e-1.3&&f.y>sh.e-sh.deep)return crash(`flew into the side of ${sh.n}`,18+f.vf*.3,1);
  // ground
  const g=ground(f.x),sl=slope(f.x)*dc,strip=stripAt(f.x);
  if(f.y<=g){const vn=f.vy-f.vf*sl,sink=-vn,rel=f.th-Math.atan(sl),was=f.onG;
   if(!was){touch(sink,rel,strip,g);if(f.over)return}
   f.y=g;f.onG=true;if(sink>0)f.vy=f.vf*sl+(!was&&sink>1.3&&!f.noGear?sink*.36:0);if(!was&&sink>1.3)f.y+=.02}
- else if(f.y-g>.35){f.onG=false;if(f.y-g>6&&!f.flown){f.flown=true;if(f.job&&!f.race)say(f.job.who,pick(['Is it supposed to make that noise?','Should that be flapping?','I have never been this high. I hate it.']))}}
- if(f.onG&&f.y-g<.06){const rel=f.th-Math.atan(sl),gr=strip<0;f.om+=(-rel*3-f.om*2)*dt;
+ else if(f.y-g>.35){f.onG=false;if(f.y-g>6&&!f.flown){f.flown=true;if(f.job&&!f.race&&aboard(f))say(f.job.who,pick(['Is it supposed to make that noise?','Should that be flapping?','I have never been this high. I hate it.']))}}
+ if(f.onG&&f.y-g<.06){const rel=f.th-Math.atan(sl),gr=strip<0;if(f.heli)f.th=mix(f.th,0,.1);f.om+=(-rel*3-f.om*2)*dt;
   if(rel<0){f.th-=rel;f.om=Math.max(0,f.om)}if(rel>.25){f.th-=rel-.25;f.om=Math.min(0,f.om)}
-  const br=f.noGear?6:(f.thr<.05?3.1:.15)+(gr?1.5:0),dv=br*dt;f.vf=Math.abs(f.vf)<dv?0:f.vf-Math.sign(f.vf)*dv;
+  if(f.wire){f.shake=Math.max(f.shake,.6);if(f.vf<1)f.wire=0}
+  const br=f.wire?15:f.heli?(f.thr<.4?9:1):f.noGear?6:(f.thr<.05?3.1:.15)+(gr?1.5:0),dv=br*dt;f.vf=Math.abs(f.vf)<dv?0:f.vf-Math.sign(f.vf)*dv;
   if(f.noGear&&f.vf>4&&R()<.5)spark();
   if(gr&&f.vf>13){f.wG-=9*dt;f.shake=1;f.comfort-=6*dt;if(f.wG<6&&!f.noGear){f.noGear=true;f.wF-=15;burst(.5,.8,700);say('You','There go the wheels.',1)}}
   if(gr&&f.vf>6&&Math.abs(sl)>.3)return crash('ran into a hillside',9+f.vf*.3);
-  if(g<=0)return ditch(1);
-  if(Math.abs(f.vf)<.6&&f.thr<.05){f.still+=dt;if(f.still>.9&&(f.flown||(gr&&f.t>3)))stop()}else f.still=0}
+  if(g<=0)return ditch(1);if(f.heli&&f.vf>14)return crash('tripped over its own feet and rolled over',9);
+  if(Math.abs(f.vf)<.6&&f.thr<.05){f.still+=dt;if(f.still>.9&&(f.flown||(gr&&f.t>3))&&!(f.heli&&gr&&f.eng==='ok'))stop()}else f.still=0}
  if(f.fuel<20&&!f.said.fuel&&f.flown){f.said.fuel=1;say('You','Fuel is low. Pick a runway.',1)}
  if((f.x<-2300||f.x>15300)&&!f.said.edge){f.said.edge=1;say('Tower','Stick Seven, there is nothing out there. Turn round.',1)}
 }
@@ -271,6 +330,7 @@ function touch(sink,rel,strip,g){const f=F,tough=f.P.tough*(S.up.gear?1.3:1)*(.7
  if(Math.abs(rel)>1.2)return crash('landed on the roof',14+sink);
  if(rel<-.17&&f.vf>12)return crash('flew it into the ground nose first',5+sink+f.vf*.22);
  if(sink>8.5*tough)return crash(strip<0?'flew into the scenery':'hit the runway like a dropped piano',sink+f.vf*.1);
+ const dk=strip>=0&&STRIPS[strip].deck&&!f.heli?STRIPS[strip]:null;if(dk&&f.flown&&f.vf>5){const p=.5+(f.x-dk.x)*f.dir/dk.len;if(p<.72){f.wire=1;f.comfort-=4;say('Deck crew',pick(['Got you! Wire two!','Caught the wire. Barely.','Got you. Power off, please.']),1)}else say('Deck crew','MISSED THE WIRES! Full power! Go round!',1)}
  burst(.18,cl(sink/6,.15,1),900);puff(f.x,g,sink>3?10:4);
  if(sink>5.2*tough){f.noGear=true;f.wG=5;f.wF-=22;f.comfort-=50;f.thrill+=30;say('You','The wheels folded! Hold on!',1)}
  else if(sink>3.2){f.wG-=(sink-2)*5;f.wF-=3;f.comfort-=16;f.thrill+=10;f.shake=1.5}
@@ -294,11 +354,11 @@ function events(dt,agl){const f=F,D=STRIPS[f.target],total=Math.abs(STRIPS[f.to]
    if(e==='door'){f.door=22;say(f.job.who,'THE DOOR IS OPEN. Slow down under 75 knots so I can shut it!',1)}
    if(e==='gusts'){f.squall=14;say(T,'Stick Seven, squall line passing over you. Hang on to it.',1)}}
   if(f.end&&Math.abs(STRIPS[f.to].x-f.x)<1550){const e=f.end,T=tower(f.to),to=f.to;f.end=null;
-   if(e==='divert'){const alt=nearest(f.x,to),A2=STRIPS[alt],back=Math.sign(A2.x-f.x)!==f.dir,w=pick([['cows','There are cows all over the runway'],['wreck','Somebody just crashed on our runway and it is on fire'],['digger','They are digging up our runway. Nobody told me either']]);
+   if(e==='divert'){const alt=nearest(f.x,to),A2=STRIPS[alt],back=Math.sign(A2.x-f.x)!==f.dir,w=pick([['cows','There are cows all over the runway'],['wreck','Somebody just crashed on our runway and it is on fire'],['digger',STRIPS[f.to].deck?'There is a hole in our deck. Nobody knows how deep it goes':'They are digging up our runway. Nobody told me either']]);
     f.closed=to;f.target=alt;f.obst.push({k:w[0],x:STRIPS[to].x+R(-40,40),w:26});
     say(T,`Stick Seven, we are CLOSED. ${w[1]}. Go to ${A2.n}, ${(Math.abs(A2.x-f.x)/1609).toFixed(1)} miles ${back?'BEHIND you. Turn round':'ahead'}.`,1);
     if(strict(f.job))say(f.job.who,'You did not hear that. Land here or you do not get paid.')}
-   else{if(e==='shear'){f.shear={x:STRIPS[to].x-f.dir*(STRIPS[to].len/2+330),m:f.dir}}f.truck=e==='truck';
+   else{if(e==='shear'){f.shear={x:STRIPS[to].x-f.dir*(STRIPS[to].len/2+330),m:f.dir}}f.truck=e==='truck'&&!STRIPS[to].deck;
     const w=f.wx.wind*f.dir;say(T,`Stick Seven, cleared to land. Wind ${kts(f.wx.wind)} ${w>0?'behind you, so you will use a lot of runway':'on your nose'}.${e==='shear'?' Wind shear on final. It lifts you, then it drops you. Keep power on.':''}`)}}
   if(f.truck&&left<620&&agl<120){f.truck=false;const d=STRIPS[f.to];f.obst.push({k:'truck',x:d.x-f.dir*d.len*.12,w:9,life:26});say(tower(f.to),'GO AROUND! Fuel truck has stalled on the runway! Full power, go around!',1);f.around=true}
  }
@@ -306,6 +366,8 @@ function events(dt,agl){const f=F,D=STRIPS[f.target],total=Math.abs(STRIPS[f.to]
  for(const o of f.obst){if(o.life!==undefined){o.life-=dt;if(o.life<0){o.gone=true;say(tower(f.to),'Truck is clear. Cleared to land, Stick Seven.')}}
   if(!o.gone&&Math.abs(f.x-o.x)<o.w/2+3&&agl<3.6&&Math.abs(f.vf)>4)return crash({cows:'hit a cow',truck:'hit a fuel truck',wreck:'crashed into the other crash',digger:'drove into a digger'}[o.k],6+Math.abs(f.vf)*.35,o.k==='truck')}
  f.obst=f.obst.filter(o=>!o.gone);
+ if(f.lv){command(dt,agl,total);if(f.over)return}
+ if(f.cargo)crates(dt);if(f.res&&f.flown)rope(dt,agl);
  const b=f.birds;if(b){b.x+=b.v*dt;if(!b.hit&&Math.abs(b.x-f.x)<13&&Math.abs(b.y-f.y-1.5)<9){b.hit=1;f.wE-=22;f.wF-=8;f.comfort-=15;f.thrill+=15;burst(.3,.8,1200);for(let i=0;i<26;i++)f.parts.push({x:f.x,y:f.y+2,vx:R(-9,9)+f.vf*f.dc*.5,vy:R(-3,9),l:R(1,2.6),c:'#fff',r:.35,g:3});
    if(R()<.55)quit('Goose in the engine.');else say('You','Hit a goose. Sorry, goose.',1)}}
  const t=f.traffic;if(t){t.x+=t.v*dt;if(Math.abs(t.x-f.x)<8&&Math.abs(t.y-f.y)<4.5)return crash('met another plane head on',40,1)}
@@ -362,15 +424,17 @@ function stop(){const f=F,s=stripAt(f.x);
  if(f.exam){if(!f.flown)return done({fail:'You ran out of runway before you left it.'});if(climb(f))return done({fail:`You came back down. The test was to climb to ${climb(f)} feet.`});if(f.exam==='refuel')return done({fail:'You landed. The fuel was up there.'});return done(s===f.to?{pass:1}:{fail:'You stopped, but not on the runway.'})}
  done({kind:s<0?'field':'landed',strip:s})}
 function doll(x,y,vx,falling){return{x,y,vx:vx*R(.4,.8)+R(-6,6),vy:falling?0:R(6,17),a:R(6),w:R(-9,9),p:R(6)}}
-function crash(cause,sev,boom){const f=F,g=ground(f.x),odds=cl((sev-8)/13,0,.97)*f.P.safe*(perk('nell')&&f.job?.6:1),dead=R()<odds,pd=f.pdead||!f.jumped&&R()<odds;f.y=Math.max(f.y,g);
+// is anybody riding with you? Not after they jumped, not with crates, and not before the rope has them
+const aboard=f=>!f.jumped&&!f.cargo&&!(f.res&&!f.res.got);
+function crash(cause,sev,boom){const f=F,g=ground(f.x),odds=cl((sev-8)/13,0,.97)*f.P.safe*(perk('nell')&&f.job?.6:1),dead=R()<odds,pd=f.pdead||aboard(f)&&R()<odds;f.y=Math.max(f.y,g);
  burst(1.8,1,420);burst(.5,1,1500);f.shake=3;const v=f.vf*f.dc;
  for(let i=0;i<34;i++)f.parts.push({x:f.x+R(-3,3),y:f.y+R(0,3),vx:v*R(.2,.9)+R(-9,9),vy:R(2,20),l:R(2,6),c:pick(['#e2382c','#e2382c','#1b2430','#fff']),r:R(.3,1.1),g:9.8,w:R(-9,9),a:R(6),sq:1});
  for(let i=0;i<24;i++)f.parts.push({x:f.x+R(-4,4),y:f.y+R(3),vx:R(-7,7)+v*.2,vy:R(2,12),l:R(.5,1.3),c:pick(['#ffd23f','#ff8a1f']),r:R(1.5,4),g:-1});
- f.dolls.push(doll(f.x,f.y+2,v));if((f.job||f.exam)&&!f.pdead&&!f.jumped)for(let i=0;i<=f.party;i++)f.dolls.push(doll(f.x,f.y+2,v));
+ f.dolls.push(doll(f.x,f.y+2,v));if((f.job||f.exam)&&!f.pdead&&aboard(f))for(let i=0;i<=f.party;i++)f.dolls.push(doll(f.x,f.y+2,v));
  f.over={kind:'crash',cause,dead,pd,fire:sev>9||boom};f.overT=0;$('radio').hidden=true;q.length=0;msgT=0;
  say(tower(nearest(f.x)),dead?pick(['Stick Seven? ... Stick Seven? ... Oh dear.','That is a lot of smoke, Stick Seven.','Somebody get the broom.']):'Stick Seven, we saw that. Everybody saw that.')}
-function ditch(sink){const f=F,dead=sink>6||f.vf>48,pd=f.pdead||dead&&!f.jumped;burst(1.4,.9,800);for(let i=0;i<50;i++)f.parts.push({x:f.x+R(-6,6),y:0,vx:R(-9,9)+f.vf*f.dc*.3,vy:R(5,20),l:R(1,2),c:'#d8f2ff',r:R(.5,1.4),g:9.8});
- f.over={kind:'crash',cause:'put it in the lake',dead,pd,wet:1};f.overT=0;f.y=-1.2;say(tower(1),dead?'That was the lake, Stick Seven.':'Stick Seven, that is a lake. Can you swim?')}
+function ditch(sink){const f=F,dead=sink>6||f.vf>48,pd=f.pdead||dead&&aboard(f);burst(1.4,.9,800);for(let i=0;i<50;i++)f.parts.push({x:f.x+R(-6,6),y:0,vx:R(-9,9)+f.vf*f.dc*.3,vy:R(5,20),l:R(1,2),c:'#d8f2ff',r:R(.5,1.4),g:9.8});
+ f.over={kind:'crash',cause:WO().ditch,dead,pd,wet:1};f.overT=0;f.y=-1.2;say(tower(nearest(f.x)),dead?WO().dead:WO().wet)}
 function spark(){F.parts.push({x:F.x-F.dc*2,y:F.y+.2,vx:-F.dc*R(9),vy:R(2,9),l:R(.2,.6),c:'#ffd23f',r:.3,g:9.8})}
 function puff(x,y,n){for(let i=0;i<n;i++)F.parts.push({x:x+R(-2,2),y:y+.3,vx:R(-3,3),vy:R(.5,2),l:R(.5,1.1),c:'#d9cdb4',r:R(.7,1.5),g:0})}
 function debris(dt){const f=F;if(f.over.fire&&f.overT<9&&R()<dt*22)f.parts.push({x:f.x+R(-3,3),y:ground(f.x)+1,vx:f.wx.wind*.4+R(-1,1),vy:R(4,8),l:R(1.5,3),c:R()<.4?'#ff8a1f':'#4d5661',r:R(1,2.6),g:-1})}
@@ -388,7 +452,13 @@ function stick(px,py,s,o={}){ // feet at px,py; s = height in px
  x.save();x.translate(px,py);if(o.a)x.rotate(o.a);const w=Math.max(1.6,s*.06),t=o.t||0,sw=o.walk?Math.sin(t*9)*s*.16:s*.12,ar=o.wave?-s*.75-Math.sin(t*8)*s*.12:-s*.36;
  line([[-sw,0],[0,-s*.38],[sw,0]],w);line([[0,-s*.38],[0,-s*.72]],w);line([[-s*.2,o.wave===2?ar:-s*.4],[0,-s*.64],[s*.2,ar]],w);dot(0,-s*.86,s*.14,'#fff',w);
  if(o.hat){x.fillStyle=INK;x.fillRect(-s*.16,-s*1.02,s*.36,s*.06);x.fillRect(-s*.11,-s*1.1,s*.23,s*.1)}if(o.bag)x.fillStyle='#b5713a',x.fillRect(s*.2,-s*.3,s*.26,s*.3);x.restore()}
-function plane(sx,sy,k,o){if(o.kind)return fleet(sx,sy,k,o); // wheels at sx,sy; k px per metre
+function whirly(sx,sy,k,o){const w=Math.max(1.6,k*.17),m=a=>a.map(p=>[p[0]*k,-p[1]*k]),t=o.t||0,on=o.rpm>.05||o.th;x.save();x.translate(sx,sy);x.scale(o.dc,1);x.translate(0,-1.8*k);x.rotate(-o.th);x.translate(0,1.8*k);if(Math.abs(o.dc)<.15)x.scale(3,1);
+ if(!o.noGear){line(m([[-1.6,.15],[2,.15],[2.4,.45]]),w*1.3);line(m([[-.9,.15],[-.6,1]]),w);line(m([[1.2,.15],[.9,1]]),w)}
+ shape(m([[-.8,2.7],[-5.6,2.6],[-5.7,2.25],[-1,1.5]]),o.col||'#e2382c',w);shape(m([[-5.2,2.5],[-6,3.8],[-5.4,3.8],[-4.7,2.5]]),'#ffd23f',w);
+ x.beginPath();x.ellipse(.5*k,-2*k,2.3*k,1.25*k,0,0,7);x.fillStyle=o.col||'#e2382c';x.fill();x.lineWidth=w;x.strokeStyle=INK;x.stroke();x.beginPath();x.ellipse(1.2*k,-2.2*k,1.45*k,.85*k,0,0,7);x.fillStyle=o.night?'#ffe9a0':'#d9f3ff';x.fill();x.stroke();
+ dot(1.6*k,-2.2*k,.28*k,'#fff',w*.7);x.fillStyle=INK;x.fillRect(1.34*k,-2.58*k,.6*k,.14*k);if(o.pax)dot(.5*k,-2.2*k,.27*k,'#fff',w*.7);line(m([[.2,3.1],[.2,3.7]]),w*1.2);
+ const q=on?Math.abs(Math.sin(t*31)):1;if(on){x.fillStyle='rgba(27,36,48,.18)';x.beginPath();x.ellipse(.2*k,-3.75*k,5*k,.32*k,0,0,7);x.fill()}line(m([[.2-5*q,3.75],[.2+5*q,3.75]]),w*1.1);const z=t*29;line([[(-5.7+Math.cos(z)*.8)*k,(-3+Math.sin(z)*.8)*k],[(-5.7-Math.cos(z)*.8)*k,(-3-Math.sin(z)*.8)*k]],w);x.restore()}
+function plane(sx,sy,k,o){if(o.kind===6)return whirly(sx,sy,k,o);if(o.kind)return fleet(sx,sy,k,o); // wheels at sx,sy; k px per metre
  x.save();x.translate(sx,sy);x.scale(o.dc,1);x.rotate(-o.th);const w=Math.max(1.6,k*.17),m=a=>a.map(p=>[p[0]*k,-p[1]*k]);if(Math.abs(o.dc)<.15)x.scale(3,1);
  if(!o.noGear){line(m([[-.3,1.1],[-.5,.4]]),w);line(m([[2.3,1.1],[2.5,.35]]),w);dot(-.5*k,-.42*k,.42*k,'#fff',w);dot(2.5*k,-.34*k,.34*k,'#fff',w)}else x.translate(0,k*.8);
  shape(m([[-4,1.9],[-4.7,3.6],[-3.9,3.6],[-2.9,2.2]]),'#ffd23f',w);
@@ -400,16 +470,17 @@ function plane(sx,sy,k,o){if(o.kind)return fleet(sx,sy,k,o); // wheels at sx,sy;
  if(o.door)line(m([[-.2,1],[-.9+hb*3,.2]]),w*1.6,'#c42a20');
  const pr=o.rpm>.05?1.35:0;if(pr){x.fillStyle='rgba(27,36,48,.25)';x.beginPath();x.ellipse(3.95*k,-1.65*k,.16*k,1.4*k,0,0,7);x.fill();const a=Math.sin((o.t||0)*47)*1.35;line(m([[3.95,1.65-a],[3.95,1.65+a]]),w)}else line(m([[3.95,.9],[3.95,2.4]]),w);
  dot(3.85*k,-1.65*k,.22*k,'#ffd23f',w*.7);if(o.ice>.12){x.globalAlpha=cl(o.ice,0,1);line(m([[1.9,3.45],[-1.4,3.4]]),w*2,'#fff');line(m([[-1.6,2.5],[-4,2.2]]),w*2,'#fff')}x.restore()}
-function fleet(sx,sy,k,o){const K=o.kind,w=Math.max(1.6,k*.17),m=a=>a.map(p=>[p[0]*k,-p[1]*k]),t=o.t||0,hb=Math.sin(t*13)*.06*(o.sh||0),L=[0,4.4,4.2,5.6,6][K],nose=[0,4,3.5,4.4,5.4][K],col=o.col||['','#2f6fd0','#f0a51e','#7a4fb0','#f4f7fa'][K],trim=['','#ffd23f','#c9402f','#ffd23f','#e2382c'][K];
+function fleet(sx,sy,k,o){const K=o.kind,w=Math.max(1.6,k*.17),m=a=>a.map(p=>[p[0]*k,-p[1]*k]),t=o.t||0,hb=Math.sin(t*13)*.06*(o.sh||0),L=[0,4.4,4.2,5.6,6,5.2][K],nose=[0,4,3.5,4.4,5.4,4.6][K],col=o.col||['','#2f6fd0','#f0a51e','#7a4fb0','#f4f7fa','#2ea05a'][K],trim=['','#ffd23f','#c9402f','#ffd23f','#e2382c','#ffd23f'][K];
  x.save();x.translate(sx,sy);x.scale(o.dc,1);x.rotate(-o.th);if(Math.abs(o.dc)<.15)x.scale(3,1);
  const top=K===4?2.35:2.3;
  if(!o.noGear){const wr=K===2?.6:.42;line(m([[-.4,1.1],[-.5,.4]]),w);line(m([[nose-1.4,1.1],[nose-1.3,.35]]),w);dot(-.5*k,-wr*k,wr*k,'#fff',w);dot((nose-1.3)*k,-.34*k,.34*k,'#fff',w)}else x.translate(0,k*.8);
+ if(K===5)shape(m([[2,1.2],[1.5,.55],[-2,.55],[-3,1.5]]),'#c5cfd8',w);
  shape(m([[-L+.6,1.9],[-L-.5,K===4?4.1:3.6],[-L+.4,K===4?4.1:3.6],[-L+2,2.2]]),trim,w);
  if(K===2&&!o.rip){shape(m([[1.9,1.05],[1.7,1.25],[-1.4,1.2],[-1.6,1]]),'#fff',w)}
  x.beginPath();x.moveTo(-L*k,-1.85*k);x.quadraticCurveTo(-1*k,-.7*k,(nose-1.2)*k,-.95*k);x.quadraticCurveTo((nose+(K===1||K===4?.9:.1))*k,-1.15*k,nose*k,-1.6*k);x.quadraticCurveTo((nose-1)*k,-2.25*k,(nose-2)*k,-top*k);
  if(K===2)x.lineTo(-2*k,-top*k);else{x.quadraticCurveTo((nose-3)*k,-3.15*k,(nose-4)*k,-2.95*k);x.lineTo((-L+3)*k,-2.75*k);x.quadraticCurveTo((-L+1)*k,-2.3*k,-L*k,-2.2*k)}
  x.closePath();x.fillStyle=col;x.fill();x.lineWidth=w;x.strokeStyle=INK;x.stroke();line(m([[-L+1.4,1.75],[nose-.7,1.65]]),w*1.3,trim);
- const heads=1+(o.pax?1+(o.party||0):0),h0=K===2?.75:nose-2.9,gap=K===2?1.35:1.25;for(let i=0;i<[0,2,2,4,5][K];i++){const a=h0-i*gap;if(K!==2)dot(a*k,-2.35*k,.44*k,o.night?'#ffe9a0':'#d9f3ff',w*.6);if(i<heads){const b=-(K===2?2.75:2.33)*k+(i%2?hb:-hb)*k;dot(a*k,b,(K===2?.34:.24)*k,'#fff',w*.7);if(!i){x.fillStyle=INK;x.fillRect((a-.28)*k,b-.36*k,.6*k,.14*k)}else if(o.sh>.9)dot((a+.08)*k,b+.06*k,.08*k,INK)}}
+ const heads=1+(o.pax?1+(o.party||0):0),h0=K===2?.75:nose-2.9,gap=K===2?1.35:1.25;for(let i=0;i<[0,2,2,4,5,3][K];i++){const a=h0-i*gap;if(K!==2)dot(a*k,-2.35*k,.44*k,o.night?'#ffe9a0':'#d9f3ff',w*.6);if(i<heads){const b=-(K===2?2.75:2.33)*k+(i%2?hb:-hb)*k;dot(a*k,b,(K===2?.34:.24)*k,'#fff',w*.7);if(!i){x.fillStyle=INK;x.fillRect((a-.28)*k,b-.36*k,.6*k,.14*k)}else if(o.sh>.9)dot((a+.08)*k,b+.06*k,.08*k,INK)}}
  if(K===2){line(m([[1.5,1.2],[1.3,3.7]]),w*.8);line(m([[-1.2,1.2],[-1.2,3.7]]),w*.8);if(!o.rip)shape(m([[2,3.7],[1.6,3.95],[-1.5,3.85],[-1.7,3.65]]),'#fff',w)}
  else if(!o.rip)shape(m(K===4?[[1.4,1.5],[-1.6,.95],[-2.3,1.05],[-.8,1.6]]:[[1.7,1.45],[-1.3,1.05],[-1.7,1.2],[-.4,1.6]]),'#fff',w);
  x.save();x.translate((-L+.5)*k,-2.05*k);x.rotate((o.elev||0)*.45);shape(m([[.7,.12],[-1,.1],[-1,-.06],[.7,-.1]]),'#fff',w*.8);x.restore();
@@ -423,24 +494,29 @@ const SKY={breezy:['#4fb4e6','#bfe9f7'],windy:['#5aa3c9','#d6e8e6'],fog:['#b9c7c
 function scene(f,t){const wx=f.wx,n=!!wx.night,sk=SKY[wx.k],gr=x.createLinearGradient(0,0,0,H);gr.addColorStop(0,sk[0]);gr.addColorStop(1,sk[1]);x.fillStyle=gr;x.fillRect(0,0,W,H);
  if(n){for(let i=0;i<50;i++)dot((i*137.5)%W,(i*71.3)%(H*.6),i%3?.9:1.6,'#fff');dot(W*.8,H*.2,26,'#fff6d6')}else if(wx.k==='breezy')dot(W*.82,H*.24,34,'#ffd23f');
  for(let i=0;i<8;i++){const p=.12+.05*(i%3),w0=W+400,cx=((i*317-cam.x*cam.s*p+t*wx.wind)%w0+w0)%w0-200;cloud(cx,H*(.13+.09*(i%4)),40+14*(i%3),n?'#26395f':wx.k==='storm'?'#6c7f8d':'#fff')}
- for(const[p,c,a,b]of[[.18,n?'#1c2c52':wx.k==='storm'?'#7d929a':'#9fd3cf',.6,60],[.4,n?'#17244a':wx.k==='storm'?'#647c7c':'#7fc2a4',.74,44]]){x.fillStyle=c;x.beginPath();x.moveTo(0,H);for(let i=0;i<=W+20;i+=20){const u=i+cam.x*p*2.4;x.lineTo(i,H*a-b*Math.sin(u/190)-b*.5*Math.sin(u/83+1))}x.lineTo(W,H);x.fill()}
+ if(WO().sea){x.fillStyle=n?'#142a55':wx.k==='storm'?'#4f7486':'#7cc3df';x.fillRect(0,H*.7,W,H);if(WORLD===1){x.fillStyle=n?'#17324d':'#7fb9a2';for(let i=0;i<4;i++){const c=((i*431-cam.x*cam.s*.16)%(W+500)+W+500)%(W+500)-250;x.beginPath();x.ellipse(c,H*.71,90+30*(i%3),18+10*(i%2),0,Math.PI,0);x.fill()}}}
+ else if(WO().sky)for(const[p,c,a,b]of[[.12,n?'#1c2c52':'#e4f3fa',.66,52],[.3,n?'#22345f':'#f2fafd',.82,64]])for(let i=0;i<9;i++){const w0=W+500,cx=((i*197-cam.x*cam.s*p)%w0+w0)%w0-250;cloud(cx,H*a+12*(i%3),b+9*(i%4),c)}
+ else for(const[p,c,a,b]of[[.18,n?'#1c2c52':wx.k==='storm'?'#7d929a':'#9fd3cf',.6,60],[.4,n?'#17244a':wx.k==='storm'?'#647c7c':'#7fc2a4',.74,44]]){x.fillStyle=c;x.beginPath();x.moveTo(0,H);for(let i=0;i<=W+20;i+=20){const u=i+cam.x*p*2.4;x.lineTo(i,H*a-b*Math.sin(u/190)-b*.5*Math.sin(u/83+1))}x.lineTo(W,H);x.fill()}
  // storm cells behind plane
  for(const c of wx.cells){const cx=X(c.x),r=c.r*cam.s;if(cx<-r*1.5||cx>W+r*1.5)continue;x.fillStyle='rgba(50,66,82,.45)';{const top=Math.max(-5,Y(165));x.fillRect(cx-r*.9,top,r*1.8,H-top)}
   x.strokeStyle='rgba(215,235,245,.65)';x.lineWidth=1.5;x.beginPath();for(let i=0;i<60;i++){const a=cx-r*.9+((i*97+t*90)%(r*1.8)),top=Math.max(-5,Y(165)),b=top+((i*53+t*620)%Math.max(60,H-top));x.moveTo(a,b);x.lineTo(a-5,b+17)}x.stroke();
   x.globalAlpha=.92;for(let i=0;i<4;i++)cloud(cx+(i-1.5)*r*.42,Y(165+i%2*70+60),r*.42,i%2?'#3b4a59':'#2e3b49');x.globalAlpha=1}
  // land
- const land=n?'#1b3a33':wx.k==='storm'?'#58805a':wx.k==='ice'?'#dfeaf0':'#6dbb5c';
- x.beginPath();x.moveTo(-5,H+5);const pts=[];for(let i=-10;i<=W+10;i+=6){const wy=ground(cam.x+i/cam.s);pts.push([i,Y(wy)]);x.lineTo(i,Y(wy))}x.lineTo(W+10,H+5);x.fillStyle=land;x.fill();line(pts,4,n?'#4f7d86':INK);
- x.fillStyle=n?'#1d3f73':'#2f8fc4';let wet=null;for(let i=-10;i<=W+10;i+=6){const z=ground(cam.x+i/cam.s)<=0;if(z&&wet===null)wet=i;if((!z||i>W)&&wet!==null){x.fillRect(wet,Y(0)-3,i-wet,H);wet=null}}
+ volcano(t,n);
+ const turf=n?'#1b3a33':wx.k==='storm'?'#58805a':wx.k==='ice'?'#dfeaf0':'#6dbb5c';
+ x.beginPath();x.moveTo(-5,H+5);const pts=[];for(let i=-10;i<=W+10;i+=6){const wy=land(cam.x+i/cam.s);pts.push([i,Y(wy)]);x.lineTo(i,Y(wy))}x.lineTo(W+10,H+5);if(!WO().sky){x.fillStyle=turf;x.fill();line(pts,4,n?'#4f7d86':INK);if(WORLD)sand(pts,n)}
+ x.fillStyle=WO().sky?n?'#3a4d7c':'#fff':n?'#1d3f73':'#2f8fc4';let wet=null;for(let i=-10;i<=W+10;i+=6){const z=land(cam.x+i/cam.s)<=0;if(z&&wet===null)wet=i;if((!z||i>W)&&wet!==null){x.fillRect(wet,Y(0)-3,i-wet,H);wet=null}}
+ if(WORLD&&Y(0)<H+60)surf(t,n);
  // trees, houses
  const i0=Math.floor(cam.x/70),i1=Math.ceil((cam.x+W/cam.s)/70);for(let i=i0;i<=i1;i++){const h=Math.abs(Math.sin(i*12.9898)*43758.5)%1,wx0=i*70+h*50,g=ground(wx0);if(g<4||STRIPS.some(s=>Math.abs(wx0-s.x)<s.len/2+90))continue;const a=X(wx0),b=Y(g),k=Math.max(cam.s,1.6);
+  if(WORLD===1&&h<.93){const u=(h-.5)*5*k;line([[a,b],[a+u*.4,b-5*k],[a+u,b-9*k]],Math.max(2.5,k*.55),n?'#5d4a3a':'#a9743f');for(const[q,w]of[[-4.6,1.4],[-3.4,-1.6],[3.4,-1.6],[4.6,1.4],[0,-2.6]])line([[a+u,b-9*k],[a+u+q*.55*k,b-9*k-1.5*k+w*.3*k],[a+u+q*k,b-9*k+w*k]],Math.max(2.5,k*.7),n?'#12302b':'#2f7d4a');continue}
   if(h<.72){line([[a,b],[a,b-5*k]],Math.max(2,k*.5));shape([[a-2.6*k,b-3*k],[a,b-(9+h*5)*k],[a+2.6*k,b-3*k]],n?'#12302b':h<.35?'#2f7d4a':'#3f9455',Math.max(1.5,k*.3))}else if(h>.93){shape([[a-4*k,b],[a-4*k,b-4*k],[a,b-7*k],[a+4*k,b-4*k],[a+4*k,b]],n?'#334467':'#fff',2);x.fillStyle=n?'#ffe48a':'#6cc5ea';x.fillRect(a-1*k,b-3*k,2*k,2*k)}}
  // strips
- STRIPS.forEach((s,i)=>{const a=X(s.x-s.len/2),b=X(s.x+s.len/2),yy=Y(s.e);if(b<-200||a>W+200)return;x.fillStyle='#4b5563';x.fillRect(a,yy-2,b-a,Math.max(6,cam.s*2.2));x.fillStyle='#fff';for(let u=s.x-s.len/2+10;u<s.x+s.len/2-10;u+=30)x.fillRect(X(u),yy+cam.s*.5,14*cam.s,Math.max(1.5,cam.s*.45));
-  const k=Math.max(cam.s,1.8),tx=X(s.x+s.len/2+42);line([[tx,yy],[tx,yy-14*k]],k*1.6);shape([[tx-4*k,yy-14*k],[tx-5*k,yy-19*k],[tx+5*k,yy-19*k],[tx+4*k,yy-14*k]],n?'#ffe9a0':'#d9f3ff',2.5);stick(tx,yy-14*k,3.8*k,{wave:f.closed===i?2:0,t});shape([[tx-6*k,yy-19*k],[tx,yy-22*k],[tx+6*k,yy-19*k]],'#e2382c',2.5);
+ STRIPS.forEach((s,i)=>{const a=X(s.x-s.len/2),b=X(s.x+s.len/2),yy=Y(s.e);if(b<-200||a>W+200)return;if(s.deck)hull(s,a,b,yy,t,n);x.fillStyle='#4b5563';x.fillRect(a,yy-2,b-a,Math.max(6,cam.s*2.2));x.fillStyle='#fff';for(let u=s.x-s.len/2+10;u<s.x+s.len/2-10;u+=30)x.fillRect(X(u),yy+cam.s*.5,14*cam.s,Math.max(1.5,cam.s*.45));
+  const k=Math.max(cam.s,1.8),tx=X(s.x+s.len/2+(s.deck?-24:42));line([[tx,yy],[tx,yy-14*k]],k*1.6);shape([[tx-4*k,yy-14*k],[tx-5*k,yy-19*k],[tx+5*k,yy-19*k],[tx+4*k,yy-14*k]],n?'#ffe9a0':'#d9f3ff',2.5);stick(tx,yy-14*k,3.8*k,{wave:f.closed===i?2:0,t});shape([[tx-6*k,yy-19*k],[tx,yy-22*k],[tx+6*k,yy-19*k]],'#e2382c',2.5);
   if(i===0&&S.level>5){const a=X(s.x+s.len/2+85);shape([[a-4*k,yy],[a-3*k,yy-6*k],[a+3*k,yy-6*k],[a+4*k,yy]],'#c5cfd8',2.5);stick(a,yy-6*k,9*k,{hat:1,wave:1,t:0})}
-  const sx=X(s.x-s.len/2-30),fw=wx.wind+gust.u*.7,dr=cl(Math.abs(fw)/14,.1,1),sg=Math.sign(fw)||1;line([[sx,yy],[sx,yy-8*k]],2.5);shape([[sx,yy-8*k],[sx+sg*6*k*dr,yy-(7.4*dr+3*(1-dr))*k],[sx+sg*6*k*dr,yy-(6.8*dr+2.4*(1-dr))*k],[sx,yy-6.4*k]],'#ff8a1f',2);
-  x.font='22px "Gochi Hand",cursive';x.textAlign='center';x.fillStyle=n?'#fff':INK;x.fillText(s.n+(f.closed===i?' (CLOSED)':''),cl((Math.max(a,0)+Math.min(b,W))/2,70,W-70),yy+cam.s*2.2+26);
+  const sx=X(s.x-s.len/2+(s.deck?5:-30)),fw=wx.wind+gust.u*.7,dr=cl(Math.abs(fw)/14,.1,1),sg=Math.sign(fw)||1;line([[sx,yy],[sx,yy-8*k]],2.5);shape([[sx,yy-8*k],[sx+sg*6*k*dr,yy-(7.4*dr+3*(1-dr))*k],[sx+sg*6*k*dr,yy-(6.8*dr+2.4*(1-dr))*k],[sx,yy-6.4*k]],'#ff8a1f',2);
+  x.font='22px "Gochi Hand",cursive';x.textAlign='center';x.fillStyle=n||s.deck?'#fff':INK;x.fillText(s.n+(f.closed===i?' (CLOSED)':''),cl((Math.max(a,0)+Math.min(b,W))/2,70,W-70),yy+cam.s*2.2+(s.deck?21:26));
   if(n)for(let u=0;u<=s.len;u+=35)dot(X(s.x-s.len/2+u),yy-3,3,u<1||u>s.len-20?'#ff6a58':'#ffe48a')});
  for(const o of f.obst||[]){const a=X(o.x),b=Y(ground(o.x)),k=Math.max(cam.s,1.8);
   if(o.k==='cows')for(let i=-1;i<2;i++){const c=a+i*8*k;x.fillStyle='#fff';x.strokeStyle=INK;x.lineWidth=2;x.fillRect(c-2*k,b-3*k,4*k,1.8*k);x.strokeRect(c-2*k,b-3*k,4*k,1.8*k);dot(c+2.4*k,b-3*k,.8*k,'#fff',2);dot(c-.6*k,b-2.3*k,.5*k,INK);line([[c-1.6*k,b],[c-1.6*k,b-1.3*k]],2);line([[c+1.6*k,b],[c+1.6*k,b-1.3*k]],2)}
@@ -448,6 +524,24 @@ function scene(f,t){const wx=f.wx,n=!!wx.night,sk=SKY[wx.k],gr=x.createLinearGra
   if(o.k==='wreck'){plane(a,b,k,{dc:-1,th:-.5,col:'#6b7681',noGear:1});for(let i=0;i<6;i++)dot(a+Math.sin(t*2+i)*2*k+i*wx.wind*.3,b-(3+((t*5+i*3)%16))*k,(1+((t*5+i*3)%16)*.14)*k,i%2?'#ff8a1f':'rgba(60,70,80,.7)');stick(a+9*k,b,4*k,{wave:2,t})}
   if(o.k==='digger'){shape([[a-4*k,b-1*k],[a-4*k,b-4.5*k],[a+1*k,b-4.5*k],[a+2*k,b-1*k]],'#ffd23f',2.5);line([[a+1*k,b-3*k],[a+5*k,b-7*k],[a+8*k,b-1*k]],k*.9);dot(a-2.5*k,b-.7*k,.9*k,INK);dot(a+.8*k,b-.7*k,.9*k,INK);stick(a-8*k,b,4*k,{t})}}
 }
+// the pieces of the other worlds
+function sand(pts,n){let r=[];const end=()=>{if(r.length>1)line(r,7,n?'#8d8468':'#f3dc9b');r=[]};for(const p of pts){const h=(H-p[1])/cam.s+cam.y;if(h>.3&&h<10)r.push([p[0],p[1]+5]);else end()}end()}
+function surf(t,n){const y=Y(0)-3;if(WO().sky){const k=Math.max(16,cam.s*13),o=Math.floor(cam.x*cam.s/k);for(let i=-1;i<W/k+2;i++){const q=i+o,r=k*(.72+.28*Math.sin(q*2.3));dot(q*k-cam.x*cam.s,y+r*.35,r,n?'#3a4d7c':'#fff')}return}
+ x.strokeStyle=n?'rgba(190,215,255,.4)':'rgba(255,255,255,.75)';x.lineWidth=2.5;x.beginPath();const o=Math.floor(cam.x/22);for(let i=0;i<W/cam.s/22+2;i++){const wx=(i+o)*22,a=X(wx+Math.sin(t+i+o)*2),b=y+8+((i+o)*37%5)*9;if(land(wx)>0)continue;x.moveTo(a,b);x.quadraticCurveTo(a+3*cam.s,b-4,a+6*cam.s,b)}x.stroke()}
+function volcano(t,n){const v=WO().volcano;if(!v)return;const a=X(v),b=Y(land(v)+8);if(a<-400||a>W+400)return;const k=Math.max(cam.s,.9);for(let i=0;i<9;i++){const q=(t*.22+i/9)%1;x.globalAlpha=.55*(1-q);dot(a+(F?F.wx.wind:4)*q*9*k+Math.sin(i*3+t)*6*k,b-q*170*k,(12+q*44)*k,n?'#4a4f63':'#8b8f98')}x.globalAlpha=1;dot(a,b+3*k,20*k,'#ff8a1f');for(let i=0;i<4;i++){const q=(t*.7+i/4)%1;dot(a+(i-1.5)*17*q*k,b-(70*q-80*q*q)*k,2.6*k,'#ff5a2a',1.5)}}
+function hull(s,a,b,yy,t,n){const k=cam.s,w=b-a,c=n?'#33415c':'#8a97a4',c2=n?'#28344c':'#6f7c8a';
+ if(WO().sky){const d=s.deep*k;for(let i=0;i<4;i++){const px=a+w*(.14+.24*i),q=Math.abs(Math.sin(t*9+i))*.9+.1;line([[px,yy+d*.7],[px,yy+d*1.35]],Math.max(3,k*1.6));x.fillStyle='rgba(27,36,48,.35)';x.beginPath();x.ellipse(px,yy+d*1.4,w*.085*q+3,Math.max(3,k*1.3),0,0,7);x.fill()}
+  shape([[a-6*k,yy],[b+6*k,yy],[b-w*.06,yy+d*.75],[b-w*.16,yy+d],[a+w*.16,yy+d],[a+w*.06,yy+d*.75]],c,3);for(let i=0;i<Math.floor(w/(22*k));i++)dot(a+w*.1+i*w*.8/Math.floor(w/(22*k)),yy+d*.62,Math.max(2,k*1.6),n?'#ffe9a0':'#d9f3ff',2);return}
+ const wl=Y(-2);shape([[a-4*k,yy],[b+10*k,yy],[b-6*k,wl],[a+5*k,wl]],c,3);x.fillStyle='#b5392c';x.fillRect(a+6*k,Math.min(wl,Y(1.5)),Math.max(0,w-13*k),Math.max(0,wl-Y(1.5)));for(let i=0;i<5;i++)dot(a+w*(.12+.17*i),yy+(wl-yy)*.45,Math.max(1.6,k*1.1),c2)
+ for(let i=0;i<3;i++){const q=(t*.5+i/3)%1;x.globalAlpha=.7*(1-q);dot(a-q*30*k,wl-2,(2+q*3)*k,'#fff')}x.globalAlpha=1}
+// the level mission command gave you, the other planes, crates and circles, and somebody waving
+function mission2(f,k,t){const n=f.wx.night;
+ if(f.lv&&!f.over&&!f.lv.free){const l=f.lv,y=Y(l.y),ok=l.on&&Math.abs(f.y-l.y)<BAND,c=ok?'#2ea05a':'#ff8a1f';x.fillStyle=ok?'rgba(46,160,90,.13)':'rgba(255,138,31,.13)';x.fillRect(-9,y-BAND*cam.s,W+18,BAND*2*cam.s);x.setLineDash([16,12]);line([[-9,y],[W+9,y]],3,c);x.setLineDash([]);x.font='20px "Gochi Hand",cursive';x.textAlign='left';x.lineWidth=5;x.strokeStyle='#fff';const ty=cl(y-6,170,H-60);x.strokeText('Level '+l.n,12,ty);x.fillStyle=n?INK:c;x.fillText('Level '+l.n,12,ty)}
+ for(const p of f.planes||[]){const b=p.at;if(!b)continue;const a=X(b.x);if(a<-60||a>W+60)continue;plane(a,Y(b.y),k,{dc:b.dir,th:b.th,rpm:b.up?1:0,t,kind:p.k,col:p.c});x.font='17px "Patrick Hand",cursive';x.textAlign='center';x.fillStyle=n?'#fff':INK;if(!b.ground)x.fillText(`${p.n}, level ${p.lv+1}`,a,Y(b.y)-4.8*k)}
+ for(const q of f.targets||[]){const a=X(q.x),b=Y(q.y)-3;if(a<-120||a>W+120)continue;const s=cam.s;if(WO().sky){for(const e of[-60,60]){line([[a+e*s,b],[a+e*s,b-9*s]],2);dot(a+e*s,b-14*s,7*s,'#e2382c',2.5)}shape([[a-66*s,b],[a+66*s,b],[a+58*s,b+5*s],[a-58*s,b+5*s]],'#c98345',2.5)}for(const[r,c]of[[42,'#fff'],[14,q.got===1?'#2ea05a':'#e2382c']]){x.fillStyle=c;x.strokeStyle=INK;x.lineWidth=2.5;x.beginPath();x.ellipse(a,b,r*s,Math.max(4,r*s*.16),0,0,7);x.fill();x.stroke()}const e=a+(WO().sky?52:58)*s,h=Math.max(16,4*s);if(q.y<=0){x.fillStyle='#ff8a1f';x.strokeStyle=INK;x.lineWidth=2.5;x.beginPath();x.roundRect(e-h*.7,b-3,h*1.4,8,4);x.fill();x.stroke()}stick(e,b+(q.y<=0?-2:3),h,{wave:q.got?0:2,t})}
+ if(f.cargo&&f.load&&!f.onG&&!f.over){const p=aim(f),a=X(p.x),b=Y(p.y);x.setLineDash([5,7]);line([[X(f.x),Y(f.y)],[a,b]],1.5,n?'#fff':INK);x.setLineDash([]);shape([[a,b],[a-8,b-14],[a+8,b-14]],'#ffd23f',2.5)}
+ for(const c of f.crates||[]){const a=X(c.x),b=Y(c.y),s=Math.max(8,cam.s*2.2);if(!c.down&&c.t>.7){x.fillStyle='#fff';x.strokeStyle=INK;line([[a-s*.5,b-s],[a-s,b-s*2.3]],1.5);line([[a+s*.5,b-s],[a+s,b-s*2.3]],1.5);x.lineWidth=2;x.beginPath();x.arc(a,b-s*2.3,s*1.05,Math.PI,0);x.closePath();x.fill();x.stroke()}shape([[a-s*.5,b],[a-s*.5,b-s],[a+s*.5,b-s],[a+s*.5,b]],'#c98345',2);line([[a-s*.5,b],[a+s*.5,b-s]],1.5)}
+ const r=f.res;if(r&&!f.demo){const a=X(r.x),b=Y(r.y),s=Math.max(16,cam.s*4);if(a>-60&&a<W+60&&!r.got){if(WO().sky)dot(a,b-s*1.9,s*.8,'#e2382c',2.5),line([[a-s*.3,b-s*1.2],[a,b-s*.2],[a+s*.3,b-s*1.2]],1.5);if(r.y<=0){x.fillStyle='#ff8a1f';x.strokeStyle=INK;x.lineWidth=2.5;x.beginPath();x.roundRect(a-s*.8,b-4,s*1.6,9,5);x.fill();x.stroke()}stick(a,b-3,s,{wave:2,t})}if(r.on&&!r.got){line([[X(f.x),Y(f.y)],[mix(X(f.x),a,.6),mix(Y(f.y),b-s,.5)],[a,b-s*.6]],2.5)}}}
 function hoops(f,front){for(const o of f.hoops){const a=X(o.x),r=(o.r||21)*cam.s;if(a<-r||a>W+r)continue;x.strokeStyle=o.ok>0?'#2ea05a':o.ok<0?'#7b8894':'#ffd23f';x.lineWidth=Math.max(5,cam.s*1.8);x.beginPath();x.ellipse(a,Y(o.y),r*.28,r,0,front?-1.57:1.57,front?1.57:4.71);x.stroke()}}
 function chute(px,py,s,t){const w=Math.sin(t*2)*s*.15;x.fillStyle='#fff';x.strokeStyle=INK;x.lineWidth=2;line([[px,py-s],[px-s*.9+w,py-s*2.1]],1.5);line([[px,py-s],[px+s*.9+w,py-s*2.1]],1.5);line([[px,py-s],[px+w,py-s*2.1]],1.5);x.fillStyle='#ff8a1f';x.beginPath();x.arc(px+w,py-s*2.1,s*.95,Math.PI,0);x.closePath();x.fill();x.stroke();stick(px,py,s,{wave:2,t})}
 function drawUfo(u,t){const k=Math.max(cam.s,1.9),a=X(u.x),b=Y(u.y),g=Y(ground(u.x)),w=BEAM*cam.s;if(!u.bye){const c=x.createLinearGradient(0,b,0,g);c.addColorStop(0,u.on?'rgba(120,255,120,.75)':'rgba(170,255,140,.5)');c.addColorStop(1,'rgba(170,255,140,.12)');x.fillStyle=c;x.beginPath();x.moveTo(a-6*k,b);x.lineTo(a+6*k,b);x.lineTo(a+w,g);x.lineTo(a-w,g);x.fill()}
@@ -460,7 +554,7 @@ function pops(f){if(!f.pops)return;x.font='26px "Gochi Hand",cursive';x.textAlig
 function drawTanker(T,k,t){const b=basket(T),K=k*1.75,bx=X(b.x),by=Y(b.y),hx=X(T.x)-T.d*4.2*K,hy=Y(T.y)-1.5*K;x.strokeStyle=INK;x.lineWidth=2.5;x.beginPath();x.moveTo(hx,hy);x.quadraticCurveTo((hx+bx)/2,by+3,bx,by);x.stroke();
  plane(X(T.x),Y(T.y),K,{dc:T.d,th:0,rpm:1,t,col:'#9aa7b3'});const r=5*cam.s;x.strokeStyle=T.on?'#2ea05a':'#ffd23f';x.fillStyle=T.on?'rgba(46,160,90,.3)':'rgba(255,210,63,.25)';x.lineWidth=4;x.beginPath();x.ellipse(bx,by,r*.55,r,0,0,7);x.fill();x.stroke()}
 function camera(f,dt){const g=(ground(f.x)+ground(f.x+f.dir*70)*1+ground(f.x+f.dir*140))/3,agl=Math.max(0,f.y-Math.min(g,ground(f.x))),mx=cl(W/190,2.3,4.6),near=f.tanker&&!f.tanker.bye&&Math.abs(f.tanker.x-f.x)<130,want=cl(H*.42/(agl+6),near?Math.max(2.6,mx*.8):Math.min(1.35,mx),Math.max(2.6,mx)),k=cam.s?1-Math.exp(-dt*1.8):1;
- cam.s=mix(cam.s||want,want,k);const px=.5-.2*f.dir;cam.px=k===1?px:mix(cam.px,px,k*.7);const aim=f.ufo||f.tanker&&!f.tanker.bye||f.job&&f.hoops.some(o=>!o.ok&&Math.abs(o.x-f.x)<700);cam.py=mix(cam.py||.4,aim?.58:.4,1-Math.exp(-dt*1.5));const py=f.fly?H*.72:Math.max(H*cam.py,H*.76-(f.y-ground(f.x))*cam.s);
+ cam.s=mix(cam.s||want,want,k);const px=.5-.2*f.dir;cam.px=k===1?px:mix(cam.px,px,k*.7);const aim=f.ufo||f.lv&&!f.lv.free||f.tanker&&!f.tanker.bye||f.job&&f.hoops.some(o=>!o.ok&&Math.abs(o.x-f.x)<700);cam.py=mix(cam.py||.4,aim?.58:.4,1-Math.exp(-dt*1.5));const py=f.fly?H*.72:Math.max(H*cam.py,H*.76-(f.y-ground(f.x))*cam.s);
  cam.gy=k===1||cam.gy===undefined?f.y-(H-py)/cam.s:mix(cam.gy,f.y-(H-py)/cam.s,1-Math.exp(-dt*5));cam.y=cam.gy;cam.x=f.x-cam.px*W/cam.s}
 function draw(f,dt){const t=f.t;x.setTransform(dpr,0,0,dpr,0,0);camera(f,dt);
  const sh=calm?0:f.shake*(f.over?Math.max(0,1-f.overT):1);x.save();x.translate(gauss()*sh*1.6,gauss()*sh*1.6);scene(f,t);hoops(f,0);
@@ -470,11 +564,12 @@ function draw(f,dt){const t=f.t;x.setTransform(dpr,0,0,dpr,0,0);camera(f,dt);
  if(f.wu!==undefined&&!f.onG){x.strokeStyle=f.wx.night?'rgba(255,255,255,.35)':'rgba(255,255,255,.75)';x.lineWidth=2;for(let i=0;i<14;i++){const p=((i*173+t*(f.wu*cam.s*1.4-f.vf*f.dc*cam.s))%(W+160)+W+160)%(W+160)-80,b=(i*61.7)%(H*.75),l=f.wu*2.6,v=f.wv*4;x.beginPath();x.moveTo(p,b);x.quadraticCurveTo(p+l*.5,b-v*.2,p+l,b-v);x.stroke()}}
  if(f.birds&&!f.birds.hit)for(let i=0;i<9;i++){const a=X(f.birds.x+(i%2?-1:1)*Math.ceil(i/2)*2.6),b=Y(f.birds.y+1.5+Math.ceil(i/2)*1.3-3+Math.sin(t*2+i)*.6),q=Math.sin(t*11+i)*4,s=Math.max(5,cam.s*1.4);line([[a-s,b-q],[a,b],[a+s,b-q]],2.6)}
  if(f.traffic)plane(X(f.traffic.x),Y(f.traffic.y),k,{dc:f.traffic.d,th:0,rpm:1,t,col:'#2f6fd0'});
+ mission2(f,k,t);
  if(NET&&!f.demo)NET.draw(f,k,t);
  if(f.ufo)drawUfo(f.ufo,t);for(const c of f.chutes||[])if(c.t>0)chute(X(c.x),Y(Math.max(c.y,ground(c.x))),Math.max(9,cam.s*3),c.t);
  if(f.tanker)drawTanker(f.tanker,k,t);
  if(f.ghost&&!crashed){const g=raceG(f.ghost,f.air),a=X(g.x),b=Y(g.y);if(a>-60&&a<W+60){x.globalAlpha=.45;plane(a,b,k,{dc:Math.sign(STRIPS[f.to].x-STRIPS[f.from].x),th:g.th,rpm:g.home?0:1,t,kind:f.ghost.k,col:'#fff'});x.globalAlpha=.8;x.font='18px "Patrick Hand",cursive';x.textAlign='center';x.fillStyle=f.wx.night?'#fff':INK;x.fillText(f.ghost.p,a,b-4.6*k);x.globalAlpha=1}}
- if(!crashed)plane(X(f.x),Y(f.y),k,{dc:f.turn?f.dc:f.dir,th:f.th,rpm:f.rpm,t,kind:f.kind,col:NET?NET.col():undefined,party:f.party,elev:f.elev,pax:(f.job||f.exam)&&!f.race&&!f.pdead&&!f.jumped,sh:f.shake,noGear:f.noGear,rip:f.rip,ice:f.ice,door:f.door>0,night:f.wx.night});
+ if(!crashed)plane(X(f.x),Y(f.y),k,{dc:f.turn?f.dc:f.dir,th:f.th,rpm:f.rpm,t,kind:f.kind,col:NET?NET.col():undefined,party:f.party,elev:f.elev,pax:(f.job||f.exam)&&!f.race&&!f.pdead&&aboard(f),sh:f.shake,noGear:f.noGear,rip:f.rip,ice:f.ice,door:f.door>0,night:f.wx.night});
  else if(f.over.taken){const q=cl(f.overT/1.8,0,1),u=f.ufo;if(q<1)plane(mix(X(f.x),X(u.x),q),mix(Y(f.y),Y(u.y),q),k*(1-q*.8),{dc:f.dir,th:q*5,kind:f.kind,rpm:0});else{u.bye+=dt;u.y+=60*dt}}
  else if(f.over.wet)plane(X(f.x),Y(-1.5-f.overT*.5),k,{kind:f.kind,dc:f.dir,th:-.35,noGear:1});
  else plane(X(f.x),Y(ground(f.x)),k,{dc:f.dir,th:-.55+Math.atan(slope(f.x)*f.dir),noGear:1,rip:1,kind:f.kind,col:f.over.fire?'#54404a':undefined});
@@ -493,7 +588,8 @@ function draw(f,dt){const t=f.t;x.setTransform(dpr,0,0,dpr,0,0);camera(f,dt);
  if(f.V!==undefined&&!f.demo)map(f)}
 function map(f){const w=W-20,h=50,x0=10,y0=8,a=-1000,b=14000,mx=v=>x0+8+(cl(v,a,b)-a)/(b-a)*(w-16),my=v=>y0+h-5-cl(v,0,480)*.082;x.save();x.fillStyle='rgba(255,255,255,.94)';x.strokeStyle=INK;x.lineWidth=3;x.beginPath();x.roundRect(x0,y0,w,h,10);x.fill();x.stroke();x.clip();
  for(const c of f.wx.cells){x.fillStyle='rgba(69,88,107,.6)';x.fillRect(mx(c.x-c.r),y0,mx(c.x+c.r)-mx(c.x-c.r),h)}
- x.beginPath();x.moveTo(x0,y0+h);for(let i=0;i<=w;i+=3)x.lineTo(x0+i,my(ground(a+(i-8)/(w-16)*(b-a))));x.lineTo(x0+w,y0+h);x.fillStyle='#8ccf7d';x.fill();
+ x.beginPath();x.moveTo(x0,y0+h);for(let i=0;i<=w;i+=3)x.lineTo(x0+i,my(land(a+(i-8)/(w-16)*(b-a))));x.lineTo(x0+w,y0+h);x.fillStyle=WO().sky?'#cfe6f2':'#8ccf7d';x.fill();if(WO().sea){x.fillStyle='#4fa6d6';x.fillRect(x0,my(0)-1,w,9)}
+ if(f.lv){x.setLineDash([5,4]);line([[x0,my(f.lv.y)],[x0+w,my(f.lv.y)]],1.5,'#ff8a1f');x.setLineDash([])}for(const p of f.planes)if(p.at&&p.at.up)dot(mx(p.at.x),my(p.at.y),4,p.c,1);for(const q of f.targets)dot(mx(q.x),my(q.y)-2,3.4,q.got?'#2ea05a':'#e2382c',1);if(f.res&&!f.res.got)dot(mx(f.res.x),my(f.res.y)-3,4,'#ff8a1f',1.5);
  if(f.wx.ice)line([[x0,my(ICE)],[x0+w,my(ICE)]],1.5,'#7b8ea0');
  x.textAlign='center';x.font='14px "Patrick Hand",cursive';STRIPS.forEach((s,i)=>{const p=mx(s.x),t=i===f.target&&!climb(f)&&f.exam!==2;line([[p-6,my(s.e)],[p+6,my(s.e)]],5,f.closed===i?'#e2382c':INK);if(t){line([[p,my(s.e)],[p,my(s.e)-20]],2);shape([[p,my(s.e)-21],[p+12,my(s.e)-16],[p,my(s.e)-11]],'#e2382c',1.5)}if(f.closed===i){line([[p-6,my(s.e)-13],[p+6,my(s.e)-3]],3,'#e2382c');line([[p+6,my(s.e)-13],[p-6,my(s.e)-3]],3,'#e2382c')}if(W>640){x.fillStyle=INK;x.fillText(s.n,cl(p,60,W-60),y0+14)}});
  if(f.ghost){const g=raceG(f.ghost,f.air);x.globalAlpha=.6;dot(mx(g.x),my(g.y),4,'#fff',2);x.globalAlpha=1}
@@ -511,10 +607,13 @@ function dash(){const f=F,agl=f.y-ground(f.x),bl=f.blind>0,w=(f.wu||0)*f.dir;
  G('gs',bl?'??':Math.round(f.V*KT)+' kt'+(f.warn?' STALL':''),bl?0:f.V/80/f.P.vn,f.warn||f.V>74*f.P.vn);G('ga',bl?'??':Math.round(agl*FT)+' ft',bl?0:agl/450,!f.onG&&agl<25&&f.vy<-5);
  G('gv',bl?'??':(f.vy>=0?'+':'')+Math.round(f.vy*196.85/50)*50+' fpm',bl?0:.5+f.vy/24,!f.onG&&(agl<60&&f.vy<-3.2));G('gt',f.eng==='dead'?(f.armed?'Power up!':f.fuel>0&&!f.hurt.seized?'Cut to zero':'Dead'):Math.round(f.thr*100)+'%',f.thr,f.eng==='dead');
  G('gf',Math.round(f.fuel/(f.exam?100:tank())*100)+'%',f.fuel/(f.exam?100:tank()),f.fuel<20);G('gw',bl?'??':kts(f.wu||0)+(w>0?' tail':' head'),Math.abs(w)/22,Math.abs(w)>13);
- const D=STRIPS[f.target],d=Math.abs(D.x-f.x)/1609;let s;
- if(f.over)s='';else if(f.exam===1)s='Climb to 400 feet';else if(f.exam===2)s=`Hoops: ${f.hit} through, ${f.miss} missed`;else if(!f.flown)s=f.onG&&f.thr<.05?'Hold power up to roll':f.V<30*Math.sqrt(f.mass/f.P.wing)?`Wait for ${rot(f.P,f.mass)} knots`:'Nose up, gently';else if(climb(f)&&!f.onG)s=`Climb to ${climb(f)} feet above the runway`;
+ const D=STRIPS[f.target],d=Math.abs(D.x-f.x)/1609;let s;$('drop').hidden=!f.cargo;if(f.cargo){const u=`Drop (${f.load})`;if($('dropn').textContent!==u)$('dropn').textContent=u}
+ if(f.over)s='';else if(f.cat)s=f.thr>.05?'Hold power up. At full power the catapult fires':'Hold power up for the catapult';else if(f.heli&&!f.flown)s=f.thr<=.5?'Power past half to lift off':'Going up';else if(f.wire)s='The wire has you';else if(f.heli&&f.onG)s='Power all the way down to stop';else if(f.exam===1)s='Climb to 400 feet';else if(f.exam===2)s=`Hoops: ${f.hit} through, ${f.miss} missed`;else if(!f.flown)s=f.onG&&f.thr<.05?'Hold power up to roll':f.V<30*Math.sqrt(f.mass/f.P.wing)?`Wait for ${rot(f.P,f.mass)} knots`:'Nose up, gently';else if(climb(f)&&!f.onG)s=`Climb to ${climb(f)} feet above the runway`;
  else if(f.onG)s=f.thr>.05?'Power to zero to brake':'Braking';else if(f.door>0)s=`Door open! Under 75 knots for 3 seconds (${Math.ceil(f.door)}s left)`;else{s=`${f.closed>=0?'Diverted: ':''}${D.n}, ${d.toFixed(1)} mi ${Math.sign(D.x-f.x)===f.dir?'ahead':'BEHIND you, turn round'}`;const T=f.tanker,ft=v=>Math.round(Math.abs(v)*FT/10)*10,hint=v=>ft(v)<20?'level with you':`${ft(v)} feet ${v>0?'above':'below'} you`;
   if(T&&!T.bye){const b=basket(T),dx=(b.x-f.x)*f.dir-4;s=T.on?`Filling up: ${Math.round(f.fuel/(f.exam?100:tank())*100)}%. Hold it there`:`Basket: ${ft(dx)} feet ${dx>0?'ahead':'behind'}, ${hint(b.y-f.y-1.6)}`}
+  else if(f.res&&!f.res.got){const dx=(f.res.x-f.x)*f.dir,up=f.y-f.res.y;s=f.res.on?`Hold it there: ${Math.max(0,3.5-f.res.t).toFixed(1)}s`:Math.abs(dx)>60?`${f.job.who}: ${ft(dx)} feet ${dx>0?'ahead':'BEHIND you'}`:up>=30?`Lower. They are ${ft(up)} feet below`:Math.abs(dx)>13?`${ft(dx)} feet ${dx>0?'ahead':'behind'}. Easy now`:'Slow down and hover'}
+  else if(f.cargo&&f.load&&f.targets.some(q=>!q.got&&(q.x-f.x)*f.dir>-20)){const q=f.targets.filter(q=>!q.got&&(q.x-f.x)*f.dir>-20).sort((a,b)=>(a.x-b.x)*f.dir)[0];s=`Next circle: ${ft(q.x-f.x)} feet. Crates left: ${f.load}`}
+  else if(f.lv&&f.closed<0&&!f.lv.free){const l=f.lv,o=l.y-f.y;s=Math.abs(o)<BAND?`Level ${l.n}, hold it here. ${D.n} ${d.toFixed(1)} mi`:`Your level is ${hint(o)}`}
   else if(f.job){const i=f.hoops.findIndex(o=>!o.ok);if(i>=0&&(f.hoops[i].x-f.x)*f.dir>0)s=`Ring ${i+1} of ${f.hoops.length}: ${hint(f.hoops[i].y-f.y-1.5)}`}
   if(f.job&&CLOCK.includes(f.job.type))s+=`. Clock ${Math.max(0,Math.ceil(f.job.limit-f.time))}s`;if(f.ghost&&!(T&&!T.bye)&&f.closed<0){const l=Math.round(lead(f));s+=l?`. ${Math.abs(l)}s ${l>0?'ahead of':'behind'} your ghost`:'. Level with your ghost'}}
  $('goal').hidden=!s;if($('goalt').textContent!==s)$('goalt').textContent=s}
@@ -571,9 +670,9 @@ function signOff(){const k=S.check,B=Bench,rows=[],miss=[];let cost=0,waste=0,ri
  <p>${k.self?'':bad.length?`<b>What this means:</b> you are not allowed to fly until the worn ${bad.length>1?'parts are':'part is'} repaired. You can sneak out anyway, but if they catch you when you land it is $${fineOf(300)}. `:pass?'<b>What this means:</b> you get a safety sticker. Passengers pay 10% more until the next inspection, in 5 flights. ':'<b>What this means:</b> you can fly, but there is no safety sticker this time. '}${k.self?'':`Reputation ${pass?'up 0.3':'down 0.2'}. `}Cash ${money(S.cash)}.</p>
  <p class="row">${bad.length?`<button class="go" id="b1">Repair worn parts, ${money(c)}</button><button id="b2">Not now</button>`:'<button class="go" id="b2">Back to the hangar</button>'}</p>`,'mid');
  on('b1',()=>{S.cash-=c;bad.forEach(b=>S[b[0]]=100);broke()||hangar()});on('b2',hangar)}
-let demo;function backdrop(at,k='breezy'){F=null;STRIPS.length=5;demo={demo:1,kind:S.plane,t:0,x:STRIPS[at].x,y:STRIPS[at].e,dir:1,th:0,rpm:0,vf:0,shake:0,ice:0,onG:true,wx:{...WX[k],k,cells:[]},obst:[],hoops:[],parts:[],dolls:[],closed:-1};cam.s=0}
+let demo;function backdrop(at,k='breezy',w=S.world){F=null;STRIPS.length=5;world(w);demo={demo:1,kind:S.plane,t:0,x:STRIPS[at].x,y:STRIPS[at].e,dir:1,th:0,rpm:0,vf:0,shake:0,ice:0,onG:true,wx:{...WX[k],k,cells:[]},obst:[],hoops:[],parts:[],dolls:[],closed:-1};cam.s=0}
 function title(){tab='jobs';NET=null;if($('online'))$('online').hidden=true;GS.flush();const old=saved();backdrop(1,'breezy');Object.assign(demo,{kind:0,fly:1,onG:false,rpm:1,x:900,y:150});
- show(`<h1>Stick Pilot</h1><p style="font-size:22px">One bad plane. Five runways. A lot of weather.</p>${licensed()<3?`<p><b>Get paid to learn.</b> Three flying skills: ${money(PAY[1])}, ${money(PAY[2])} and ${money(PAY[3])}. That is ${money(bonus(3))} on top of the $600 you start your company with. Pass a skill once and you never take that test again.</p>`:''}<div id="cont"></div><p style="margin-top:28px"><button class="${old?'':'go'}" id="b1">${old?'Start a new company':licensed()>2?'Start flying':licensed()?'Next test':'Take the license test'}</button> <button id="net">Play online</button></p>${location.pathname.includes('/games/')?'<a id="shelf" href="../../index.html" target="_top">Back to the shelf</a>':''}`,'bare');
+ show(`<h1>Stick Pilot</h1><p style="font-size:22px">One bad plane. Four worlds. A lot of weather.</p>${licensed()<3?`<p><b>Get paid to learn.</b> Three flying skills: ${money(PAY[1])}, ${money(PAY[2])} and ${money(PAY[3])}. That is ${money(bonus(3))} on top of the $600 you start your company with. Pass a skill once and you never take that test again.</p>`:''}<div id="cont"></div><p style="margin-top:28px"><button class="${old?'':'go'}" id="b1">${old?'Start a new company':licensed()>2?'Start flying':licensed()?'Next test':'Take the license test'}</button> <button id="net">Fly with friends or bots</button></p>${location.pathname.includes('/games/')?'<a id="shelf" href="../../index.html" target="_top">Back to the shelf</a>':''}`,'bare');
  GS.mountContinue($('cont'),{local:v=>{S=load(v.payload.s);work()},room:c=>window.StickOnline&&StickOnline.join(c)});on('net',()=>window.StickOnline&&StickOnline.open());
  let sure=0;on('b1',()=>{if(saved()&&!sure){sure=1;$('b1').textContent='Lose the old one? Press again';return}S=fresh();save();work()})}
 const work=()=>S.exam>=3?hangar():exam();
@@ -583,35 +682,41 @@ const EX={1:['Take off','Full power, wait for 60 knots, then ease the nose up. P
  storm:['Storm rating','A storm cell sits in front of the runway. Air under it falls at the ground, so you need lots of power to stay level.','Land past the storm.'],
  ...Object.fromEntries(Object.entries(SK).map(([k,s])=>[k,[s.t,s.why+' <b>Tip:</b> '+s.tip,s.how||s.up?s.how||`Climb ${s.up} feet above the runway.`:'Stop on the runway, alive.']])),
  night:['Night rating','You can see runway lights and not much else. The map at the top is the only warning you get about hills.','Land in the dark.']};
-function exam(e=S.exam+1){backdrop(2);const d=EX[e],n=typeof e==='number',sk=SK[e];show(`<h2>${n?`License test ${e} of 3: `:''}${d[0]}</h2><p>Pilot: ${S.pilot}.${S.examiners?` Examiners used so far: ${S.examiners}.`:''}${n?` Cash ${money(S.cash)}.`:''}</p><p>${d[1]}</p><p><b>To pass:</b> ${d[2]}${n?` <b>You get ${money(PAY[e])}</b>, and it counts for good.`:sk&&!S.skill[e]?` <b>You get ${money(sk.pay)}</b>, and reputation goes up 0.1.`:sk?' You have been paid for this one, so this is practice.':' Pass it once and it is yours for good.'}</p>${sk?'<p>You fly the examiner\'s plane, so yours stays safe. You do not.</p>':''}${TOUCH?'':'<p><b>Nose:</b> A up, D down. <b>Power:</b> W up, S down. <b>Turn round:</b> Space. Or use the buttons.</p>'}<p class="row"><button class="go" id="b1">Go</button>${n?'':'<button id="b2">Not today</button>'}</p>`,'mid');
+function exam(e=S.exam+1){backdrop(2,'breezy',0);const d=EX[e],n=typeof e==='number',sk=SK[e];show(`<h2>${n?`License test ${e} of 3: `:''}${d[0]}</h2><p>Pilot: ${S.pilot}.${S.examiners?` Examiners used so far: ${S.examiners}.`:''}${n?` Cash ${money(S.cash)}.`:''}</p><p>${d[1]}</p><p><b>To pass:</b> ${d[2]}${n?` <b>You get ${money(PAY[e])}</b>, and it counts for good.`:sk&&!S.skill[e]?` <b>You get ${money(sk.pay)}</b>, and reputation goes up 0.1.`:sk?' You have been paid for this one, so this is practice.':' Pass it once and it is yours for good.'}</p>${sk?'<p>You fly the examiner\'s plane, so yours stays safe. You do not.</p>':''}${TOUCH?'':'<p><b>Nose:</b> A up, D down. <b>Power:</b> W up, S down. <b>Turn round:</b> Space. Or use the buttons.</p>'}<p class="row"><button class="go" id="b1">Go</button>${n?'':'<button id="b2">Not today</button>'}</p>`,'mid');
  on('b1',()=>{if(sk){const i=typeof sk.at==='number'?sk.at:STRIPS.push(sk.at)-1,wx=weather('windy',i,i);wx.wind=sk.wind;wx.turb=sk.turb;return begin({from:i,to:i,wx,exam:e,dir:1})}
   const to=e==='night'?1:2,k=e==='storm'?'storm':e==='night'?'night':'breezy',wx=weather(k,2,2);wx.cells=[];if(n){wx.wind=-Math.abs(wx.wind);if(e===1)wx.turb=.8}else wx.wind=-Math.abs(wx.wind);begin({from:2,to,wx,exam:e,dir:1})});on('b2',hangar)}
 
 // storm and night customers only book a rated pilot, and only one they have heard good things about
 const TRUST={night:3,storm:3.5},shut=n=>!n||NET?'':!S.rate[n]?`Needs ${n} test`:S.rep<TRUST[n]-.001?`Needs reputation ${TRUST[n]}`:'';
-const extras=j=>{const n=S.flights>1?rings(j,S.at,j.to,WX[j.wx]).length:0,c=course(j),why=c.quiet&&!CLOCK.includes(j.type)?c.quiet:c.why;
+const extras=j=>{if(j.type==='drop')return`<p><b>${P().crates||3} crates, ${P().crates||3} circles.</b> ${money(j.pay/(P().crates||3))} for each one in the middle, less for near misses.${P().crates?'':' The Stork carries five.'}</p>`;if(j.type==='rescue')return'<p><b>Somebody is waiting halfway.</b> Hover over them for four seconds.</p>';if(j.busy)return`<p><b>Busy sky: ${j.busy} other plane${j.busy>1?'s':''}.</b> Mission command gives you a level. Hold it and the fare goes up by a quarter. Leave it and you meet somebody.</p>`;
+ const n=S.flights>1?rings(j,S.at,j.to,WX[j.wx]).length:0,c=course(j),why=c.quiet&&!CLOCK.includes(j.type)?c.quiet:c.why;
  return(n?`<p><b>${n} ring${n>1?'s':''} on the way, ${c.t}.</b> ${money(ringPay(j))} each, and ${why}. Skip them if you like.</p>`:'')+(meets(j,S.at)?'<p><b>A tanker meets you.</b> Fuel in the air at half price.</p>':S.level>1&&far(j,S.at)?'<p>Pass Refuel in the air (Skills) and a tanker meets you on fares this long.</p>':'')+(ghost(S.at,j.to)?`<p><b>Race your ghost.</b> ${ghost(S.at,j.to).p} did this in ${Math.round(ghost(S.at,j.to).t)} seconds, wheels up to a full stop. Beat it for ${money(prize(j))}.</p>`:'')};
 function makeJobs(){const out=[],late=S.flights,reach=late<3?1:2,cf=comfy(),seats=P().seats,routes=STRIPS.map((_,j)=>j).filter(j=>j!==S.at&&Math.abs(j-S.at)<=reach&&(late>1||j<4)),n=3+(cf>=2)+(cf>=5);
- const make=(type,to,wx,con)=>{const d=Math.abs(STRIPS[to].x-STRIPS[S.at].x),party=con?0:Math.floor(R(seats));out.push({who:con?conName(con):name(),type,to,wx,con,party,pay:Math.round((60+d*.03)*WX[wx].pay*(FARE[type].pay||1)*(1+party*.5)*(1+cf*.05)*(.75+S.rep*.1)*(S.cert?1.1:1)*(perk('rex')?1.1:1)/5)*5,limit:Math.round(d/38+40)})};
+ const make=(type,to,wx,con)=>{const d=Math.abs(STRIPS[to].x-STRIPS[S.at].x),party=con?0:Math.floor(R(seats));out.push({who:con?conName(con):name(),type,to,wx,con,party,pay:Math.round((60+d*.03)*WX[wx].pay*(FARE[type].pay||1)*(1+party*.5)*(1+cf*.05)*(.75+S.rep*.1)*(S.cert?1.1:1)*(perk('rex')?1.1:1)*WO().more/5)*5,limit:Math.round(d/38+40),busy:!con&&late>4&&!['drop','rescue'].includes(type)&&!['ice','storm'].includes(wx)&&R()<.35?2+Math.floor(R(3)):0})};
  const known=Object.keys(CON).filter(k=>CON[k].lv<=S.level);if(known.length&&R()<.7){const low=known.filter(k=>!perk(k)),k=pick(low.length?low:known);make(CON[k].type,pick(routes),pick(['breezy','windy','fog']),k)}
  const best=[cf>=5&&'star',cf>=2&&'boss'].filter(Boolean),off0=Math.floor(R(routes.length));
- for(let i=0;i<n;i++){const wx=i===0?pick(late<2?['breezy']:['breezy','windy','ice','fog']):pick(late<2?['breezy','windy']:['breezy','windy','windy','fog','ice','storm','night']);
+ if(late>2&&(P().crates||R()<.6))make('drop',pick(routes),pick(['breezy','breezy','windy']));if(P().heli)make('rescue',pick(routes),pick(['breezy','windy','fog']));
+ for(let i=0;i<n;i++){const wx=i===0?pick(late<2?['breezy']:['breezy','windy',WORLD===3?'windy':'ice','fog']):pick(late<2?['breezy','windy']:['breezy','windy','windy','fog',WORLD===3?'night':'ice','storm','night']);
   const type=best.pop()||pick(['nervous','hurry','heavy','shady','thrill'].filter(k=>!out.some(o=>o.type===k)&&(late>1||k!=='shady')));make(type,routes[(i+off0)%routes.length],wx)}
  S.jobs=out;save()}
-const fig=(type)=>`<svg viewBox="0 0 62 76" fill="none" stroke="#1b2430" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="30" cy="16" r="10" fill="#fff"/><path d="M30 26V50M30 50L20 73M30 50L40 73"/><path d="${{nervous:'M30 34L18 26L21 17M30 34L42 26L39 17',hurry:'M30 34L44 28L50 36M30 34L18 42L12 36',heavy:'M30 34L46 46M30 34L14 46',shady:'M30 34L42 42L34 46M30 34L20 42L28 46',thrill:'M30 34L46 18M30 34L14 18',boss:'M30 34L42 30L38 20M30 34L20 46',star:'M30 34L46 24M30 34L18 42L26 48',medic:'M30 34L44 46M30 34L18 44',parcel:'M30 34L42 42M30 34L18 42',lesson:'M30 34L42 42L30 45M30 34L18 42L30 45',money:'M30 34L42 44M30 34L20 44',film:'M30 34L42 28M30 34L42 36'}[type]}"/>${{heavy:'<rect x="40" y="48" width="18" height="24" fill="#c98345"/><rect x="2" y="50" width="16" height="22" fill="#e2382c"/>',shady:'<path d="M16 9H44M21 9V3H39V9" fill="#1b2430"/>',nervous:'<path d="M27 20h6" stroke-width="3"/>',thrill:'<path d="M25 17q5 6 10 0" stroke-width="3"/>',hurry:'<path d="M4 50h8M2 58h9" stroke-width="3"/>',boss:'<path d="M30 28l-3 10 3 4 3-4z" fill="#e2382c" stroke-width="2"/><rect x="12" y="46" width="15" height="12" fill="#c98345"/>',star:'<path d="M21 14h7v5h-6zM32 14h7l-1 5h-6z" fill="#1b2430" stroke-width="2"/><path d="M50 12l2 6 6 0-5 4 2 6-5-4-5 4 2-6-5-4 6 0z" fill="#ffd23f" stroke-width="2"/>',medic:'<path d="M20 8H40V2H20Z" fill="#fff"/><path d="M30 2.5v5M27.5 5h5" stroke="#e2382c" stroke-width="2.5"/><rect x="38" y="46" width="20" height="16" fill="#6cc5ea"/>',parcel:'<path d="M16 9H44M21 9V3H39V9" fill="#1b2430"/><rect x="20" y="40" width="20" height="16" fill="#c98345"/>',lesson:'<path d="M18 9H44M20 9V4H38V9" fill="#2f6fd0"/><path d="M24 21q6-4 12 0" stroke-width="3"/>',money:'<path d="M46 40q12 14 2 24H34q-8-10 4-24z" fill="#ffd23f"/>',film:'<rect x="42" y="22" width="16" height="16" fill="#1b2430"/><path d="M20 10q10-12 20 0z" fill="#c98345"/>'}[type]||''}</svg>`;
+const fig=(type)=>`<svg viewBox="0 0 62 76" fill="none" stroke="#1b2430" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="30" cy="16" r="10" fill="#fff"/><path d="M30 26V50M30 50L20 73M30 50L40 73"/><path d="${{nervous:'M30 34L18 26L21 17M30 34L42 26L39 17',hurry:'M30 34L44 28L50 36M30 34L18 42L12 36',heavy:'M30 34L46 46M30 34L14 46',shady:'M30 34L42 42L34 46M30 34L20 42L28 46',thrill:'M30 34L46 18M30 34L14 18',boss:'M30 34L42 30L38 20M30 34L20 46',star:'M30 34L46 24M30 34L18 42L26 48',medic:'M30 34L44 46M30 34L18 44',parcel:'M30 34L42 42M30 34L18 42',lesson:'M30 34L42 42L30 45M30 34L18 42L30 45',money:'M30 34L42 44M30 34L20 44',film:'M30 34L42 28M30 34L42 36',drop:'M30 34L46 42M30 34L42 46',rescue:'M30 34L46 18M30 34L16 20'}[type]}"/>${{drop:'<rect x="40" y="40" width="18" height="16" fill="#c98345"/><path d="M40 40L58 56" stroke-width="2.5"/>',rescue:'<path d="M8 74q22 6 46 0" stroke="#ff8a1f" stroke-width="6"/>',heavy:'<rect x="40" y="48" width="18" height="24" fill="#c98345"/><rect x="2" y="50" width="16" height="22" fill="#e2382c"/>',shady:'<path d="M16 9H44M21 9V3H39V9" fill="#1b2430"/>',nervous:'<path d="M27 20h6" stroke-width="3"/>',thrill:'<path d="M25 17q5 6 10 0" stroke-width="3"/>',hurry:'<path d="M4 50h8M2 58h9" stroke-width="3"/>',boss:'<path d="M30 28l-3 10 3 4 3-4z" fill="#e2382c" stroke-width="2"/><rect x="12" y="46" width="15" height="12" fill="#c98345"/>',star:'<path d="M21 14h7v5h-6zM32 14h7l-1 5h-6z" fill="#1b2430" stroke-width="2"/><path d="M50 12l2 6 6 0-5 4 2 6-5-4-5 4 2-6-5-4 6 0z" fill="#ffd23f" stroke-width="2"/>',medic:'<path d="M20 8H40V2H20Z" fill="#fff"/><path d="M30 2.5v5M27.5 5h5" stroke="#e2382c" stroke-width="2.5"/><rect x="38" y="46" width="20" height="16" fill="#6cc5ea"/>',parcel:'<path d="M16 9H44M21 9V3H39V9" fill="#1b2430"/><rect x="20" y="40" width="20" height="16" fill="#c98345"/>',lesson:'<path d="M18 9H44M20 9V4H38V9" fill="#2f6fd0"/><path d="M24 21q6-4 12 0" stroke-width="3"/>',money:'<path d="M46 40q12 14 2 24H34q-8-10 4-24z" fill="#ffd23f"/>',film:'<rect x="42" y="22" width="16" height="16" fill="#1b2430"/><path d="M20 10q10-12 20 0z" fill="#c98345"/>'}[type]||''}</svg>`;
 const word=v=>v>80?'good':v>60?'worn':v>40?'rough':v>20?'bad':'about to go';
 const quitOdds=()=>Math.round((1-Math.exp(-(((100-S.eng)/100)**2)*.02*85))*100);
 function levelUp(){S.level++;if(!LV[S.level+1])result(true);const l=LV[S.level];S.cash+=l.cash;S.jobs=null;save();backdrop(S.at);show(`<h2>Level ${S.level}: ${l.n}</h2><p><b>You get:</b> ${money(l.cash)}. ${l.gives}</p>${LV[S.level+1]?`<p><b>Next, ${LV[S.level+1].n}:</b></p>${needs(S.level+1)}`:'<p>That is the top. You can keep flying. Everybody has to come down some time.</p>'}<p><button class="go" id="b1">Back to the hangar</button></p>`,'mid');on('b1',hangar)}
 const needs=l=>LV[l].need.map(([t,f,w])=>{const h=Math.min(w,f());return`<div class="line"><span>${t}</span><b class="${h>=w?'pos':''}">${h>=w?'Done':`${h} of ${w}`}</b></div>`}).join('');
 const pips=(n,m=5)=>'<span class="pips">'+Array.from({length:m},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')+'</span>';
 function buyPlane(K){const p=PLANES[K];S.cash-=off(p.c)-Math.round(P().c/2);S.plane=K;S.eng=S.gear=S.frame=100;S.bugs=[];S.check=null;S.fuel=Math.min(S.fuel,tank());S.cert=S.grounded=false;S.jobs=null;tab='jobs';hangar()}
-function hangar(){S.open=1;if(S.insp<=0||S.check)return inspection();if(ready())return levelUp();if(S.grounded&&!failing().length)S.grounded=false;if(NET)S.jobs=NET.jobs();else if(!S.jobs)makeJobs();const bad=failing().map(a=>a[1].toLowerCase()).join(' and ');backdrop(S.at);save();const need=tank()-S.fuel;
+// a picture of each world for the travel screen
+const views={};function view(w){if(views[w])return views[w];const c=document.createElement('canvas'),old=[x,W,H,cam.s,cam.x,cam.y,WORLD];c.width=480;c.height=200;x=c.getContext('2d');W=480;H=200;world(w);cam.s=[.62,.5,.8,.62][w];const s=STRIPS[w===1?2:1];cam.x=s.x-[240,60,170,230][w]/cam.s*(w===1?1:.9);cam.y=w===3?s.e-110:-34;const f=F;F=null;scene({wx:{...WX.breezy,k:'breezy',cells:[]},closed:-1},2);plane(150,70,9,{dc:1,th:.1,rpm:1,t:1,kind:0});F=f;[x,W,H,cam.s,cam.x,cam.y]=old;world(old[6]);return views[w]=c.toDataURL()}
+function travel(){backdrop(S.at);show(`<h2>Fly somewhere else</h2><p>Your company, your plane and your money come with you. Harder places pay more for every fare. Coming home is free.</p><div class="cards worlds">${WORLDS.map((w,i)=>{const lock=w.lv>S.level,here=i===S.world;return`<button data-w="${i}" ${lock||here||S.cash<w.cost&&i?'disabled':''}><img src="${view(i)}" alt=""><span><b>${w.n}</b><b>${here?'You are here':lock?'Level '+w.lv:i?money(w.cost):'Free'}</b></span><small>${w.why}${w.more>1?` <b>Fares pay ${Math.round(w.more*100-100)}% more.</b>`:''}</small></button>`}).join('')}</div><button id="b1">Stay here</button>`);on('b1',hangar);
+ $('panel').querySelectorAll('[data-w]').forEach(e=>e.onclick=()=>{const w=+e.dataset.w;S.cash-=WORLDS[w].cost;S.world=w;S.at=0;S.jobs=null;tab='jobs';hangar()})}
+function hangar(){S.open=1;world(S.world);if(S.insp<=0||S.check)return inspection();if(ready())return levelUp();if(S.grounded&&!failing().length)S.grounded=false;if(NET)S.jobs=NET.jobs();else if(!S.jobs)makeJobs();const bad=failing().map(a=>a[1].toLowerCase()).join(' and ');backdrop(S.at);save();const need=tank()-S.fuel;
  let b='';
  if(tab==='jobs')b=S.jobs.map((j,i)=>{const w=WX[j.wx],lock=shut(w.need)||(NET&&(FARE[j.type].comfort||0)>comfy()?`Needs comfort ${FARE[j.type].comfort}`:''),d=Math.abs(STRIPS[j.to].x-STRIPS[S.at].x);return`<div class="job">${fig(j.type)}<div><h3>${j.who}${j.party?` and ${j.party} friend${j.party>1?'s':''}`:''} to ${STRIPS[j.to].n}</h3><p><b>${FARE[j.type].t}.</b> ${FARE[j.type].why}</p>${j.con?`<p class="pos"><b>Contact.</b> ${FARE[j.type].goal} and they trust you more (${trust(j.con)} of 3).</p>`:''}<p><b>${w.t}.</b> ${w.why}</p>${lock&&S.rate[w.need]?`<p class="neg">You are rated for this, but your reputation is ${S.rep.toFixed(1)}. ${w.need==='night'?'Night':'Storm'} customers want ${TRUST[w.need]}. Fares and skill missions raise it.</p>`:''}<p>${(d/1609).toFixed(1)} miles, about ${Math.round((d/45*.5+8)/tank()*100)}% of your tank${CLOCK.includes(j.type)?`. Clock: ${j.limit} seconds`:''}</p>${extras(j)}</div><div class="act"><div class="pay">${money(j.pay)}</div><button class="go" data-j="${i}" ${lock?'disabled':''}>${lock?lock:S.grounded?'Sneak out':'Fly'}</button></div></div>`}).join('')+`<div class="fix"><span><b>Cabin comfort: ${comfy()}.</b> ${comfy()<2?'At 2, business travellers start to book you, and you get a longer list.':comfy()<5?'At 5, famous people start to book you.':'Famous people book you.'} Each point also adds 5% to every fare.</span>${comfy()<5?'<button data-tab="shop">Make it nicer</button>':''}</div>${NET?'<div class="fix"><span>None of these? Stay on the ground today. It costs nothing and earns nothing.</span><button id="sit">Sit out</button></div>':'<div class="fix"><span>None of these? Sleep on it and see who turns up tomorrow.</span><button id="wait">Wait a day, $30</button></div>'}`;
  if(tab==='shop'){const part=(k,t,why)=>{const m=100-S[k],c=Math.ceil(m*3.5);return`<div class="fix"><div><b>${t}: ${S.mech?Math.round(S[k])+'%':word(S[k])}</b><div class="bar"><i style="width:${S.mech?S[k]:Math.ceil(S[k]/20)*20}%"></i></div>${why}</div><button data-fix="${k}" ${m<1?'disabled':''}>${m<1?'Fine':'Repair, '+money(c)}</button></div>`};
   b='<h3 class="sec">Repairs</h3>'+part('eng','Engine',S.mech?`Dot says: about ${quitOdds()} in 100 that it quits on the next flight.`:'The worse it gets, the likelier it quits in the air. You are guessing without a mechanic.')+part('gear','Landing gear','Weak gear folds on a hard landing.')+part('frame','Wings and body','Bent wings give less lift, and the nose pulls down.')
   +`<div class="fix"><div><b>Dot the mechanic</b><br>${S.mech?'On the payroll. $45 every flight. Fixes a little of everything between flights and tells you real numbers.':'$45 every flight. She fixes a little of everything between flights and tells you the real odds of the engine quitting.'}</div><button id="mech">${S.mech?'Let her go':'Hire Dot'}</button></div>`
-  +'<h3 class="sec">Planes for sale</h3>'+PLANES.map((p,K)=>{const own=K===S.plane,c=off(p.c)-Math.round(P().c/2),lock=p.lv>S.level;return K===0&&!own?'':`<div class="ship"><img src="${picture(K)}" alt=""><div><b>${p.n}</b><br>${p.why}<div class="stats"><span>Speed ${pips(p.bars[0])}</span><span>Safety ${pips(p.bars[1])}</span><span>Comfort ${pips(p.bars[2])}</span></div>${p.seats} passenger seat${p.seats>1?'s':''}. Lifts off at about ${rot(p)} knots.</div><button data-plane="${K}" ${own||lock||S.cash<c?'disabled':''}>${own?'Yours':lock?'Level '+p.lv:(P().c?'Trade up, ':'Buy, ')+money(c)}</button></div>`}).join('')
+  +'<h3 class="sec">Planes for sale</h3>'+PLANES.map((p,K)=>{const own=K===S.plane,c=off(p.c)-Math.round(P().c/2),lock=p.lv>S.level;return K===0&&!own?'':`<div class="ship"><img src="${picture(K)}" alt=""><div><b>${p.n}</b><br>${p.why}<div class="stats"><span>Speed ${pips(p.bars[0])}</span><span>Safety ${pips(p.bars[1])}</span><span>Comfort ${pips(p.bars[2])}</span></div>${p.seats} passenger seat${p.seats>1?'s':''}. ${p.heli?'Lifts off anywhere.':`Lifts off at about ${rot(p)} knots.`}</div><button data-plane="${K}" ${own||lock||S.cash<c?'disabled':''}>${own?'Yours':lock?'Level '+p.lv:(P().c?'Trade up, ':'Buy, ')+money(c)}</button></div>`}).join('')
   +'<h3 class="sec">Inside the cabin</h3><p>Better cabins bring better customers. Fittings move with you to a new plane.</p>'+Object.entries(INSIDE).map(([k,u])=>`<div class="fix"><div><b>${u.t}: comfort +1</b><br>${u.why}</div><button data-in="${k}" ${S.inside[k]||S.cash<off(u.c)?'disabled':''}>${S.inside[k]?'Fitted':'Buy, '+money(off(u.c))}</button></div>`).join('')
   +'<h3 class="sec">Equipment</h3>'+Object.entries(UP).map(([k,u])=>`<div class="fix"><div><b>${u.t}</b><br>${u.why}</div><button data-up="${k}" ${S.up[k]||S.cash<u.c?'disabled':''}>${S.up[k]?'Fitted':'Buy, '+money(u.c)}</button></div>`).join('')}
  if(tab==='skills'){const n=Object.keys(S.skill).length;b=`<h3 class="sec">Skill missions: ${n} of ${Object.keys(SK).length}</h3><p><b>Why bother:</b> each one pays once and lifts your reputation by 0.1. You fly the examiner's plane, so a crash costs you no repairs. It can still cost you the pilot.</p>`
@@ -624,8 +729,9 @@ function hangar(){S.open=1;if(S.insp<=0||S.check)return inspection();if(ready())
  show(`<div class="row sp"><div><h2>${STRIPS[S.at].n}</h2><div>Level ${S.level}, ${LV[S.level].n}. Flying ${P().n}.</div><div>Pilot ${S.pilot}, ${S.pflights} flight${S.pflights===1?'':'s'}. Reputation ${S.rep.toFixed(1)} of 5: better reputation, better fares.</div></div><div class="cash ${S.cash<0?'neg':''}">${money(S.cash)}</div></div>
  <div class="fix" style="margin-top:8px"><div><b>Fuel: ${Math.round(S.fuel/tank()*100)}%</b><div class="bar"><i style="width:${S.fuel/tank()*100}%"></i></div></div><button id="fuel" ${need<1?'disabled':''}>${need<1?'Full':'Fill up, '+money(Math.ceil(need*.9))}</button></div>
  <div class="fix"><div>${S.grounded?`<b class="neg">Grounded.</b> Repair the ${bad} to fly legally. Sneak out and you risk a $${fineOf(300)} fine when you land.`:`<b>Inspection ${S.insp===1?'after your next flight':`in ${S.insp} flights`}.</b> ${bad?`<span class="neg">You would fail today: ${bad}.</span> That is $${fineOf(100)} for each bad part, and you are grounded.`:'Your worn parts would pass today.'}${S.cert?' Safety sticker: fares are up 10%.':''}`}</div>${bad&&tab!=='shop'?'<button data-tab="shop">See repairs</button>':'<button id="selfie">Look it over now, $40</button>'}</div>
+ ${NET?'':`<div class="fix"><div><b>${WO().n}.</b> ${S.level<2?'Three more places to fly open up from level 2.':S.world?`Fares pay ${Math.round(WO().more*100-100)}% more here.`:'There are three more places to fly, and they pay more.'}</div><button id="travel">Other places</button></div>`}
  <div class="tabs">${[['jobs','Fares'],['shop','Plane'],['skills','Skills'],['career','Career'],['people','Contacts'],['graves','Graves']].filter(([k])=>!NET||k!=='skills'&&k!=='people').map(([k,t])=>`<button data-tab="${k}" class="${k===tab?'on':''}">${t}</button>`).join('')}</div>${b}`);if(NET)NET.bar();on('sit',()=>NET.pick(-1));
- on('fuel',()=>{S.cash-=Math.ceil(need*.9);S.fuel=tank();hangar()});on('wait',()=>{S.cash-=30;makeJobs();broke()||hangar()});on('selfie',()=>{S.cash-=40;newCheck(true);broke()||checkView()});on('mech',()=>{S.mech=!S.mech;hangar()});
+ on('travel',travel);on('fuel',()=>{S.cash-=Math.ceil(need*.9);S.fuel=tank();hangar()});on('wait',()=>{S.cash-=30;makeJobs();broke()||hangar()});on('selfie',()=>{S.cash-=40;newCheck(true);broke()||checkView()});on('mech',()=>{S.mech=!S.mech;hangar()});
  const all=(s,fn)=>$('panel').querySelectorAll(s).forEach(e=>e.onclick=()=>{audio();fn(e.dataset)});
  all('[data-tab]',d=>{tab=d.tab;hangar()});all('[data-fix]',d=>{const c=Math.ceil((100-S[d.fix])*3.5);S.cash-=c;S[d.fix]=100;broke()||hangar()});all('[data-plane]',d=>buyPlane(+d.plane));all('[data-in]',d=>{S.cash-=off(INSIDE[d.in].c);S.inside[d.in]=1;S.jobs=null;hangar()});all('[data-up]',d=>{S.cash-=UP[d.up].c;S.up[d.up]=1;hangar()});all('[data-ex]',d=>{S.cash-=+d.c;save();exam(d.ex)});all('[data-j]',d=>startJob(+d.j))}
 function startJob(i){if(NET)return NET.pick(i);const j=S.jobs[i];begin({from:S.at,to:j.to,wx:weather(j.wx,S.at,j.to),job:j})}
@@ -638,16 +744,16 @@ function finish(){const f=F,o=f.over,dead=o.dead;
   let got=0;if(o.pass){if(n){if(e>S.exam){S.exam=e;got=PAY[e];S.cash+=got}license(e)}else if(SK[e]){if(!S.skill[e]){S.skill[e]=1;got=SK[e].pay;S.cash+=got;S.rep=cl(S.rep+.1,0,5)}}else{S.rate[e]=1;rate({[e]:1})}h=`<h2>Passed</h2><p>${e===1?'The examiner has stopped holding the door handle.':e===2?'The examiner calls that "adequate". It is the nicest thing they have ever said.':e===3?`You touched down at ${Math.round((f.maxSink||0)*196.85/10)*10} feet a minute. ${S.pilot} is a licensed pilot. You own one used plane.`:SK[e]?`The examiner writes "${SK[e].t.toLowerCase()}: survived" and underlines it.`:`Rated for good. ${S.rep<TRUST[e]?`${e==='night'?'Night':'Storm'} customers book you once your reputation reaches ${TRUST[e]}. It is ${S.rep.toFixed(1)} now.`:`${e==='night'?'Night':'Storm'} jobs are open to you.`}`}</p>${got?`<div class="line"><span>Paid for the skill: ${EX[e][0].toLowerCase()}</span><b class="pos">+${money(got)}</b></div><p>Cash ${money(S.cash)}. ${SK[e]?`Reputation up 0.1, now ${S.rep.toFixed(1)}.`:e<3?`Next: ${EX[e+1][0].toLowerCase()}, for ${money(PAY[e+1])}.`:'Fuel, repairs and your first jobs come out of that. You never have to take these tests again.'}</p>`:''}`}
   else{let w=o.fail;if(o.kind==='crash'){w=`${S.pilot} ${o.cause}.`;if(o.pd){S.examiners++;bury('Examiner no. '+S.examiners,'was in the plane',SK[e]?SK[e].t:'Test '+(n?e:e+' rating'))}if(dead){bury(S.pilot,o.cause,'Never licensed'.slice(0,n?14:0)||S.pflights+' flights');S.pilot=name();S.pflights=0}
     w+=o.pd?' The examiner did not make it. They are sending another one.':' The examiner walked home.';if(dead)w+=` ${S.pilot} is next in line.`}h=`<h2>Failed</h2><p>${w}</p>`}
-  save();backdrop(2);show(h+`<button class="go" id="b1">${o.pass?(n&&e<3?'Next test':'To the hangar'):'Try again'}</button>${!n&&!o.pass?' <button id="b2">Back to the hangar</button>':''}`,'mid');on('b1',()=>o.pass?(n&&e<3?exam(e+1):hangar()):exam(e));on('b2',hangar);return}
+  save();backdrop(2,'breezy',0);show(h+`<button class="go" id="b1">${o.pass?(n&&e<3?'Next test':'To the hangar'):'Try again'}</button>${!n&&!o.pass?' <button id="b2">Back to the hangar</button>':''}`,'mid');on('b1',()=>o.pass?(n&&e<3?exam(e+1):hangar()):exam(e));on('b2',hangar);return}
  if(f.race)return NET.raced(f,o);
- const j=f.job,many=j.party?` and ${j.party} friend${j.party>1?'s':''}`:'',L=[],add=(t,v)=>L.push([t,Math.round(v)]);let rep=0,head,note='',pd=f.pdead||(o.kind==='crash'&&o.pd);S.fuel=f.fuel;S.eng=cl(f.wE,5,100);S.gear=cl(f.wG,5,100);S.frame=cl(f.wF,5,100);S.flights++;S.pflights++;S.insp--;const sneaky=S.grounded;
+ const j=f.job,many=j.party?` and ${j.party} friend${j.party>1?'s':''}`:'',L=[],add=(t,v)=>L.push([t,Math.round(v)]);const hits=f.targets.filter(q=>q.got).length,due=f.cargo?j.pay*f.targets.reduce((a,q)=>a+q.got,0)/f.targets.length:j.pay,none=f.cargo&&!hits||f.res&&!f.res.got;let rep=0,head,note='',pd=f.pdead||(o.kind==='crash'&&o.pd);S.fuel=f.fuel;S.eng=cl(f.wE,5,100);S.gear=cl(f.wG,5,100);S.frame=cl(f.wF,5,100);S.flights++;S.pflights++;S.insp--;const sneaky=S.grounded;
  if(o.kind==='landed'){const there=o.strip===j.to,told=o.strip===f.target;S.at=o.strip;head=there||told?'Down in one piece':'Wrong runway';
-  if(pd){}else if(f.jumped){add(`No fare. ${j.who}${many} left by parachute`,0);rep-=.25}else if(there||(told&&!strict(j))){add(`Fare to ${STRIPS[j.to].n}`,j.pay);rep+=.15;if(told&&f.closed>=0)add('Bonus: you listened to the tower',70)}
+  if(pd){}else if(f.jumped){add(`No fare. ${j.who}${many} left by parachute`,0);rep-=.25}else if(none){add(f.cargo?'No fare. Not one crate landed near a circle':`No fare. ${j.who} is still out there, waving`,0);rep-=.2}else if(there||(told&&!strict(j))){add(f.cargo?`Crates: ${hits} of ${f.targets.length} on target${f.bulls?`, ${f.bulls} in the middle`:''}`:f.res?`Rescue: ${j.who} is safe`:`Fare to ${STRIPS[j.to].n}`,due);rep+=.15;if(told&&f.closed>=0)add('Bonus: you listened to the tower',70)}
   else if(strict(j))add(`No fare. ${j.who} wanted ${STRIPS[j.to].n} and nowhere else`,0);
-  else if(o.strip===f.from){add('No fare. You brought them back where they started',0);rep-=.2}else{add('Part fare. This is not where they asked to go',j.pay*.4);rep-=.2}
+  else if(o.strip===f.from){add('No fare. You brought them back where they started',0);rep-=.2}else{add('Part fare. This is not where they asked to go',due*.4);rep-=.2}
   if(o.strip===f.closed){add('Fine: you landed on a closed runway',-fineOf(200))}
   if(sneaky){if(R()<.6){add('Fine: caught flying a grounded plane',-fineOf(300));rep-=.2}else note='<p>Nobody noticed the plane is grounded. This time.</p>'}}
- else if(o.kind==='field'){S.at=nearest(f.x);head='That was a field';add(`Tow truck back to ${STRIPS[S.at].n}`,-180);if(f.jumped){add(`No fare. ${j.who}${many} left by parachute`,0);rep-=.25}else if(!pd){add(`Part fare. ${j.who} walked the rest`,j.pay*.3);rep-=.2}}
+ else if(o.kind==='field'){S.at=nearest(f.x);head='That was a field';add(`Tow truck back to ${STRIPS[S.at].n}`,-180);if(f.jumped){add(`No fare. ${j.who}${many} left by parachute`,0);rep-=.25}else if(none){add('No fare',0);rep-=.2}else if(!pd){add(f.cargo?'Part fare. You never brought the plane home':`Part fare. ${j.who} walked the rest`,due*.3);rep-=.2}}
  else{S.at=nearest(f.x);head=o.taken?'Abducted':dead?`${S.pilot} is dead`:'You walked away';{const c=450+P().c*.1;if(S.plane&&S.cash-c<-900){add(`Insurance will not replace ${P().n}. You are back in The Beater`,-450);S.plane=0}else add(S.plane?`Another ${P().n.replace(/^The /,'')}, after insurance`:'Another used plane, after insurance',-c)}S.fuel=50;S.eng=S.gear=S.frame=100;S.insp=5;S.cert=S.grounded=false;rep-=.5}
  if(pd){add(`Settlement: ${j.who}${many} ${f.pdead||'died in the crash'}`,-350-j.party*100);rep-=.7;bury(j.who+many,f.pdead||'was a passenger','Paid '+money(j.pay));if(j.con){note+=`<p>${j.who} is dead. So is their trust in you.`;S.con[j.con]={t:0,gen:((S.con[j.con]||{}).gen||0)+1};note+=` ${conName(j.con)} is taking over the business.</p>`}}
  else if(o.kind==='landed'&&L[0][1]>0){const c=f.comfort,t=j.type;
@@ -659,29 +765,30 @@ function finish(){const f=F,o=f.over,dead=o.dead;
   if(j.con){const won={medic:f.time<=j.limit,parcel:o.strip===j.to,lesson:f.maxSink*196.85<400,money:c>35,film:f.thrill>45}[t],q=S.con[j.con]=S.con[j.con]||{t:0,gen:0},old=q.t;
    if(won){q.t=Math.min(3,q.t+1);add(`${j.who} is happy. Trust ${q.t} of 3`,40);if(q.t===3&&old<3)note+=`<p><b>${j.who} trusts you.</b> ${CON[j.con].perk}</p>`}else{if(q.t<3)q.t=Math.max(0,q.t-1);add(`Half back. ${j.who} wanted: ${FARE[t].goal.toLowerCase()}`,-j.pay*.5)}}
   if(perk('crabb')&&f.maxSink*196.85<400)add('Captain Crabb tells everybody about that landing',40);
-  if(f.maxSink<1.7){add('Tip: they did not feel the landing',30);rep+=.1}else if(f.maxSink>4.5)add('Refund: they felt the landing',-30)}
+  if(!aboard(f)){}else if(f.maxSink<1.7){add('Tip: they did not feel the landing',30);rep+=.1}else if(f.maxSink>4.5)add('Refund: they felt the landing',-30)}
  if(f.jumped&&j.con){const q=S.con[j.con]=S.con[j.con]||{t:0,gen:0};if(q.t<3)q.t=Math.max(0,q.t-1);note+=`<p>${j.who} walked home. They trust you less.</p>`}
  if(f.hit&&!pd&&!f.jumped&&o.kind!=='crash'){const all=f.hit===f.hoops.length&&f.hit>2,v=ringPay(j)*f.hit;add(`Rings: ${f.hit} of ${f.hoops.length}${all?', every one, paid double':''}`,all?v*2:v);if(all)rep+=.05}
+ if(f.lv&&f.lv.all>4&&!pd&&!f.jumped&&o.kind==='landed'){const p=f.lv.in/f.lv.all;add(p>=.7?`Held level ${f.lv.n} for ${Math.round(p*100)}% of the way`:`Off your level too much: held it ${Math.round(p*100)}% of the way`,p>=.9?j.pay*.25:p>=.7?j.pay*.15:0)}
  if(f.drank>1)add('Tanker fuel, half price',-Math.ceil(f.drank*.45));
  if(S.mech){add('Dot the mechanic, this flight',-45);for(const k of['eng','gear','frame'])S[k]=Math.min(100,S[k]+6)}
  if(f.bug&&f.bug.on){const b=f.bug,c=Bench.C[b.p][b.c];S.bugs=S.bugs.filter(q=>q.p!==b.p);if(o.kind!=='crash')add(`Fix what broke: ${c.n.toLowerCase()}`,-120);
   note+=(o.kind==='crash'&&!dead&&c.head?`<div class="news">Breaking news<b>${c.head}</b></div>`:'')+`<p><b>Why it broke:</b> ${c.how} You signed that part off. ${b.skip?`You skipped this test: ${b.skip.toLowerCase()}. `:''}<b>The clue:</b> ${c.clue}</p>`}
  if(o.kind==='crash')S.bugs=[];
- const down=o.kind==='landed',paid=down&&!pd&&!f.jumped&&(o.strip===j.to||(o.strip===f.target&&!strict(j)));if(paid)S.fares++;if(down){S.seen[o.strip]=1;S.streak++}else if(o.kind==='crash')S.streak=0;
+ const down=o.kind==='landed',paid=down&&!pd&&!f.jumped&&!none&&(o.strip===j.to||(o.strip===f.target&&!strict(j)));if(paid)S.fares++;if(down){S.seen[WORLD*10+o.strip]=1;S.streak++}else if(o.kind==='crash')S.streak=0;
  if(!NET&&paid&&o.strip===j.to&&f.rec.length>3){const g=f.ghost,t=Math.round(f.air*10)/10;
   if(!g||t<g.t){if(g){f.beat=1;add(`You beat ${g.p===S.pilot?'your ghost':`the ghost of ${g.p}`} by ${(g.t-t).toFixed(1)} seconds`,prize(j))}else note+=`<p>First time on this route: ${Math.round(t)} seconds. Next time you can race this flight.</p>`;keepGhost(f.from,f.to,{t,k:f.kind,p:S.pilot,d:f.rec})}
   else note+=`<p>Your ghost got here ${(t-g.t).toFixed(1)} seconds sooner.</p>`}
  S.earned+=L.reduce((a,l)=>a+Math.max(0,l[1]),0);
  for(const[k,t,,c,test]of MS)if(!S.ms[k]&&test({o,f,j,down,paid})){S.ms[k]=1;add('Milestone: '+t,c)}
  const sum=L.reduce((a,l)=>a+l[1],0);S.cash+=sum;S.rep=cl(S.rep+rep,0,5);S.jobs=null;
- if(o.kind==='crash'){note+=o.taken?`<p>They kept the plane. ${f.jumped?S.pilot+' was':`${S.pilot}, ${j.who}${many} were`} put back in a field three days later, and nobody believes a word of it.</p>`:`<p>${S.pilot} ${o.cause}.${o.wet&&!dead?' You can swim, it turns out. The plane cannot.':''}</p>`;if(dead){bury(S.pilot,o.cause,`${S.pflights} flight${S.pflights===1?'':'s'}`);const old=S.pilot;S.pilot=name();S.pflights=0;note+=`<p>${S.pilot} saw the job advert and has taken over from ${old}.</p>`}note+='<p>Your replacement plane comes in working order. There is nothing to repair.</p>'}
+ if(o.kind==='crash'){note+=o.taken?`<p>They kept the plane. ${!aboard(f)?S.pilot+' was':`${S.pilot}, ${j.who}${many} were`} put back in a field three days later, and nobody believes a word of it.</p>`:`<p>${S.pilot} ${o.cause}.${o.wet&&!dead?' '+WO().swim:''}</p>`;if(dead){bury(S.pilot,o.cause,`${S.pflights} flight${S.pflights===1?'':'s'}`);const old=S.pilot;S.pilot=name();S.pflights=0;note+=`<p>${S.pilot} saw the job advert and has taken over from ${old}.</p>`}note+='<p>Your replacement plane comes in working order. There is nothing to repair.</p>'}
  else note+=`<p>Touchdown: ${Math.round((f.maxSink||0)*196.85/10)*10} feet a minute, ${f.maxSink<1.7?'like a feather':f.maxSink<3.2?'firm but fine':f.maxSink<5?'hard. The gear felt it':'that was more of an arrival'}.${f.wE<60?' The engine sounds worse.':''}</p>`;
- save();if(S.cash<-1000){broke();return}
+ save();if(S.cash<-1000&&!NET){broke();return}
  backdrop(S.at);show(`<h2>${head}</h2>${note}${L.map(l=>`<div class="line"><span>${l[0]}</span><b class="${l[1]<0?'neg':l[1]>0?'pos':''}">${money(l[1])}</b></div>`).join('')}<div class="line" style="border-top:3px solid var(--ink)"><h3>${sum<0?'Lost':'Made'} ${money(Math.abs(sum))}</h3><h3>Cash ${money(S.cash)}</h3></div><p>Reputation ${rep>=0?'up':'down'} ${Math.abs(rep).toFixed(1)}, now ${S.rep.toFixed(1)}. ${rep>=0?'Fares go up with it.':'Fares drop with it.'}</p><button class="go" id="b1">${NET?'See how the others did':'Back to the hangar'}</button>`,'mid');if(NET)NET.landed({kind:o.taken?'abducted':o.kind,head,sum,paid,air:Math.round(f.air*10)/10,jumped:f.jumped,to:j.to,pay:paid?L[0][1]:0});tab='jobs';if(LV[S.level+1]&&!NET)$('b1').insertAdjacentHTML('beforebegin',`<p><b>Next level, ${LV[S.level+1].n}:</b> ${LV[S.level+1].need.map(n=>`${n[0].toLowerCase()} ${Math.min(n[2],n[1]())} of ${n[2]}`).join(', ')}.</p>`);on('b1',NET?NET.view:hangar)}
 
 /* ---------- input and loop ---------- */
-const MAP={KeyA:'up',KeyD:'down',ArrowUp:'up',ArrowDown:'down',KeyW:'more',KeyS:'less',Space:'turn',KeyT:'turn'};
-function press(k,v){if(k==='turn'){const f=F;if(v&&f&&!f.over&&!paused&&!f.turn){if(!f.onG&&f.y-ground(f.x)>12)f.turn=1;else if(f.onG&&Math.abs(f.vf)<3)f.dir*=-1;else if(!f.onG)say('You','Too low to turn. Climb first.')}}else keys[k]=v?1:0;document.querySelectorAll(`[data-k=${k}]`).forEach(b=>b.classList.toggle('on',!!v))}
+const MAP={KeyA:'up',KeyD:'down',ArrowUp:'up',ArrowDown:'down',KeyW:'more',KeyS:'less',Space:'turn',KeyT:'turn',KeyF:'drop',KeyE:'drop'};
+function press(k,v){if(k==='drop'){if(v)drop()}else if(k==='turn'){const f=F;if(v&&f&&!f.over&&!paused&&!f.turn){if(f.heli&&!f.onG){f.dir*=-1;f.vf*=-1;f.th*=-1}else if(!f.onG&&f.y-ground(f.x)>12)f.turn=1;else if(f.onG&&Math.abs(f.vf)<3)f.dir*=-1;else if(!f.onG)say('You','Too low to turn. Climb first.')}}else keys[k]=v?1:0;document.querySelectorAll(`[data-k=${k}]`).forEach(b=>b.classList.toggle('on',!!v))}
 addEventListener('keydown',e=>{if(!F||!$('panel').hidden&&!paused)return;if(e.code==='KeyP'&&!e.repeat)return pause();const k=MAP[e.code];if(k&&!paused){e.preventDefault();if(!e.repeat)press(k,1)}});
 addEventListener('keyup',e=>{const k=MAP[e.code];if(k){if(F&&!paused)e.preventDefault();press(k,0)}});
 document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch(_){}press(k,1)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>press(k,0);b.oncontextmenu=e=>e.preventDefault()});
@@ -694,11 +801,11 @@ $('pause').onclick=e=>{pause();e.target.blur()};$('mute').onclick=e=>{muted=!mut
 addEventListener('blur',()=>{for(const k in keys)press(k,0)});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
 const DT=1/120;let last=0,acc=0,manual=false;
 function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(!manual){if(F){if(!paused){acc+=dt;while(acc>=DT&&F){acc-=DT;step(DT)}bits(dt);radio(dt)}draw(F,dt);dash();if(F.over&&F.overT>(F.over.kind==='crash'?5.5:2.8))finish()}
-  else if(demo){demo.t+=dt;if(demo.fly){demo.x+=38*dt;if(demo.x>12500)demo.x=900;demo.y=mix(demo.y,ground(demo.x+60)+30+12*Math.sin(demo.t*.7),dt);demo.th=.05+.07*Math.cos(demo.t*.7)}draw(demo,dt)}}hum();requestAnimationFrame(frame)}
+  else if(demo){demo.t+=dt;if(WORLD>1&&!demo.fly){bob(STRIPS,demo.t);demo.y=ground(demo.x)}if(demo.fly){demo.x+=38*dt;if(demo.x>12500)demo.x=900;demo.y=mix(demo.y,ground(demo.x+60)+30+12*Math.sin(demo.t*.7),dt);demo.th=.05+.07*Math.cos(demo.t*.7)}draw(demo,dt)}}hum();requestAnimationFrame(frame)}
 addEventListener('resize',fit);new ResizeObserver(fit).observe($('view'));
 // For tests and host pages: read or set StickPilot.state, listen for the "stickpilot:change" event.
-window.StickPilot={SK,get state(){return S},set state(v){S=load(v);save();title()},get flight(){return F},keys,step,press,begin,weather,ground,STRIPS,finish,hangar,exam,manual:v=>manual=v};
+window.StickPilot={SK,aim,world,WORLDS,travel,drop,get WORLD(){return WORLD},get state(){return S},set state(v){S=load(v);save();title()},get flight(){return F},keys,step,press,begin,weather,ground,STRIPS,finish,hangar,exam,manual:v=>manual=v};
 // for online.js: the parts of the game it needs
-window.StickKit={get S(){return S},set S(v){S=v},get F(){return F},set F(v){F=v},set net(v){NET=v},home(){NET=null;S=saved()?load(saved()):fresh();title()},fresh,begin,weather,hangar,show,on,title,backdrop,money,name,plane,dot,X,Y,STRIPS,WX,FARE,PLANES,P,comfy,high,INK,bury,GS,licensed,cam,cx:()=>x,W:()=>W,rand:R,pick,drawUfo};
+window.StickKit={get S(){return S},set S(v){S=v},get F(){return F},set F(v){F=v},set net(v){NET=v},home(){NET=null;S=saved()?load(saved()):fresh();title()},fresh,begin,weather,hangar,show,on,title,backdrop,money,name,plane,dot,X,Y,STRIPS,WX,FARE,PLANES,P,comfy,high,ground,world,WORLDS,level,get WORLD(){return WORLD},INK,bury,GS,licensed,cam,cx:()=>x,W:()=>W,rand:R,pick,drawUfo};
 fit();title();if(GS.wantsResume()&&saved())work();requestAnimationFrame(frame);
 }

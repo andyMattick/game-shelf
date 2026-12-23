@@ -82,3 +82,6 @@ button.go{background:var(--red);color:#fff;font-size:22px}button.go:hover{backgr
 #ntoast{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:9;background:var(--ink);color:#fff;border-radius:12px;padding:8px 16px;max-width:92%}
 .nw{white-space:nowrap;margin-right:10px;display:inline-block}
 #online input[type=checkbox]{width:22px;min-height:22px;height:22px;flex:none}
+.worlds img{width:100%;display:block;border-bottom:3px solid var(--ink)}.worlds button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;height:auto;opacity:1!important}.worlds button:disabled img{filter:grayscale(.8);opacity:.6}.worlds small{padding:4px 10px 10px;font-size:16px;line-height:1.25;white-space:normal}.worlds span{padding:8px 10px 0!important}
+#drop{background:var(--sun)}
+@media(max-width:560px){.worlds{grid-template-columns:1fr}}
