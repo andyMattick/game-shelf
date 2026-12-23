@@ -213,15 +213,20 @@ function mission(o){const f=F,j=o.job,a=STRIPS[o.from],b=STRIPS[o.to],d=Math.sig
   const nm=Bots.NAMES.slice().sort(()=>R()-.5);let k=0;for(let i=0;i<=n;i++){if(i===mine)continue;const back=k%2===0;f.planes.push({n:nm[k],lv:i,k:[0,1,2,3,5][Math.floor(R(5))],c:['#2f6fd0','#2ea05a','#ff8a1f','#8e4ec6','#1fa3a3'][k%5],r:Bots.route({a:back?b:a,z:back?a:b,level:levelY(o.from,o.to,i),v:R(38,46),delay:back?R(L/45*.3):R(3,9)+k*2})});k++}}
  if(f.cargo){f.load=f.P.crates||3;f.hoops=[];f.mass=1+f.load*.05;const x0=a.x+d*(a.len/2+750),x1=b.x-d*(b.len/2+750);for(let i=0;i<f.load;i++){const x=mix(x0,x1,f.load>1?i/(f.load-1):.5);f.targets.push({x,y:afloat(x,a,b),got:0})}}
  if(j.type==='rescue'){f.hoops=[];const x=mix(a.x,b.x,R(.42,.6));f.res={x,y:afloat(x,a,b),t:0,got:false,s:R(9)}}}
+// two planes can't be in the same place. What touches on the screen touches: a plane is drawn bigger than life when the
+// view is wide, so the hit is as big as the drawing (z). o remembers that the two of you were apart once (everybody starts on
+// the same runway). One that comes up behind you goes over or under; one in front, or coming at you, does not
+const zoom=()=>cl(Math.max(cam.s||5,W<560?4.1:5.4)/(cam.s||5),1,1.8);
+function meet(o,b,name,dt,dodge){const f=F,z=zoom(),dx=(b.x-f.x)*f.dir,same=b.dir===f.dir;if(dodge){if(same&&dx<-8&&dx>-110&&Math.abs(b.y-f.y)<15)o.pass=o.pass||(b.y<f.y&&b.y-ground(b.x)>30?-1:1);if(!same||dx>34||dx<-130)o.pass=0;o.lift=mix(o.lift||0,(o.pass||0)*17,1-Math.exp(-dt*2.2));b.y+=o.lift}
+ const dy=Math.abs(b.y-f.y);if(f.flown&&(Math.abs(dx)>26||dy>15))o.clear=1;if(!o.clear||f.onG||f.y-ground(f.x)<5||b.y-ground(b.x)<3)return false;
+ if(Math.abs(dx)<Math.max(7,6.2*z)&&dy<Math.max(3.6,2.6*z)&&(!same||dx>0)){crash(same?`flew into the back of ${name}`:`met ${name} coming the other way`,40,1);return true}return false}
 function command(dt,agl,total){const f=F,l=f.lv,D=STRIPS[f.to],left=Math.abs(D.x-f.x),me=tower(nearest(f.x));
  const off=f.y-l.y;if(!l.on&&f.flown&&(Math.abs(off)<BAND||left<total*.55))l.on=1;
  const low=letdown(l,f.to);if(!l.end&&!l.free&&f.flown&&left<low){l.free=1;f.change=0;if(l.on)say('Mission command',`Stick Seven, you may leave level ${l.n}. Come down for ${D.n}.`)}
  if(l.on&&!l.free&&!f.onG&&f.closed<0){if(l.wait>0&&Math.abs(off)>BAND)l.wait-=dt;else{l.wait=0;l.all+=dt;if(Math.abs(off)<BAND)l.in+=dt}l.off=Math.abs(off)>BAND?(l.off||0)+dt:0;if(l.off>5&&!(l.wait>0)){l.off=-9;say('Mission command',`Stick Seven, you are ${off>0?'above':'below'} your level. ${off>0?'Come down':'Climb'} ${Math.round(Math.abs(off)*FT/10)*10} feet.`,1)}}
  if(f.change&&left<total*(1-f.change)&&left>low+700||l.end&&f.planes.length&&!l.moved&&f.x>5900){l.moved=1;if(l.end){const o={a:STRIPS[3],z:STRIPS[1],level:levelY(1,3,1),v:44,delay:0},r=Bots.route(o);o.delay=f.t-r.ta-(r.x0-f.x-820-r.xa)/r.v;f.planes.push({n:Bots.NAMES[4],lv:1,k:5,c:'#1fa3a3',r:Bots.route(o),warn:1})}
   const taken=f.planes.map(p=>p.lv);let i=0;while(taken.includes(i)||i===l.n-1)i++;f.change=0;Object.assign(l,l.end?level(1,3,i):level(f.from,f.to,i),{wait:14});say('Mission command',l.end?`Stick Seven, go down to level ${i+1}. Careful: ${f.planes[2].n} is coming at you on level 2. Let them pass, or be quick.`:`Stick Seven, change of plan. Go to level ${i+1}, now. Somebody with a bigger plane wants yours.`,1)}
- for(const p of f.planes){const b=p.at=Bots.at(p.r,f.t,ground);if(!b.up)continue;const dx=(b.x-f.x)*f.dir,dy=Math.abs(b.y-f.y);
-  // they keep clear of you when they come up behind, so it is only ever the one in front of you
-  if(Math.abs(dx)<7&&dy<3.6&&!b.ground&&agl>5&&(b.dir!==f.dir||dx>0&&f.vf>b.v))return crash(b.dir===f.dir?`flew into the back of ${p.n}`:`met ${p.n} coming the other way`,40,1);
+ for(const p of f.planes){const b=p.at=Bots.at(p.r,f.t,ground);if(!b.up)continue;if(!b.ground&&meet(p,b,p.n,dt,1))return;const dx=(b.x-f.x)*f.dir,dy=Math.abs(b.y-f.y);
   if(!p.warn&&dx>0&&dx<620&&dy<16&&!b.ground&&agl>20){p.warn=1;say('Mission command',`Traffic! ${p.n} is right in front of you at your height. ${Math.abs(off)>BAND?`Get back to level ${l.n}!`:'Climb or dive!'}`,1)}}}
 // crates: a second of falling, then the parachute opens and the wind has it
 function fall(c,dt,wind){c.t+=dt;if(c.t<.7)c.vy-=9.8*dt;else{c.vy+=(-8-c.vy)*2.2*dt;c.vx+=(wind-c.vx)*1.1*dt}c.x+=c.vx*dt;c.y+=c.vy*dt}
@@ -326,6 +331,7 @@ function settle(dt,agl,a,V,stalled){const f=F,pp=f.P,dc=f.dc;
  for(const c of f.wx.cells)c.x+=c.v*dt*.4;
  events(dt,agl);
  if(f.over)return;
+ if(NET&&!f.demo){NET.meet(dt);if(f.over)return}
  // ships: the side of one, and the wires on the deck
  const sh=deckAt(f.x);if(sh&&!f.onG&&f.y<sh.e-1.3&&f.y>sh.e-sh.deep)return crash(`flew into the side of ${sh.n}`,18+f.vf*.3,1);
  if(f.missed)net(agl);
@@ -393,7 +399,7 @@ function events(dt,agl){const f=F,D=STRIPS[f.target],total=Math.abs(STRIPS[f.to]
  if(f.cargo)crates(dt);if(f.res&&f.flown)rope(dt,agl);
  const b=f.birds;if(b){b.x+=b.v*dt;if(!b.hit&&Math.abs(b.x-f.x)<13&&Math.abs(b.y-f.y-1.5)<9){b.hit=1;f.wE-=22;f.wF-=8;f.comfort-=15;f.thrill+=15;burst(.3,.8,1200);for(let i=0;i<26;i++)f.parts.push({x:f.x,y:f.y+2,vx:R(-9,9)+f.vf*f.dc*.5,vy:R(-3,9),l:R(1,2.6),c:'#fff',r:.35,g:3});
    if(R()<.55)quit('Goose in the engine.');else say('You','Hit a goose. Sorry, goose.',1)}}
- const t=f.traffic;if(t){t.x+=t.v*dt;if(Math.abs(t.x-f.x)<8&&Math.abs(t.y-f.y)<4.5)return crash('met another plane head on',40,1)}
+ const t=f.traffic;if(t){t.x+=t.v*dt;const z=zoom();if(Math.abs(t.x-f.x)<Math.max(8,6.2*z)&&Math.abs(t.y-f.y)<Math.max(4.5,2.6*z))return crash('met another plane head on',40,1)}
  if(f.door>0){f.door-=dt;if(f.V<75/KT){f.shut=(f.shut||0)+dt;if(f.shut>2.5){f.door=0;say(f.job.who,'Got it! It is shut! Never open a window near me again.',1)}}
   if(f.door<=0&&!(f.shut>2.5)){f.pdead='fell out of the door';f.door=0;f.dolls.push(doll(f.x,f.y+1,f.vf*f.dc,1));say('You','Oh no. The seat is empty.',1)}}
  if(f.meet&&f.flown&&agl>40&&Math.abs(STRIPS[f.to].x-f.x)<total*.6){f.meet=false;tanker(170);say('Tanker','Stick Seven, tanker ahead of you, hose is out. Put your nose in the basket. Half price today.')}
@@ -839,6 +845,6 @@ addEventListener('resize',fit);new ResizeObserver(fit).observe($('view'));
 // For tests and host pages: read or set StickPilot.state, listen for the "stickpilot:change" event.
 window.StickPilot={SK,tests,aim,world,WORLDS,travel,drop,get WORLD(){return WORLD},get state(){return S},set state(v){S=load(v);save();title()},get flight(){return F},keys,step,press,begin,weather,ground,STRIPS,finish,hangar,exam,manual:v=>manual=v};
 // for online.js: the parts of the game it needs
-window.StickKit={get S(){return S},set S(v){S=v},get F(){return F},set F(v){F=v},set net(v){NET=v},home(){NET=null;S=saved()?load(saved()):fresh();title()},fresh,begin,weather,hangar,show,on,title,backdrop,money,name,plane,dot,X,Y,STRIPS,WX,FARE,PLANES,P,comfy,high,ground,world,WORLDS,level,get WORLD(){return WORLD},INK,bury,GS,licensed,cam,cx:()=>x,W:()=>W,rand:R,pick,drawUfo};
+window.StickKit={meet,say,get S(){return S},set S(v){S=v},get F(){return F},set F(v){F=v},set net(v){NET=v},home(){NET=null;S=saved()?load(saved()):fresh();title()},fresh,begin,weather,hangar,show,on,title,backdrop,money,name,plane,dot,X,Y,STRIPS,WX,FARE,PLANES,P,comfy,high,ground,world,WORLDS,level,get WORLD(){return WORLD},INK,bury,GS,licensed,cam,cx:()=>x,W:()=>W,rand:R,pick,drawUfo};
 fit();title();if(GS.wantsResume()&&saved())work();requestAnimationFrame(frame);
 }
