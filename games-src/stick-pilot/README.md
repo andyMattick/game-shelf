@@ -37,6 +37,11 @@ and a replacement plane that needs no repairs.)
 - **Worlds** (`worlds.js`): Home country, The Coconuts (islands and a volcano that throws hot air, level 2), The Big Water (four aircraft
   carriers, level 3) and Cloud Country (five ships in the sky, level 4). Harder places pay 15%, 30% and 50% more. Decks bob. Full power fires
   the catapult; touch down in the first two thirds of a deck and a wire stops you, past that you go round.
+- **World tests:** three in each other world (`SK` entries with `w`): island landing, over the volcano, air drop; ship landing, ship takeoff,
+  crowded sky; sky landing, refill in the sky, balloon drop. The landing one opens the fares there. Kept for good in `sp:ratings`, like a rating.
+  All three passed: fares there pay 10% more.
+- **The net:** miss the wires with the power off and a net at the end of the deck catches you: $150, reputation down 0.1. Over about 52 knots you go
+  through it: $400, down 0.2, bent wings, and usually the sea. Full power drops the net so you can go round. It fails a landing test.
 - **Busy sky:** some fares share the sky with 2 to 4 bot planes. Mission command gives everybody a level (`mission`, `command`). Holding yours for
   70% of the way pays 15% of the fare, 90% pays 25%. Bots keep to theirs, so only leaving yours puts you in front of one. They never hit you from behind.
 - **Crates:** drop them on the circles. A marker shows where one would land; gusts move it more the higher you are. Middle pays all, near misses less.
@@ -46,7 +51,7 @@ and a replacement plane that needs no repairs.)
   fault you miss flies with you and can break in the air; the debrief names the clue and the test you skipped.
 - **Crashes:** insurance sends a plane in full working order: no worn parts, no hidden faults, five flights to the next
   inspection.
-- **Career:** six levels from Nobody to Legend, 29 milestones, five contacts with a lasting favour each at trust 3.
+- **Career:** six levels from Nobody to Legend, 31 milestones, five contacts with a lasting favour each at trust 3.
 - **Money:** more than $1,000 in debt and the bank sells a better plane, or closes the company if there is only The Beater.
 
 ## Online
@@ -82,6 +87,7 @@ node tests/regress-activities.js # rings and tanker: what they pay and do
 node tests/regress-chutes-aliens.js # parachutes and the saucer
 node tests/net-rules.js 2000     # whole online games by random pilots, rules only
 node tests/bots.js               # whole games against bots in every world, with no server; a broke company still gets its bill
+node tests/world-tests.js        # a test pilot flies the tests in the other worlds; the net; locked fares
 node tests/worlds.js             # ships, wires, crates, levels, helicopter
 node tests/online.js both        # three browsers play online through a pretend server on this machine
 node tests/regress-ghosts.js     # racing your own past flights

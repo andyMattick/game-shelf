@@ -16,7 +16,7 @@ const URL = 'file://' + path.join(__dirname, '..', 'index.html');
   await p.click('[data-j="0"]'); await end(p, { kind: 'crash', cause: 'hit a cow', dead: true, pd: false }); ok((await st(p)).rate.night, 'the pilot dies and the rating stays'); ok(!/rating went/.test(await text(p)), 'and nothing says it is lost');
   await p.close(); p = await open(); await p.click('#b1'); await p.click('#b1'); ok((await st(p)).rate.night && (await st(p)).flights === 0, 'a new company keeps the rating');
   // the missions
-  const ids = await p.evaluate(() => Object.keys(StickPilot.SK || {})); ok(ids.length === 9, 'there are nine skill missions');
+  const ids = await p.evaluate(() => StickPilot.tests(0)); ok(ids.length === 9, 'there are nine skill missions at home');
   await put(p, { level: 1, fares: 0, rep: 2.5, cash: 0 }); await tab(p, 'skills'); ok((await p.$$eval('[data-ex]:disabled', e => e.map(x => x.dataset.ex))).filter(k => ids.includes(k)).length === 7, 'level 1 opens the two headwind missions');
   await put(p, { level: 3, rep: 2.5, cash: 0 }); let sum = 0;
   for (const id of ids) {
