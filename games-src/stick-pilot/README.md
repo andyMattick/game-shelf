@@ -17,8 +17,15 @@ and a replacement plane that needs no repairs.)
 - **License:** three tests (take off, hold it steady, land) that pay $100, $150 and $250. Each skill passed is kept for good
   (`sp:license` in storage): a new company skips the tests already passed and starts with $600 plus their pay. Storm and night ratings cost money to try, are kept for good (`sp:ratings`), and open better jobs,
   but those customers also want a reputation: 3.0 for night, 3.5 for storm (`TRUST` in `ui.js`).
+- **Rings on fares** (from the third flight, always optional): each customer gets the course they would like (`COURSE`, `RIDE` in `ui.js`).
+  Gentle ones settle the passenger, up-and-down ones add stomach drops, low ones take 3 seconds off the clock. Each pays 5% of the fare,
+  double for the whole set. Only rings a loaded plane can climb to are placed.
+- **Ghosts:** your fastest paid flight on each route and direction is kept for good (`sp:ghosts`) and flies beside you next time.
+  Beating it, wheels up to a full stop, pays 10% of the fare and makes you the new ghost.
+- **Tanker:** pass Refuel in the air (level 2) and a tanker meets you on fares over three miles, except in ice and storms.
+  Hold your nose in the basket to fill up at half the hangar price. Hitting the tanker is a crash.
 - **Skill missions:** takeoff and landing, each in a headwind, in a tailwind, on a short runway and on a mountaintop.
-  Each pays once per company ($75 to $300) and lifts reputation by 0.1. Levels 1 to 3 open them. The two extra runways
+  Each pays once per company ($75 to $300) and lifts reputation by 0.1. Levels 1 to 3 open them. A ninth, refuelling in the air, opens the tanker (below). The two extra runways
   are only in the world during a mission (`SK` in `ui.js`).
 - **Flying:** power makes you climb or sink, the nose sets your speed. Too slow or too steep and the wing stalls. Six
   weathers. Something goes wrong on most trips: birds, traffic, a truck on the runway, a closed strip, a failing engine.
@@ -28,7 +35,7 @@ and a replacement plane that needs no repairs.)
   fault you miss flies with you and can break in the air; the debrief names the clue and the test you skipped.
 - **Crashes:** insurance sends a plane in full working order: no worn parts, no hidden faults, five flights to the next
   inspection.
-- **Career:** six levels from Nobody to Legend, 19 milestones, five contacts with a lasting favour each at trust 3.
+- **Career:** six levels from Nobody to Legend, 22 milestones, five contacts with a lasting favour each at trust 3.
 - **Money:** more than $1,000 in debt and the bank sells a better plane, or closes the company if there is only The Beater.
 
 ## Files
@@ -45,6 +52,9 @@ node tests/sim.js 1000          # bot flights: every plane, weather and fault; p
 node tests/smoke.js /tmp/shots  # phone upright, phone sideways, desktop: taps through, with screenshots
 node tests/regress-license.js   # keys, the license kept, pay for each skill, the replacement plane
 node tests/regress-ratings.js   # ratings kept, their jobs tied to reputation, skill missions
+node tests/regress-activities.js # rings and tanker: what they pay and do
+node tests/regress-ghosts.js     # racing your own past flights
+node tests/activities.js        # a test pilot flies the rings and catches the tanker
 node tests/skills.js            # a test pilot flies every skill mission: possible, but not a giveaway
 node tests/save-test.js         # kills the page and comes back, damaged save, leaving a flight, score pad
 ```
