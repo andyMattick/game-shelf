@@ -132,7 +132,8 @@
     // bots without a personality get one at random (seeded), different from each other where possible
     const pers = root.IFBots ? root.IFBots.PERSONAS : null;
     if (pers) st.players.forEach(p => { if (!p.bot || (p.persona && pers[p.persona])) return; const fit = k => pers[k].team === p.team && (!pers[k].th || pers[k].th.includes(T.id)); const pool = Object.keys(pers).filter(k => fit(k) && !st.players.some(q => q.persona === k)); const all = Object.keys(pers).filter(fit); const from = pool.length ? pool : all; p.persona = from[Math.floor(rand(st) * from.length)]; });
-    for (const [name, us] of Object.entries(T.setup)) { const x = b.M.idOf(name), u = parseUnits(us); for (const k in u) for (let j = 0; j < u[k]; j++) addU(st, k, st.own[x], x); }
+    if (o.simul) o.army = 1; else delete o.army;   // marks a war begun with the opening army below (vic keeps older saves on their own target)
+    for (const [name, us] of [...Object.entries(T.setup), ...Object.entries((o.simul && T.simulSetup) || {})]) { const x = b.M.idOf(name), u = parseUnits(us); for (const k in u) for (let j = 0; j < u[k]; j++) addU(st, k, st.own[x], x); }
     for (const [name, pk, us] of T.fleets) { const x = b.M.idOf(name), u = parseUnits(us); for (const k in u) for (let j = 0; j < u[k]; j++) addU(st, k, b.pk[pk], x); }
     P.forEach(p => { st.money[p.id] = incomeOf(st, p.id).total + (p.money || 0); });
     log(st, `${T.name}. ${P.filter(p => p.team === 'axis').map(p => p.name).join(' and ')} against ${P.filter(p => p.team === 'allies').map(p => p.name).join(', ')}. ${o.length === 'short' ? `A short war of ${vic(T.id, o).shortRounds} rounds.` : 'To the finish.'}`, null, true);
@@ -170,7 +171,7 @@
   const TARGET_STEP = { easier: -1, standard: 0, harder: 1 };
   function vic(th, o) {
     // simultaneous rounds use the theater's own shift (victory.simul), on top of the easier/standard/harder target
-    const V = TH.byId[th].victory, d = (TARGET_STEP[(o && o.target) || 'standard'] || 0) + (o && o.simul ? V.simul || 0 : 0), n = board(th).vcs.length;
+    const V = TH.byId[th].victory, d = (TARGET_STEP[(o && o.target) || 'standard'] || 0) + (o && o.simul ? (!o.army && V.simulOld != null ? V.simulOld : V.simul || 0) : 0), n = board(th).vcs.length;
     const clamp = x => Math.max(1, Math.min(n, x));
     return { shortRounds: (o && +o.rounds) || V.shortRounds, axisShort: clamp(V.axisShort + d), axisFinish: clamp(V.axisFinish + d), alliesFinish: V.alliesFinish,
       finishCap: V.finishCap || 30, capAxis: clamp((V.capAxis != null ? V.capAxis : V.axisShort) + d) };

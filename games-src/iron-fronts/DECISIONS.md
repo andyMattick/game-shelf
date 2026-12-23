@@ -2,6 +2,24 @@
 
 Balance and design calls that change how the game plays, newest first, with the reason and the numbers behind them.
 
+## Germany has to take cities in simultaneous rounds (Dec 23, 2026)
+
+| Call | Why |
+|---|---|
+| In simultaneous Eastern wars Germany needs 8 of 14 cities again (7 easier, 9 harder; 12 to the finish), the same as in take-turns. The −3 shift of Dec 8 is gone (`victory.simul` 0). | It needed 5 and started with 6, so it was winning from round 1 and could sit still. |
+| It starts with 15 more units on the border, in simultaneous rounds only (`simulSetup`): 3 infantry and 3 tanks in Poland; 2 infantry, 1 artillery and 2 tanks in East Prussia; 2 infantry and 2 tanks in Romania. | Raising the target alone would leave it winning about one war in seven: the Soviets move while it attacks. More money instead ($10 a round) left it at 18%; twice the army gave it 92%. |
+| A war saved before this keeps the target it was begun with (`victory.simulOld`; new wars carry `opts.army`). | It began without the extra army. |
+| `tests/regress-eastern-simul.js` keeps it fixed. | Red before (three targets at or below the starting cities), green after. |
+
+All-bot wars at the standard target, Axis wins before → after (48 wars each, except 8 rounds after: 160):
+
+| Length | Before | After |
+|---|---|---|
+| 6 rounds | 34/48 (71%) | 19/48 (40%) |
+| 8 rounds | 48% (Dec 8) | 73/160 (46%) |
+| 12 rounds | 12/48 (25%) | 25/48 (52%) |
+| To the finish | 12/48 (25%) | 22/48 (46%) |
+
 ## The Anvil stops stacking at 86% odds (Dec 20, 2026)
 
 | Call | Why |
