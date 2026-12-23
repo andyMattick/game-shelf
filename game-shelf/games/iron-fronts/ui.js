@@ -37,7 +37,7 @@
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); ['bots', 'pass', 'online'].forEach(m => $('#sub-' + m).classList.toggle('hidden', m !== b.dataset.mode)); });
   const opts = Object.assign({ length: 'short', bombing: true, aid: true, factories: false, rounds: 8, target: 'standard', signals: true, events: true, weather: true, turns: false }, store.get('if:opts', {}));
   // what a new game is given: simultaneous rounds unless "Take turns" is on
-  const gameOpts = o => Object.assign({}, o, { simul: !o.turns });
+  const gameOpts = o => Object.assign({}, o, { simul: !o.turns, army: 1 });
   let choose = store.get('if:choose', false);
   const dotsOf = (th, pws) => `<span class="dots">${pws.map(pw => `<i style="--c:${E.TH.byId[th].powers[pw].hex}"></i>`).join('')}</span>`;
   const pwIdx = (th, key) => E.TH.byId[th].powers.findIndex(p => p.key === key);
@@ -78,8 +78,11 @@
     const axStart = b.vcs.filter(x => T.powers[b.pk[b.N[x].owner]].team === 'axis').length;
     const caps = T.powers.filter(p => p.capWin !== false).map(p => `${p.team === 'axis' ? 'the Allies' : 'the Axis'} win at once by taking ${b.N[E.board(T.id).M.idOf(T.territories.find(t => t.cap && t.owner === p.key).name)].vc}`);
     const capText = caps.length ? ' ' + caps.map(c => c[0].toUpperCase() + c.slice(1)).join('; ') + '.' : '';
-    if (len === 'short') return `<b>Short war:</b> after ${V.shortRounds} rounds, ${esc(ax)} ${wx} by holding <b>${V.axisShort} of the ${all}</b> victory cities (${nAx > 1 ? 'they start' : 'it starts'} with ${axStart}); otherwise ${esc(al)} ${wl}.${capText}`;
-    return `<b>To the finish:</b> ${esc(ax)} ${wx} by holding <b>${V.axisFinish} of the ${all}</b> victory cities at the end of a round.${capText} If nobody has won after ${V.finishCap} rounds, ${esc(ax)} ${wx} if ${nAx > 1 ? 'they' : 'it'} still ${nAx > 1 ? 'hold' : 'holds'} ${V.capAxis} victory cities; otherwise ${esc(al)} ${wl}.`;
+    // the opening army Germany gets when both sides move at once (simulSetup)
+    const more = o.simul && T.simulSetup ? Object.values(T.simulSetup).join(' ').match(/\d+/g).reduce((n, x) => n + +x, 0) : 0;
+    const army = more ? ` ${esc(ax)} starts with ${more} extra units on the border, because the enemy can move while ${nAx > 1 ? 'they attack' : 'it attacks'}.` : '';
+    if (len === 'short') return `<b>Short war:</b> after ${V.shortRounds} rounds, ${esc(ax)} ${wx} by holding <b>${V.axisShort} of the ${all}</b> victory cities (${nAx > 1 ? 'they start' : 'it starts'} with ${axStart}); otherwise ${esc(al)} ${wl}.${capText}${army}`;
+    return `<b>To the finish:</b> ${esc(ax)} ${wx} by holding <b>${V.axisFinish} of the ${all}</b> victory cities at the end of a round.${capText} If nobody has won after ${V.finishCap} rounds, ${esc(ax)} ${wx} if ${nAx > 1 ? 'they' : 'it'} still ${nAx > 1 ? 'hold' : 'holds'} ${V.capAxis} victory cities; otherwise ${esc(al)} ${wl}.${army}`;
   }
   const OPTS = [['turns', 'Take turns', 'The old way: one power at a time buys, attacks, fights, moves and places. Off (the default): every side plans at once, intercept stations roll dice to crack enemy orders, then all moves happen together.'],
     ['signals', 'Signals: codebreaking', 'Seal your attack orders first; the enemy intercepts them, decoded to its codebreaking level, and may react.'],

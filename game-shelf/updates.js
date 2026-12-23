@@ -290,6 +290,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "iron-fronts": [
+  {"date": "2026-12-23", "text": "Eastern Front, both sides moving at once: Germany now has to win cities, not just sit on them. It needs 8 of 14 (it starts with 6), and it begins with 15 more units on the border to make that fair. Wars you already saved keep their old target."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you: an attack, a new unit or a move shows how your ★ cities, money and safety change. Tap Why? and the next button is the question you'd ask next, down to how you win. Each round opens with what changed since your last one. The tour no longer starts by itself: it is in the menu."},
   {
    "date": "2026-12-21",
@@ -545,4 +546,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":1,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":17,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":6,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":1,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":17,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
