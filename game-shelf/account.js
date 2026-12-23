@@ -177,16 +177,48 @@
     } catch (e) { /* storage blocked */ }
     return out;
   }
-  const turns = new Map(); // 'prefix:CODE' -> { yours, over, missing }
+  const DAY = 864e5;
+  const turns = new Map(); // 'prefix:CODE' -> { yours, over, missing, others: other people's names, canClose, last }
   async function checkTurns() {
     const Net = root.GameNet, ad = Net && Net.detect(); if (!ad || ad.kind !== 'supabase') return turns;
     const me = myCid();
     await Promise.all(myRooms().map(async r => {
       let d = null; try { d = await ad.get(r.prefix + '-room-' + r.code); } catch (e) { return; }
       const over = !d || d.status === 'closed' || (d.game && (d.game.phase === 'over' || d.game.over));
-      turns.set(r.prefix + ':' + r.code, { yours: !!(d && !d.paused && Array.isArray(d.waitOn) && d.waitOn.includes(me)), paused: !!(d && d.paused), over, missing: !d });
+      turns.set(r.prefix + ':' + r.code, { yours: !!(d && !d.paused && Array.isArray(d.waitOn) && d.waitOn.includes(me)), paused: !!(d && d.paused), over, missing: !d, closed: !!d && d.status === 'closed', ...(d ? about(d, me) : {}) });
     }));
     return turns;
+  }
+
+  // who else is in a room, and may this player close it? The host may, and so may anyone when they are the only person
+  // in it or when nobody has made a move for a day (so a room never hangs on a host who has gone away)
+  function about(d, me) {
+    const seats = Array.isArray(d.seats) && d.seats.length ? d.seats : (d.game && Array.isArray(d.game.players) ? d.game.players : []);
+    const people = seats.filter(s => s && !s.bot && s.cid && !/^bot/.test(s.cid)), others = people.filter(s => s.cid !== me).map(s => s.name || 'Someone'), last = d.at || 0;
+    return { others, last, host: d.host === me, seated: people.some(s => s.cid === me), canClose: d.host === me || (people.some(s => s.cid === me) && (!others.length || Date.now() - last > DAY)) };
+  }
+  function forgetRoom(prefix, code) {
+    const k = 'arcade:rooms:' + prefix; set(k, (get(k, []) || []).map(x => (x && x.code === code ? { code, gone: true, at: Date.now() } : x))); turns.delete(prefix + ':' + code); soon();
+  }
+  /* Close a room for everyone in it: its status becomes 'closed', which every game treats as "this room is over", the
+   * alerts stop, and it leaves the lists. Returns 'closed', 'not-yours' or 'failed'. */
+  async function closeRoom(prefix, code) {
+    const Net = root.GameNet, ad = Net && Net.detect(), k = prefix + '-room-' + code, me = Net && ad ? Net.clientId(ad.kind === 'local') : null; if (!ad) return 'failed';
+    for (let i = 0; i < 5; i++) {
+      let d = null; try { d = await ad.get(k); } catch (e) { return 'failed'; }
+      if (!d || d.status === 'closed') { forgetRoom(prefix, code); return 'closed'; }
+      if (!about(d, me).canClose) return 'not-yours';
+      const expect = d.rev || 0; Object.assign(d, { status: 'closed', open: false, waitOn: [], rev: expect + 1, at: Date.now(), writer: me + ':close' });
+      let ok = false; try { ok = await ad.put(k, d, expect); } catch (e) { return 'failed'; }
+      if (ok) { forgetRoom(prefix, code); return 'closed'; }
+      await new Promise(r => setTimeout(r, 120 + Math.random() * 200)); // somebody moved just then: look again
+    }
+    return 'failed';
+  }
+  // is this waiting room mine to close? (the open games list has names only, so ask the room itself)
+  async function hosting(prefix, code) {
+    const Net = root.GameNet, ad = Net && Net.detect(); if (!ad) return false;
+    try { const d = await ad.get(prefix + '-room-' + code); return !!d && d.host === Net.clientId(ad.kind === 'local'); } catch (e) { return false; }
   }
 
   // ---------- phone notifications (Web Push) ----------
@@ -231,7 +263,7 @@
   }
 
   const GameAccount = {
-    get ready() { return ready(); }, session, sendCode, verify, signInPassword, signUp, setPassword, signOut, fromLink, sync, soon, myCid, myRooms, checkTurns, turns,
+    get ready() { return ready(); }, session, sendCode, verify, signInPassword, signUp, setPassword, signOut, fromLink, sync, soon, myCid, myRooms, checkTurns, turns, closeRoom, forgetRoom, hosting,
     alertsState, alertsOn, alertsOff, alertsRefresh, registration, isIOS, standalone,
     on(f) { listeners.add(f); return () => listeners.delete(f); }
   };
