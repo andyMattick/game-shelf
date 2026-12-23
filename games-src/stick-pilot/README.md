@@ -1,6 +1,6 @@
 # Stick Pilot
 
-One player. Pass a pilot's license test, then run a one-plane air taxi between five runways. Side view, stick figures,
+One player, or two to six online. Pass a pilot's license test, then run a one-plane air taxi between five runways. Side view, stick figures,
 hand-drawn look. Death and calamity are part of the joke: the company goes on with the next pilot, and there is a graveyard.
 
 Open `index.html` (no build step). On a computer: A and D move the nose up and down (the up and down arrows work
@@ -30,6 +30,10 @@ and a replacement plane that needs no repairs.)
 - **Flying:** power makes you climb or sink, the nose sets your speed. Too slow or too steep and the wing stalls. Six
   weathers. Something goes wrong on most trips: birds, traffic, a truck on the runway, a closed strip, a failing engine.
 - **Fares:** each passenger wants something different (speed, a smooth ride, a wild one). Reputation moves the pay.
+- **Parachutes:** a rough ride drains the passenger's nerve (`NERVE`: nervous ones fastest), steady flying brings it back. At nothing
+  they jump: no fare, less reputation, less trust from a contact, but nobody is hurt. Thrill seekers and film crews stay.
+- **Saucer:** on some flights after the first few, more at night. It follows you with a beam. About two seconds in the beam and it
+  keeps the plane; the pilot turns up in a field three days later. Dive for speed, turn round or climb over it.
 - **Planes:** The Beater, Sky Dart, Old Faithful, The Duchess, Stick Jet. Cabin fittings bring better customers.
 - **Inspections:** four parts, a set of tools, limited minutes. Call each part good, repair or replace, then sign. A
   fault you miss flies with you and can break in the air; the debrief names the clue and the test you skipped.
@@ -38,12 +42,24 @@ and a replacement plane that needs no repairs.)
 - **Career:** six levels from Nobody to Legend, 22 milestones, five contacts with a lasting favour each at trust 3.
 - **Money:** more than $1,000 in debt and the bank sells a better plane, or closes the company if there is only The Beater.
 
+## Online
+Each day has the same steps and everybody does each one at the same time: choose (fares, repairs, inspection, shop), fly, read
+the results. The next step starts when everybody is ready, or after a minute when somebody presses "Go on without them".
+- Same field, weather and fares for all. Two pilots on one customer: the first to land keeps the fare, the other keeps a quarter.
+- Every third day (or every day in a race room) is a ring race in identical planes: $40 for being first through each ring, by each
+  pilot's own flight clock, and a prize for landing first. Flying close behind another plane gives you a slipstream.
+- Planes don't collide. The company worth the most (cash plus half the plane) after the last day wins.
+- Everybody starts at level 3 with $1,500. Solo companies are not touched.
+- `net-rules.js` has the rules (no screens), `online.js` the rooms and the sky. The room holds the choices and results. In the air each
+  pilot writes their own track beside the room about once a second (`<room key><A to F>`), so writes never collide; the others
+  are drawn a moment smoothed.
+
 ## Files
 - `ui.js`: flight, weather, drawing, hangar, career. `bench.js`: the workshop's parts, faults, tools and drawings.
 - `style.css`, `fonts/` (Gochi Hand and Patrick Hand, both under the SIL Open Font License, included).
 - `save.js`: the shelf's save kit. Saves after every flight and every choice in the hangar or workshop. **A flight itself
   is not saved:** close the page in the air and Continue puts you back in the hangar before takeoff.
-- `net.js`, `lobby.js`: the shared kit, loaded but unused (no online play).
+- `net.js`, `lobby.js`: the shared room kit.
 - Score pad: one line per company, when the bank closes it (a loss) or when it reaches Legend (a win).
 
 ## Tests (need Playwright)
@@ -53,6 +69,9 @@ node tests/smoke.js /tmp/shots  # phone upright, phone sideways, desktop: taps t
 node tests/regress-license.js   # keys, the license kept, pay for each skill, the replacement plane
 node tests/regress-ratings.js   # ratings kept, their jobs tied to reputation, skill missions
 node tests/regress-activities.js # rings and tanker: what they pay and do
+node tests/regress-chutes-aliens.js # parachutes and the saucer
+node tests/net-rules.js 2000     # whole online games by random pilots, rules only
+node tests/online.js both        # three browsers play online through a pretend server on this machine
 node tests/regress-ghosts.js     # racing your own past flights
 node tests/activities.js        # a test pilot flies the rings and catches the tanker
 node tests/skills.js            # a test pilot flies every skill mission: possible, but not a giveaway
