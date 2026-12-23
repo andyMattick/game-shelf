@@ -46,24 +46,23 @@ const SPEC = {
   ok(!bad.length, `24 cards, 3 per place, the spec's names and pushes, each with an extra (${bad.slice(0, 4).join(' | ')})`);
 }
 // 2-7 over games
-const R = { deals: 0, dealBad: [], push: 0, pushBad: [], pools: 0, poolBad: [], dg: 0, dgBad: [], melt: 0, meltBad: [], gives: 0, giveBad: [], noGiveFail: [], strip: 0, stripBad: [], share: 0, shareBad: [], err: [] };
+const R = { deals: 0, dealBad: [], push: 0, pushBad: [], pools: 0, poolBad: [], dg: 0, dgBad: [], melt: 0, meltBad: [], gives: 0, prize: 0, giveBad: [], noGiveFail: [], strip: 0, stripBad: [], share: 0, shareBad: [], err: [] };
 for (let g = 1; g <= 6; g++) {
   try {
     let pools = {};
     play(g * 3301 + 7, {
       before(st, who, a) {
-        if (st.step.k === 'give') {
-          R.gives++;
-          const s = st.step, P = pools[s.loc];
-          if (!P) { R.giveBad.push(`r${st.round}: give at ${s.loc} without a pool`); return; }
-          if (!P.czar || P.czar.s !== s.who) R.giveBad.push(`r${st.round} ${s.loc}: ${s.who} hands it out, pool says ${P.czar && P.czar.s}`);
-          const senders = (st.lastMission && st.lastMission.seats) || [];
-          const want = senders.concat(['keep']).sort().join();
-          if (s.opts.slice().sort().join() !== want) R.giveBad.push(`r${st.round} ${s.loc}: options ${s.opts}, want ${want}`);
-          if (s.card === 'strip' && a.to !== 'keep') { R.strip++; st._strip = { to: a.to, had: st.P[a.to].stash.metal }; }
-        }
+        if (st.step.k === 'give') { R.gives++; const s = st.step; if (s.who !== st.cz.president || s.opts.length < 2) R.giveBad.push(`r${st.round} ${s.loc}: ${s.who} asked, ${s.opts.length} tied`); st._tie = s.opts.slice(); }
       },
       after(st, prev, who, a) {
+        // (Scientists update) the prize goes to whoever sent the most; only a tie is asked, and only the President
+        for (const e of st.ev) if (e.t === 'give') {
+          const M = CG.mdef(e.mid), miss = (prev.miss || {})[e.mid], sent = {}; for (const c of (miss || { crew: [] }).crew) { const o = prev.col[c] && prev.col[c].owner; if (o) sent[o] = (sent[o] || 0) + 1; }
+          const mx = Math.max(...Object.values(sent)), top = Object.keys(sent).filter(x => sent[x] === mx); R.prize++;
+          if (!e.s && (top.length !== 1 || top[0] !== e.to)) R.giveBad.push(`r${st.round} ${M.name}: to ${e.to}, sent ${JSON.stringify(sent)}`);
+          if (e.s && (top.length < 2 || top.indexOf(e.to) < 0)) R.giveBad.push(`r${st.round} ${M.name}: a tie given to ${e.to}, sent ${JSON.stringify(sent)}`);
+          if (e.cards.indexOf('strip') >= 0) { R.strip++; if (!st.ev.some(x => x.t === 'stash' && x.s === e.to && x.k === 'metal' && x.n === 2)) R.stripBad.push(`r${st.round}: Strip Everything to ${e.to}, no +2 metal`); }
+        }
         for (const e of st.ev) {
           if (e.t === 'deal') {
             R.deals++; const all = SEATS.flatMap(s => st.draft.hands[s]);
@@ -98,7 +97,7 @@ for (let g = 1; g <= 6; g++) {
             st.lastMission = { seats: e.seats };
           }
         }
-        if (st._strip && a && a.type === 'give') { const x = st._strip; delete st._strip; if (st.P[x.to].stash.metal < x.had + 2 && !st.ev.some(e => e.t === 'stash' && e.s === x.to && e.k === 'metal' && e.n === 2)) R.stripBad.push(`r${st.round}: Strip Everything to ${x.to}, metal ${x.had} -> ${st.P[x.to].stash.metal}`); }
+
       }
     });
   } catch (e) { R.err.push(`g${g}: ${String(e.message || e).slice(0, 160)}`); }
@@ -109,7 +108,7 @@ ok(R.push >= 50 && !R.pushBad.length, `a card's push moves the bar 1 toward its 
 ok(R.pools >= 50 && !R.poolBad.length, `CG.pool gives each place's played cards (${R.pools}; ${R.poolBad.slice(0, 2).join(' | ')})`);
 ok(R.dg >= 50 && !R.dgBad.length, `danger cards apply to everyone there, before the roll (${R.dgBad.slice(0, 3).join(' | ')})`);
 ok(!R.meltBad.length, `Melt It Slowly: nobody there is hurt (${R.melt} seen; ${R.meltBad.slice(0, 2).join(' | ')})`);
-ok(R.gives >= 20 && !R.giveBad.length && !R.noGiveFail.length, `on success the colour's Czar (else the President) hands out each extra to a sender or keeps it; none on a failure (${R.gives} gives; ${R.giveBad.concat(R.noGiveFail).slice(0, 3).join(' | ')})`);
+ok(R.prize >= 50 && R.gives >= 5 && !R.giveBad.length && !R.noGiveFail.length, `on success whoever sent the most gets every extra (Andy: "President determines where the rewards go if there is a tie"); none on a failure (${R.prize} prizes, ${R.gives} ties; ${R.giveBad.concat(R.noGiveFail).slice(0, 3).join(' | ')})`);
 ok(!R.stripBad.length, `the chosen gets the extra (Strip Everything: +2 metal; ${R.strip} seen; ${R.stripBad.slice(0, 2).join(' | ')})`);
 ok(R.share >= 30 && !R.shareBad.length, `each crew's base share is unchanged: ceil(crew / 2) of each thing (${R.shareBad.slice(0, 2).join(' | ')})`);
 done();

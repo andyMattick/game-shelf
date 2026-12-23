@@ -61,7 +61,7 @@ const names = TR.map(k => X.tracks[k].name).join('|'), icons = TR.map(k => X.tra
         if (r.rv && r.rvok) { if (!told) { await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/people-${w}-told.png` }); } told++; }
         if (I.k === 'assign' && I.who === I.me && !I.modal && !I.busy && !dr) {
           await pg.waitForTimeout(200);
-          const v = await pg.evaluate(([names]) => { const CG = window.CG, st = window.__cg.st, me = I => I; const T = document.querySelector('.tray'); if (!T) return { bad: ['no tray'] }; const R = T.getBoundingClientRect(), bad = []; const s = st.step.who, free = CG.awake(st, s).filter(c => CG.canWork(st, c));
+          const v = await pg.evaluate(([names]) => { const CG = window.CG, st = window.__cg.st, me = I => I; const T = document.querySelector('.tray'); if (!T) return { bad: ['no tray'] }; const R = T.getBoundingClientRect(), bad = []; const s = st.step.who, free = CG.awake(st, s).filter(c => CG.canWork(st, c) && !(st.step.forced || {})[c.id]);
             if (R.top < 0 || R.bottom > innerHeight + 1) bad.push(`tray off screen (${Math.round(R.top)}-${Math.round(R.bottom)})`);
             for (const c of free) { const e = T.querySelector(`[data-cid="${c.id}"]`); if (!e) { bad.push('missing ' + c.name); continue; } const x = e.textContent; if (!x.includes(c.name.split(' ')[0]) || !x.includes(window.CG_DATA.specs[c.spec].name) || !x.includes(window.CG_DATA.tracks[c.loyal].name) || !/[●○]/.test(x)) bad.push('card says too little: ' + x); for (const p of e.querySelectorAll('b,span')) if (p.scrollWidth > p.clientWidth + 1 && getComputedStyle(p).display !== 'inline') bad.push('cut: ' + p.textContent); }
             const seen = [...T.querySelectorAll('.cc')].filter(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth + 1; }).length; if (seen < Math.min(4, free.length)) bad.push(`only ${seen} on screen`);
@@ -69,11 +69,11 @@ const names = TR.map(k => X.tracks[k].name).join('|'), icons = TR.map(k => X.tra
           tray++; trayBad = v.bad; await pg.screenshot({ path: `${OUT}/people-${w}-send.png` });
           const plan = () => pg.evaluate(() => Object.assign({}, window.__cg.plan)); dr = [];
           await pg.click('[data-a="clearplan"]').catch(() => {}); await pg.waitForTimeout(150);
-          const S = await pg.evaluate(() => { const st = window.__cg.st, CG = window.CG, s = st.step.who, b = CG.blds(st, s).filter(b => !CG.isDark(st, b)), c = [...document.querySelectorAll('.tray .cc:not(.off)')].map(e => e.dataset.cid); return { b: b.map(x => x.iid), c, m: st.run.filter(x => CG.canJoin(st, s, x)) }; });
-          const [c1, c2] = S.c, B = i => `.bt[data-iid="${S.b[i]}"]`, C = c => `.tray .cc[data-cid="${c}"]`, M = `[data-a="mis"][data-mid="${S.m[0]}"]`; const chk = async (what, e, c, want) => { const p = (await plan())[c]; if (e || (want === 'rest' ? p && p !== 'rest' : p !== want)) dr.push(`${what}: ${e || p}`); };
+          const S = await pg.evaluate(() => { const st = window.__cg.st, CG = window.CG, s = st.step.who, b = CG.blds(st, s).filter(b => !CG.isDark(st, b)), c = [...document.querySelectorAll('.tray .cc:not(.off)')].map(e => e.dataset.cid); return { b: b.map(x => x.iid), c, m: [...document.querySelectorAll('[data-a="train"]:not(.full)')].map(e => e.dataset.spec) }; });
+          const [c1, c2] = S.c, B = i => `.bt[data-iid="${S.b[i]}"]`, C = c => `.tray .cc[data-cid="${c}"]`, M = `[data-a="train"][data-spec="${S.m[0]}"]`; const chk = async (what, e, c, want) => { const p = (await plan())[c]; if (e || (want === 'rest' ? p && p !== 'rest' : p !== want)) dr.push(`${what}: ${e || p}`); };
           await chk('to a building', await drag(C(c1), B(0), 1), c1, 'b:' + S.b[0]);
           if (S.b.length > 1) await chk('building to building', await drag(`${B(0)} i[data-cid="${c1}"]`, B(1)), c1, 'b:' + S.b[1]);
-          if (S.m.length) await chk('to a mission', await drag(C(c2), M), c2, 'm:' + S.m[0]);
+          if (S.m.length) { const e = await drag(C(c2), M), p = (await plan())[c2]; if (e || !new RegExp('^t:[^:]+:' + S.m[0] + '$').test(p || '')) dr.push(`to a lesson: ${e || p}`); }
           await chk('back out', await drag(`${B(S.b.length > 1 ? 1 : 0)} i[data-cid="${c1}"]`, '.tray'), c1, 'rest');
           if (!S.m.length) dr = null;
         }
@@ -82,7 +82,7 @@ const names = TR.map(k => X.tracks[k].name).join('|'), icons = TR.map(k => X.tra
       say(wk >= 2 && !wkBad.length, `${t}: a sleeping person shows job and strength, never their side (${wk} looks, ${wkBad.length} wrong: ${[...new Set(wkBad)].slice(0, 2).join(' | ')})`);
       say(told > 0, `${t}: who woke, and whose side they are on, waits for you (${told})`);
       say(tray > 0 && !trayBad.length, `${t}: everyone you can send is in a tray you can see (${[...new Set(trayBad)].slice(0, 3).join(' | ')})`);
-      say(dr && !dr.length, `${t}: people drag to buildings, missions and back (${(dr || ['not reached']).join(' | ')})`); say(!errs.length, `${t}: no page errors ${errs.slice(0, 1)}`);
+      say(dr && !dr.length, `${t}: people drag to buildings, lessons and back (${(dr || ['not reached']).join(' | ')})`); say(!errs.length, `${t}: no page errors ${errs.slice(0, 1)}`);
       await ctx.close();
     }
   } finally { await b.close(); }

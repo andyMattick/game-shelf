@@ -67,13 +67,14 @@ async function play(b, w, h, seed, tag) {
       if (!seen[key]) {
         seen[key] = 1; await pg.waitForTimeout(250);
         if (mobile && !(await pg.$('#tabs [data-t="do"].on'))) await pg.tap('#tabs [data-t="do"]').catch(() => {});
+        const bk = await pg.$('[data-a="dback"]'); if (bk) { if (mobile) await bk.tap().catch(() => {}); else await bk.click().catch(() => {}); await pg.waitForTimeout(150); } // (helpers.move may have picked a card up already: put it back)
         const hand = await pg.evaluate(() => { const st = window.__cg.st; return { n: st.draft.hands[st.player].length, cards: [...document.querySelectorAll('#pbody .dcard')].map(c => ({ job: c.dataset.job, icon: !!c.querySelector('.ji'), loc: (c.querySelector('.loc') || {}).textContent || '', crew: !!c.querySelector('.crew'), chips: !!c.querySelector('.chip') })), passto: (document.querySelector('#pbody .passto') || {}).textContent || '' }; });
         R.hands.push(hand); if (hand.passto.trim()) R.passto++;
         R.words.push(await pg.evaluate(WORDS));
         if (R.shots < 6) { await pg.screenshot({ path: `${OUT}/${tag}-draft-${key.replace(':', '-')}.png` }); R.shots++; }
         const before = hand.n;
         const el = await pg.$('#pbody .dcard.opt, #pbody .dcard .end.opt'); if (el) // (a mixed card, Dec 22, is played by one of its two ends)
-          { if (mobile) await el.tap().catch(() => {}); else await el.click().catch(() => {}); }
+          { if (mobile) await el.tap().catch(() => {}); else await el.click().catch(() => {}); await pg.waitForTimeout(120); const go = await pg.$('[data-a="dgo"]'); if (go) { if (mobile) await go.tap().catch(() => {}); else await go.click().catch(() => {}); } } // (then you say who goes)
         await pg.waitForTimeout(150);
         const after = await pg.evaluate(() => { const st = window.__cg.st; return st.draft && st.draft.hands ? (st.draft.pend && st.draft.pend[st.player] ? st.draft.hands[st.player].length - 1 : st.draft.hands[st.player].length) : -1; });
         if (after === before - 1 || after < before) R.played++;

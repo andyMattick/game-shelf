@@ -30,41 +30,33 @@ const seedOf = g => g * 7919 + 13;
 // the events an action itself caused, before the engine ran on to the next decision
 const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted'); return i < 0 ? null : ev.slice(0, i); };
 
-// ---------- 1. gives (Volcano update; were awards) ----------
-// The award split is gone: each crew keeps its base share, and the cards' pooled extras are handed out one by one by the
-// colour's Czar, else the President (Andy: "with the green czar determining who gets what"). Each choice still shows
-// its consequences: giving to a leader who went earns their regard (+1); keeping one while others went costs 1 regard
-// with each of them.
+// ---------- 1. gives (Scientists update; were hand-outs by the colour's Czar) ----------
+// The prize goes to whoever sent the most; in a tie the President picks one of those who tied. The choice shows its
+// consequences: whoever gets it likes the President 1 more (unless it is the President), whoever tied and does not, 1 less.
 {
-  let steps = 0, wrongWho = [], wrongOpts = [], bad = [], kinds = {};
-  if (!fn('awarderOf')) ok(false, 'CG.awarderOf exists');
-  for (let g = 1; g <= 60 && fn('awarderOf'); g++) {
+  let steps = 0, wrongWho = [], bad = [], kinds = { keep: 0, give: 0 };
+  for (let g = 1; g <= 25; g++) {
     const st = CG.newGame(seedOf(g), {}); let acts = 0;
     while (!st.over) {
       const who = st.step.who;
       if (st.step.k === 'give') {
         const sp = st.step; steps++;
-        const aw = CG.awarderOf(st, sp.mid); if (!aw || aw.s !== who) wrongWho.push(`g${g} r${st.round}: ${who} vs ${aw && aw.s}`);
-        const others = sp.seats.filter(s => s !== who);
-        if (sp.opts.indexOf('keep') < 0 || others.some(s => sp.opts.indexOf(s) < 0) || sp.opts.some(o => o !== 'keep' && sp.seats.indexOf(o) < 0)) wrongOpts.push(`g${g}: ${sp.opts.join(',')} for ${sp.seats.join(',')}`);
+        if (st.cz.president !== who) wrongWho.push(`g${g} r${st.round}: ${who} vs ${st.cz.president}`);
         for (const o of sp.opts) {
-          const kind = o === 'keep' || o === who ? 'keep' : 'give'; kinds[kind] = (kinds[kind] || 0) + 1;
+          kinds[o === who ? 'keep' : 'give']++;
           const n = CG.apply(st, who, { type: 'give', to: o }), ev = own(n);
           if (n.lastRefused || !ev) { bad.push(`g${g} ${o}: refused or no 'acted' marker`); continue; }
-          // the choice's own regard (Bury the Dead's extra adds its own +1 on top: not counted here)
-          const rel = (a, b) => ev.filter(e => e.t === 'rel' && e.from === a && e.to === b && /^(gave|kept) /.test(e.why || '')).reduce((x, e) => x + e.n, 0);
-          if (kind === 'give') { if (rel(o, who) !== 1) bad.push(`g${g} give: ${o} regard ${rel(o, who)}`); }
-          else for (const s of others) if (rel(s, who) !== -1) bad.push(`g${g} keep: ${s} regard ${rel(s, who)}`);
+          const rel = a => ev.filter(e => e.t === 'rel' && e.from === a && e.to === who && /^gave /.test(e.why || '')).reduce((x, e) => x + e.n, 0);
+          for (const s of sp.opts) if (s !== who && rel(s) !== (s === o ? 1 : -1)) bad.push(`g${g} to ${o}: ${s} regard ${rel(s)}`);
         }
       }
       CG.applyInPlace(st, who, CG.botAction(st, who));
       if (++acts > 30000) throw new Error('runaway');
     }
   }
-  ok(steps >= 100, `give steps happen (${steps} over 60 games)`);
-  ok(!wrongWho.length, `the extras are handed out by the place's colour Czar or the President (${wrongWho.length} wrong${wrongWho.length ? ': ' + wrongWho.slice(0, 3).join('; ') : ''})`);
-  ok(!wrongOpts.length, `the options are each leader who went, and keep (${wrongOpts.length} wrong${wrongOpts.length ? ': ' + wrongOpts.slice(0, 3).join('; ') : ''})`);
-  ok(steps > 0 && !bad.length, `each give option has its consequences (${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''}; tried ${JSON.stringify(kinds)})`);
+  ok(steps >= 20 && kinds.keep && kinds.give, `ties happen (${steps} over 25 games, tried ${JSON.stringify(kinds)})`);
+  ok(!wrongWho.length, `a tie is the President's to settle (${wrongWho.length} wrong${wrongWho.length ? ': ' + wrongWho.slice(0, 3).join('; ') : ''})`);
+  ok(!bad.length, `each choice has its consequences (${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 4).join('; ') : ''})`);
 }
 
 // ---------- 2-4. the forecast ----------
@@ -80,7 +72,7 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
         const t = clone(st); for (const x of SEATS) for (const y of SEATS) if (x !== y) t.rel[x][y] = (y === SEATS[(g + acts) % 4] ? 3 : -3);
         if (JSON.stringify(CG.forecast(t).seats) !== JSON.stringify(fc.seats) || JSON.stringify((CG.forecast(t).election || {}).pres) !== JSON.stringify((fc.election || {}).pres)) relMatters++;
       }
-      if (who === 's0' && st.step.k === 'assign' && g <= 30) { planStates++; const f2 = CG.forecast(st, { tr: { s0: { forge: 6, zenith: -3 } } }); if (JSON.stringify(f2.seats) !== JSON.stringify(fc.seats) || JSON.stringify(f2.election) !== JSON.stringify(fc.election)) planMoves++; }
+      if (who === 's0' && st.step.k === 'assign' && g <= 30) { planStates++; /* (Scientists update) twice the people awake, so twice the push: was 6 and -3 */ const f2 = CG.forecast(st, { tr: { s0: { forge: 12, zenith: -6 } } }); if (JSON.stringify(f2.seats) !== JSON.stringify(fc.seats) || JSON.stringify(f2.election) !== JSON.stringify(fc.election)) planMoves++; }
       if (who === 's0' && fn('chips') && g <= 30) { const cs = CG.chips(st, 's0') || []; for (const o of cs) if ((o.chips || []).some(c => c.t === 'seat')) seatChips++; }
       const had = st.todo.indexOf('seats') >= 0;
       const n = CG.apply(st, who, a);
@@ -126,18 +118,18 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
 {
   let fast = 0, jam = 0, jamReal = 0; const bad = [];
   for (let g = 1; g <= 400 && (fast < 8 || jam < 8 || jamReal < 4); g++) {
-    const st = CG.newGame(seedOf(g) + 5, { noPlayer: true }); let acts = 0, R = 0, base = null, card = null, plenty = false, cnt = {};
+    const st = CG.newGame(seedOf(g) + 5, { noPlayer: true }); let acts = 0, R = 0, base = null, room = {}, card = null, plenty = false, cnt = {};
     const check = () => {
       if (!base || !plenty || !card) return;
       for (const s of SEATS) {
         const n = cnt[s] || 0;
         if (card === 'podsjam') { jam++; if (base[s] > 0) jamReal++; if (n !== 0) bad.push(`g${g} r${R} ${s}: Pods jam, ${n} woke`); }
-        if (card === 'podsfast') { fast++; if (n !== base[s] + 1) bad.push(`g${g} r${R} ${s}: Pods open faster, ${n} woke, ${base[s]} + 1 expected`); }
+        if (card === 'podsfast') { fast++; if (n !== Math.min(base[s] + 1, room[s])) bad.push(`g${g} r${R} ${s}: Pods open faster, ${n} woke, ${base[s]} + 1 expected`); }
       }
     };
     while (!st.over) {
       if (st.round !== R) { check(); R = st.round; base = null; card = null; cnt = {}; }
-      if (!base) { const t = clone(st); card = t.fear && t.fear.id; t.fear = null; base = {}; for (const s of SEATS) base[s] = CG.wakeCount(t, s); plenty = st.pods >= 8 && !st.reckoned && SEATS.every(s => !(st.P[s].podsShut >= st.round)); }
+      if (!base) { const t = clone(st); card = t.fear && t.fear.id; t.fear = null; base = {}; for (const s of SEATS) { base[s] = CG.wakeCount(t, s); room[s] = CG.room(t, s); } plenty = st.pods >= 8 && !st.reckoned && SEATS.every(s => !(st.P[s].podsShut >= st.round)); }
       const who = st.step.who; CG.applyInPlace(st, who, CG.botAction(st, who));
       let r = R; for (const e of st.ev) { if (e.t === 'round') r = e.r; if (e.t === 'wakes' && r === R) cnt[e.s] = (cnt[e.s] || 0) + e.n; }
       if (++acts > 30000) throw new Error('runaway');
@@ -156,19 +148,19 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
     const sp = st.step;
     if (!sp || sp.k !== 'wake' || sp.who !== 's0' || !sp.open) { bad.push(`g${g}: the game does not open on your wake pick (${sp && sp.k})`); continue; }
     opened++;
-    if (sp.opts.length !== L || sp.n !== 3) bad.push(`g${g}: opening offers ${sp.opts.length}, pick ${sp.n}`);
+    if (sp.opts.length !== L || sp.n !== D.start.pick) bad.push(`g${g}: opening offers ${sp.opts.length}, pick ${sp.n}`);
     const ai = sp.ai, aic = ai && CG.cand(st, ai.cid);
     if (!ai || !ai.why || !ai.mid || !aic || CG.mdef(ai.mid).specs.indexOf(aic.spec) < 0) bad.push(`g${g}: HALCYON's opening pick does not fit its mission (${JSON.stringify(ai)})`);
     const crew = () => Object.values(st.col).filter(c => c.owner === 's0' && c.woke === 0);
-    if (crew().length !== 5) bad.push(`g${g}: opening crew ${crew().length}`);
-    const pick = sp.opts.slice(-3), n2 = CG.apply(st, 's0', { type: 'wake', ids: pick });
-    if (n2.lastRefused) bad.push(`g${g}: picking 3 refused: ${n2.lastRefused.why}`);
+    if (crew().length !== D.game.startAwake) bad.push(`g${g}: opening crew ${crew().length}`);
+    const pick = sp.opts.slice(-D.start.pick), n2 = CG.apply(st, 's0', { type: 'wake', ids: pick });
+    if (n2.lastRefused) bad.push(`g${g}: the pick refused: ${n2.lastRefused.why}`);
     else {
       const c2 = Object.values(n2.col).filter(c => c.owner === 's0' && c.woke === 0);
-      if (!pick.every(id => n2.col[id] && n2.col[id].owner === 's0') || c2.length !== 5) bad.push(`g${g}: picks not woken`);
+      if (!pick.every(id => n2.col[id] && n2.col[id].owner === 's0') || c2.length !== D.game.startAwake) bad.push(`g${g}: picks not woken`);
       for (const k of TR) if (n2.P.s0.tr[k] !== D.start.base + c2.filter(c => c.loyal === k).length) bad.push(`g${g}: standing does not follow the picks`);
     }
-    if (!CG.apply(st, 's0', { type: 'wake', ids: sp.opts.slice(0, 4) }).lastRefused) bad.push(`g${g}: picking 4 was allowed`);
+    if (!CG.apply(st, 's0', { type: 'wake', ids: sp.opts.slice(0, D.start.pick + 1) }).lastRefused) bad.push(`g${g}: one too many was allowed`);
     // later wake-ups
     let acts = 0, aiMis = {}, aiCrew = {}, R = 0, aiThisRound = 0;
     while (!st.over) {
@@ -198,14 +190,13 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
 }
 
 // ---------- 7. chips ----------
-const STEPS_AFTER = ['build', 'perk'];
 {
-  const KINDS = ['give', 'please', 'punish', 'law', 'assign', 'build', 'wake', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'foodcut', 'energycut', 'aim', 'rep', 'recommend', 'pitboss'];
-  const DISCRETE = ['give', 'please', 'punish', 'law', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'foodcut', 'energycut', 'aim', 'rep', 'build'];
+  const KINDS = ['draft', 'give', 'punish', 'law', 'assign', 'build', 'wake', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'recommend', 'pitboss'];
+  const DISCRETE = ['give', 'punish', 'law', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'build'];
   const seen = {}, empty = [], cover = [], wrong = []; let checked = 0; const odds = [];
   if (!fn('chips')) ok(false, 'CG.chips exists');
   for (let g = 1; g <= 40 && fn('chips'); g++) {
-    let st = CG.newGame(seedOf(g) + 2, {}), acts = 0;
+    let st = CG.newGame(seedOf(g) + 2, {}), acts = 0; const ps = {};
     while (!st.over) {
       const who = st.step.who, k = st.step.k, a = CG.botAction(st, who);
       if (who === 's0' && KINDS.indexOf(k) >= 0) {
@@ -213,7 +204,8 @@ const STEPS_AFTER = ['build', 'perk'];
         const plan = k === 'assign' ? a.plan : null, cs = CG.chips(st, 's0', plan ? { plan } : undefined) || [];
         if (!cs.length) empty.push(`${k} g${g}: no options`);
         for (const o of cs) if (!o.chips || !o.chips.length) empty.push(`${k} ${o.key}: no chips`);
-        if (k === 'assign') { for (const m of st.run) if (!cs.some(o => o.key === 'm:' + m)) cover.push('mission ' + m); for (const b of CG.blds(st, 's0')) if (!CG.isDark(st, b) && !cs.some(o => o.key === 'b:' + b.iid)) cover.push('building ' + b.id); }
+        if (k === 'assign') { for (const b of CG.blds(st, 's0')) if (!CG.isDark(st, b) && !cs.some(o => o.key === 'b:' + b.iid)) cover.push('building ' + b.id); }
+        if (k === 'draft') for (const c of st.draft.hands.s0) if (!cs.some(o => o.key === c.id)) cover.push('card ' + c.id); // (Scientists update) people go with a card now
         if (k === 'build') for (const bid of D.BIDS) if (!CG.canBuild(st, 's0', bid, true) && CG.placements(st, 's0', bid).length && !cs.some(o => o.key === bid)) cover.push('build ' + bid);
         if (k === 'wake') for (const id of st.step.opts) if (!cs.some(o => o.key === id)) cover.push('candidate ' + id);
         if (DISCRETE.indexOf(k) >= 0) for (const o of cs) {
@@ -226,22 +218,15 @@ const STEPS_AFTER = ['build', 'perk'];
           for (const key of Object.keys(shown)) if ((real[key] || 0) !== shown[key]) wrong.push(`${k} ${o.key}: chip ${key} ${shown[key]}, applying gives ${real[key] || 0}`);
           for (const key of Object.keys(real)) if (/s0|doubt/.test(key) && shown[key] === undefined) wrong.push(`${k} ${o.key}: ${key} ${real[key]} has no chip`);
         }
-        if (k === 'assign') { // odds against what happens
-          const mine = {}; for (const cid of Object.keys(a.plan)) { const t = a.plan[cid]; if (/^m:/.test(t)) mine[t.slice(2)] = 1; }
-          const n = CG.apply(st, who, a); let r = n;
-          const ps = {}; for (const o of cs) if (/^m:/.test(o.key) && mine[o.key.slice(2)]) { const c = o.chips.find(c => c.t === 'odds'); if (c) ps[o.key.slice(2)] = c.p; }
-          // run on to the end of the missions and see which succeeded
-          let guard = 0; const res = {};
-          while (!r.over && r.round === st.round && guard++ < 400) { for (const e of r.ev || []) if (e.t === 'mission' && !e.empty) res[e.mid] = e.ok; if (!r.step || STEPS_AFTER.indexOf(r.step.k) >= 0) break; r = CG.apply(r, r.step.who, CG.botAction(r, r.step.who)); }
-          for (const e of r.ev || []) if (e.t === 'mission' && !e.empty) res[e.mid] = e.ok;
-          for (const m of Object.keys(ps)) if (res[m] !== undefined) odds.push([ps[m], res[m] ? 1 : 0]);
-        }
       }
+      // (Scientists update) odds against what happens: as shown to the Czar who sends the trip, supplies and all
+      if (k === 'go') for (const m of a.mids) { const M = st.miss[m]; ps[m] = CG.oddsFor(st, who, m, M.crew, { lack: ['food', 'o2'].filter(f => M.need[f] > 0 && !M.got[f]).length }).p; }
       st = CG.apply(st, who, a); if (st.lastRefused) throw new Error('bot refused ' + st.lastRefused.why);
+      for (const e of st.ev || []) if (e.t === 'mission' && !e.empty && ps[e.mid] !== undefined) { odds.push([ps[e.mid], e.ok ? 1 : 0]); delete ps[e.mid]; }
       if (++acts > 30000) throw new Error('runaway');
     }
   }
-  ok(['assign', 'build', 'wake'].every(k => seen[k]) && !empty.length, `every option has chips (${Object.keys(seen).map(k => k + ' ' + seen[k]).join(', ')}; ${empty.length} without${empty.length ? ': ' + empty.slice(0, 3).join('; ') : ''})`);
+  ok(['draft', 'assign', 'build', 'wake'].every(k => seen[k]) && !empty.length, `every option has chips (${Object.keys(seen).map(k => k + ' ' + seen[k]).join(', ')}; ${empty.length} without${empty.length ? ': ' + empty.slice(0, 3).join('; ') : ''})`);
   ok(!cover.length, `chips cover every mission, building, build and candidate (${cover.length} missing${cover.length ? ': ' + cover.slice(0, 4).join('; ') : ''})`);
   ok(checked >= 50 && !wrong.length, `chips match what applying the choice does (${checked} options applied, ${wrong.length} wrong${wrong.length ? ': ' + wrong.slice(0, 4).join('; ') : ''})`);
   const mp = odds.reduce((a, x) => a + x[0], 0) / Math.max(1, odds.length), mr = odds.reduce((a, x) => a + x[1], 0) / Math.max(1, odds.length);

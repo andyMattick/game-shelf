@@ -34,7 +34,7 @@ const potTot = st => RES.reduce((a, k) => a + (st.pot[k] || 0), 0);
 const per = D.haul && D.haul.per;
 const bad1 = [], bad3 = [], bad4 = [], bad5 = [], bad6 = [], bySize = { small: [], big: [] };
 let trChecked = 0, potChecked = 0, rewards = 0, awards = 0, opts = 0, chipCards = 0;
-const rank = c => c.t === 'fx' || c.t === 'push' ? -1 : c.t === 'tower' ? 3 : (c.t === 'res' && c.pot) ? 1 : (c.t === 'res' || c.t === 'tr' || c.t === 'land' || c.t === 'clean' || c.t === 'find') ? 0 : 2;
+const rank = c => c.t === 'fx' || c.t === 'push' || c.t === 'sends' || c.t === 'research' ? -1 : c.t === 'tower' ? 3 : (c.t === 'res' && c.pot) ? 1 : (c.t === 'res' || c.t === 'tr' || c.t === 'land' || c.t === 'clean' || c.t === 'find') ? 0 : 2;
 for (let g = 1; g <= 40; g++) {
   let st = CG.newGame(seedOf(g), { noPlayer: true }), n = 0, lastR = 0;
   try {
@@ -79,7 +79,7 @@ for (let g = 1; g <= 40; g++) {
               if (tr !== want) bad3.push(`g${g} ${e.mid} ${s} (${c} sent): ${fac} ${tr}, expected ${want}`);
             }
           }
-          for (const k of Object.keys(m.rew)) if (m.rew[k] > 0 && k !== 'goods' && k !== 'rare') { potChecked++; const wp = Math.max(0, m.rew[k] - (owed[k] || 0)); const got = (e.pot || {})[k] || 0; if (got < wp || got !== ((e.bonus || {})[k] || 0)) bad4.push(`g${g} ${e.mid}: pot ${k} ${got}, expected at least ${wp} and the bonus ${(e.bonus || {})[k] || 0}`); }
+          for (const k of Object.keys(m.rew)) if (m.rew[k] > 0 && k !== 'goods' && k !== 'rare') { potChecked++; const wp = Math.max(0, m.rew[k] - (owed[k] || 0)); const got = (e.pot || {})[k] || 0; if (got !== wp) bad4.push(`g${g} ${e.mid}: pot ${k} ${got}, expected at least ${wp} and the bonus ${(e.bonus || {})[k] || 0}`); }
         }
       }
       st = n1;
@@ -92,7 +92,7 @@ ok(per > 0 && rewards > 100 && !bad1.length, `each leader's crew gets its guaran
 ok(bySize.big.length > 20 && avg(bySize.big) > avg(bySize.small), `the share grows with the crew (1-2 sent: ${avg(bySize.small).toFixed(2)} on average, 3-4 sent: ${avg(bySize.big).toFixed(2)}; ${bySize.big.length} big crews)`);
 ok(trChecked > 100 && !bad3.length, `standing comes from your own crew: min(crew, ${D.standing.sentMax}) on the place's colour (${trChecked} checked, ${bad3.length} wrong${bad3.length ? ': ' + bad3.slice(0, 3).join(' | ') : ''})`);
 ok(potChecked > 100 && !bad4.length, `the colony gets the rest in the pot (${potChecked} checked, ${bad4.length} wrong${bad4.length ? ': ' + bad4.slice(0, 3).join(' | ') : ''})`);
-ok(awards > 30 && !bad5.length, `handing out an extra never takes a crew's share (${awards} give steps, ${opts} options tried; ${bad5.length} wrong${bad5.length ? ': ' + bad5.slice(0, 3).join(' | ') : ''})`);
+ok(awards >= 15 && !bad5.length, `handing out an extra never takes a crew's share (${awards} give steps, ${opts} options tried; ${bad5.length} wrong${bad5.length ? ': ' + bad5.slice(0, 3).join(' | ') : ''})`);
 ok(chipCards > 200 && !bad6.length, `card chips run yours, then the colony's, then the rest, the tower last (${chipCards} cards; ${bad6.length} out of order${bad6.length ? ': ' + bad6.slice(0, 2).join(' | ') : ''})`);
 
 async function browser() {
@@ -118,6 +118,7 @@ async function browser() {
             const ch = (part === c ? [] : [...c.querySelectorAll('.does .chip')]).concat([...part.querySelectorAll('.chip')]), cls = ch.map(x => x.classList.contains('fx') || x.classList.contains('push') ? -1 : x.classList.contains('tw') ? 3 : x.classList.contains('pot') ? 1 : x.classList.contains('mine') ? 0 : 2);
             for (let i = 1; i < cls.length; i++) if (cls[i] < cls[i - 1]) { out.bad.push(cls.join('')); break; }
             if (cls[0] !== -1 || cls.indexOf(0) < 0) out.bad.push('the card\'s words, then yours: ' + cls.join(''));
+            if (!c.querySelector('.takes')) out.bad.push('does not say which jobs it takes');
             if (!part.querySelector('.cube[data-job]')) out.bad.push('no cube on the card');
             }
           }

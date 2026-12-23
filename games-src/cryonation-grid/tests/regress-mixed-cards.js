@@ -76,6 +76,7 @@ else (async () => {
         bad.push(...r.bad); mix += r.mix;
         if (r.end) {
           const el = await pg.$(`.end[data-card="${r.end.card}"][data-loc="${r.end.loc}"]`); await el.scrollIntoViewIfNeeded(); if (m) await el.tap(); else await el.click();
+          const go = await pg.waitForSelector('[data-a="dgo"]', { timeout: 2000 }).catch(() => null); if (go) { if (m) await go.tap(); else await go.click(); } // (Scientists update) then you say who goes
           let got = null; for (let k = 0; k < 40 && !got; k++) { got = await pg.evaluate(id => { const st = window.__cg.st, me = window.__cg.me(), t = (st.draft.pend[me] && st.draft.pend[me].id === id && st.draft.pend[me]) || (st.tower || []).find(t => t.id === id && t.s === me); return t && t.loc; }, r.end.card); await pg.waitForTimeout(50); }
           played++; if (got !== r.end.loc) bad.push(`${r.end.card}: tapped ${r.end.loc}, played ${got}`);
           continue;

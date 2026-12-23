@@ -5,13 +5,13 @@ A game by **Jeremy Mattick**.
 You wake from cryo on an ice planet with four other colonists. HALCYON, the ship's mind, says good morning and
 promises to keep you safe. Four colony leaders each build a colony on their own 6×6 grid, staff it with
 the colonists the AI wakes for you, and climb a tech tree from survival buildings to Tier 3. Every colonist is secretly
-on the side of one of four factions (see Beliefs), and that side changes what they do in each building. The planet strikes the
-dirtiest corners. And the AI wants something.
+on the side of one of four factions (see Beliefs), and that side changes what they do in each building. The more dirty air
+(Aether) everybody makes, the harder the Volcano bites. And the AI wants something.
 
 Play alone against three bot leaders, or online: 2 to 4 people in a room, each on their own phone or computer, with
 bots in the empty seats. One person creates a room (Play online, then Create a room) and the others join with its
 5-letter code or the invite link (`?room=CODE&join=1`); the host starts. Every person gets the same choices a lone
-player gets (their own wake line-up, placement, cards, crews, extras to hand out, Volcano choices, secret goal side and votes). The host's screen moves
+player gets (their own wake line-up, placement, cards, crews, supplies, trips to send or stop, Volcano choices, secret goal side and votes). The host's screen moves
 the bots; if the host goes quiet, the next person's screen takes over. A refresh, or Continue on the start screen,
 puts you back in your seat. Leave for good from the menu and a bot takes your seat; if someone goes quiet for a
 minute on their move, the others can hand their seat to a bot. The room document holds the full game state, so hiding
@@ -34,38 +34,51 @@ happening, every choice says in a sentence what it does to you and to them, and 
 is one small step, and the button under it is the next question a person would ask, 5 steps at most, down to how you
 win. Plain facts have no Why?. There is no pop-up tutorial (a tour is in the menu). Saves after every move.
 
-Each leader wakes with five colonists: a farmer, one HALCYON adds for its first mission, and three the leader picks
-from a line-up of six (job and strength on each card; whose side they are on shows when they wake). Each track's
-standing starts at 2, +1 for each of them loyal to it, so the picks sway the round-1 vote without you knowing how yet.
-Names are shuffled from a pool of 150 each game.
+Each leader starts with 10 people and can have 25: a farmer, one HALCYON adds for its first mission, three the leader picks
+from a line-up of six (job and strength on each card; whose side they are on shows when they wake) and five Civilians.
+Each track's standing starts at 1, +1 for each of them loyal to it, so the picks sway the round-1 vote without you knowing
+how yet. Names are shuffled from a pool of 227 each game.
+
+## The jobs
+
+Miner ⛏, Engineer ⚙, Farmer ❀, Soldier ⛨, Scientist ⚛, and Civilian ☺. A Civilian runs buildings but cannot go on a trip.
+They get a job in one of two ways: woken with it (2 metal), or taught by a building, which takes them the round. A building
+teaches the jobs it uses, one pupil a round (two with Training manuals); teaching somebody the job they have raises their level,
+3 at most.
+
+**Scientists** bring research home from trips that work, 1 each and 2 from level 2: planet research from the Hole, old colony
+research from the Wreck, AI research from HALCYON's own trip (◉). Research buys the tech tree in the Build step, three
+steps a branch at 1, 2 and 3 (1 less with a staffed Research Lab). The AI branch does for you what HALCYON does: open your own
+pods, take more food, lock it out. `X.techs` in data.js.
 
 ## A round
 
 1. **Wake.** The pods open: each leader picks who wakes from a line-up two longer than the count (the AI wakes more
    for leaders it likes, and adds its own pick when its mission went out short-handed; those passed over go back to
-   sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 3, 5, 7 and 9 there is an election (see Elections). The AI sends the Systems Admin a private
-   order: obey, change it, defy it, or expose it.
-2. **Work.** Each leader is dealt 4 of 48 cards: 24 of one colour and 24 mixed (two places of different colours,
-   one card for every such pair; whoever plays it picks an end, which sets the place and the cube). Each card has a colour (a job: ⛏ Mining brown, ⚙ Energy blue,
-   ❀ Food green, ⛨ Soldiers red), one of 8 places (two per colour), a push on the seesaw (toward the AI, the planet,
-   or none) and an extra, in plain words ("+2 metal, more danger"). Play one face down; when all have played, the
-   plays are shown, each pushes the seesaw and drops a cube of its colour in the Volcano, and each hand passes to the
-   next leader. Three plays; the last card is thrown out (not in the Volcano): 12 cubes a round. Then send each
-   colonist to a building on your grid (it runs only when staffed) or to a place you played a card for (1 to 4 a
-   card). Everyone at a place goes together and shares its pool: every card played there, added up. Your people
-   first: each leader's crew brings home 1 of each thing for every 2 who went, into their stash; the pot gets the
-   rest. Danger and protection extras count for everyone before the roll; the others pay on success and the place's
-   colour Czar (else the President) hands each to a leader who went, or keeps it (regard either way).
-3. **Results.** Missions roll on the planet map; staffed buildings pay out on their tiles into the shared pot.
-4. **Build.** Spend metal on the next building in your tech lines, open new land, ask the pot for metal, or scrap
-   or replace an old building (half its cost back; a replacement goes over the old one's spot). Then the colony
-   breathes, eats and burns power; shortages are blamed on someone; the planet's threats move closer.
-5. **The Volcano.** The seesaw locks. 2 cubes come out (the rest stay: 100 left after round 10) and name one of 10
-   events. The chooser (a double: that colour's Czar; a mixed pair: the President) pleases one side and the other
-   bites: please the planet and the AI's effect fires, please the AI and the planet's. The further the locked seesaw
-   leans toward the pleased side, the harder the other bites (mild, ×1.5, ×2). The pleased side gives everyone a
-   gift (the planet clears 1 Aether on every grid; the AI adds 1 to the pot's lowest supply). The chooser then picks
-   who takes it. The next Czars and President are chosen when the crews are home, at the start of the next round.
+   sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 3, 5, 7 and 9 there
+   is an election (see Elections). The AI sends the Systems Admin a private order: obey, change it, defy it, or expose it.
+2. **Cards and crews.** Each leader is dealt 4 of 48 cards: 24 of one colour and 24 mixed (two places of different colours;
+   whoever plays it picks an end, which sets the place and the cube). A card says which jobs it takes. Play one face down
+   and name who goes, up to 4 people; when all have played, the plays and crews are shown, each pushes the seesaw and drops
+   a cube of its colour in the Volcano, and each hand passes to the next leader. Three plays; the last card is thrown out:
+   12 cubes a round.
+3. **What the trips need.** Everybody at a place goes together. The list shows the food and water each trip needs (more for
+   every 5 people). The Food Czar picks who gets food and the Water Czar who gets water, neither seeing the other's choice.
+4. **Go or stop.** Each colour's Czar sends or stops its trips. One without its supplies may go: for each of the two it
+   lacks everybody rolls 2 lower, danger is 2 higher, and one more person gets hurt. A stopped trip gives its supplies back
+   and its leaders like that Czar less.
+5. **Jobs at home.** Everybody else runs a building or learns a job.
+6. **Results.** Missions roll on the planet map; staffed buildings pay out. Each leader's crew brings home 1 of each thing
+   for every 2 who went, into their stash; the pot gets the rest. Whoever sent the most people gets the prize: every card's
+   extra, a full success's bonus and any find. In a tie the President picks.
+7. **Build.** Spend metal on the next building in your tech lines and research on the tech tree, open new land, ask the pot
+   for metal, or scrap or replace an old building. Then everybody eats and drinks (1 per 8 people); shortages are blamed on
+   someone.
+8. **The Volcano.** The seesaw locks. 2 cubes come out (the rest stay: 100 left after round 10) and name one of 10 events.
+   First the Aether bites: mild, hard from 30 Aether on the four grids (×1.5), very hard from 55 (×2). The chooser (a double:
+   that colour's Czar; a mixed pair: the President) picks who takes it. Then HALCYON answers the same two cubes, on whoever
+   it likes least, harder the further the seesaw leans to our own way; if the colony leans on it by 3 or more it adds 3 of
+   what the pot has least of instead. The next Czars and President are chosen at the start of the next round.
 
 10 rounds. After round 3 each leader picks a side for their secret goal.
 
@@ -73,7 +86,7 @@ Score, after round 10: the 3 colours with the most cubes left in the Volcano pay
 for last: the one with more cubes drawn out is last; still tied, none of them pays). Each paying colour's cubes go
 to the 3 leaders who control it most, split 1/2, 1/3, 1/6 (ties: higher standing on that colour's bar, then share).
 Control = your people of that faction awake at the end + the buildings one of them runs. Add your secret goal (6
-goals, each with an AI side and a planet side, 3/6/10 points at its steps). The four standing bars (Zenith, Dusk,
+goals, each with HALCYON's side and our own side, 3/6/10 points at its steps). The four standing bars (Zenith, Dusk,
 Verdant, Forge) pick the Czars and the President and break ties; they are never points. The tally (cubes in, out and
 left per colour, control per leader, which colour is last) is always on screen; the end screen sums each leader line
 by line. A save from before this update is retired with a message.
@@ -124,7 +137,8 @@ and upkeep; tap one for its chart.
 - `PROPOSAL.md` and `CHARTS.md` the design; `DECISIONS.md` the calls made on the gaps.
 - `lobby.js` the shelf's open-games list on the online setup (rooms waiting for people, and `?room=CODE&join=1`).
 - `tests/rules.js` engine checks; `tests/sim.js` bot-only games (`node tests/sim.js --strict`); `tests/nopeek.js` bots
-  never read what they cannot see. Browser tests (need Playwright and the server above on port 8731, or `CG_URL`):
+  never read what they cannot see. `tests/regress-scientists.js` jobs, waking and
+  learning, needs and supplies, sending without them, the tech tree. Browser tests (need Playwright and the server above on port 8731, or `CG_URL`):
   `tests/smoke.js` whole games by clicking at 1280×800 and 390×844; `tests/save-test.js` pause, save and quit,
   Continue and `?resume=1`; `tests/explain.js` the tour, advice line, cards and checklists; `tests/pacing-test.js`
   rivals shown one beat at a time, Skip ahead, Fast bots; `tests/regress-varied-start.js` the drawn starting crew, standing, names and the round-1 vote over 200 games, and
@@ -136,13 +150,13 @@ and upkeep; tap one for its chart.
   `tests/regress-clarity-ui.js` the same on screen at
   both sizes, and the words on screen per step against `tests/words-baseline.json` (at most 60%; 110% on the steps that say each choice in sentences); `tests/regress-draft.js` the deal,
   passes, crews, shared missions, bots' colours and old saves being retired (`tests/fixtures/`);
-  `tests/regress-tower-bag.js` the tower's bag, draws, events, columns, choosers and the event card;
+  `tests/regress-tower-bag.js` the tower's bag, draws, events, the Aether's bite, HALCYON's answer, choosers and the event card;
   `tests/regress-mine-first.js` the crew's guaranteed share, gives that never take a share, and the chip order; `tests/regress-draft-ui.js` the cards, the tower and the seat marks on screen at both sizes;
   `tests/regress-online.js` 2, 3 and 4 people in online rooms as separate tabs on the local adapter (whole games, no
   peeking, who the game waits on, a refresh, a leaver, an open modal not holding anyone up, the setup and lobby on
   phones, and no screen showing another's secret goal or side) and that one person's game is unchanged (`--engine` for
-  the engine part only). The Volcano update: `tests/regress-volcano-round.js` (10 rounds, 12 cubes, the lock, please,
-  strength, gift), `tests/regress-mixed-cards.js` (the 24 mixed cards, and what a card looks like), `tests/regress-volcano-cards.js` (the 24 of one colour, pools, gives, base share), `tests/regress-volcano-win.js`
+  the engine part only). The Volcano update: `tests/regress-volcano-round.js` (10 rounds, 12 cubes, the lock, the bite,
+  HALCYON's answer), `tests/regress-mixed-cards.js` (the 24 mixed cards, and what a card looks like), `tests/regress-volcano-cards.js` (the 24 of one colour, pools, the prize, base share), `tests/regress-volcano-win.js`
   (control, payout, last colour, goals, scoring, retired saves), `tests/regress-volcano-standing.js` (where standing
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
   `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots).

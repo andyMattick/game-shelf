@@ -104,7 +104,7 @@ async function browser() {
       return { text: box ? box.textContent.replace(/\s+/g, ' ') : '', crew, tr };
     });
     const missing = r.crew.filter(n => r.text.indexOf(n) < 0);
-    ok(r.crew.length === 5 && !missing.length, `${w}x${h}: the opening names your five starting colonists${missing.length ? ' (missing ' + missing.join(', ') + ')' : ''}`);
+    ok(r.crew.length === 10 && !missing.length, `${w}x${h}: the opening names your ten starting colonists${missing.length ? ' (missing ' + missing.join(', ') + ')' : ''}`);
     const noNum = r.tr.filter(([n, v]) => r.text.indexOf(`${n} ${v}`) < 0);
     ok(!noNum.length, `${w}x${h}: the opening gives each track's number from the people already up ("${r.tr.map(x => x.join(' ')).join(', ')}")${noNum.length ? ', missing ' + noNum.map(x => x[0]).join(', ') : ''}`);
     ok(/loyal/i.test(r.text) && /standing/i.test(r.text), `${w}x${h}: the opening says the standing comes from who is loyal to what`);

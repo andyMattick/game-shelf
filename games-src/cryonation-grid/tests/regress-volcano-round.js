@@ -6,15 +6,12 @@
 //      12 cubes go in each round, and after 10 rounds (2 drawn a round) 100 are left
 //   3. the seesaw locks before the draw (a 'lock' event with its value) and nothing moves it from the lock until the
 //      next round starts
-//   4. the chooser (two colours: the President; a double: that colour's Czar, else the President) is asked who to
-//      PLEASE: the planet or the AI ('please' step with both)
-//   5. exactly one effect a round: please the planet and the AI is angry (that pair's AI effect fires); please the
-//      AI and the planet is angry (its Planet effect fires)
-//   6. strength of the angry side: the further the locked bar leans toward the OTHER side, the harder: a lean of 0-1
-//      mild, 2-4 x1.5 ('restless'), 5-6 x2 ('angry'). The bar runs 0 (the AI end) to 12 (the planet end)
-//   7. then the same chooser picks who takes the hit ('hit' step)
-//   8. a small gift from the happy side, to everyone: the planet clears 1 Aether on each grid (that has any); the AI
-//      adds 1 to the shared pot's lowest supply (oxygen, food, energy or metal)
+//   4. (Scientists update; was: the chooser pleases the planet or the AI and the other bites, with a gift from the happy
+//      side. Andy: "Let's remove the planet as an entity and just check the ether level for the 2 cubes drawn and apply
+//      (president or czar) THEN the ai response to 2 cubes drawn.") Nobody is asked to please anybody. Each round: the
+//      chooser (two colours: the President; a double: that colour's Czar, else the President) picks who takes the Aether
+//      effect, then HALCYON answers once. Strengths are checked in tests/regress-tower-bag.js
+//   5. leaning on HALCYON by X.lean.gift or more turns its answer into 3 of what the pot has least of
 // Seeds are fixed. Do not loosen the checks to make a change pass.  node tests/regress-volcano-round.js
 const { CG, D, SEATS, play, checker } = require('./volcano-lib');
 const { ok, done } = checker();
@@ -27,15 +24,8 @@ for (let g = 1; g <= GAMES; g++) {
   try {
     const st = play(seedOf(g), {
       before(st, who, a) {
-        if (st.step.k === 'please') {
-          R.pleaseSeen++;
-          const ch = lastDraw && CG.chooserOf(st, lastDraw.cubes[0], lastDraw.cubes[1]);
-          if (!ch || ch.s !== st.step.who) R.pleaseBad.push(`r${st.round}: asked ${st.step.who}, rule says ${ch && ch.s}`);
-          if (!st.step.opts || st.step.opts.indexOf('planet') < 0 || st.step.opts.indexOf('ai') < 0) R.pleaseBad.push(`r${st.round}: options ${JSON.stringify(st.step.opts)}`);
-          pleased = { side: a.side, who: st.step.who };
-        }
-        if (st.step.k === 'hit' && pleased && st.step.who !== pleased.who) R.hitBad.push(`r${st.round}: ${st.step.who} picks the target, ${pleased.who} chose the side`);
-        if (st.step.k === 'hit' && !pleased) R.hitBad.push(`r${st.round}: a target before the please choice`);
+        if (st.step.k === 'please') R.pleaseBad.push(`r${st.round}: asked who to please`);
+        if (st.step.k === 'hit') { R.pleaseSeen++; const c = st.step.cubes, ch = CG.chooserOf(st, c[0], c[1]); if (!ch || ch.s !== st.step.who || st.step.opts.some(o => o.split('.').indexOf(st.step.who) >= 0)) R.hitBad.push(`r${st.round}: asked ${st.step.who}, rule says ${ch && ch.s}; ${st.step.opts}`); }
       },
       after(st, prev) {
         for (const e of st.ev) {
@@ -43,21 +33,10 @@ for (let g = 1; g <= GAMES; g++) {
           if (e.t === 'reveal') inThisRound += e.plays.length;
           if (e.t === 'lock') { R.lockSeen++; locked = { r: e.r, doubt: e.doubt }; if (e.doubt !== st.doubt && !st.ev.some(x => x.t === 'round')) R.lockBad.push(`r${e.r}: lock says ${e.doubt}, bar ${st.doubt}`); }
           if (e.t === 'draw') { lastDraw = e; if (!locked) R.lockOrder.push(`r${e.r}: draw before the lock`); }
-          if (e.t === 'tevent') {
-            const cols = Object.keys(e.cols || {});
-            const want = pleased ? (pleased.side === 'planet' ? 'ai' : 'planet') : null;
-            if (cols.length !== 1 || (want && cols[0] !== want)) R.colBad.push(`r${st.round}: pleased ${pleased && pleased.side}, fired ${JSON.stringify(e.cols)}`);
-            if (locked && want) {
-              const lean = want === 'ai' ? locked.doubt - 6 : 6 - locked.doubt, exp = lean >= 5 ? 'angry' : lean >= 2 ? 'restless' : 'mild';
-              if (e.cols[want] !== exp) R.strBad.push(`r${st.round}: bar ${locked.doubt}, ${want} angry: ${e.cols[want]}, want ${exp}`);
-            }
-          }
-          if (e.t === 'gift') {
-            R.gifts[e.side] = (R.gifts[e.side] || 0) + 1;
-            const want = pleased && pleased.side;
-            if (e.side !== want) R.giftBad.push(`r${st.round}: gift from ${e.side}, pleased ${want}`);
-            if (e.side === 'planet') for (const s of SEATS) { const had = prev.zA[s].reduce((a, b) => a + b, 0) > 0, got = (e.cleared || {})[s] || 0; if (had && got !== 1) R.giftBad.push(`r${st.round}: ${s} had Aether, cleared ${got}`); }
-            if (e.side === 'ai') { const ks = ['o2', 'food', 'energy', 'metal'], low = Math.min(...ks.map(k => prev.pot[k])); if (!e.k || prev.pot[e.k] !== low) R.giftBad.push(`r${st.round}: AI gift to ${e.k}, lowest was ${low}`); }
+          if (e.t === 'tevent') { R.bites = (R.bites || 0) + 1; if (!lastDraw || e.key !== lastDraw.key) R.colBad.push(`r${st.round}: bit without its draw`); pleased = e; }
+          if (e.t === 'answer2') {
+            R.answers = (R.answers || 0) + 1; if (!pleased) R.colBad.push(`r${st.round}: HALCYON answers before the Aether bites`); pleased = null;
+            if (e.gift) { R.gifts.ai++; if (e.n !== 3 || locked.doubt - D.doubt.max / 2 > -D.lean.gift) R.giftBad.push(`r${st.round}: a gift of ${e.n} at ${locked.doubt}`); }
           }
         }
         // nothing moves the bar between the lock and the next round
@@ -73,9 +52,7 @@ ok(R.ends.length === GAMES && R.ends.every(r => r === 10), `every game ends afte
 ok(R.perRound.length >= GAMES * 10 && R.perRound.every(n => n === 12), `12 cubes go in each round (${[...new Set(R.perRound)].join(', ')})`);
 ok(R.bagEnd.every(n => n === 100), `100 cubes are left after round 10 (${R.bagEnd.join(', ')})`);
 ok(R.lockSeen >= GAMES * 10 && !R.lockBad.length && !R.lockOrder.length, `the bar locks before the draw and does not move until the next round (${R.lockSeen} locks; ${R.lockBad.concat(R.lockOrder).slice(0, 3).join(' | ')})`);
-ok(R.pleaseSeen >= GAMES * 8 && !R.pleaseBad.length, `the chooser (President, or the double's Czar) picks who to please (${R.pleaseSeen} asked; ${R.pleaseBad.slice(0, 3).join(' | ')})`);
-ok(R.pleaseSeen && !R.colBad.length, `exactly one effect: please the planet, the AI's fires; please the AI, the planet's (${R.colBad.slice(0, 3).join(' | ')})`);
-ok(R.pleaseSeen && !R.strBad.length, `the angry side's strength follows the locked bar's lean toward the other side (${R.strBad.slice(0, 3).join(' | ')})`);
-ok(R.pleaseSeen && !R.hitBad.length, `then the same chooser picks who takes it (${R.hitBad.slice(0, 3).join(' | ')})`);
-ok(R.gifts.planet + R.gifts.ai >= R.pleaseSeen && !R.giftBad.length, `the happy side gives everyone a small gift (planet ${R.gifts.planet}, AI ${R.gifts.ai}; ${R.giftBad.slice(0, 3).join(' | ')})`);
+ok(R.pleaseSeen >= GAMES * 8 && !R.pleaseBad.length && !R.hitBad.length, `the chooser (President, or the double's Czar) picks who takes it, never themselves, and nobody is asked who to please (${R.pleaseSeen} asked; ${R.pleaseBad.concat(R.hitBad).slice(0, 3).join(' | ')})`);
+ok(R.bites === GAMES * 10 && R.answers === GAMES * 10 && !R.colBad.length, `every round: the Aether bites, then HALCYON answers (${R.bites} and ${R.answers}; ${R.colBad.slice(0, 3).join(' | ')})`);
+ok(R.gifts.ai > 0 && !R.giftBad.length, `HALCYON gives 3 to the pot only when the colony leans on it (${R.gifts.ai} gifts; ${R.giftBad.slice(0, 3).join(' | ')})`);
 done();

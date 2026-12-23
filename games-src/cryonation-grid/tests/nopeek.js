@@ -25,7 +25,7 @@ function scramble(st, seat, k) {
     for (const o of Object.keys(s2.draft.hands || {})) if (o !== seat) { s2.draft.hands[o].forEach(turn); s2.draft.hands[o].reverse(); }
     for (const o of Object.keys(s2.draft.pend || {})) if (o !== seat && s2.draft.pend[o]) turn(s2.draft.pend[o]);
   }
-  s2.rng = (s2.rng ^ Math.imul(0x5bd1e995, k)) >>> 0; s2.seed = (s2.seed + k * 7919) >>> 0;
+  s2.rng = (s2.rng ^ Math.imul(0x5bd1e995, k)) >>> 0; s2.seed = (s2.seed + k * 7919 * 3) >>> 0; // ×3 keeps the round's Hole vein ((round + seed) % 3), which everybody's odds on screen already use
   return s2;
 }
 let probes = 0, peeks = 0;

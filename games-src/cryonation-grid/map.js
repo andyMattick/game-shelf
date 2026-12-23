@@ -375,7 +375,7 @@
   function spr(g, img, x, y, r, a) { if (a <= 0) return; g.globalAlpha = Math.min(1, a); g.drawImage(img, x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; }
 
   // ---------- people ----------
-  // A figure: { key, kind: 'miner'|'engineer'|'soldier', col (who it serves), ring (its layer, if different), x, y,
+  // A figure: { key, kind: 'miner'|'engineer'|'farmer'|'soldier'|'scientist'|'civilian', col (who it serves), ring (its layer, if different), x, y,
   // path: [points], place (where it stands now), act: idle|work|guard|heal|wait, hurt, born, gone }
   M.Crowd = function () { this.figs = {}; this.list = []; this.t = 0; };
   const CP = M.Crowd.prototype;
@@ -488,6 +488,18 @@
       g.fillStyle = '#f1d9c4'; g.beginPath(); g.arc(0, -u * 15.2, u * 2.9, 0, TAU); g.fill(); g.stroke();
       g.fillStyle = '#d9c27a'; g.beginPath(); g.ellipse(0, -u * 16.4, u * 5.6, u * 1.5, 0, 0, TAU); g.fill(); g.stroke();
       g.beginPath(); g.arc(0, -u * 16.6, u * 2.6, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+    } else if (f.kind === 'scientist') {
+      // a scientist: a long white coat with their colour underneath, goggles, a flask in hand
+      g.fillStyle = '#f4f7fa'; g.beginPath(); g.moveTo(-u * 4, -u * 3.4); g.lineTo(-u * 3.2, -u * 12.5); g.lineTo(u * 3.2, -u * 12.5); g.lineTo(u * 4, -u * 3.4); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = f.col; g.beginPath(); g.moveTo(-u * 1.8, -u * 12.5); g.lineTo(u * 1.8, -u * 12.5); g.lineTo(0, -u * 5); g.closePath(); g.fill();
+      g.fillStyle = '#c9a8f0'; g.beginPath(); g.moveTo(u * 5, -u * 11); g.lineTo(u * 7.4, -u * 6); g.lineTo(u * 2.8, -u * 6); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = '#f1d9c4'; g.beginPath(); g.arc(0, -u * 15.3, u * 2.9, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = '#8fd0f0'; g.fillRect(-u * 2.7, -u * 16.6, u * 5.4, u * 1.7); g.strokeRect(-u * 2.7, -u * 16.6, u * 5.4, u * 1.7);
+    } else if (f.kind === 'civilian') {
+      // a civilian: a plain jumper and a woolly hat, no tools
+      g.fillStyle = f.col; rr(g, -u * 3.6, -u * 12.6, u * 7.2, u * 8.2, u * 2.4); g.fill(); g.stroke();
+      g.fillStyle = '#f1d9c4'; g.beginPath(); g.arc(0, -u * 15.2, u * 2.9, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = '#d8dde2'; g.beginPath(); g.arc(0, -u * 16, u * 3.1, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
     } else {
       // a miner: round padded coat and a hood with a headlamp
       g.fillStyle = f.col; g.beginPath(); g.ellipse(0, -u * 8.6, u * 4.6, u * 4.8, 0, 0, TAU); g.fill(); g.stroke();
