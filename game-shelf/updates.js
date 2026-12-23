@@ -1,6 +1,7 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
  "stick-pilot": [
+  {"date": "2026-12-23", "text": "Each new world has three tests of its own: land on an island, a ship or a sky ship, take off from a deck, cross the volcano, stay clear of other pilots, drop crates and refill in the air. Pass one once and it is yours for good. Ships now have a net at the end of the deck. It catches you if you miss the wires, and you pay for it. Go through it and you pay more."},
   {"date": "2026-12-23", "text": "Three new worlds: island hopping with a volcano, aircraft carriers at sea, and carriers in the sky. Drop crates on targets, or buy a helicopter and rescue people. Fly against bots, alone or in online rooms, and hold the level mission command gives you when the sky is busy. Fixed: an online game no longer gets stuck when somebody is deep in debt."},
   {"date": "2026-12-23", "text": "Play online with 2 to 6 pilots: everybody plans at the same time, flies in the same sky and sees who did best. Ring races every third day. And watch your passengers: fly too rough and they jump out with a parachute. Something round is also looking for your plane."},
   {"date": "2026-12-23", "text": "Things to do in the air. Fly through rings laid out the way your customer likes to travel, for extra cash. Learn to refuel from a tanker and it meets you on long fares at half price. And your fastest flight on each route now flies beside you as a ghost: beat it and get paid."},
@@ -551,4 +552,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":6,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":17,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":7,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":17,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
