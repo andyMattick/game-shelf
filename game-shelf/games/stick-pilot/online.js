@@ -9,22 +9,42 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
   const TICK = 900, PATIENCE = 60e3, DAYS = { taxi: [[4, 'Short'], [6, 'Normal'], [9, 'Long']], race: [[3, '3 races'], [5, '5 races'], [7, '7 races']] };
-  let room = null, doc = null, st = null, shown = '', seen = {}, opts = { mode: 'taxi', days: 6 }, busy = false, reading = false;
+  let room = null, doc = null, st = null, shown = '', seen = {}, opts = { mode: 'taxi', days: 6, world: 0 }, busy = false, reading = false;
   const g = () => doc && doc.game, mine = () => N.who(g(), ME), list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]), nameOf = c => (c === ME ? 'you' : N.who(g(), c).name);
   function toast(t) { const o = $('ntoast'); if (o) o.remove(); const n = document.createElement('div'); n.id = 'ntoast'; n.setAttribute('role', 'status'); n.textContent = t; $('view').appendChild(n); setTimeout(() => n.remove(), 3200); }
 
   // ---------- a day's fares, weather and race course (the same for everybody) ----------
   const FIELDS = [0, 1, 2, 3, 4], WXS = ['breezy', 'windy', 'breezy', 'fog', 'windy', 'ice', 'night', 'storm'];
+  const B = window.StickBots, WORLDS = K.WORLDS;
+  // build something in the day's world, then put the map back to the one on screen
+  const inWorld = (w, fn) => { const was = K.WORLD; K.world(w); try { return fn(); } finally { K.world(was); } };
+  const dayWorld = (g, day) => (g.world === 'mix' ? [1, 0, 2, 3][(day - 1 + g.days) % 4] : +g.world || 0);
+  const busy3 = g => g.kind === 'taxi' && !['ice', 'storm'].includes(g.today.wx) && g.players.filter(p => !p.gone).length > 2;
   const make = {
-    taxi(day, n) {
-      const field = K.pick(FIELDS), wx = day === 1 ? 'breezy' : K.pick(WXS), routes = FIELDS.filter(j => j !== field && Math.abs(j - field) <= 2), kinds = ['nervous', 'hurry', 'heavy', 'shady', 'thrill', 'boss', 'star'].sort(() => Math.random() - .5), jobs = [];
+    taxi(day, n, g) { const w = dayWorld(g, day); return inWorld(w, () => Object.assign({ world: w }, make.fares(day, n, w))); },
+    race(day, g) { const w = dayWorld(g, day); return inWorld(w, () => Object.assign({ world: w }, make.course())); },
+    botPick(g, p) { const l = g.today.jobs; if (!l) return { job: 0 }; const ok = l.map((j, i) => i).filter(i => !K.FARE[l[i].type].comfort); return { job: K.pick(ok) }; },
+    // how a bot's flight goes: the same times its plane is drawn at, a chance of missing rings, a chance of a crash
+    botFly(g, p) {
+      return inWorld(g.today.world, () => {
+        const T = g.today, k = B.SKILLS[p.skill] || B.SKILLS.normal, to = g.kind === 'race' ? T.to : T.jobs[p.ready.job].to, f = { to, v: k.v + K.rand(-2, 2), delay: K.rand(1.5, 4), level: g.kind === 'race' ? 0 : K.level(T.field, to, p.lane).y, crash: 0 };
+        if (g.kind === 'race') f.errs = T.rings.map(() => (Math.random() < k.miss ? (Math.random() < .5 ? -1 : 1) * K.rand(20, 30) : K.rand(-9, 9)));
+        p.fly = f; const r = botRoute(g, p); if (Math.random() < k.crash) f.crash = Math.round(r.T * K.rand(.55, .97));
+        if (g.kind === 'race') return { kind: f.crash ? 'crash' : 'landed', home: f.crash ? 0 : Math.round(r.T * 100) / 100, sum: 0, rings: r.rings.map((h, i) => (Math.abs(f.errs[i]) < 17 && !(f.crash && h.t > f.crash) ? h.t : 0)) };
+        const j = T.jobs[p.ready.job], pay = Math.round(j.base * (1 + Math.min(1, p.won) * .1) / 5) * 5, air = Math.round(r.air * 10) / 10;
+        if (f.crash) return { kind: 'crash', sum: -450, paid: false, air, to };
+        return { kind: 'landed', sum: Math.round(pay * (1 + (Math.random() < k.tip ? .4 : 0)) - K.rand(30, 80)), paid: true, pay, air, to };
+      });
+    },
+    fares(day, n, w) {
+      const field = K.pick(FIELDS), wx = day === 1 ? 'breezy' : K.pick(w === 3 ? WXS.filter(x => x !== 'ice') : WXS), routes = FIELDS.filter(j => j !== field && Math.abs(j - field) <= 2), kinds = ['drop'].concat(['nervous', 'hurry', 'heavy', 'shady', 'thrill', 'boss', 'star'].sort(() => Math.random() - .5)), jobs = [];
       for (let i = 0; i < Math.max(4, n + 2); i++) {
         const type = kinds[i % kinds.length], to = routes[i % routes.length], d = Math.abs(STRIPS[to].x - STRIPS[field].x);
-        jobs.push({ who: K.name(), type, to, wx, con: null, friends: Math.floor(K.rand(3)), base: (70 + d * .035) * K.WX[wx].pay * (K.FARE[type].pay || 1), limit: Math.round(d / 38 + 40) });
+        jobs.push({ who: K.name(), type, to, wx, con: null, friends: Math.floor(K.rand(3)), base: (70 + d * .035) * K.WX[wx].pay * (K.FARE[type].pay || 1) * WORLDS[w].more, limit: Math.round(d / 38 + 40) });
       }
-      return { field, wx, wind: K.weather(wx, field, routes[0]).wind, jobs, alien: day > 1 && Math.random() < (wx === 'night' ? .5 : .25) ? K.rand(.25, .5) : 0 };
+      return { field, wx, wind: K.weather(wx, field, routes[0]).wind, jobs, alien: day > 1 && Math.random() < (wx === 'night' || w === 3 ? .5 : .25) ? K.rand(.25, .5) : 0 };
     },
-    race() {
+    course() {
       const field = K.pick(FIELDS), far = FIELDS.filter(j => Math.abs(j - field) === 2), to = K.pick(far), a = STRIPS[field], b = STRIPS[to], d = Math.sign(b.x - a.x), wx = K.pick(['breezy', 'windy', 'night']), rings = [];
       let x = a.x + d * (a.len / 2 + 420), lift = 60; const gap = 350, k = Math.floor((Math.abs(b.x - x) - 1400) / gap) + 1;
       for (let i = 0; i < k; i++, x += d * gap) { lift = Math.max(34, Math.min(110, lift + K.rand(-42, 42))); rings.push({ x: Math.round(x), d, r: 17, ok: 0, y: Math.round(K.high(x, -160, 160) + lift) }); }
@@ -32,9 +52,16 @@
       return { field, to, wx, wind: K.weather(wx, field, to).wind, rings: rings.filter(h => { h.y = Math.min(h.y, Math.round(a.e + 40 + Math.abs(h.x - a.x) * .1)); return h.y > K.high(h.x, -160, 160) + 28; }) };
     }
   };
+  // where a bot is, worked out from the room alone, so everybody sees it in the same place
+  const routes = new Map();
+  function botRoute(g, p) { const T = g.today, f = p.fly; return B.route({ a: STRIPS[T.field], z: STRIPS[f.to], level: f.level, v: f.v, delay: f.delay, rings: f.errs && T.rings, errs: f.errs }); }
+  function botNow(p, t) {
+    const k = p.cid + g().day; let r = routes.get(k); if (!r) routes.set(k, r = { p, day: g().day, bot: true, k: g().kind === 'race' ? 0 : [0, 1, 2, 5][p.cid.length % 4], route: botRoute(g(), p) });
+    const o = B.at(r.route, t, K.ground), c = p.fly.crash; r.gone = c && t > c; Object.assign(r, { p, px: o.x, py: o.y, th: o.th, dir: o.dir, left: o.left, still: !o.up, up: !r.gone, h: r.route.rings ? r.route.rings.filter((h, i) => h.t < t && p.res.rings[i]).length : 0, w: 'up' }); return r;
+  }
   // the same customer pays each pilot by their own plane and name
   const mult = () => (.75 + K.S.rep * .1) * (1 + K.comfy() * .05) * (K.S.cert ? 1.1 : 1);
-  const jobs = () => g().today.jobs.map(j => { const party = Math.min(j.friends, K.P().seats - 1); return Object.assign({}, j, { party, pay: Math.round(j.base * mult() * (1 + party * .5) / 5) * 5 }); });
+  const jobs = () => g().today.jobs.map(j => { const party = Math.min(j.friends, K.P().seats - 1); return Object.assign({}, j, { party: j.type === 'drop' ? 0 : party, busy: busy3(g()) && j.type !== 'drop' ? g().players.filter(p => !p.gone).length - 1 : 0, pay: Math.round(j.base * mult() * (1 + party * .5) / 5) * 5 }); });
   const worth = () => Math.round(K.S.cash + K.P().c / 2);
   function sky(from, to) { const T = g().today, w = K.weather(T.wx, from, to); w.wind = T.wind; w.cells.forEach((c, i) => { c.x = STRIPS[from].x + (STRIPS[to].x - STRIPS[from].x) * (i ? .68 : .38); c.r = 320; c.v = T.wind * .3; }); return w; }
 
@@ -43,7 +70,7 @@
     save() { if (st && doc) { st.S = K.S; set(key(), st); } },
     jobs, slip(f) { for (const r of rivals()) { const d = (r.px - f.x) * f.dir; if (r.up && d > 12 && d < 95 && Math.abs(r.py - f.y) < 9) return (f.slip = f.t, true); } return false; },
     col: () => mine() && mine().color, alien: () => g().today.alien || 0,
-    pick(i) { const w = worth(); push(d => N.ready(d.game, ME, i < 0 ? { sit: true } : { job: i }, w)); },
+    pick(i) { const w = worth(); push(d => N.ready(d.game, ME, i < 0 ? { sit: true } : { job: i }, w, make)); },
     bar() { const p = $('panel').firstElementChild; if (p) p.insertAdjacentHTML('afterbegin', '<div class="netbar" id="netbar"></div>'); bar(); },
     landed(r) { reading = true; const w = worth(); NET.save(); track('down'); push(d => N.landed(d.game, ME, r, w)); },
     raced(f, o) {
@@ -53,14 +80,14 @@
     },
     view() { reading = false; shown = ''; K.F = null; sync(); },
     draw(f, k, t) {
-      const c = K.cx(), dt = Math.min(.1, t - (NET.t0 || t)); NET.t0 = t; let n = 0;
+      const c = K.cx(), dt = Math.min(.1, t - (NET.t0 || t)), edge = { l: [], r: [] }; NET.t0 = t; let n = 0;
       for (const r of rivals()) {
-        n++; if (!r.up) continue; place(r, f.t, dt); const a = K.X(r.px), b = K.Y(r.py), W = K.W();
+        n++; if (!r.up) continue; if (!r.bot) place(r, f.t, dt); const a = K.X(r.px), b = K.Y(r.py), W = K.W();
         c.font = '18px "Patrick Hand",cursive'; c.fillStyle = f.wx.night ? '#fff' : K.INK;
         if (a > -40 && a < W + 40) {
           K.plane(a, b, k, { dc: r.dir, th: r.th, rpm: 1, t, kind: r.k, col: r.p.color }); c.textAlign = 'center'; c.fillText(r.p.name, a, b - 4.6 * k - (f.onG ? n * 18 : 0));
           if (r.u) K.drawUfo({ x: r.u[0], y: r.u[1], v: 0, g: 0, bye: 0 }, t);
-        } else { const L = a < 0; c.textAlign = L ? 'left' : 'right'; const y = Math.max(190, Math.min(b, 420)) + n * 6; K.dot(L ? 12 : W - 12, y - 6, 6, r.p.color, 2); c.fillText(`${r.p.name} ${Math.round(Math.abs(r.px - f.x) * 3.281 / 50) * 50} ft`, L ? 24 : W - 24, y); }
+        } else { const L = a < 0; c.textAlign = L ? 'left' : 'right'; const col = L ? edge.l : edge.r; let y = Math.max(262, Math.min(b, 350)); while (col.some(q => Math.abs(q - y) < 21)) y += 7; col.push(y); K.dot(L ? 12 : W - 12, y - 6, 6, r.p.color, 2); c.fillText(`${r.p.name} ${Math.round(Math.abs(r.px - f.x) * 3.281 / 50) * 50} ft`, L ? 24 : W - 24, y); }
       }
       if (f.hold > 0) { c.font = '90px "Gochi Hand",cursive'; c.textAlign = 'center'; c.lineWidth = 10; c.strokeStyle = '#fff'; c.fillStyle = '#e2382c'; const s = f.hold > 3 ? 'Ready' : String(Math.ceil(f.hold)); c.strokeText(s, K.W() / 2, 300); c.fillText(s, K.W() / 2, 300); }
       else if (f.slip && f.t - f.slip < .4) { c.font = '18px "Patrick Hand",cursive'; c.textAlign = 'center'; c.fillStyle = '#17703a'; c.fillText('Slipstream', K.X(f.x), K.Y(f.y) + 24); }
@@ -71,7 +98,7 @@
   // ---------- the shared sky: my track out, theirs in ----------
   const tracks = new Map(); let out = null, outRev = 0, lastSample = -1;
   const tkey = i => (window.GAME_CONFIG && window.GAME_CONFIG.prefix || 'sp') + '-room-' + room.code + 'ABCDEF'[i], idx = c => g().players.findIndex(p => p.cid === c);
-  const rivals = () => { if (!g() || g().phase !== 'fly') return []; return g().players.filter(p => p.cid !== ME && !p.gone).map(p => tracks.get(p.cid)).filter(r => r && r.day === g().day); };
+  const rivals = () => { if (!g() || g().phase !== 'fly') return []; const t = K.F ? K.F.t : (Date.now() - (seen[g().v] || Date.now())) / 1000 - 4; return g().players.filter(p => p.cid !== ME && !p.gone).map(p => (p.bot ? (p.fly && !p.ready.sit ? botNow(p, t) : null) : tracks.get(p.cid))).filter(r => r && r.day === g().day); };
   function sample() { // four times a second while in the air
     const f = K.F; if (!f || !f.job || !room || f.over) return; const n = Math.floor(f.t * 4); if (n === lastSample || f.hold > 0) return; lastSample = n;
     const r = v => Math.round(v * 10) / 10; if (!out || out.day !== g().day) out = { day: g().day, s: [] };
@@ -79,7 +106,7 @@
     out.u = f.ufo && !f.ufo.bye ? [r(f.ufo.x), r(f.ufo.y)] : 0; out.h = f.hit; out.left = Math.round(Math.abs(STRIPS[f.target].x - f.x)); out.w = f.jumped ? 'alone' : 'up';
   }
   async function track(w) {
-    if (!out || !room || out.day !== g().day) return; if (w) out.w = w; const k = tkey(idx(ME)), code = room.code;
+    if (!out || !room || doc.code === 'BOTS' || out.day !== g().day) return; if (w) out.w = w; const k = tkey(idx(ME)), code = room.code;
     const sendIt = () => adapter.put(k, Object.assign({ rev: outRev + 1, writer: ME, at: Date.now() }, out), outRev);
     try { if (await sendIt()) outRev++; else { const d = await adapter.get(k); outRev = d ? d.rev || 0 : 0; if (room && room.code === code && await sendIt()) outRev++; } } catch (e) { /* next second */ }
   }
@@ -90,9 +117,9 @@
     if (r.fresh && r.px != null) { r.ox = r.px - x; r.oy = r.py - y; if (Math.abs(r.ox) > 400) r.ox = r.oy = 0; } r.fresh = false; const e = Math.exp(-2.5 * dt); r.ox = (r.ox || 0) * e; r.oy = (r.oy || 0) * e; r.px = x + r.ox; r.py = y + r.oy; r.th = th; r.dir = a[4];
   }
   async function readTracks() {
-    if (!g() || g().phase !== 'fly') return; const day = g().day, me = room;
+    if (!g() || g().phase !== 'fly') return; const day = g().day, me = room; if (doc.code === 'BOTS') { if (shown === 'wait') status(); return; } // nobody to ask
     await Promise.all(g().players.map(async (p, i) => {
-      if (p.cid === ME || p.gone || p.res) { const t = tracks.get(p.cid); if (t) t.up = false; return; } let d = null; try { d = await adapter.get(tkey(i)); } catch (e) { return; }
+      if (p.cid === ME || p.bot || p.gone || p.res) { const t = tracks.get(p.cid); if (t) t.up = false; return; } let d = null; try { d = await adapter.get(tkey(i)); } catch (e) { return; }
       if (room !== me || !d || d.day !== day || !d.s || !d.s.length) return; const o = tracks.get(p.cid), r = o && o.day === day ? o : { day }; if (r.rev === d.rev) return;
       Object.assign(r, { rev: d.rev, p, s: d.s, k: d.k || 0, u: d.u, w: d.w, h: d.h, left: d.left, up: d.w !== 'down', fresh: true }); tracks.set(p.cid, r);
     }));
@@ -105,8 +132,8 @@
   async function push(fn) { if (!room || busy) return; busy = true; const ok = await room.edit(d => (d.status === 'play' && d.game && fn(d) !== false ? undefined : false)); busy = false; if (!ok && room && room.offline) toast('Can\'t reach the room. Trying again.'); if (room && !ok) { const w = await room.refresh(); if (w) onDoc(w); } return ok; }
   const swatch = p => `<i class="swatch" style="background:${p.color}"></i>`;
   function bar() {
-    const b = $('netbar'), G = g(); if (!b || !G) return; const l = N.standings(G), rdy = G.players.filter(p => p.ready && !p.gone);
-    b.innerHTML = `<b>Day ${G.day} of ${G.days}, everybody at ${esc(STRIPS[G.today.field].n)}. ${esc(K.WX[G.today.wx].t)}.</b><br>${l.map((p, i) => `<span class="nw">${swatch(p)}${esc(p.name)} ${money(p.cid === ME ? worth() : p.worth)}</span>`).join(' ')}<br>${rdy.length ? `Ready: ${esc(list(rdy.map(p => p.name)))}.` : 'Nobody is ready yet.'} If two pilots take the same customer, only the first to land keeps the fare.${N.isRace(G, G.day + 1) && G.day < G.days ? ' Tomorrow is a ring race.' : ''}`;
+    const b = $('netbar'), G = g(); if (!b || !G) return; const l = N.standings(G), rdy = G.players.filter(p => p.ready && !p.gone && !p.bot), solo = G.players.filter(p => !p.bot && !p.gone).length < 2;
+    b.innerHTML = `<b>Day ${G.day} of ${G.days}, ${esc(WORLDS[G.today.world || 0].n)}. Everybody is at ${esc(STRIPS[G.today.field].n)}. ${esc(K.WX[G.today.wx].t)}.</b><br>${l.map((p, i) => `<span class="nw">${swatch(p)}${esc(p.name)} ${money(p.cid === ME ? worth() : p.worth)}</span>`).join(' ')}<br>${solo ? '' : rdy.length ? `Ready: ${esc(list(rdy.map(p => p.name)))}.` : 'Nobody is ready yet.'} If two pilots take the same customer, only the first to land keeps the fare.${N.isRace(G, G.day + 1) && G.day < G.days ? ' Tomorrow is a ring race.' : ''}`;
   }
   const late = () => Date.now() - (seen[g().v] || Date.now()) > PATIENCE;
   function waitScreen(top) {
@@ -116,18 +143,18 @@
   }
   function status() {
     const b = $('nstat'), G = g(); if (!b || !G) return; const wait = N.waitingOn(G);
-    b.innerHTML = G.players.filter(p => !p.gone).map(p => { const r = tracks.get(p.cid), w = !wait.includes(p.cid); let s = G.phase === 'fly' ? (w ? 'Down' : r && r.day === G.day && r.up ? `In the air, ${(r.left / 1609).toFixed(1)} miles to go${r.w === 'alone' ? '. Their passenger jumped' : G.kind === 'race' ? `, ${r.h} rings` : ''}` : 'In the air') : w ? 'Ready' : G.phase === 'hangar' ? 'Still choosing' : 'Reading the results'; return `<div class="line"><span>${swatch(p)}${esc(p.name)}</span><b>${s}</b></div>`; }).join('');
+    b.innerHTML = G.players.filter(p => !p.gone).map(p => { const r = p.bot && G.phase === 'fly' && !p.ready.sit ? botNow(p, (Date.now() - (seen[G.v] || Date.now())) / 1000 - 4) : tracks.get(p.cid), w = !wait.includes(p.cid) && !(r && r.bot && r.up && !r.still); let s = G.phase === 'fly' ? (w ? 'Down' : r && r.day === G.day && r.up ? `In the air, ${(r.left / 1609).toFixed(1)} miles to go${r.w === 'alone' ? '. Their passenger jumped' : G.kind === 'race' ? `, ${r.h} rings` : ''}` : 'In the air') : w ? 'Ready' : G.phase === 'hangar' ? 'Still choosing' : 'Reading the results'; return `<div class="line"><span>${swatch(p)}${esc(p.name)}</span><b>${s}</b></div>`; }).join('');
     const o = $('non'); if (o) o.hidden = !(late() && wait.length && !wait.includes(ME));
   }
   function clocks() { if (shown === 'wait' || shown === 'results') { const o = $('non'); if (o) { const w = N.waitingOn(g()); o.hidden = !(late() && w.length && !w.includes(ME)); } } }
   function fly() {
-    const G = g(), T = G.today, me = mine(); out = null; lastSample = -1; tracks.clear(); shown = 'fly';
+    const G = g(), T = G.today, me = mine(); out = null; lastSample = -1; tracks.clear(); routes.clear(); shown = 'fly';
     if (G.kind === 'race') { K.begin({ from: T.field, to: T.to, wx: sky(T.field, T.to), race: T.rings, job: { who: 'Race control', type: 'race', to: T.to, wx: T.wx, pay: 0, party: 0, limit: 999 } }); return; }
-    const j = jobs()[me.ready.job]; K.begin({ from: T.field, to: j.to, wx: sky(T.field, j.to), job: j });
+    const j = jobs()[me.ready.job]; K.begin({ from: T.field, to: j.to, wx: sky(T.field, j.to), job: j, level: busy3(G) && j.type !== 'drop' ? K.level(T.field, j.to, me.lane) : null });
   }
   function raceCard() {
-    const G = g(), T = G.today; K.backdrop(T.field, T.wx);
-    K.show(`<div class="netbar" id="netbar"></div><h2>Ring race: ${esc(STRIPS[T.field].n)} to ${esc(STRIPS[T.to].n)}</h2><p>${T.rings.length} rings. Everybody flies the same plane, so your own stays in the hangar and nothing you break costs you.</p><div class="line"><span>First through a ring</span><b class="pos">${money(N.RING)} each</b></div><div class="line"><span>First to stop on the runway</span><b class="pos">${money(N.HOME[0])}</b></div>${G.players.filter(p => !p.gone).length > 2 ? `<div class="line"><span>Second</span><b class="pos">${money(N.HOME[1])}</b></div>` : ''}<p><b>Slipstream:</b> tuck in right behind another plane and you go faster. The rings count even if you crash later.</p><p class="row"><button class="go" id="b1">Ready to race</button><button id="b2">Sit out</button></p>`, 'mid');
+    const G = g(), T = G.today; K.world(T.world || 0); K.backdrop(T.field, T.wx);
+    K.show(`<div class="netbar" id="netbar"></div><h2>Ring race: ${esc(STRIPS[T.field].n)} to ${esc(STRIPS[T.to].n)}</h2><p>${T.rings.length} rings. ${T.world ? esc(WORLDS[T.world].n) + '. ' : ''}Everybody flies the same plane, so your own stays in the hangar and nothing you break costs you.</p><div class="line"><span>First through a ring</span><b class="pos">${money(N.RING)} each</b></div><div class="line"><span>First to stop on the runway</span><b class="pos">${money(N.HOME[0])}</b></div>${G.players.filter(p => !p.gone).length > 2 ? `<div class="line"><span>Second</span><b class="pos">${money(N.HOME[1])}</b></div>` : ''}<p><b>Slipstream:</b> tuck in right behind another plane and you go faster. The rings count even if you crash later.</p><p class="row"><button class="go" id="b1">Ready to race</button><button id="b2">Sit out</button></p>`, 'mid');
     K.on('b1', () => NET.pick(0)); K.on('b2', () => NET.pick(-1)); const b = $('netbar'); b.innerHTML = `<b>${G.mode === 'race' ? 'Race' : 'Day'} ${G.day} of ${G.days}. ${esc(K.WX[T.wx].t)}.</b> ${N.standings(G).map(p => `<span class="nw">${swatch(p)}${esc(p.name)} ${money(p.worth)}</span>`).join(' ')}`;
   }
   const HOW = { sat: 'Stayed on the ground.', late: 'Did not come back in time.', abducted: 'Abducted. The plane is still up there.', crash: 'Crashed.', field: 'Landed in a field.', landed: 'Landed.' };
@@ -149,9 +176,9 @@
   function over() {
     const G = g(), l = N.standings(G), i = l.findIndex(p => p.cid === ME); GS.forgetRoom(doc.code); K.backdrop(1);
     K.show(`<h1>${i === 0 ? 'You win' : esc(l[0].name) + ' wins'}</h1><p>${G.days} ${G.mode === 'race' ? 'races' : 'days'}. The company worth the most takes it.</p>${table(G)}<p class="row"><button class="go" id="b1">${doc.host === ME ? 'Play again in this room' : 'Back to the start'}</button><button id="b2">Leave the room</button></p>`, 'mid');
-    K.on('b1', () => { if (doc.host !== ME) return leave(); room.edit(d => { if (d.host !== ME || !d.game || d.game.phase !== 'over') return false; const stay = d.game.players.filter(p => !p.gone); d.status = 'lobby'; d.game = null; d.seats = stay.map(p => ({ cid: p.cid, name: p.name, bot: false })); }); }); K.on('b2', leave);
+    K.on('b1', () => { if (doc.host !== ME) return leave(); room.edit(d => { if (d.host !== ME || !d.game || d.game.phase !== 'over') return false; const stay = d.game.players.filter(p => !p.gone); d.status = 'lobby'; d.game = null; d.seats = stay.map(p => ({ cid: p.cid, name: p.name, bot: !!p.bot, skill: p.skill })); }); }); K.on('b2', leave);
     if (st.told !== G.v) {
-      st.told = G.v; NET.save(); const detail = { type: 'arcade:result', v: 1, game: 'stick-pilot', matchId: doc.code + '-' + doc.gid, mode: 'online', rounds: G.days, players: l.map((p, n) => ({ name: p.name, cid: p.cid, bot: false, local: p.cid === ME, place: n + 1, won: n === 0, score: p.worth })) };
+      st.told = G.v; NET.save(); const detail = { type: 'arcade:result', v: 1, game: 'stick-pilot', matchId: doc.code + '-' + doc.gid, mode: G.players.filter(p => !p.bot).length > 1 ? 'online' : 'bots', rounds: G.days, players: l.map((p, n) => ({ name: p.name, cid: p.bot ? '' : p.cid, bot: !!p.bot, local: p.cid === ME, place: n + 1, won: n === 0, score: p.worth })) };
       try { if (parent !== window) parent.postMessage(detail, '*'); } catch (e) { /* no shelf */ } window.dispatchEvent(new CustomEvent('arcade:result', { detail }));
     }
   }
@@ -160,9 +187,9 @@
   function sync() {
     const G = g(), me = mine(); if (!G || !me || !st) return; seen[G.v] = seen[G.v] || Date.now();
     if (st.adj !== (me.adjAll || 0)) { K.S.cash += (me.adjAll || 0) - st.adj; st.adj = me.adjAll || 0; NET.save(); }
-    if (st.day !== G.day && G.phase !== 'over') { st.day = G.day; K.S.at = G.today.field; NET.save(); shown = ''; }
+    if (st.day !== G.day && G.phase !== 'over') { st.day = G.day; K.S.world = G.today.world || 0; K.S.at = G.today.field; NET.save(); shown = ''; }
     if (G.phase === 'over') { if (shown !== 'over') { shown = 'over'; K.F = null; over(); } return; }
-    GS.rememberRoom(doc.code, { label: G.mode === 'race' ? 'Ring races' : 'Air taxi, ' + G.players.length + ' pilots', detail: `${G.mode === 'race' ? 'race' : 'day'} ${G.day} of ${G.days}` });
+    if (doc.code !== 'BOTS') GS.rememberRoom(doc.code, { label: G.mode === 'race' ? 'Ring races' : 'Air taxi, ' + G.players.length + ' pilots', detail: `${G.mode === 'race' ? 'race' : 'day'} ${G.day} of ${G.days}` });
     if (G.phase === 'hangar') { if (me.ready) { if (shown !== 'wait') { shown = 'wait'; waitScreen(); } else status(); } else if (shown !== 'pick') { shown = 'pick'; K.F = null; G.kind === 'race' ? raceCard() : K.hangar(); } else if (G.kind === 'taxi') bar(); return; }
     if (G.phase === 'fly') { if (reading) return; if (!me.res) { if (shown !== 'fly') fly(); } else if (shown !== 'fly' && shown !== 'wait') { shown = 'wait'; waitScreen(); } else if (shown === 'wait') status(); return; }
     // results: somebody still reading their own bill keeps it until they press on. Too slow to land? The day is over anyway
@@ -184,9 +211,20 @@
   // ---------- rooms ----------
   const profile = () => get('arcade:profile', {}) || {}, myName = () => { const n = $('netName').value.trim().slice(0, 14) || 'Pilot'; if (n !== profile().name) set('arcade:profile', Object.assign(profile(), { name: n })); return n; };
   const btns = (id, l, on, pick) => { $(id).innerHTML = l.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(on) ? 'on' : ''}" aria-pressed="${String(v) === String(on)}">${t}</button>`).join(''); $(id).querySelectorAll('button').forEach(b => { b.onclick = () => pick(b.dataset.v); }); };
-  function choose() { btns('netMode', [['taxi', 'Air taxi, with a ring race every third day'], ['race', 'Ring races only']], opts.mode, m => { opts = { mode: m, days: DAYS[m][1][0] }; choose(); }); btns('netDays', DAYS[opts.mode].map(([d, t]) => [d, opts.mode === 'race' ? t : `${t}, ${d} days`]), opts.days, d => { opts.days = +d; choose(); }); }
-  function open() { $('panel').hidden = true; $('online').hidden = false; $('onlineStart').hidden = false; $('lobby').hidden = true; $('netName').value = profile().name || ''; $('netFirst').hidden = K.licensed() > 2; choose(); }
-  function enter(r) { if (room && room !== r) room.stop(); room = r; doc = null; st = null; outRev = 0; out = null; tracks.clear(); if ($('online').hidden) open(); r.start(TICK); onDoc(r.doc); }
+  const PLACES = WORLDS.map((w, i) => [i, w.n]).concat([['mix', 'A new one every day']]);
+  function choose() { btns('netWorld', PLACES, opts.world, w => { opts.world = w === 'mix' ? w : +w; choose(); }); btns('netMode', [['taxi', 'Air taxi, with a ring race every third day'], ['race', 'Ring races only']], opts.mode, m => { opts = { mode: m, days: DAYS[m][1][0], world: opts.world }; choose(); }); btns('netDays', DAYS[opts.mode].map(([d, t]) => [d, opts.mode === 'race' ? t : `${t}, ${d} days`]), opts.days, d => { opts.days = +d; choose(); }); }
+  function open() { $('panel').hidden = true; $('online').hidden = false; $('onlineStart').hidden = false; $('lobby').hidden = true; $('netName').value = profile().name || ''; $('netFirst').hidden = K.licensed() > 2; const o = old(); $('botOn').hidden = !o; if (o) $('botOn').textContent = `Carry on, ${o.game.mode === 'race' ? 'race' : 'day'} ${o.game.day} of ${o.game.days}`; choose(); }
+  async function enter(r, look) { if (look) await r.refresh(); if (room && room !== r) room.stop(); room = r; doc = null; st = null; outRev = 0; out = null; tracks.clear(); if ($('online').hidden) open(); r.start(TICK); onDoc(r.doc); }
+  // against bots only: the same game, but the room is kept on this device, so it needs no server and no friends
+  const HERE = { label: 'This device', kind: 'here', async get(k) { return get('sp:bots:' + k, null); }, async put(k, o, rev) { const c = get('sp:bots:' + k, null); if ((c ? c.rev : 0) !== rev) return false; set('sp:bots:' + k, o); return true; } };
+  const old = () => { const d = get('sp:bots:' + (window.GAME_CONFIG && window.GAME_CONFIG.prefix || 'sp') + '-room-BOTS', null), p = d && d.status === 'play' && d.game && d.game.phase !== 'over' && N.who(d.game, ME); return p ? d : null; };
+  const addBot = d => { const used = d.seats.map(s => s.name), sk = K.pick(Object.keys(B.SKILLS)); if (d.seats.length > 5) return false; d.seats.push({ cid: 'bot-' + Math.random().toString(36).slice(2, 7), name: K.pick(B.NAMES.filter(n => !used.includes(n))), bot: true, skill: sk }); };
+  $('botGame').onclick = async () => {
+    const r = Net.Room(HERE, 'BOTS', onDoc);
+    if (await r.edit(d => { Object.keys(d).forEach(k => { if (k !== 'rev') delete d[k]; }); Object.assign(d, { code: 'BOTS', host: ME, status: 'lobby', game: null, open: false, opts, seats: [{ cid: ME, name: myName(), bot: false }] }); for (let i = 0; i < 3; i++) addBot(d); })) return enter(r);
+    r.stop(); toast('This browser is not letting the game save.');
+  };
+  $('botOn').onclick = () => enter(Net.Room(HERE, 'BOTS', onDoc), true);
   $('createRoom').onclick = async () => {
     for (let i = 0; i < 5; i++) {
       const code = adapter.petWorld ? 'HOME' : Net.newCode(), r = Net.Room(adapter, code, onDoc);
@@ -196,7 +234,7 @@
     toast('Couldn\'t reach the server. Check your connection and try again.');
   };
   async function join(code) {
-    code = String(code || '').trim().toUpperCase(); if ($('online').hidden) open(); if (!/^[A-Z0-9]{4,5}$/.test(code)) return toast('Type the 5-letter room code.');
+    code = String(code || '').trim().toUpperCase(); if ($('online').hidden) open(); if (!/^[A-Z0-9]{4,5}$/.test(code) || code === 'BOTS') return toast('Type the 5-letter room code.');
     const r = Net.Room(adapter, code, onDoc), d = await r.refresh(); if (!d) { r.stop(); return toast(r.offline ? 'Couldn\'t reach the server.' : 'There\'s no room with code ' + code + '.'); }
     if (d.status === 'closed') { r.stop(); GS.forgetRoom(code); return toast('That room is closed.'); }
     if (d.status === 'play') { const p = d.game && N.who(d.game, ME); if (p && !p.gone) return enter(r); r.stop(); return toast('That game has already started.'); }
@@ -206,14 +244,18 @@
   $('joinRoom').onclick = () => join($('joinCode').value); $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinRoom').click(); }); $('netBack').onclick = () => leave();
   function lobby() {
     if ($('online').hidden) open(); $('onlineStart').hidden = true; const b = $('lobby'), host = doc.host === ME, o = doc.opts || opts; b.hidden = false;
-    b.innerHTML = `<h2>Room ${esc(doc.code)}</h2><p>${o.mode === 'race' ? `${o.days} ring races.` : `${o.days} days of air taxi, with a ring race every third day.`} Send the others this code, or the link.</p>${doc.seats.map((s, i) => `<div class="line"><span><i class="swatch" style="background:${N.COLORS[i]}"></i>${esc(s.name)}${s.cid === ME ? ' (you)' : ''}</span><b>${s.cid === doc.host ? 'Host' : ''}</b></div>`).join('')}<p class="row"><button id="lcopy">Copy link</button>${host ? `<button class="go" id="lgo" ${doc.seats.length < 2 ? 'disabled' : ''}>${doc.seats.length < 2 ? 'Waiting for a second pilot' : `Start with ${doc.seats.length} pilots`}</button>` : ''}</p>${host ? '' : '<p>The host starts the game.</p>'}`;
-    $('lcopy').onclick = async () => { const u = location.origin + location.pathname + '?room=' + doc.code + '&join=1'; try { await navigator.clipboard.writeText(u); toast('Link copied.'); } catch (e) { toast(u); } };
-    if ($('lgo')) $('lgo').onclick = () => room.edit(d => { if (d.status !== 'lobby' || d.host !== ME || d.seats.length < 2) return false; d.status = 'play'; d.open = false; d.gid = Math.random().toString(36).slice(2, 8); d.game = N.newGame({ seats: d.seats, mode: d.opts.mode, days: d.opts.days }, make); });
+    const alone = doc.code === 'BOTS';
+    b.innerHTML = `<h2>${alone ? 'You against the bots' : 'Room ' + esc(doc.code)}</h2><p>${esc((PLACES.find(p => String(p[0]) === String(o.world || 0)) || PLACES[0])[1])}. ${o.mode === 'race' ? `${o.days} ring races.` : `${o.days} days of air taxi, with a ring race every third day.`}${alone ? '' : ' Send the others this code, or the link.'}</p>${doc.seats.map((s, i) => `<div class="line"><span><i class="swatch" style="background:${N.COLORS[i]}"></i>${esc(s.name)}${s.cid === ME ? ' (you)' : ''}</span><b>${s.bot ? (host ? `<button data-skill="${s.cid}" title="Change how good this bot is">${B.SKILLS[s.skill].t}</button> <button data-out="${s.cid}">Remove</button>` : `Bot, ${B.SKILLS[s.skill].t.toLowerCase()}`) : s.cid === doc.host ? 'Host' : ''}</b></div>`).join('')}<p class="row">${host && doc.seats.length < 6 ? '<button id="lbot">Add a bot</button>' : ''}${alone ? '' : '<button id="lcopy">Copy link</button>'}${host ? `<button class="go" id="lgo" ${doc.seats.length < 2 ? 'disabled' : ''}>${doc.seats.length < 2 ? 'Waiting for a second pilot' : `Start with ${doc.seats.length} pilots`}</button>` : ''}</p>${host ? '' : '<p>The host starts the game.</p>'}`;
+    b.querySelectorAll('[data-out]').forEach(e => { e.onclick = () => room.edit(d => { d.seats = d.seats.filter(s => s.cid !== e.dataset.out); }); });
+    b.querySelectorAll('[data-skill]').forEach(e => { e.onclick = () => room.edit(d => { const s = d.seats.find(q => q.cid === e.dataset.skill), k = Object.keys(B.SKILLS); if (s) s.skill = k[(k.indexOf(s.skill) + 1) % k.length]; }); });
+    if ($('lbot')) $('lbot').onclick = () => room.edit(d => (d.status === 'lobby' ? addBot(d) : false));
+    if ($('lcopy')) $('lcopy').onclick = async () => { const u = location.origin + location.pathname + '?room=' + doc.code + '&join=1'; try { await navigator.clipboard.writeText(u); toast('Link copied.'); } catch (e) { toast(u); } };
+    if ($('lgo')) $('lgo').onclick = () => room.edit(d => { if (d.status !== 'lobby' || d.host !== ME || d.seats.length < 2) return false; d.status = 'play'; d.open = false; d.gid = Math.random().toString(36).slice(2, 8); d.game = N.newGame({ seats: d.seats, mode: d.opts.mode, days: d.opts.days, world: d.opts.world || 0 }, make); });
   }
   async function leave() {
     const r = room, d = doc; room = null; doc = null; const was = st; st = null; clearInterval(beat); if (was) { K.F = null; } K.net = null; K.home(); shown = '';
-    if (r) { r.stop(); if (d && d.status === 'lobby') await r.edit(x => { if (x.status !== 'lobby' || !x.seats.some(s => s.cid === ME)) return false; x.seats = x.seats.filter(s => s.cid !== ME); if (x.host === ME) { if (x.seats[0]) x.host = x.seats[0].cid; else x.status = 'closed'; } }); }
+    if (r) { r.stop(); if (d && d.status === 'lobby') await r.edit(x => { if (x.status !== 'lobby' || !x.seats.some(s => s.cid === ME)) return false; x.seats = x.seats.filter(s => s.cid !== ME); if (x.host === ME) { const h = x.seats.find(s => !s.bot); if (h) x.host = h.cid; else x.status = 'closed'; } }); }
   }
-  GS.whoMoves = d => (d.game && d.game.players ? N.waitingOn(d.game) : []);
-  window.StickOnline = { open, join, leave, make, get doc() { return doc; }, get tracks() { return tracks; }, get shown() { return shown; }, me: ME };
+  GS.whoMoves = d => (d.code !== 'BOTS' && d.game && d.game.players ? N.waitingOn(d.game) : []);
+  window.StickOnline = { rivals, open, join, leave, make, get doc() { return doc; }, get tracks() { return tracks; }, get shown() { return shown; }, me: ME };
 })();
