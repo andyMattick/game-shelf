@@ -27,6 +27,17 @@ and a replacement plane that needs no repairs.)
 - **Skill missions:** takeoff and landing, each in a headwind, in a tailwind, on a short runway and on a mountaintop.
   Each pays once per company ($75 to $300) and lifts reputation by 0.1. Levels 1 to 3 open them. A ninth, refuelling in the air, opens the tanker (below). The two extra runways
   are only in the world during a mission (`SK` in `ui.js`).
+- **Eternal flight** (`eternal.js`; Andy, 2026-12-24: "an eternal flight mode where you have to hook up with tankers to get gas and pick up
+  passengers by a giant hook and we just track the farthest that anyone has flown"). You start in the air in The Beater, like everybody else, over a country
+  with no runways. Land or crash and you start over. Nothing here touches the company.
+  - **Fuel** only comes from tankers: the first at 3 miles, then every 4 to 5, or 1.7 after one you missed. A tank lasts about 7 miles.
+  - **The hook:** the engine and wings wear out, and only passengers mend them. Fly low past a pole, the hook 9 metres under you level with the loop
+    (5 metres either way). The sign says what they do: ENGINE +35, WINGS +35, BROS (three of them) +18 both, LUCK takes the next hit. They ride a few miles and jump. Hit the pole and it costs 18 wings.
+  - **Trouble** comes closer together the farther you are: geese, oncoming planes (columns of two or three with a gap from mile 8; a near miss takes 25 wings), squalls,
+    engine failures, faults, a saucer from mile 9. Rings mend 4 wings each, and all four are lucky. Weather changes every 2 to 3 miles, and 5.5 miles in every 11 are night.
+  - **The record** (`far.js`) is one name and one distance in a room document, `sp-room-FARTHEST`, so it uses the shelf's online rooms and needs no setup. No connection: your
+    best waits on the device (`sp:far`) and is sent next time. If old rooms are ever cleared by hand, the next device that has seen the record puts it back.
+  - A steady test pilot gets 15 to 18 miles in the middle flight, about 10 minutes.
 - **Flying:** power makes you climb or sink, the nose sets your speed. Too slow or too steep and the wing stalls. Six
   weathers. Something goes wrong on most trips: birds, traffic, a truck on the runway, a closed strip, a failing engine.
 - **Braking:** on the runway, power at zero brakes: 60 knots to stopped in about 5½ seconds (was 9; Andy, 2026-12-24).
@@ -99,6 +110,7 @@ node tests/bump.js               # you cannot fly through another plane
 node tests/clues.js              # a pilot who only follows the clues lands and hits circles
 node tests/worlds.js             # ships, wires, crates, levels, helicopter
 node tests/online.js both        # three browsers play online through a pretend server on this machine
+node tests/eternal.js           # eternal flight: 36 flights, the hook, both ways to end it, the shared record through a pretend server
 node tests/regress-brakes.js     # 60 knots to stopped on the runway in 5 to 7 seconds, every plane
 node tests/regress-ghosts.js     # racing your own past flights
 node tests/activities.js        # a test pilot flies the rings and catches the tanker
