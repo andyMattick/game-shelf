@@ -6,7 +6,7 @@
   'use strict';
   const D = root.document, esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const clone = x => JSON.parse(JSON.stringify(x));
-  let o = null, on = false, room = null, seat = null, raw = null, seen = null, tapped = 0, noted = 0;
+  let o = null, on = false, room = null, seat = null, raw = null, seen = null, tapped = 0, noted = 0, said = '';
   const CSS = `#watchBar{position:fixed;top:0;left:0;right:0;height:40px;z-index:2147483000;display:flex;align-items:center;gap:6px;padding:0 8px;box-sizing:border-box;background:#14202b;color:#fff;font:600 14px/1.15 system-ui,sans-serif;border-bottom:1px solid #4a6b86}
 #watchBar .t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#watchBar .t small{font-weight:400;font-size:13px;color:#c5d5e2}
 #watchBar button,#watchWait button{flex:none;min-height:32px;padding:0 10px;border:1px solid #6d8ea8;border-radius:7px;background:#26394a;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer}
@@ -62,7 +62,7 @@ html.watching body:not(:has(#game)){padding-top:40px!important}
     if (!over) o.mask(d, seat);
     if (o.sit) o.sit(d, seat); // (a game that knows its players by something other than cid)
     const p = o.players(d)[seat]; p.cid = o.me; p.bot = false; d.seats = (d.seats || []).map(s => (s.cid && s.cid === ps[seat].cid ? Object.assign({}, s, { cid: o.me }) : s));
-    bar(p.name, can.length); return d;
+    bar(p.name, can.length); if (said !== p.name && root.innerWidth <= 620) o.toast(`“You” here means ${p.name}. Secrets stay hidden until the end.`); said = p.name; return d; // (the bar has no room to say it on a phone)
   }
   function hello(doc) { // for the people playing: say it once when somebody comes to watch
     const w = doc.watch || [], key = doc.code; if (!seen || seen.key !== key) seen = { key, ids: new Set(o && doc.game ? w.map(x => x.cid) : []) };

@@ -24,7 +24,7 @@ const G = {
   if (c.side) await A.click(c.side);
   await A.click('#createRoom'); await A.waitForFunction(() => /^[A-Z0-9]{5}$/.test(document.getElementById('lobbyCode').textContent), null, { timeout: 10000 }); const code = await A.textContent('#lobbyCode');
   await A.evaluate(c.lobby); await sleep(400); await A.evaluate(c.lobby); await sleep(400);
-  const W = await ctx.newPage(); W.on('pageerror', e => errs.push(e.message.slice(0, 120) + ' @' + (String(e.stack).match(/[\w.]+js[^)]*:\d+:\d+/g) || []).slice(0, 3).join(' < '))); W.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load/.test(m.text())) errs.push('log ' + m.text().slice(0, 300)); });
+  const W = await ctx.newPage(); if (process.env.PHONE) await W.setViewportSize({ width: 390, height: 760 }); W.on('pageerror', e => errs.push(e.message.slice(0, 120) + ' @' + (String(e.stack).match(/[\w.]+js[^)]*:\d+:\d+/g) || []).slice(0, 3).join(' < '))); W.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load/.test(m.text())) errs.push('log ' + m.text().slice(0, 300)); });
   await W.goto(url + '?room=' + code + '&watch=1'); await W.evaluate(() => { window.__res = 0; window.addEventListener('arcade:result', () => window.__res++); }); await sleep(1500);
   ok(await W.evaluate(() => /not started yet/.test((document.getElementById('watchWait') || {}).textContent || '')), `${name}: the link opens straight into watching, and says it has not started`);
   await A.bringToFront(); if (SHOTS) await A.screenshot({ path: `${SHOTS}/${name}-lobby.png` }); await A.click('#startOnline'); await A.waitForFunction(c.at, null, { timeout: 25000 });
