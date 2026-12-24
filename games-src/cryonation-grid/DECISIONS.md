@@ -846,7 +846,16 @@ allowed to be mean to people if they are the farthest away from us".
 - **The winner's own side rules**, and the leader they live with does the President's jobs.
 - **A leader's own spot** decides whom they may hurt (never the closest leader) and who gets a tied Czar seat (the closest to the President).
   This replaces the hidden "who the President likes". Two leaders to hit means exactly the two farthest, so nobody is asked.
+- **Your own side** (Andy, same day: "I also can't make negative effects on people who have the same faction as I do... I guess I can hurt them,
+  but it's going to push them away, even if they were zealots. That would flip someone"). When a Mission Czar picks who is hurt, people of
+  other sides come first in the list; their own side can be picked, at that price, and the button says so. The person's two opposite beliefs
+  swap places. The Volcano picks its own victims, so it spares that side while there is anybody else.
 - **Who leads each side** is gone from the election sheet and the rules: it decided nothing, and people run now.
 - **A Czar seat's reason** was reworded on the sheet you see when you gain it. `regress-tell-why.js` caught that it no longer matched the reason
   given at the time. The sheet now shows that reason itself, so they cannot differ.
+- **The first-time-player check** found, and this fixes: guesses at the next vote told as facts (gone; the Seats box says a vote comes first, and
+  the last real vote can be looked back at); the winner given away in the headline while the count still ran (the winner comes last now); no
+  word on why your own people lost (each is listed: how far, how many votes short, who stood closest); and a poor first pick (it is the one
+  with the most voters near now).
+- **Tests changed:** checks of leaders standing for election and of "who the President likes" now check people running and nearness.
 - **Balance:** @@BAL@@
