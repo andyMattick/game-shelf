@@ -19,7 +19,7 @@
 //   7. every choice has +/- chips (CG.chips), and the chips are the rules: the standing, stash, AI meter, regard and
 //      seesaw pushes they show are the ones applying that choice makes; mission odds match how often missions
 //      succeed
-//   8. the colony's mood: every band has at least 5 fear cards, each with what people say and a short effect
+//   8. (v20) the fear deck is gone, so checks 5 and 8 on its cards are gone with it
 // Seeds are fixed. Do not loosen the checks or change the seeds to make a change pass.  node tests/regress-clarity.js
 const { CG, D } = require('../tools/load.cjs')();
 const TR = D.TR, SEATS = CG.SEATS;
@@ -72,7 +72,7 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
         const t = clone(st); for (const x of SEATS) for (const y of SEATS) if (x !== y) t.rel[x][y] = (y === SEATS[(g + acts) % 4] ? 3 : -3);
         if (JSON.stringify(CG.forecast(t).seats) !== JSON.stringify(fc.seats) || JSON.stringify((CG.forecast(t).election || {}).pres) !== JSON.stringify((fc.election || {}).pres)) relMatters++;
       }
-      if (who === 's0' && st.step.k === 'assign' && g <= 30) { planStates++; /* (Scientists update) twice the people awake, so twice the push: was 6 and -3 */ const f2 = CG.forecast(st, { tr: { s0: { forge: 12, zenith: -6 } } }); if (JSON.stringify(f2.seats) !== JSON.stringify(fc.seats) || JSON.stringify(f2.election) !== JSON.stringify(fc.election)) planMoves++; }
+      if (who === 's0' && st.step.k === 'commit' && g <= 30) { planStates++; /* (Scientists update) twice the people awake, so twice the push: was 6 and -3 */ const f2 = CG.forecast(st, { tr: { s0: { forge: 12, zenith: -6 } } }); if (JSON.stringify(f2.seats) !== JSON.stringify(fc.seats) || JSON.stringify(f2.election) !== JSON.stringify(fc.election)) planMoves++; }
       if (who === 's0' && fn('chips') && g <= 30) { const cs = CG.chips(st, 's0') || []; for (const o of cs) if ((o.chips || []).some(c => c.t === 'seat')) seatChips++; }
       const had = st.todo.indexOf('seats') >= 0;
       const n = CG.apply(st, who, a);
@@ -115,31 +115,6 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
   ok(seatChips >= 10, `some choices are marked as changing a seat (${seatChips} options)`);
 }
 
-// ---------- 5. Pods open faster and Pods jam ----------
-{
-  let fast = 0, jam = 0, jamReal = 0; const bad = [];
-  for (let g = 1; g <= 400 && (fast < 8 || jam < 8 || jamReal < 4); g++) {
-    const st = CG.newGame(seedOf(g) + 5, { noPlayer: true }); let acts = 0, R = 0, base = null, room = {}, card = null, plenty = false, cnt = {};
-    const check = () => {
-      if (!base || !plenty || !card) return;
-      for (const s of SEATS) {
-        const n = cnt[s] || 0;
-        if (card === 'podsjam') { jam++; if (base[s] > 0) jamReal++; if (n !== 0) bad.push(`g${g} r${R} ${s}: Pods jam, ${n} woke`); }
-        if (card === 'podsfast') { fast++; if (n !== Math.min(base[s] + 1, room[s])) bad.push(`g${g} r${R} ${s}: Pods open faster, ${n} woke, ${base[s]} + 1 expected`); }
-      }
-    };
-    while (!st.over) {
-      if (st.round !== R) { check(); R = st.round; base = null; card = null; cnt = {}; }
-      if (!base) { const t = clone(st); card = t.fear && t.fear.id; t.fear = null; base = {}; for (const s of SEATS) { base[s] = CG.wakeCount(t, s); room[s] = CG.room(t, s); } plenty = st.pods >= 8 && !st.reckoned && SEATS.every(s => !(st.P[s].podsShut >= st.round)); }
-      const who = st.step.who; CG.applyInPlace(st, who, CG.botAction(st, who));
-      let r = R; for (const e of st.ev) { if (e.t === 'round') r = e.r; if (e.t === 'wakes' && r === R) cnt[e.s] = (cnt[e.s] || 0) + e.n; }
-      if (++acts > 30000) throw new Error('runaway');
-    }
-  }
-  ok(fast >= 8 && !bad.filter(x => /faster/.test(x)).length, `Pods open faster wakes one more (${fast} leader-rounds checked${bad.filter(x => /faster/.test(x)).length ? ': ' + bad.filter(x => /faster/.test(x)).slice(0, 2).join('; ') : ''})`);
-  ok(jam >= 8 && jamReal >= 4 && !bad.filter(x => /jam/.test(x)).length, `Pods jam wakes nobody (${jam} leader-rounds checked, ${jamReal} where someone would have woken${bad.filter(x => /jam/.test(x)).length ? ': ' + bad.filter(x => /jam/.test(x)).slice(0, 2).join('; ') : ''})`);
-}
-
 // ---------- 6. the wake line-up ----------
 {
   const L = D.start.lineup; let opened = 0, later = 0, aiLater = 0; const bad = [];
@@ -167,7 +142,7 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
     while (!st.over) {
       const who = st.step.who, s = st.step;
       if (st.round !== R) { R = st.round; aiThisRound = 0; }
-      if (s.k === 'assign' && st.recAI) { aiMis[st.round] = st.recAI; if (aiCrew[st.round] === undefined) aiCrew[st.round] = 0; }
+      if (s.k === 'commit' && st.recAI) { aiMis[st.round] = st.recAI; if (aiCrew[st.round] === undefined) aiCrew[st.round] = 0; }
       if (s.k === 'wake' && !s.open) {
         if (who === 's0') { later++; if (s.opts.length !== s.n + 2 && s.opts.length !== s.n + Math.max(0, Math.min(2, st.pods - s.n))) bad.push(`g${g} r${st.round}: ${s.opts.length} offered for ${s.n} picks`); }
         if (s.ai) {
@@ -192,7 +167,7 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
 
 // ---------- 7. chips ----------
 {
-  const KINDS = ['draft', 'give', 'punish', 'law', 'assign', 'build', 'wake', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'recommend', 'pitboss'];
+  const KINDS = ['draft', 'give', 'punish', 'law', 'commit', 'build', 'wake', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'recommend', 'pitboss'];
   const DISCRETE = ['give', 'punish', 'law', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'build'];
   const seen = {}, empty = [], cover = [], wrong = []; let checked = 0; const odds = [];
   if (!fn('chips')) ok(false, 'CG.chips exists');
@@ -202,10 +177,10 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
       const who = st.step.who, k = st.step.k, a = CG.botAction(st, who);
       if (who === 's0' && KINDS.indexOf(k) >= 0) {
         seen[k] = (seen[k] || 0) + 1;
-        const plan = k === 'assign' ? a.plan : null, cs = CG.chips(st, 's0', plan ? { plan } : undefined) || [];
+        const plan = k === 'commit' ? a.plan : null, cs = CG.chips(st, 's0', plan ? { plan } : undefined) || [];
         if (!cs.length) empty.push(`${k} g${g}: no options`);
         for (const o of cs) if (!o.chips || !o.chips.length) empty.push(`${k} ${o.key}: no chips`);
-        if (k === 'assign') { for (const b of CG.blds(st, 's0')) if (!CG.isDark(st, b) && !cs.some(o => o.key === 'b:' + b.iid)) cover.push('building ' + b.id); }
+        if (k === 'commit') { for (const b of CG.blds(st, 's0')) if (!CG.isDark(st, b) && !cs.some(o => o.key === 'b:' + b.iid)) cover.push('building ' + b.id); }
         if (k === 'draft') for (const c of st.draft.hands.s0) if (!cs.some(o => o.key === c.id)) cover.push('card ' + c.id); // (Scientists update) people go with a card now
         if (k === 'build') for (const bid of D.BIDS) if (!CG.canBuild(st, 's0', bid, true) && CG.placements(st, 's0', bid).length && !cs.some(o => o.key === bid)) cover.push('build ' + bid);
         if (k === 'wake') for (const id of st.step.opts) if (!cs.some(o => o.key === id)) cover.push('candidate ' + id);
@@ -222,23 +197,16 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
       }
       // (Scientists update) odds against what happens: as shown once everybody has sent people, supplies and all
       st = CG.apply(st, who, a); if (st.lastRefused) throw new Error('bot refused ' + st.lastRefused.why);
-      for (const e of st.ev || []) if (e.t === 'muster') for (const M of e.list) ps[M.mid] = CG.oddsFor(st, 's0', M.mid, M.crew, { lack: ['food', 'o2'].filter(f => M.need[f] > 0 && !M.got[f]).length }).p; // as shown on Who went where
+      for (const e of st.ev || []) if (e.t === 'muster') for (const M of e.list) ps[M.mid] = CG.oddsFor(st, 's0', M.mid, M.crew, { packs: M.got }).p; // as shown on Who went where
       for (const e of st.ev || []) if (e.t === 'mission' && !e.empty && ps[e.mid] !== undefined) { odds.push([ps[e.mid], e.ok ? 1 : 0]); delete ps[e.mid]; }
       if (++acts > 30000) throw new Error('runaway');
     }
   }
-  ok(['draft', 'assign', 'build', 'wake'].every(k => seen[k]) && !empty.length, `every option has chips (${Object.keys(seen).map(k => k + ' ' + seen[k]).join(', ')}; ${empty.length} without${empty.length ? ': ' + empty.slice(0, 3).join('; ') : ''})`);
+  ok(['draft', 'commit', 'build', 'wake'].every(k => seen[k]) && !empty.length, `every option has chips (${Object.keys(seen).map(k => k + ' ' + seen[k]).join(', ')}; ${empty.length} without${empty.length ? ': ' + empty.slice(0, 3).join('; ') : ''})`);
   ok(!cover.length, `chips cover every mission, building, build and candidate (${cover.length} missing${cover.length ? ': ' + cover.slice(0, 4).join('; ') : ''})`);
   ok(checked >= 50 && !wrong.length, `chips match what applying the choice does (${checked} options applied, ${wrong.length} wrong${wrong.length ? ': ' + wrong.slice(0, 4).join('; ') : ''})`);
   const mp = odds.reduce((a, x) => a + x[0], 0) / Math.max(1, odds.length), mr = odds.reduce((a, x) => a + x[1], 0) / Math.max(1, odds.length);
   ok(odds.length >= 100 && Math.abs(mp - mr) <= 0.07, `mission odds match how often missions succeed (${odds.length} missions: shown ${(100 * mp).toFixed(1)}%, happened ${(100 * mr).toFixed(1)}%)`);
-}
-
-// ---------- 8. the colony's mood ----------
-{
-  const bad = [];
-  for (const b of D.doubt.bands) { const cs = D.fear[b.side] || []; if (cs.length < 5) bad.push(`${b.name}: ${cs.length} cards`); for (const c of cs) if (!c.say || !c.short) bad.push(`${c.id}: no say/short`); }
-  ok(!bad.length, `every mood band has 5+ cards, each with what people say and a short effect (${bad.slice(0, 4).join('; ')})`);
 }
 
 if (fails.length) { console.error(`FAIL: ${fails.length} check(s)`); process.exit(1); }

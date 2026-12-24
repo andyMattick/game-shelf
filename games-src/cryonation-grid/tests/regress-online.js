@@ -89,7 +89,7 @@ const fn = k => typeof CG[k] === 'function';
     } catch (e) { bad.push(`g${g}: ${String(e.message || e).slice(0, 100)}`); }
   }
   const each = k => asked[k] && asked[k].size >= 4;
-  const need = ['open', 'place', 'draft', 'assign', 'build', 'side'];
+  const need = ['open', 'place', 'draft', 'market', 'build', 'side'];
   ok(fn('humans') && need.every(each) && (each('give') || each('hit')) && each('supply') && each('announce') && each('commit') && !bad.length, `every person gets every choice (${need.concat(['give', 'hit', 'supply', 'announce', 'commit', 'reply']).map(k => k + ' ' + (asked[k] ? asked[k].size : 0)).join(', ')}${bad.length ? '; ' + bad.slice(0, 3).join(' | ') : ''})`);
   ok(leftOk === 8, `a person who leaves hands their seat to a bot and the game plays to the end (${leftOk}/8)`);
 }

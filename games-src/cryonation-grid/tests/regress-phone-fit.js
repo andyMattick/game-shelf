@@ -10,7 +10,7 @@
 const H = require('./helpers.js'), fs = require('fs');
 const OUT = process.argv[2]; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
-const BOARD = ['place', 'build', 'assign'];
+const BOARD = ['place', 'build', 'commit'];
 const LOOK = () => {
   const box = s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { t: r.top, b: r.bottom, h: r.height, w: r.width, seen: Math.max(0, Math.min(innerHeight, r.bottom) - Math.max(0, r.top)) }; };
   const U = window.__cg, st = U.st, c = box('#grid .cell');
@@ -35,7 +35,7 @@ async function play(b, w, h, seed) {
         if (L.mine && board && (L.grid.t < 0 || L.grid.b > L.H || L.cell < 30)) put('board', `${k} ${Math.round(L.cell)}px`);
         if (!L.mine && L.skip && (L.skip.b > L.H || L.skip.t < 0)) put('skip', k);
         if (!seen[k]) { seen[k] = 1; if (OUT) await pg.screenshot({ path: `${OUT}/${k.replace(' ', '-')}-${t}.png` }); }
-        if (L.mine && L.k === 'assign' && !tabsDone) {
+        if (L.mine && L.k === 'commit' && !tabsDone) {
           tabsDone = 1;
           for (const n of ['crew', 'colony', 'tech', 'seats']) {
             await pg.evaluate(n => document.querySelector(`#tabs [data-t="${n}"]`).click(), n); const M = await pg.evaluate(LOOK);

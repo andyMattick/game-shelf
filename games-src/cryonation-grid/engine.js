@@ -41,11 +41,11 @@
   const P = (st, s) => st.P[s];
   const fname = (st, s) => st.P[s].name;
   CG.fname = fname;
-  const blds = (st, s) => Object.values(st.B).filter(b => b.owner === s);
+  const blds = (st, s) => { const l = [], M = st.B; for (const i in M) if (M[i].owner === s) l.push(M[i]); return l; }; // (asked for many times a turn, so plain loops)
   CG.blds = blds;
   const has = (st, s, bid) => blds(st, s).some(b => b.id === bid);
   CG.has = has;
-  const awake = (st, s) => Object.values(st.col).filter(c => c.owner === s && c.state === 'awake');
+  const awake = (st, s) => { const l = [], M = st.col; for (const i in M) { const c = M[i]; if (c.owner === s && c.state === 'awake') l.push(c); } return l; };
   CG.awake = awake;
   CG.living = st => Object.values(st.col).filter(c => c.state === 'awake');
   const total = (st, s) => TR.reduce((a, k) => a + st.P[s].tr[k], 0);
@@ -1343,7 +1343,8 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       (own[s] = own[s] || {})[k] = w; taken[k] = (taken[k] || 0) + w;
       stash(st, s, k, w, `crew's share of ${m.name}`);
     }
-    for (const k of Object.keys(haul)) { const n = Math.max(0, haul[k] - (taken[k] || 0)); if (n) rest[k] = n; }
+    // (a metal trip that works always leaves the pot at least 1 metal, rich seams or thin)
+    for (const k of Object.keys(haul)) { const n = Math.max(k === 'metal' ? 1 : 0, haul[k] - (taken[k] || 0)); if (n) rest[k] = n; }
     const pot = {};
     // the rest to the pot (goods and rare metal, which the pot does not hold, to the strongest group)
     for (const k of Object.keys(rest)) { if (k === 'goods' || k === 'rare') stash(st, order[0], k, rest[k], `the rest of ${m.name}`); else { pot[k] = rest[k]; potMove(st, k, rest[k], `brought home from ${m.loc ? X.locs[m.loc].name : m.name}`, 'haul'); } }
@@ -1749,7 +1750,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return null;
   }
   CG.fits = fits;
-  function occupant(st, s, x, y) { for (const b of Object.values(st.B)) if (b.owner === s && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b; return null; }
+  function occupant(st, s, x, y) { const M = st.B; for (const i in M) { const b = M[i]; if (b.owner === s && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b; } return null; }
   CG.occupant = occupant;
   function placeB(st, s, bid, x, y, rot) {
     const [w, h] = dims(bid, rot), iid = 'b' + (st.nB++);
@@ -2012,13 +2013,13 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     let noPay = tied, rule = 'fewest';
     if (tied.length > 1) { const mo = Math.max(...tied.map(j => out[j])), t2 = tied.filter(j => out[j] === mo); noPay = t2.length === 1 ? t2 : tied; rule = t2.length === 1 ? 'drawn' : 'tied'; }
     const loy = (c, s) => !viewer || s === viewer || c.lk ? c.loyal : c.guess;
-    const ctl = {}, pay = {}, rank = {};
-    for (const s of SEATS) pay[s] = {};
+    const ctl = {}, pay = {}, rank = {}, AW = {}, BL = {};
+    for (const s of SEATS) { pay[s] = {}; AW[s] = awake(st, s); BL[s] = blds(st, s); }
     for (const j of J) {
       const k = X.jobs[j].fac; ctl[j] = {};
       for (const s of SEATS) {
-        const people = awake(st, s).filter(c => loy(c, s) === k).length;
-        const runs = blds(st, s).filter(b => b.crew.some(i => st.col[i] && st.col[i].state === 'awake' && loy(st.col[i], s) === k)).length;
+        const people = AW[s].filter(c => loy(c, s) === k).length;
+        const runs = BL[s].filter(b => b.crew.some(i => st.col[i] && st.col[i].state === 'awake' && loy(st.col[i], s) === k)).length;
         ctl[j][s] = { n: people + runs, people, runs };
       }
       const l = SEATS.filter(s => ctl[j][s].n > 0).sort((a, b) => ctl[j][b].n - ctl[j][a].n || st.P[b].tr[k] - st.P[a].tr[k] || SEATS.indexOf(a) - SEATS.indexOf(b));

@@ -56,7 +56,7 @@ async function play(b, w, h, seed, tag) {
       R.maxTcs = Math.max(R.maxTcs || 0, t.on ? t.tcs || 0 : 0);
       if (t.on && t.tcs > t.revealed) R.early.push(`r${I.r}: ${t.tcs} cards shown, ${t.revealed} revealed`);
     }
-    if (I.k === 'assign' && I.who === I.me && !I.busy && !I.modal && R.vote == null) {
+    if (I.k === 'commit' && I.who === I.me && !I.busy && !I.modal && R.vote == null) {
       if (mobile) { await pg.tap('#tabs [data-t="seats"]').catch(() => {}); await pg.waitForTimeout(200); }
       R.vote = await pg.evaluate(() => { const el = document.getElementById('forecast'); if (!el || !el.getClientRects().length) return null; const rows = [...el.querySelectorAll('[data-how]')].map(x => x.dataset.how); return { rule: rows.filter(h => h === 'rule').length, pres: rows.filter(h => h === 'vote' || h === 'held').length }; });
       if (R.shots < 8) { await pg.screenshot({ path: `${OUT}/${tag}-assign-vote.png` }); R.shots++; }
