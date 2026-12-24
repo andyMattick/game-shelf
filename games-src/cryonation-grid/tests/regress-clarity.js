@@ -30,10 +30,11 @@ const seedOf = g => g * 7919 + 13;
 // the events an action itself caused, before the engine ran on to the next decision
 const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted'); return i < 0 ? null : ev.slice(0, i); };
 
+const CHIPS = process.argv.some(a => /^--chips=/.test(a)); // one share of check 7 only
 // ---------- 1. gives (Scientists update; were hand-outs by the colour's Czar) ----------
 // The prize goes to whoever sent the most; in a tie the President picks one of those who tied. The choice shows its
 // consequences: whoever gets it likes the President 1 more (unless it is the President), whoever tied and does not, 1 less.
-{
+if (!CHIPS) {
   let steps = 0, wrongWho = [], bad = [], kinds = { keep: 0, give: 0 };
   for (let g = 1; g <= 25; g++) {
     const st = CG.newGame(seedOf(g), {}); let acts = 0;
@@ -60,7 +61,7 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
 }
 
 // ---------- 2-4. the forecast ----------
-{
+if (!CHIPS) {
   let seatChecks = 0, seatBad = [], elChecks = 0, elBad = [], skipped = 0, relMatters = 0, relShown = 0, planMoves = 0, planStates = 0, seatChips = 0;
   if (!fn('forecast')) ok(false, 'CG.forecast exists');
   const sameTr = (a, b) => SEATS.every(s => TR.every(k => a.P[s].tr[k] === b.P[s].tr[k]));
@@ -116,7 +117,7 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
 }
 
 // ---------- 6. the wake line-up ----------
-{
+if (!CHIPS) {
   const L = D.start.lineup; let opened = 0, later = 0, aiLater = 0; const bad = [];
   ok(typeof L === 'number' && L >= 5, `X.start.lineup is set (${L})`);
   for (let g = 1; g <= 40 && L; g++) {
@@ -171,7 +172,9 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
   const DISCRETE = ['give', 'punish', 'law', 'order', 'find', 'meet', 'hurt', 'grant', 'approve', 'build'];
   const seen = {}, empty = [], cover = [], wrong = []; let checked = 0; const odds = [];
   if (!fn('chips')) ok(false, 'CG.chips exists');
-  for (let g = 1; g <= 40 && fn('chips'); g++) {
+  // (the 40 games are shared out over 4 processes: --chips=k plays one share and prints what it found)
+  const PART = process.argv.find(a => /^--chips=/.test(a)), K = PART ? +PART.slice(8) : 0;
+  for (let g = K + 1; g <= 40 && PART && fn('chips'); g += 4) {
     let st = CG.newGame(seedOf(g) + 2, {}), acts = 0; const ps = {};
     while (!st.over) {
       const who = st.step.who, k = st.step.k, a = CG.botAction(st, who);
@@ -201,6 +204,16 @@ const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted
       for (const e of st.ev || []) if (e.t === 'mission' && !e.empty && ps[e.mid] !== undefined) { odds.push([ps[e.mid], e.ok ? 1 : 0]); delete ps[e.mid]; }
       if (++acts > 30000) throw new Error('runaway');
     }
+  }
+  if (PART) { console.log(JSON.stringify({ seen, empty, cover, wrong, checked, odds })); process.exit(0); }
+  {
+    const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'chips-'));
+    cp.execFileSync('sh', ['-c', `for k in 0 1 2 3; do "$0" "$1" --chips=$k > "$2/$k" & p="$p $!"; done; for x in $p; do wait $x || exit 1; done`, process.execPath, __filename, dir], { stdio: 'inherit' });
+    for (let k = 0; k < 4; k++) {
+      const r = JSON.parse(fs.readFileSync(path.join(dir, '' + k), 'utf8').trim().split('\n').pop());
+      for (const x of Object.keys(r.seen)) seen[x] = (seen[x] || 0) + r.seen[x]; empty.push(...r.empty); cover.push(...r.cover); wrong.push(...r.wrong); odds.push(...r.odds); checked += r.checked;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
   }
   ok(['draft', 'commit', 'build', 'wake'].every(k => seen[k]) && !empty.length, `every option has chips (${Object.keys(seen).map(k => k + ' ' + seen[k]).join(', ')}; ${empty.length} without${empty.length ? ': ' + empty.slice(0, 3).join('; ') : ''})`);
   ok(!cover.length, `chips cover every mission, building, build and candidate (${cover.length} missing${cover.length ? ': ' + cover.slice(0, 4).join('; ') : ''})`);

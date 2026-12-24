@@ -935,9 +935,10 @@
   function replaceMenu(iid) {
     const st = U.st, b = st.B[iid]; if (!b) return;
     const d = B[b.id], back = Math.floor(d.cost / 2), opts = replaceOpts(iid), on = {};
+    const gone = Object.assign({}, st, { B: Object.fromEntries(Object.entries(st.B).filter(([k]) => k !== iid)) }); // the price once the old one is down (the more you own, the dearer the next)
     for (const bid of opts) on['rep:' + bid] = () => startReplace(iid, bid);
     modal({ dismiss: 1, html: `<h2>Replace your ${esc(d.short)}</h2><p class="small">You get ${back} metal back for it. Pick what goes in its spot; you then tap where it goes.</p>`,
-      btns: opts.map(bid => ({ id: 'rep:' + bid, t: `${B[bid].glyph} ${esc(B[bid].short)}: ${payTxt(CG.costOf(st, me(), bid), back)}` })).concat([{ id: 'ok', t: 'Cancel', go: 1 }]), on });
+      btns: opts.map(bid => ({ id: 'rep:' + bid, t: `${B[bid].glyph} ${esc(B[bid].short)}: ${payTxt(CG.costOf(gone, me(), bid), back)}` })).concat([{ id: 'ok', t: 'Cancel', go: 1 }]), on });
   }
   const aN = w => /^[aeiou]/i.test(w) ? 'an' : 'a';
   function startReplace(iid, bid) {
@@ -1190,7 +1191,10 @@
     else if (mine && busy() && !(OPENLY.test(step.k) && U.shown === shownKey(step))) { h = `<div class="sec muted small">…</div>`; U.needRender = true; }
     else if (mine) { U.shown = shownKey(step); h = ((/^(wake|hit|reply|grant|give|approve)$/.test(step.k) || (step.k === 'punish' && !phone())) || (step.k === 'build' && !phone()) ? advH() : '') + stepHtml(step); }
     else h = waitHtml();
-    const tr0 = $('pbody').querySelector('.tray'), sx = tr0 ? tr0.scrollLeft : 0; $('pbody').innerHTML = h; if (sx) { const tr1 = $('pbody').querySelector('.tray'); if (tr1) tr1.scrollLeft = sx; }
+    const tr0 = $('pbody').querySelector('.tray'), sx = tr0 ? tr0.scrollLeft : 0, was = U.panelH;
+    // the same choices are left alone (others may move while you choose: drawing them again under a finger would lose the tap)
+    const same = h.replace(/("|#)ca\d+/g, '$1ca'); // (each picture's own clip number is not a change)
+    if (!was || was.h !== same || was.n !== $('pbody').childNodes.length || was.n === 0 || was.first !== $('pbody').firstChild) { $('pbody').innerHTML = h; U.panelH = { h: same, n: $('pbody').childNodes.length, first: $('pbody').firstChild }; } if (sx) { const tr1 = $('pbody').querySelector('.tray'); if (tr1) tr1.scrollLeft = sx; }
     { const k = step ? `${st.round}.${step.k}.${step.who}` : ''; if (U.atStep !== k) { U.atStep = k; $('pbody').scrollTop = 0; } } // a new choice opens at its top
     if (mine && step.k === 'build') renderPreview(U.hover != null && U.bsel ? placeAt(U.hover) : null);
   }
@@ -1884,10 +1888,11 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     document.querySelectorAll('.coachon').forEach(x => x.classList.remove('coachon'));
     while (U.tourAt < TOUR.length) { const el = document.querySelector(TOUR[U.tourAt][0]); if (el && el.offsetParent) break; U.tourAt++; }
     if (U.tourAt >= TOUR.length) return endTour();
-    const [sel, txt] = TOUR[U.tourAt], el = document.querySelector(sel), r = el.getBoundingClientRect(), c = $('coach');
+    const [sel, txt] = TOUR[U.tourAt], el = document.querySelector(sel), c = $('coach'); el.scrollIntoView({ block: 'nearest' }); const r = el.getBoundingClientRect();
     el.classList.add('coachon'); c.hidden = false;
     const below = r.bottom + 170 < innerHeight, x = clamp(r.left, 8, innerWidth - 350), y = below ? r.bottom + 8 : Math.max(8, r.top - 170);
     c.innerHTML = `<div class="coachbox" style="left:${x}px;top:${y}px"><p style="margin:0 0 8px">${esc(txt)}</p><div class="row" style="margin:0"><button class="btn sm" data-a="tourEnd">Skip tour</button><button class="btn sm" data-a="tourNext">${U.tourAt >= TOUR.length - 1 ? 'Got it' : 'Next'}</button></div></div>`;
+    { const b = c.querySelector('.coachbox'), q = b.getBoundingClientRect(); if (q.bottom > innerHeight - 6) b.style.top = Math.max(6, innerHeight - 6 - q.height) + 'px'; if (q.top < 6) b.style.top = '6px'; } // always on the screen, Next and all
   }
   U.startTour = startTour;
 

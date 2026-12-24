@@ -68,6 +68,8 @@ async function play(b, w, h, seed, tag) {
         seen[key] = 1; await pg.waitForTimeout(250);
         if (mobile && !(await pg.$('#tabs [data-t="do"].on'))) await pg.tap('#tabs [data-t="do"]').catch(() => {});
         const bk = await pg.$('[data-a="dback"]'); if (bk) { if (mobile) await bk.tap().catch(() => {}); else await bk.click().catch(() => {}); await pg.waitForTimeout(150); } // (helpers.move may have picked a card up already: put it back)
+        // (v20: the hand is drawn once and left alone, or a redraw under a finger loses the tap)
+        { const c0 = await pg.$('#pbody .dcard'); await pg.evaluate(() => { window.__cg.render ? window.__cg.render() : 0; }); if (c0 && !(await c0.evaluate(e => e.isConnected))) R.redrawn = (R.redrawn || 0) + 1; }
         const hand = await pg.evaluate(() => { const st = window.__cg.st; return { n: st.draft.hands[st.player].length, cards: [...document.querySelectorAll('#pbody .dcard')].map(c => ({ job: c.dataset.job, icon: !!c.querySelector('.ji'), loc: (c.querySelector('.loc') || {}).textContent || '', crew: !!c.querySelector('.crew'), chips: !!c.querySelector('.chip') })), passto: (document.querySelector('#pbody .passto') || {}).textContent || '' }; });
         R.hands.push(hand); if (hand.passto.trim()) R.passto++;
         R.words.push(await pg.evaluate(WORDS));
@@ -96,6 +98,7 @@ async function play(b, w, h, seed, tag) {
     const hs = R.hands;
     ok(hs.length >= 6, `${tag}: draft steps seen (${hs.length})`);
     ok(hs.length && hs.every(x => x.cards.length === x.n && x.n >= 2 && x.n <= 4) && hs.some(x => x.n === 4) && hs.some(x => x.n === 2), `${tag}: the hand shows as cards, 4 then 3 then 2 (${hs.map(x => x.cards.length).join(',')})`);
+    ok(!R.redrawn, `${tag}: drawing the screen again leaves your cards alone (${R.redrawn || 0} redrawn)`);
     const badCard = [].concat(...hs.map(x => x.cards)).filter(c => ['miner', 'engineer', 'farmer', 'soldier'].indexOf(c.job) < 0 || !c.icon || !c.loc.trim() || c.crew || !c.chips);
     ok(hs.length && !badCard.length, `${tag}: each card shows its colour, job icon, location and chips, and no head count (${badCard.length} bare${badCard.length ? ': ' + JSON.stringify(badCard[0]) : ''})`);
     ok(R.passto >= hs.length - 1 && hs.length, `${tag}: the draft says who gets the rest of your hand (${R.passto}/${hs.length})`);

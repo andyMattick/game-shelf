@@ -136,7 +136,7 @@ async function checkStashShown(pg) {
       const opts = await pg.$$('#mbox [data-mb^="rep:"]');
       if (!opts.length) { await pg.click('#mbox [data-mb]').catch(() => {}); await pg.waitForTimeout(200); continue; }
       const bid = (await opts[0].getAttribute('data-mb')).slice(4);
-      const pre = await pg.evaluate(([iid, bid]) => { const st = window.__cg.st, b = st.B[iid]; return { old: b.id, x: b.x, y: b.y, w: b.w, h: b.h, metal: st.P.s0.stash.metal, back: Math.floor(window.CG_DATA.buildings[b.id].cost / 2), cost: window.CG.costOf(st, 's0', bid) }; }, [iid, bid]);
+      const pre = await pg.evaluate(([iid, bid]) => { const st = window.__cg.st, b = st.B[iid]; return { old: b.id, x: b.x, y: b.y, w: b.w, h: b.h, metal: st.P.s0.stash.metal, back: Math.floor(window.CG_DATA.buildings[b.id].cost / 2), cost: window.CG.costOf(Object.assign({}, st, { B: Object.fromEntries(Object.entries(st.B).filter(([k]) => k !== iid)) }), 's0', bid) }; }, [iid, bid]);
       await opts[0].click(); await pg.waitForTimeout(300);
       const cell = await pg.$('.cell.can');
       if (!cell) { ok(false, 'after choosing Replace, the grid lights where the new building can go'); break; }
