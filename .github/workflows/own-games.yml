@@ -1,0 +1,27 @@
+name: Own games only
+# Fails a pull request that touches anything outside its author's games (.github/owners.json).
+# pull_request_target runs main's copy of this check, so a pull request can't change its own rules. Keep it safe: read-only,
+# no secrets, and never check out or run the pull request's code here.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  own-games:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Only your own games
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          COUNT: ${{ github.event.pull_request.changed_files }}
+        run: node .github/own-games.mjs

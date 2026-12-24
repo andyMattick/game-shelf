@@ -1,0 +1,7 @@
+{
+  "_": "Who may change which games. GitHub usernames under \"all\" may change everything. Under \"games\", each person gets the game ids from game-shelf/games.js. Not on the list = nothing. Only the copy on main counts.",
+  "all": ["andyMattick"],
+  "games": {
+    "Mattick4-prog": ["lanternmoor", "castle-siege"]
+  }
+}
