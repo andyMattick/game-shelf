@@ -346,7 +346,7 @@
     pitboss:   { name: 'Mission Czar', icon: '➤', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Announces the trips, after everybody has voted with their cards. Cannot move supplies: a trip sent with none is on them. Picks who is hurt.', lose: 'more than half of the trips fail' }
   };
   // why a seat went to the one it went to (the first of these that tells the top two apart)
-  X.seatBy = { only: 'the only one who fits', seats: 'fits, with the fewest seats', like: 'tied on seats, and the President likes them best', total: 'tied on seats, with the least standing in all', order: 'tied on seats, and first in the seat order' };
+  X.seatBy = { only: 'the only one who fits', seats: 'fits, with the fewest seats', near: 'tied on seats, and their colony stands closest to the President', total: 'tied on seats, with the least standing in all', order: 'tied on seats, and first in the seat order' };
   X.CZ = ['president', 'admin', 'supply', 'energy', 'pitboss'];
 
   // ---------- laws: elected every 2 rounds; the President picks 1 of 3 ----------
