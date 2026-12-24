@@ -68,10 +68,10 @@
     const ae = CG.gridAeth(st, s), mz = Math.max(...st.zA[s]);
     if (d.clean || d.shield || d.bio) v += ae / 5 + (mz >= 5 ? mz / 2 : 0);
     if ((d.aeth || 0) >= 2 && mz >= 8) v -= 2;
-    if (bid === 'lab') v += (CG.has(st, s, 'lab') ? -4 : 0) + (st.round <= 4 ? 1.5 : 0) + (L === 'green' ? 1 : 0);
+    if (bid === 'lab') v += (CG.has(st, s, 'lab') ? -4 : 0) + (st.round <= 4 ? 1.5 : 0);
     if (bid === 'barracks') v += 0.5;
     if (L === 'baron') { if (d.mine || bid === 'fusion' || bid === 'fcore') v += 3; if (d.kind === 'heavy') v += 1; }
-    if (L === 'green') { if (d.kind === 'clean') v += 3.2; if (d.kind === 'heavy' && !d.mine) v -= 1.5; if (bid === 'recycling') v += 1.5; }
+    if (L === 'green') { if (d.kind === 'clean') v += 3.2; if (d.kind === 'heavy' && !d.mine) v -= 1.5; if (bid === 'recycling') v += 0.5; }
     if (L === 'loyal') { if (d.kind === 'heavy') v += 2.8; if (d.kind === 'clean') v -= 1; }
     if (L === 'smug') { if (['vault', 'recycling', 'incinerator', 'aquaponics', 'hydro', 'relay'].indexOf(bid) >= 0) v += 1.5; if (d.tier === 3) v += 1.5; }
     // workers: a building nobody can staff is worth less
@@ -116,7 +116,7 @@
     if (m.fac === LEAN_TR[L]) v += 2.5;
     if (st.recAI === mid) v += (L === 'loyal' ? 3 : 0.8) + (st.P[s].goal === 'crew' && st.P[s].side === 'ai' ? 2.5 : 0);
     if (st.recPres === mid) v += 1.2;
-    if (m.research) v += 1; if (m.find) v += L === 'smug' ? 3.5 : L === 'green' ? 3.5 : 1.5;
+    if (m.research) v += 1; if (m.find) v += L === 'smug' ? 3.5 : L === 'green' ? 2 : 1.5;
     if (m.land) v += CG.openable(st, s).length ? 1.5 + (['fusion', 'aquaponics', 'filtration', 'recycling'].some(x => CG.placements(st, s, x).length) ? 0 : 2.5) : -0.5; // no room left to build
     if (m.clear) v += CG.gridAeth(st, s) / 4;
     if (m.sabotage) v += L === 'smug' ? 0 : -1;
@@ -287,7 +287,7 @@
       // green to the dirtiest grid, the smuggler to whoever it likes least; a grudge (regard) always counts
       const rg = x => CG.relOf(st, s, x), r = coin(st, s, 'hit');
       const lead = CG.standings(st, s)[0].s;
-      const sc = x => -rg(x) + CG.apart(st, s, x, s) * 0.6 + (x === lead ? 0.8 : 0) + (L === 'loyal' ? -st.P[x].meter * 0.6 : L === 'baron' ? CG.total(st, x) * 0.05 : L === 'green' ? CG.gridAeth(st, x) * 0.3 : (coin(st, x, 'hit' + s) - 0.5) * 2) + r * 0.01;
+      const sc = x => -rg(x) + CG.apart(st, s, x, s) * 0.6 + (x === lead ? 1.8 : 0) + (L === 'loyal' ? -st.P[x].meter * 0.6 : L === 'baron' ? CG.total(st, x) * 0.05 : L === 'green' ? CG.gridAeth(st, x) * 0.3 : (coin(st, x, 'hit' + s) - 0.5) * 2) + r * 0.01;
       const best = step.opts.map(o => ({ o, v: o.split('.').reduce((a, x) => a + sc(x), 0) })).sort((a, b) => b.v - a.v || (a.o < b.o ? -1 : 1))[0];
       return { type: k, to: best.o };
     }
