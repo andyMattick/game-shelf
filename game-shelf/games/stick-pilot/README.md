@@ -29,6 +29,7 @@ and a replacement plane that needs no repairs.)
   are only in the world during a mission (`SK` in `ui.js`).
 - **Flying:** power makes you climb or sink, the nose sets your speed. Too slow or too steep and the wing stalls. Six
   weathers. Something goes wrong on most trips: birds, traffic, a truck on the runway, a closed strip, a failing engine.
+- **Braking:** on the runway, power at zero brakes: 60 knots to stopped in about 5½ seconds (was 9; Andy, 2026-12-24).
 - **Fares:** each passenger wants something different (speed, a smooth ride, a wild one). Reputation moves the pay.
 - **Parachutes:** a rough ride drains the passenger's nerve (`NERVE`: nervous ones fastest), steady flying brings it back. At nothing
   they jump: no fare, less reputation, less trust from a contact, but nobody is hurt. Thrill seekers and film crews stay.
@@ -98,6 +99,7 @@ node tests/bump.js               # you cannot fly through another plane
 node tests/clues.js              # a pilot who only follows the clues lands and hits circles
 node tests/worlds.js             # ships, wires, crates, levels, helicopter
 node tests/online.js both        # three browsers play online through a pretend server on this machine
+node tests/regress-brakes.js     # 60 knots to stopped on the runway in 5 to 7 seconds, every plane
 node tests/regress-ghosts.js     # racing your own past flights
 node tests/activities.js        # a test pilot flies the rings and catches the tanker
 node tests/skills.js            # a test pilot flies every skill mission: possible, but not a giveaway
