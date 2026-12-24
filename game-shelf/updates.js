@@ -174,6 +174,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "state-of-the-onion": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
   {"date": "2026-12-22", "text": "Three event cards now count. Regional Spotlight: the State in that Region counts as 2 toward its Region bonus. Landslide Watch: the State with the most cards counts as 2. Media Frenzy: the party with the fewest votes wins every tie that round. The game tells you what each one means for you, and who won it."},
   {"date": "2026-12-22", "text": "The game explains itself. Under each card, tap a State to play it there: you see the most votes it can win and how good your odds are. Your votes and place are always on screen, with what tokens and Regions will add at the end. Results say what you won and why. Nudges and Debate moves show what they do to you before you pay. Tap any Why? and keep asking until it reaches how you win."},
@@ -243,6 +244,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "breach-line": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -257,6 +259,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "outlaw-trail": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -271,6 +274,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "jesse-james": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you before you make it. Tap Why? and ask the next question, down to how you win. Each turn opens with what changed since your last one."},
   {
    "date": "2026-12-20",
@@ -310,6 +314,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "iron-fronts": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-23", "text": "Eastern Front, both sides moving at once: Germany now has to win cities, not just sit on them. It needs 8 of 14 (it starts with 6), and it begins with 15 more units on the border to make that fair. Wars you already saved keep their old target."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you: an attack, a new unit or a move shows how your ★ cities, money and safety change. Tap Why? and the next button is the question you'd ask next, down to how you win. Each round opens with what changed since your last one. The tour no longer starts by itself: it is in the menu."},
   {
@@ -334,6 +339,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-stand": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-13",
    "text": "The attack card no longer vanishes when the mouse moves onto it"
@@ -368,6 +374,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "rebels-redcoats": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -382,6 +389,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "spirit-76": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -396,6 +404,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "iron-veil": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -410,6 +419,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "legions-of-rome": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-22", "text": "Marches you plan while a rival moves now show what each one does to you, with a Why?. Next idle unit skips generals who have no troops to lead."},
   {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you. A march shows the talents it pays and how your points and place change, and an attack adds your odds. So do battles, the shop, mercenaries, peace, deals and the Games. Each turn opens with what changed since your last one. Tap any Why? and keep asking until it reaches how you win. The tour no longer starts by itself: it is in the menu."},
@@ -423,6 +433,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "silent-deep": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -437,6 +448,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "sky-aces": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -451,6 +463,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "midnight-manor": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Rooms twice as big on phones, 44 px tap targets, a chooser instead of guessing, touch-friendly camera"
@@ -469,6 +482,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "rust-runners": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -483,6 +497,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "strata-strike": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -497,6 +512,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "end-of-track": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -511,6 +527,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-fleet": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -566,4 +583,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":16,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":16,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":6,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":12,"iron-fronts":8,"last-stand":12,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":6,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":3,"wanderdisc":1,"pinwheel":12};

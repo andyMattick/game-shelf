@@ -747,3 +747,8 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
   leave for now, rejoin from Continue, resume, play to the end, both screens verify the seals), `pick-test.js` (real
   taps from five camera angles on desktop and phone), `pacing-test.js` (beats, own moves, Skip, tap, pause, Fast
   bots, the posse's log beat), `smoke.js` and `shots.js` (screenshots), `ux.js` (the explain-itself pass on desktop and phone, as Jesse and as the posse: the tour, the 💡 line, a ticket's beat and counter, "While you were away", checklists, intents and cards, long press, replaying and skipping the tour; it serves the folder itself on a free port). `node tests/explain.js`: the same help without a browser (staged advice for both sides, no peeking, checklists against `JJ.check` over 54 bot games, flows replayed against the state). `tests/cover.js` makes `cover.jpg`. Pictures in `tests/shots/`.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see a lawman's screen: never the gang's hidden rides or the hidden officers until the game is over. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch-locked.js jesse-james`.

@@ -172,7 +172,7 @@
     const room = Net.Room(adapter, code, onDoc);
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
-    if (doc.status === 'play') { if ((doc.seats || []).some(s => s.cid === ME)) return enterRoom(room); room.stop(); return toast('That war has already begun.'); }
+    if (doc.status === 'play') { if ((doc.seats || []).some(s => s.cid === ME)) return enterRoom(room); room.stop(); return toast('That war has already begun. Press Watch to see it.'); }
     const pk = cryptoOk() ? (await myKeys()).pub : null;
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => { if (d.status !== 'lobby') return false; const free = [0, 1, 2, 3].find(i => !d.seats.some(q => q.seat === i)); if (free == null) return false; d.seats.push({ cid: ME, name: myName(), bot: false, seat: free, pk }); });
@@ -180,6 +180,10 @@
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.seats,
+    again: () => { S.game = null; onDoc(S.room.doc); }, can: q => q.seat === 0, // the resistance's screen: the aliens' plans are locked to their own players
+   
+    mask: d => {  } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; room.start(1000); onDoc(room.doc); }
   async function leaveRoom() {
     const room = S.room; if (!room) return;
@@ -236,6 +240,7 @@
   }
   let vaultLoading = null;
   async function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc) return; const prev = S.doc; S.doc = doc;
     if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); renderLobby(doc); return; }
     if (doc.status !== 'play' || !doc.game) return;
@@ -261,7 +266,7 @@
 
   // ================= who controls what =================
   const seatIsBotHere = s => { const p = S.game.seats[s]; if (!p.bot) return false; if (S.mode !== 'online') return true; return S.doc && S.doc.host === ME; };
-  const seatIsMine = s => { const p = S.game.seats[s]; if (p.bot) return false; if (S.mode !== 'online') return true; const me = S.doc && S.doc.seats.find(q => q.cid === ME); return !!me && me.seat === s; };
+  const seatIsMine = s => { if (Watch.on) return false; const p = S.game.seats[s]; if (p.bot) return false; if (S.mode !== 'online') return true; const me = S.doc && S.doc.seats.find(q => q.cid === ME); return !!me && me.seat === s; };
   const vaultOf = s => S.vaults[s] || null;
   function commitHere(s, a, pend) {
     if (pend && S.vaults[s]) S.vaults[s] = Object.assign({}, S.vaults[s], { pend });
@@ -1846,7 +1851,7 @@
 
   // ---------- the guided tour (the first war as the resistance) ----------
   function maybeTour() { if (S.viewer === HUMAN && !store.get('ls:tour', null) && S.game.round === 1) { S.tour = { i: 0, pending: 1 }; hideTip(); setTimeout(startTour, 600); } }
-  function startTour() { S.tour = { i: 0 }; renderTour(); }
+  function startTour() { if (Watch.on) return; S.tour = { i: 0 }; renderTour(); }
   function renderTour() {
     const box = $('#coach'); document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
     if (!S.tour) { box.classList.add('hidden'); return; }

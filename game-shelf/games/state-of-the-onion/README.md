@@ -141,3 +141,8 @@ The tests in the table above were made in an earlier session and were never save
   original). A "take over as Chair" button would fix it.
 - The 5-minute Card Play clock still only shows "Time's up!" (no auto-lock), as in the original.
 - A fresh reviewer's one-line verdict on the cover and the front page (brief 12): not done in this session.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see one player's screen, with every secret taken out until the game is over, and can switch player. (Hands and face-down plays are taken out for everyone, the watched player too.) The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch-onion.js`.
