@@ -38,6 +38,7 @@ button.go{background:var(--red);color:#fff;font-size:22px}button.go:hover{backgr
 #goal span{display:inline-block;background:var(--ink);color:#fff;border-radius:10px;padding:3px 12px;max-width:94%}
 #dash{background:var(--dash);color:#fff;border-top:4px solid var(--ink);display:flex;gap:10px;padding:10px max(10px,env(safe-area-inset-left));justify-content:center;align-items:stretch}
 .pair{display:flex;flex-direction:column;gap:8px;flex:none}
+#dash.left .power{order:-1}#dash.left .nose{order:1}#dash.left .pair:not(.nose):not(.power){order:2}@keyframes swap{40%{background:#ffe27a}}#dash.swap .nose button,#dash.swap .power button{animation:swap .5s 2}
 .pair button{width:92px;min-height:50px;padding:2px;line-height:1.05;font-size:17px;touch-action:none}
 .pair button small{display:block;font-size:13px;opacity:.75}.pair button.on{background:var(--sun)}
 #g{flex:1;max-width:560px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 14px;align-content:center;line-height:1.15}
@@ -91,7 +92,11 @@ button.go{background:var(--red);color:#fff;font-size:22px}button.go:hover{backgr
 /* eternal flight: a row with your miles and the state of the plane sits under the map */
 .endless #radio,.endless #top{top:98px}
 /* a phone on its side: the radio moves off the plane */
-@media(max-height:480px){.endless #radio{left:auto;right:108px;width:min(360px,calc(60% - 108px))}}
+@media(max-height:480px){#radio:not(.left),.endless #radio{left:auto;right:108px;width:min(360px,calc(60% - 108px))}}
+@media(max-width:480px){#g b{letter-spacing:-.3px}#g [id=gw] b,#gw b{font-size:15px}}
 #farName{font:inherit;color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:6px 12px;min-height:44px;width:min(200px,100%)}
 .big{font:clamp(46px,13vw,72px)/1 "Gochi Hand",cursive;margin:4px 0}
 .rules{margin:8px 0;padding:0;list-style:none}.rules li{border-top:2px solid #cfd8df;padding:6px 0;line-height:1.3}
+/* what the bank took */
+.gone span{text-decoration:line-through;text-decoration-thickness:2px;opacity:.75}
+.jarbox{border-top:2px solid #c9d6de;padding:8px 0;margin-bottom:8px}.jarbox button{margin-top:6px}
