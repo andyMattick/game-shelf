@@ -17,18 +17,19 @@ the same to you.
 |---|---|---|
 | A bomb on a target | 2 | Four bombs, three targets. A target hit is gone for 60 seconds |
 | A photo brought home | 3 | Three to take. They count only when you land at your own field |
-| Their balloon | 3 | It hangs near the front with guns round it. A new one after 75 seconds |
+| Their balloon | 3 | It hangs near the front with guns round it. A new one after 105 seconds |
 | A plane shot down | 2 | Any plane, by gun or by flak. Yours count for them |
 | Your bomber gets there | 2 | A slow friend sets off every 100 seconds. Theirs too: shooting it down is 2 for you |
 
 ## Before each takeoff you choose (everybody at the same time, nobody waits)
 - **Bombs:** four of them. The plane is slower until they are gone.
 - **Camera:** three photos. Light, but nothing counts until you land.
-- **Guns only:** half as many bullets again. For the balloon, the bomber and whoever comes near.
+- **Guns only:** a second gun, so a hit takes 7 and not 5, and 135 bullets, not 90. For the balloon, the bomber and whoever comes near.
+  (With one gun, a squadron with guns only lost 10 to 49 against bombs. Now no load beats another by more than 59 to 41 in points.)
 
 ## Flying
 Side view. The engine is on or off, nothing in between. The nose goes all the way round, so you can loop. Climbing costs speed, diving gives it back. Under 45 knots the
-wing stops working and the nose drops. **Turn round** (Space) swings you to face the other way in 1.3 seconds and costs a
+wing stops working and the nose drops. **Turn round** (S) swings you to face the other way in 1.3 seconds and costs a
 fifth of your speed. Upside down, the same button rolls you upright.
 - **Gun:** straight ahead, 200 metres. Hold it for three seconds and it jams for four. 90 bullets. Landing fills it.
 - **Damage:** 100. A bullet takes 5. Under 50 the engine smokes and loses a quarter of its power.
@@ -36,7 +37,7 @@ fifth of your speed. Upside down, the same button rolls you upright.
   the graveyard, with the medals. The next pilot takes off five seconds later.
 - Planes pass in front of each other and never crash into one another. (Tried: in a side view it happened 8 to 15 times a battle, always by accident.)
 - **Landing:** on your own field, under 83 knots and nearly level. White dots show the way down from 850 metres out. Three seconds on the ground mends the plane, fills the gun and
-  counts the photos.
+  fills the bombs. Photos count the moment the wheels stop.
 
 ## AA guns
 Each side has four: one at the front, one by the balloon and two at the targets. They fire at planes over 25 metres up and
@@ -54,6 +55,8 @@ ground that shrinks: be somewhere else when it closes. Everybody else sees you f
 - **High or low:** low, bombs land where you point them and the guns seldom miss. High, bombs scatter and the guns do too.
 
 ## On your own
+Measured with a careful beginner flown by the computer, days won: 100, 69, 62, 44, 44, 33, 33, 33 in a hundred.
+
 Eight days at the front, from rookies to **Major Mustache** and his checkered plane. Win a day to see the next. It gets
 harder slowly. Medals are kept for good and open two more planes. No plane is better, only different:
 | Plane | Turns | Speed | Takes |

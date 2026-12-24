@@ -16,7 +16,7 @@
     { n: 'The Plough', turn: 1.08, v: 49, hp: 125, need: 6, why: 'Fast and hard to hurt. Turns like a barn.' }];
   const LOADS = { bomb: { n: 4, t: 'Bombs' }, cam: { n: 3, t: 'Camera' }, gun: { n: 0, t: 'Guns only' } };
   const PTS = { bomb: 2, photo: 3, balloon: 3, down: 2, bomber: 2, bomberDown: 2 };
-  const GUN = { every: .125, hot: 3, cool: 2.2, jam: 4, v: 170, life: 1.1, dmg: 5, r: 6.5, ammo: 90 };
+  const GUN = { every: .125, hot: 3, cool: 2.2, jam: 4, v: 170, life: 1.1, dmg: 5, twin: 7, r: 6.5, ammo: 90 };
   const FLAK = { every: 3, range: 330, low: 25, r: 13, dmg: 18 };
   const ZONE = 720, TARGETS = [[-115, -42], [0, 38], [115, -8]], TR = 15, LOOK = 400, AFTER = 190, QUIET = 60, SHARP = 230; // targets: metres along, metres across
   const FLAKS = [[1110, 0], [960, 0], [ZONE + 70, 74], [ZONE - 70, -78]], BALLOON = 1010, BUP = 165, BHP = 60, BR = 13;
@@ -110,7 +110,7 @@
     if (!p.lookOn) { p.lookOn = true; p.lookT = B.t; } }
   function shoot(B, p) {
     p.cd = GUN.every; p.ammo--; p.heat += GUN.every / GUN.hot; p.shot = B.t; if (p.heat >= 1) { p.jam = GUN.jam; p.jammed = B.t; } const a = p.a + gauss(B) * .016 * (p.up), c = Math.cos(a), s = Math.sin(a);
-    if (B.tally[p.id]) B.tally[p.id].shots++; B.shots.push({ x: p.x + c * 5, y: p.y + 1.6 + s * 5, vx: c * (GUN.v + p.v), vy: s * (GUN.v + p.v), t: 0, side: p.side, by: p.id, live: owns(B, p) }); }
+    if (B.tally[p.id]) B.tally[p.id].shots++; B.shots.push({ x: p.x + c * 5, y: p.y + 1.6 + s * 5, vx: c * (GUN.v + p.v), vy: s * (GUN.v + p.v), t: 0, side: p.side, by: p.id, d: p.load === 'gun' ? GUN.twin : GUN.dmg, live: owns(B, p) }); }
   // a plane somebody else flies has fired: show it, but only their screen says what it hit
   const ghostShot = (B, p) => { const c = Math.cos(p.a), s = Math.sin(p.a); B.shots.push({ x: p.x + c * 5, y: p.y + 1.6 + s * 5, vx: c * (GUN.v + p.v), vy: s * (GUN.v + p.v), t: 0, side: p.side, by: p.id, live: false }); };
 
@@ -119,9 +119,9 @@
     for (const b of B.shots) {
       b.t += DT; const x0 = b.x, y0 = b.y; b.x += b.vx * DT; b.y += b.vy * DT; if (b.y < ground(b.x)) { b.t = 9; continue; } if (!b.live) continue; const o = 1 - b.side;
       const near = (x, y, r) => { const dx = b.x - x0, dy = b.y - y0, k = cl(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(x0 + dx * k - x, y0 + dy * k - y) < r; };
-      for (const p of B.planes) if (p.side === o && flying(p) && near(p.x, p.y + 1.6, GUN.r)) { b.t = 9; p.spark = B.t; emit(B, { k: 'hit', to: p.id, d: GUN.dmg, by: b.by }); break; }
-      if (b.t > 8) continue; const l = B.balloon[o]; if (l.hp > 0 && near(l.x, l.y, BR)) { b.t = 9; l.spark = B.t; emit(B, { k: 'balloon', s: o, g: l.gen, d: GUN.dmg, by: b.by }); continue; }
-      const m = B.bomber[o]; if (m && m.hp > 0 && near(m.x, m.y + 2, BOMBER.r)) { b.t = 9; m.spark = B.t; emit(B, { k: 'bomber', s: o, g: m.n, d: GUN.dmg, by: b.by }); } }
+      for (const p of B.planes) if (p.side === o && flying(p) && near(p.x, p.y + 1.6, GUN.r)) { b.t = 9; p.spark = B.t; emit(B, { k: 'hit', to: p.id, d: b.d, by: b.by }); break; }
+      if (b.t > 8) continue; const l = B.balloon[o]; if (l.hp > 0 && near(l.x, l.y, BR)) { b.t = 9; l.spark = B.t; emit(B, { k: 'balloon', s: o, g: l.gen, d: b.d, by: b.by }); continue; }
+      const m = B.bomber[o]; if (m && m.hp > 0 && near(m.x, m.y + 2, BOMBER.r)) { b.t = 9; m.spark = B.t; emit(B, { k: 'bomber', s: o, g: m.n, d: b.d, by: b.by }); } }
     B.shots = B.shots.filter(b => b.t < GUN.life); }
   const beat = (B, f) => Math.floor(B.t / FLAK.every + f.ph);
   function flak(B) {
