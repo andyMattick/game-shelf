@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sea Ship Sandbox</title>
+<meta name="claude:search" content="Sea Ship Sandbox is a kids' open ocean sandbox. Drive 16 different ships, grab the thick stretchy water to make waves and dig trenches, and smash ships with cannons, krakens, laser cutters and more until they crack in two and sink. Then send a diver inside the wreck to find treasure while dodging friendly sharks.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<style>
+/* Kids Games Kit — shared chunky styles */
+:root{--ink:#2b2140;--paper:#fffaf0;--green:#2fbf71;--green-d:#1f8f52;--blue:#3d8bfd;--blue-d:#2462c4;--red:#ff5a5f;--red-d:#c93a3f;--yellow:#ffd23f;--yellow-d:#d9a400;--purple:#8e5cff;--purple-d:#6435d0;--orange:#ff9f1c;--orange-d:#d07800;--pink:#ff70a6;--r:18px;
+--font:"Comic Relief","Comic Sans MS","Chalkboard SE","Marker Felt","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:var(--font);color:var(--ink);font-weight:700;-webkit-tap-highlight-color:transparent;line-height:1.25}
+button{font-family:inherit;font-weight:800;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed;filter:grayscale(.6)}
+.btn{border:none;border-radius:16px;padding:12px 18px;font-size:18px;color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.25);transform:translateY(0);transition:transform .06s,box-shadow .06s;text-shadow:0 2px 0 rgba(0,0,0,.2);user-select:none;-webkit-user-select:none}
+.btn:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.btn-green{background:var(--green)}.btn-blue{background:var(--blue)}.btn-red{background:var(--red)}.btn-yellow{background:var(--yellow);color:#4a3500;text-shadow:none}.btn-purple{background:var(--purple)}.btn-orange{background:var(--orange)}.btn-pink{background:var(--pink)}.btn-grey{background:#8a8fa3}
+.btn-big{font-size:26px;padding:18px 30px;border-radius:22px}
+.btn-huge{font-size:32px;padding:22px 36px;border-radius:26px;width:100%;max-width:560px;display:block;margin:14px auto}
+.play-cta{background:linear-gradient(180deg,#3fe08a,#1fae5f);animation:ctaPulse 1.6s ease-in-out infinite}
+@keyframes ctaPulse{0%,100%{box-shadow:0 6px 0 #137a41,0 0 0 0 rgba(63,224,138,.6)}50%{box-shadow:0 6px 0 #137a41,0 0 0 14px rgba(63,224,138,0)}}
+.panel{background:#fff;border-radius:var(--r);padding:14px;margin:12px 0;box-shadow:0 6px 0 rgba(0,0,0,.12),0 0 0 3px rgba(0,0,0,.05) inset}
+.panel h2,.panel h3{margin:0 0 8px}
+.line{font-size:15px;opacity:1;margin:4px 0 8px}
+.coins-pill{display:inline-flex;align-items:center;gap:6px;background:var(--yellow);color:#4a3500;border-radius:999px;padding:6px 14px;font-size:20px;box-shadow:0 3px 0 var(--yellow-d)}
+.stat-pill{display:inline-flex;gap:6px;background:#fff;border-radius:999px;padding:6px 12px;font-size:16px;box-shadow:0 3px 0 rgba(0,0,0,.15)}
+/* steps */
+.steps{margin:10px 0}
+.steps-title{font-size:20px;margin:0 0 8px;text-align:center}
+.steps-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.step-card{background:#fffdf6;border-radius:16px;width:118px;padding:8px 6px 10px;text-align:center;box-shadow:0 4px 0 rgba(0,0,0,.18);border:3px solid #ffd9a0;position:relative}
+.step-num{background:var(--orange);color:#fff;border-radius:999px;font-size:13px;padding:2px 8px;display:inline-block;box-shadow:0 2px 0 var(--orange-d)}
+.step-pic{font-size:44px;line-height:1.1;margin:6px 0 4px}
+.step-pic canvas,.step-pic img{max-width:90px;max-height:60px}
+.step-txt{font-size:16px}
+.steps-mini .step-card{width:92px;padding:5px 4px 7px;border-width:2px}
+.steps-mini .step-pic{font-size:30px}
+.steps-mini .step-txt{font-size:13px}
+.steps-mini .steps-title{font-size:16px}
+/* accordion */
+.acc{border-radius:16px;margin:8px 0;background:#fff;box-shadow:0 4px 0 rgba(0,0,0,.15);overflow:hidden}
+.acc-head{width:100%;display:flex;justify-content:space-between;align-items:center;border:none;background:linear-gradient(180deg,#fff,#f1ecff);padding:14px 16px;font-size:20px;color:var(--ink);text-align:left}
+.acc.open .acc-head{background:linear-gradient(180deg,#e8ddff,#d6c6ff)}
+.acc-arrow{transition:transform .2s}
+.acc.open .acc-arrow{transform:rotate(180deg)}
+.acc-body{padding:0 12px}
+.acc.open .acc-body{padding:12px}
+/* shop grid */
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.shop-item{background:#faf7ff;border-radius:14px;padding:10px;text-align:center;border:3px solid #e5dcff;position:relative}
+.shop-item.owned{border-color:#9be7b9;background:#f1fff6}
+.shop-item.locked{opacity:.95}
+.shop-item .si-pic{font-size:38px}
+.shop-item .si-name{font-size:15px;margin:4px 0}
+.shop-item .si-blurb{font-size:12px;opacity:.95;margin-bottom:6px}
+.shop-item .btn{font-size:15px;padding:8px 10px;width:100%}
+.price{display:inline-block;background:var(--yellow);border-radius:999px;padding:2px 8px;color:#4a3500;font-size:13px}
+.lock{position:absolute;top:6px;right:8px;font-size:18px}
+/* dialog */
+.kit-dlg-back{position:fixed;inset:0;background:rgba(30,20,60,.45);display:flex;align-items:center;justify-content:center;z-index:9000;padding:16px}
+.play-stage .kit-dlg-back{position:absolute}
+.kit-dlg{background:#fff;border-radius:24px;padding:20px 22px;max-width:440px;width:100%;text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.2);animation:pop .25s ease-out;max-height:92%;overflow:auto}
+.kit-dlg h2{margin:4px 0 8px;font-size:26px}
+.kit-dlg p{font-size:18px;margin:6px 0 12px}
+.kit-dlg-emoji{font-size:64px}
+.kit-dlg-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+@keyframes pop{0%{transform:scale(.6);opacity:0}80%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+.kit-toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 20px;border-radius:999px;font-size:20px;z-index:9500;animation:pop .2s ease-out;transition:opacity .4s;pointer-events:none;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis}
+.play-stage .kit-toast{position:absolute}
+.kit-toast.out{opacity:0}
+.kit-toast.bad{background:var(--red)}.kit-toast.good{background:var(--green)}
+.coin-fly{position:fixed;z-index:9400;font-size:26px;color:#7a5a00;text-shadow:0 2px 0 #fff;pointer-events:none;animation:coinUp 1.2s ease-out forwards}
+.play-stage .coin-fly{position:absolute}
+@keyframes coinUp{0%{transform:translateY(0) scale(.6);opacity:0}20%{transform:translateY(-10px) scale(1.2);opacity:1}100%{transform:translateY(-70px) scale(1);opacity:0}}
+/* loading */
+#loading{position:fixed;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#fff6d8;font-size:28px;z-index:99999;font-family:var(--font)}
+/* play layer */
+.play-layer{display:none;position:fixed;inset:0;z-index:5000;background:#000;overflow:hidden}
+.play-layer.on{display:block}
+html.playing,html.playing body{overflow:hidden;height:100%}
+.play-stage{position:absolute;transform-origin:center center;overflow:hidden;display:flex;flex-direction:column;background:#111}
+.play-strip{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:4px 6px;background:rgba(20,14,40,.82);color:#fff;z-index:20;min-height:40px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.play-strip::-webkit-scrollbar{display:none}
+.sbtn{border:none;border-radius:12px;padding:6px 10px;font-size:14px;color:#fff;background:rgba(255,255,255,.16);white-space:nowrap;flex:0 0 auto}
+.sbtn:active{background:rgba(255,255,255,.35)}
+.sb-menu{background:#3d8bfd}.sb-close{background:#ff5a5f}.sb-flip{background:#8e5cff}
+.strip-info{display:flex;gap:6px;align-items:center;flex:1 1 auto;white-space:nowrap;font-size:14px}
+.strip-show{display:none;position:absolute;top:4px;left:6px;z-index:30;background:rgba(20,14,40,.7)}
+.play-stage.strip-hidden .play-strip{display:none}
+.play-stage.strip-hidden .strip-show{display:block}
+.play-body{position:relative;flex:1 1 auto;overflow:hidden}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.hold-btn{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.hold-btn.held{filter:brightness(1.2);transform:translateY(3px)}
+.new-banner{background:linear-gradient(90deg,#ffe66d,#ff9ff3,#a29bfe);border-radius:20px;padding:12px 16px;margin:12px 0;box-shadow:0 5px 0 rgba(0,0,0,.15);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.new-banner .nb-tag{background:#fff;border-radius:999px;padding:4px 10px;font-size:16px}
+.no-select{user-select:none;-webkit-user-select:none}
+/* main menu + profiles + saves */
+.mm-layer{display:none;position:fixed;inset:0;z-index:4500;background:radial-gradient(circle at 30% 20%,#fff6d8,#ffd6e8 60%,#d6e4ff);overflow:auto;padding:16px}
+.mm-layer.on{display:block}
+html.mm-open body{overflow:hidden}
+.mm-box{max-width:560px;margin:10px auto;background:#fff;border-radius:28px;padding:18px;box-shadow:0 10px 0 rgba(0,0,0,.15);text-align:center;position:relative}
+.mm-logo{font-size:80px;line-height:1.1;margin-top:10px}
+.mm-title{font-size:40px;margin:4px 0 10px;color:#2b2140}
+.mm-info{font-size:18px;margin-bottom:10px;color:#2b2140}
+.mm-btns{display:flex;flex-direction:column;gap:10px;align-items:stretch;max-width:360px;margin:0 auto}
+.mm-btns .btn{font-size:22px}
+.mm-prof{border:3px solid #e2d8c2;background:#fffdf4;border-radius:999px;padding:4px 14px 4px 6px;font-size:18px;color:#2b2140;display:inline-flex;align-items:center;gap:8px}
+.mm-av{font-size:30px}
+.mm-list{display:flex;flex-direction:column;gap:8px;margin:10px 0;text-align:left}
+.mm-row{display:flex;align-items:center;gap:8px;border:3px solid #eee6d4;border-radius:16px;padding:6px 8px;background:#fffdf7}
+.mm-row.on{border-color:#2fbf71;background:#effff5}
+.mm-row .btn{font-size:16px;padding:8px 12px}
+.mm-pick{flex:1;border:none;background:none;display:flex;align-items:center;gap:10px;font-size:20px;color:#2b2140;text-align:left}
+.mm-slot{flex:1;display:flex;flex-direction:column;color:#2b2140}.mm-slot small{font-size:13px;color:#4a4060}
+.mm-avs{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:8px 0}
+.mm-avb{font-size:28px;border:3px solid #eee;background:#fff;border-radius:14px;padding:4px}.mm-avb.on{border-color:#8e5cff;background:#f1ebff}
+.mm-in{font-family:inherit;font-size:20px;font-weight:800;padding:10px;border-radius:12px;border:3px solid #c9b8ff;width:100%;margin:6px 0;color:#2b2140}
+.mm-box .btn{margin:4px}
+.mm-chip{border:3px solid #e2d8c2;background:#fff;border-radius:999px;padding:6px 12px;font-size:15px;color:#2b2140;box-shadow:0 3px 0 rgba(0,0,0,.12)}
+.mm-chip span{font-size:20px}
+/* details popup */
+.kit-tip{position:fixed;z-index:9800;transform:translate(-50%,-100%);background:#2b2140;color:#fff;border-radius:12px;padding:7px 11px;font-size:15px;max-width:280px;pointer-events:none;opacity:0;transition:opacity .15s;box-shadow:0 4px 0 rgba(0,0,0,.25);line-height:1.3}
+.play-stage .kit-tip{position:absolute}
+.kit-tip.on{opacity:1}
+/* settings: big text + extra contrast; strong contrast by default */
+html.big-text body{font-size:118%}
+html.big-text .btn{font-size:21px}
+html.big-text .step-txt{font-size:19px}
+.line,.step-txt,small{color:#2b2140}
+html.hi-contrast body{color:#000}
+html.hi-contrast .line,html.hi-contrast small,html.hi-contrast .panel{color:#000 !important;opacity:1 !important}
+html.hi-contrast .btn{text-shadow:0 2px 0 rgba(0,0,0,.6)}
+html.hi-contrast .btn-yellow{color:#000;text-shadow:none}
+html.hi-contrast .panel{border:3px solid #000}
+
+</style>
+<style>
+body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);min-height:100vh}
+#app{max-width:920px;margin:0 auto;padding:10px 12px 40px}
+.top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:6px 0}
+.logo{font-size:38px;font-weight:900;color:#1d4e89;text-shadow:3px 3px 0 #fff,5px 5px 0 #0b2545}
+.logo span{color:#e63946}
+.top-stats{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lvl{font-size:14px;background:#fff;border-radius:999px;padding:2px 8px;margin-left:6px;color:#2b2140}
+.foot{text-align:center;color:#fff;font-size:15px;margin-top:16px;font-weight:800;text-shadow:0 1px 2px #000}
+.store-h{margin:16px 0 4px;color:#fff;text-shadow:0 2px 3px #0b2545}.store-h small{font-size:14px}
+.pn-box{display:flex;align-items:center;gap:12px;background:#fff;border:4px solid #1d4e89;border-radius:20px;padding:8px 14px;margin:10px 0;color:#1b1b2b}
+.pn-box canvas{width:160px;height:70px;background:linear-gradient(180deg,#bfe6ff 60%,#2b8fd6 60%);border-radius:12px}
+.steps-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}
+.hints{background:#fff;border:3px solid #1d4e89;border-radius:16px;padding:8px 12px;margin:10px 0;color:#1b1b2b;font-size:15px}
+.shop-item canvas{width:150px;max-width:100%;height:70px;background:linear-gradient(180deg,#d9f2ff 60%,#3aa0e8 60%);border-radius:10px}
+.lock{position:absolute;top:6px;right:8px;font-size:18px}
+/* play screen */
+.sea-cv{position:absolute;left:0;top:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.tool-row{position:absolute;left:6px;top:6px;right:6px;display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;z-index:5;pointer-events:auto}
+.tool-row::-webkit-scrollbar{display:none}
+.tb{flex:0 0 auto;width:46px;height:46px;font-size:24px;border-radius:12px;border:3px solid rgba(255,255,255,.8);background:rgba(20,40,70,.55);color:#fff;touch-action:none}
+.tb.on{background:#ffd23f;border-color:#fff;box-shadow:0 0 0 3px #e63946}
+.quick-bar,.dive-bar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:6px;align-items:center;justify-content:center;padding:6px;background:rgba(11,37,69,.72);z-index:6;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.qb{flex:0 0 auto;min-width:52px;height:52px;border-radius:14px;border:3px solid #fff;font-size:20px;font-weight:900;color:#fff;background:#3d8bfd;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:0 10px}
+.qb.steer{font-size:26px;min-width:64px;background:#1f8f52}
+.qb.eng{background:#5b6b7a}
+.qb.diver,.qb.up{background:#ff7b00;font-size:20px;padding:0 16px}
+.qb.ships{background:#8e5cff}.qb.ctl{background:#0b7285}
+.qb.search{background:#7d8b9c}.qb.search.ready{background:#ffd23f;color:#3a2a00;animation:ctaPulse 1s infinite}
+.eng-lv{color:#fff;font-weight:900;font-size:18px;min-width:52px;text-align:center}
+.dv-hint{color:#fff;font-weight:800}
+.water-drawer{position:absolute;right:8px;top:60px;width:250px;max-width:46%;background:rgba(255,255,255,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);border:2px solid rgba(255,255,255,.75);border-radius:16px;padding:8px 10px;z-index:7;display:none;color:#0b2545;font-weight:800;font-size:14px}
+.water-drawer.on{display:block}
+.water-drawer label{display:block;margin:5px 0}.water-drawer input{width:100%}
+.wd-h{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.wd-hide{font-size:13px;padding:5px 8px}
+.wd-btns{display:flex;flex-wrap:wrap;gap:5px}.wd-btns .btn{font-size:13px;padding:6px 8px}
+.wd-tip{margin-top:6px;font-size:13px}
+.ship-picker{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);width:min(94%,680px);max-height:60%;overflow:auto;background:#fff;border:4px solid #8e5cff;border-radius:18px;padding:8px;z-index:8;display:none;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.ship-picker.on{display:grid}
+.sp-t{grid-column:1/-1;font-weight:900;color:#2b2140}
+.spb{border:3px solid #e5dcff;border-radius:12px;background:#faf7ff;padding:4px;display:flex;flex-direction:column;align-items:center;font-size:13px;font-weight:800;color:#2b2140}
+.spb canvas{width:90px;height:44px}
+.dmg-map{position:absolute;left:8px;top:60px;background:rgba(255,255,255,.88);border:3px solid #0b2545;border-radius:14px;padding:6px 8px;z-index:5;color:#1b1b2b;font-weight:800;font-size:13px;min-width:150px}
+.dm-bar{height:9px;background:#ddd;border-radius:6px;overflow:hidden;margin:3px 0}.dm-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff3b30,#ffb020,#2fbf71)}
+.dm-secs{display:flex;gap:3px}
+.dm-s{position:relative;flex:1;height:22px;border-radius:5px;border:2px solid #0b2545;overflow:hidden}
+.dm-s i{position:absolute;left:0;right:0;bottom:0;background:rgba(40,140,220,.75)}
+.dm-s.s0{background:#2fbf71}.dm-s.s1{background:#ffd23f}.dm-s.s2{background:#ff9f1c}.dm-s.s3{background:#ff3b30}
+.play-body.diving .tool-row,.play-body.diving .quick-bar,.play-body.diving .water-drawer,.play-body.diving .ship-picker,.play-body.diving .dmg-map{display:none!important}
+.steps-2 .steps-title{display:inline-block;background:#fff;color:#0b2545;border-radius:999px;padding:3px 12px}
+.steps-2>div{text-align:center}
+.store-h small{color:#fff;font-weight:800}
+
+</style>
+</head>
+<body>
+<div id="loading">🚢 Loading Sea Ship Sandbox…</div>
+<div id="app"></div>
+<script>
+/* Kids Games Kit — shared helpers (classic script, file:// safe).
+   Saving, in-page full screen layer, hold buttons, dialogs, step cards,
+   one-open-at-a-time drop-downs and a tiny synth for sound effects.
+   NEVER uses alert/confirm/prompt or the browser's native full screen. */
+(function () {
+  'use strict';
+  var K = {};
+  window.Kit = K;
+
+  K.$ = function (s, r) { return (r || document).querySelector(s); };
+  K.$$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  K.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  K.clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+  K.lerp = function (a, b, t) { return a + (b - a) * t; };
+  K.rand = function (a, b) { return a + Math.random() * (b - a); };
+  K.pick = function (arr) { return arr[Math.floor(Math.random() * arr.length)]; };
+  K.el = function (tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+
+  /* ---------------- SAVING ----------------
+     Writes immediately on every change, to a main slot and a backup slot.
+     A failed write is retried and re-flushed when the page hides or closes.
+     On open, the newer of the two on-device copies wins and heals the other. */
+  function deepFill(dst, def) {
+    for (var k in def) {
+      if (!Object.prototype.hasOwnProperty.call(def, k)) continue;
+      if (dst[k] === undefined || dst[k] === null) dst[k] = JSON.parse(JSON.stringify(def[k]));
+      else if (def[k] && typeof def[k] === 'object' && !Array.isArray(def[k]) && typeof dst[k] === 'object' && !Array.isArray(dst[k])) deepFill(dst[k], def[k]);
+    }
+    return dst;
+  }
+  function readJSON(k) { try { var t = localStorage.getItem(k); return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+  function writeJSON(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  K.readJSON = readJSON; K.writeJSON = writeJSON;
+  K.store = function (key, defaults) {
+    var S = { key: key, data: null, pending: false, fails: 0, lastOk: 0, defaults: defaults };
+    function loadBest(k) {
+      var a = readJSON(k), b = readJSON(k + '__backup');
+      var best = a && b ? ((a._t || 0) >= (b._t || 0) ? a : b) : (a || b);
+      S.healed = !!(best && (!a || !b || a._t !== b._t));
+      return best;
+    }
+    S.data = deepFill(loadBest(key) || {}, defaults);
+    var timer = null;
+    function write() {
+      var json;
+      try { S.data._t = Date.now(); json = JSON.stringify(S.data); } catch (e) { return false; }
+      try {
+        localStorage.setItem(S.key, json);
+        try { localStorage.setItem(S.key + '__backup', json); } catch (e2) { /* backup is best effort */ }
+        S.pending = false; S.fails = 0; S.lastOk = Date.now();
+        return true;
+      } catch (e) {
+        S.pending = true; S.fails++;
+        if (!timer) timer = setTimeout(function () { timer = null; if (S.pending) write(); }, Math.min(4000, 300 * S.fails));
+        return false;
+      }
+    }
+    S.save = function () { S.pending = true; return write(); };
+    S.flush = function () { write(); };
+    // swap the save in place (same object, so every module keeps its reference)
+    S.replace = function (obj) {
+      Object.keys(S.data).forEach(function (k) { delete S.data[k]; });
+      var fresh = deepFill(JSON.parse(JSON.stringify(obj || {})), defaults);
+      Object.keys(fresh).forEach(function (k) { S.data[k] = fresh[k]; });
+      return write();
+    };
+    S.rekey = function (newKey) { write(); S.key = newKey; S.replace(loadBest(newKey) || {}); };
+    S.reset = function () { S.replace({}); };
+    if (S.healed) write();
+    window.addEventListener('pagehide', S.flush);
+    window.addEventListener('beforeunload', S.flush);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') S.flush(); });
+    window.addEventListener('blur', function () { if (S.pending) write(); });
+    return S;
+  };
+
+  /* ---------------- PROFILES + SAVE SLOTS ----------------
+     Each profile (avatar + name) has its own autosave, named save slots and settings. */
+  K.AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐯', '🐵', '🐶', '🐱', '🐧', '🦖', '🐙', '🦁', '🐨', '🐰', '🐲', '🤖'];
+  K.game = function (gameId, defaults, opts) {
+    opts = opts || {};
+    var pre = 'kidsgames.' + gameId, regKey = pre + '.profiles';
+    var reg = readJSON(regKey) || { profiles: [], current: null };
+    function autoKey(pid) { return pre + '.p.' + pid + '.auto'; }
+    function slotsKey(pid) { return pre + '.p.' + pid + '.slots'; }
+    function slotKey(pid, sid) { return pre + '.p.' + pid + '.slot.' + sid; }
+    function setKey(pid) { return pre + '.p.' + pid + '.settings'; }
+    function uid(p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36); }
+    if (!reg.profiles.length) {
+      var p0 = { id: uid('p'), name: 'Player 1', avatar: '🦊' };
+      reg.profiles.push(p0); reg.current = p0.id;
+      if (opts.legacy) { var old = readJSON(opts.legacy) || readJSON(opts.legacy + '__backup'); if (old) { writeJSON(autoKey(p0.id), old); writeJSON(autoKey(p0.id) + '__backup', old); } }
+      writeJSON(regKey, reg);
+    }
+    if (!reg.profiles.some(function (p) { return p.id === reg.current; })) reg.current = reg.profiles[0].id;
+    var S = K.store(autoKey(reg.current), defaults);
+    S.gameId = gameId; S.reg = reg; S.opts = opts;
+    S.settings = Object.assign({ sound: true, bigText: false, contrast: false, voice: true }, readJSON(setKey(reg.current)) || {});
+    function saveReg() { writeJSON(regKey, reg); }
+    S.saveSettings = function () { writeJSON(setKey(reg.current), S.settings); K.applySettings(S.settings); };
+    S.profile = function () { return reg.profiles.filter(function (p) { return p.id === reg.current; })[0]; };
+    S.profiles = function () { return reg.profiles.slice(); };
+    function changed() { S.settings = Object.assign({ sound: true, bigText: false, contrast: false, voice: true }, readJSON(setKey(reg.current)) || {}); K.applySettings(S.settings); if (opts.onChange) opts.onChange(); }
+    S.createProfile = function (name, avatar) {
+      var p = { id: uid('p'), name: String(name || 'Player').trim().slice(0, 16) || 'Player', avatar: avatar || '🦊' };
+      reg.profiles.push(p); saveReg(); S.switchProfile(p.id); return p;
+    };
+    S.switchProfile = function (id) {
+      if (!reg.profiles.some(function (p) { return p.id === id; })) return;
+      S.flush(); reg.current = id; saveReg(); S.rekey(autoKey(id)); changed();
+    };
+    S.deleteProfile = function (id) {
+      if (reg.profiles.length <= 1) return false;
+      S.slots(id).forEach(function (sl) { try { localStorage.removeItem(slotKey(id, sl.id)); } catch (e) { } });
+      [autoKey(id), autoKey(id) + '__backup', slotsKey(id), setKey(id)].forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { } });
+      reg.profiles = reg.profiles.filter(function (p) { return p.id !== id; });
+      if (reg.current === id) { reg.current = reg.profiles[0].id; saveReg(); S.rekey(autoKey(reg.current)); changed(); } else saveReg();
+      return true;
+    };
+    S.slots = function (pid) { return readJSON(slotsKey(pid || reg.current)) || []; };
+    S.saveSlot = function (name) {
+      var list = S.slots(), sl = { id: uid('s'), name: String(name || 'My Save').trim().slice(0, 20) || 'My Save', t: Date.now(), info: opts.summary ? opts.summary(S.data) : '' };
+      S.flush();
+      if (!writeJSON(slotKey(reg.current, sl.id), S.data)) return null;
+      list.unshift(sl); writeJSON(slotsKey(reg.current), list); return sl;
+    };
+    S.loadSlot = function (sid) { var d = readJSON(slotKey(reg.current, sid)); if (!d) return false; S.replace(d); if (opts.onChange) opts.onChange(); return true; };
+    S.deleteSlot = function (sid) { try { localStorage.removeItem(slotKey(reg.current, sid)); } catch (e) { } writeJSON(slotsKey(reg.current), S.slots().filter(function (s) { return s.id !== sid; })); };
+    S.newGame = function () {
+      // nothing is ever lost: the old autosave is kept as a named slot first
+      if (S.data._t) S.saveSlot('Before New Game');
+      S.reset(); if (opts.onChange) opts.onChange();
+    };
+    K.applySettings(S.settings);
+    return S;
+  };
+  K.applySettings = function (st) {
+    K.mute(!st.sound);
+    document.documentElement.classList.toggle('big-text', !!st.bigText);
+    document.documentElement.classList.toggle('hi-contrast', !!st.contrast);
+  };
+
+  /* ---------------- MAIN MENU ----------------
+     Continue · New Game · Load · Settings · How to Play, with the player's avatar. */
+  K.mainMenu = function (S, o) {
+    var mm = K.el('div', 'mm-layer'); mm.id = 'main-menu';
+    document.body.appendChild(mm);
+    var view = 'home';
+    function show(v) { view = v || 'home'; mm.classList.add('on'); document.documentElement.classList.add('mm-open'); render(); window.scrollTo(0, 0); }
+    function hide() { mm.classList.remove('on'); document.documentElement.classList.remove('mm-open'); if (o.onPlay) o.onPlay(); }
+    function prof() { var p = S.profile(); return '<button class="mm-prof" id="mm-prof" data-tip="Tap to switch player"><span class="mm-av">' + p.avatar + '</span><b>' + K.esc(p.name) + '</b> <small>▼</small></button>'; }
+    function render() {
+      var h = '<div class="mm-box">';
+      if (view === 'home') {
+        h += prof() + '<div class="mm-logo">' + (o.logo || '🎮') + '</div><h1 class="mm-title">' + K.esc(o.title) + '</h1>' + (o.info ? '<div class="mm-info">' + o.info(S.data) + '</div>' : '') +
+          '<div class="mm-btns"><button class="btn btn-green btn-big" id="mm-cont" data-tip="Keep playing your autosave">▶ Continue</button>' +
+          '<button class="btn btn-blue" id="mm-new" data-tip="Start fresh (your old game is kept in a save slot)">✨ New Game</button>' +
+          '<button class="btn btn-purple" id="mm-load" data-tip="Load or delete saves">📂 Load</button>' +
+          '<button class="btn btn-orange" id="mm-set" data-tip="Sound, big text, contrast">⚙️ Settings</button>' +
+          '<button class="btn btn-yellow" id="mm-how" data-tip="Step cards">❓ How to Play</button></div>';
+      } else if (view === 'profiles') {
+        h += '<h2>👤 Who is playing?</h2><div class="mm-list">';
+        S.profiles().forEach(function (p) { h += '<div class="mm-row' + (p.id === S.profile().id ? ' on' : '') + '"><button class="mm-pick" data-pid="' + p.id + '"><span class="mm-av">' + p.avatar + '</span><b>' + K.esc(p.name) + '</b></button>' + (S.profiles().length > 1 ? '<button class="btn btn-red mm-del" data-del="' + p.id + '" data-tip="Delete this player">🗑️</button>' : '') + '</div>'; });
+        h += '</div><h3>➕ New player</h3><div class="mm-avs">' + K.AVATARS.map(function (a, i) { return '<button class="mm-avb' + (i === 0 ? ' on' : '') + '" data-av="' + a + '">' + a + '</button>'; }).join('') + '</div>' +
+          '<input class="mm-in" id="mm-name" maxlength="16" placeholder="Your name"><button class="btn btn-green" id="mm-make">✅ Make Player</button><button class="btn btn-grey" id="mm-back">⬅ Back</button>';
+      } else if (view === 'load') {
+        var sl = S.slots();
+        h += '<h2>📂 Saves for ' + S.profile().avatar + ' ' + K.esc(S.profile().name) + '</h2><div class="mm-list">' +
+          '<div class="mm-row on"><span class="mm-slot">💾 <b>Autosave</b><small>' + (S.data._t ? new Date(S.data._t).toLocaleString() : 'new') + (o.summary ? ' · ' + o.summary(S.data) : '') + '</small></span><button class="btn btn-green" id="mm-autoplay">▶ Play</button></div>';
+        sl.forEach(function (s) { h += '<div class="mm-row"><span class="mm-slot">📁 <b>' + K.esc(s.name) + '</b><small>' + new Date(s.t).toLocaleString() + (s.info ? ' · ' + K.esc(s.info) : '') + '</small></span><button class="btn btn-blue" data-load="' + s.id + '" data-tip="Load this save">📂 Load</button><button class="btn btn-red" data-sdel="' + s.id + '" data-tip="Delete this save">🗑️</button></div>'; });
+        h += '</div><h3>💾 Save my game to a slot</h3><input class="mm-in" id="mm-slotname" maxlength="20" placeholder="Save name"><button class="btn btn-green" id="mm-saveslot">💾 Save</button><button class="btn btn-grey" id="mm-back">⬅ Back</button>';
+      } else if (view === 'settings') {
+        var st = S.settings;
+        h += '<h2>⚙️ Settings</h2><div class="mm-list">' +
+          tog('sound', '🔊 Sound', st.sound) + tog('voice', '🗣️ Read-aloud voice', st.voice) + tog('bigText', '🔠 Big text', st.bigText) + tog('contrast', '🌓 Extra strong contrast', st.contrast) +
+          '</div><button class="btn btn-grey" id="mm-back">⬅ Back</button>';
+      } else if (view === 'how') {
+        h += '<h2>❓ How to Play</h2><div id="mm-steps"></div><button class="btn btn-green btn-big" id="mm-cont">▶ Let’s Play!</button><button class="btn btn-grey" id="mm-back">⬅ Back</button>';
+      }
+      h += '</div>';
+      mm.innerHTML = h;
+      if (view === 'how') { (o.howTo || []).forEach(function (row) { K.steps(K.$('#mm-steps'), row.steps, { title: row.title }); }); }
+      wire();
+    }
+    function tog(k, label, on) { return '<div class="mm-row"><span class="mm-slot"><b>' + label + '</b></span><button class="btn ' + (on ? 'btn-green' : 'btn-grey') + '" data-tog="' + k + '">' + (on ? 'ON' : 'OFF') + '</button></div>'; }
+    function wire() {
+      var q = function (s) { return K.$(s, mm); };
+      if (q('#mm-prof')) K.on(q('#mm-prof'), function () { show('profiles'); });
+      if (q('#mm-cont')) K.on(q('#mm-cont'), hide);
+      if (q('#mm-autoplay')) K.on(q('#mm-autoplay'), hide);
+      if (q('#mm-new')) K.on(q('#mm-new'), function () { K.dialog({ emoji: '✨', title: 'Start a New Game?', text: 'Your old game is kept safe in a save slot called “Before New Game”.', buttons: [{ label: '✨ New Game', cls: 'btn-green', fn: function () { S.newGame(); K.toast('✨ Fresh start!', 'good'); hide(); } }, { label: '⬅ No', cls: 'btn-grey' }] }); });
+      if (q('#mm-load')) K.on(q('#mm-load'), function () { show('load'); });
+      if (q('#mm-set')) K.on(q('#mm-set'), function () { show('settings'); });
+      if (q('#mm-how')) K.on(q('#mm-how'), function () { show('how'); });
+      if (q('#mm-back')) K.on(q('#mm-back'), function () { show('home'); });
+      K.$$('[data-pid]', mm).forEach(function (b) { K.on(b, function () { S.switchProfile(b.dataset.pid); K.toast('👋 Hi ' + S.profile().name + '!', 'good'); show('home'); }); });
+      K.$$('[data-del]', mm).forEach(function (b) { K.on(b, function () { var p = S.profiles().filter(function (x) { return x.id === b.dataset.del; })[0]; K.dialog({ emoji: '🗑️', title: 'Delete ' + K.esc(p.name) + '?', text: 'All of ' + K.esc(p.name) + '’s saves go away.', buttons: [{ label: '🗑️ Delete', cls: 'btn-red', fn: function () { S.deleteProfile(p.id); show('profiles'); } }, { label: '⬅ Keep', cls: 'btn-grey' }] }); }); });
+      var av = K.AVATARS[0];
+      K.$$('[data-av]', mm).forEach(function (b) { K.on(b, function () { av = b.dataset.av; K.$$('[data-av]', mm).forEach(function (x) { x.classList.toggle('on', x === b); }); }); });
+      if (q('#mm-make')) K.on(q('#mm-make'), function () { var n = q('#mm-name').value.trim(); if (!n) { K.toast('✏️ Type a name first!'); return; } S.createProfile(n, av); K.toast('🎉 Welcome ' + n + '!', 'good'); show('home'); });
+      K.$$('[data-load]', mm).forEach(function (b) { K.on(b, function () { S.loadSlot(b.dataset.load); K.toast('📂 Loaded!', 'good'); hide(); }); });
+      K.$$('[data-sdel]', mm).forEach(function (b) { K.on(b, function () { K.dialog({ emoji: '🗑️', title: 'Delete this save?', buttons: [{ label: '🗑️ Delete', cls: 'btn-red', fn: function () { S.deleteSlot(b.dataset.sdel); show('load'); } }, { label: '⬅ Keep', cls: 'btn-grey' }] }); }); });
+      if (q('#mm-saveslot')) K.on(q('#mm-saveslot'), function () { var n = q('#mm-slotname').value.trim() || ('Save ' + (S.slots().length + 1)); if (S.saveSlot(n)) { K.toast('💾 Saved “' + n + '”', 'good'); show('load'); } else K.toast('😕 Could not save — storage is full', 'bad'); });
+      K.$$('[data-tog]', mm).forEach(function (b) { K.on(b, function () { var k = b.dataset.tog; S.settings[k] = !S.settings[k]; S.saveSettings(); show('settings'); }); });
+    }
+    var api = { show: show, hide: hide, el: mm };
+    K.MM = api;
+    return api;
+  };
+  // a little "🏠 Main Menu" chip for each game's own menu header
+  K.mainMenuChip = function (S) {
+    var p = S.profile(), b = K.el('button', 'mm-chip', '<span>' + p.avatar + '</span> ' + K.esc(p.name) + ' · 🏠 Main Menu');
+    b.setAttribute('data-tip', 'Main menu: players, saves, settings');
+    K.on(b, function () { if (K.MM) K.MM.show('home'); });
+    return b;
+  };
+
+  /* ---------------- DETAILS POPUPS (hover or long-press) ----------------
+     Any element with data-tip (or title) shows a popup. Icons without one get a meaning from the glossary. */
+  K.GLOSSARY = { '🪙': 'Coins', '🧊': 'Metal cubes', '❤️': 'Health', '🏆': 'Wins / best', '⭐': 'Stars / best', '📏': 'Distance', '💨': 'Speed', '🛡️': 'Shield / armour', '🔥': 'Fire', '🧊 ': 'Cubes', '🔒': 'Locked — buy it first', '✔': 'You own this', '⚙️': 'Engine / settings', '🌀': 'Springs', '🔧': 'Repair', '📜': 'Blueprint', '🏰': 'Fort', '🎯': 'Aim / shots', '💥': 'Damage', '🪖': 'Soldier', '💣': 'Weapon / bomb', '🗺️': 'Map', '📒': 'Sticker book', '🖼️': 'Museum', '🔊': 'Read it out loud', '🎁': 'Reward', '🛞': 'Tyre', '🚗': 'Vehicle', '🌍': 'Place', '🎉': 'Party!', '👑': 'Boss', '🛸': 'UFO' };
+  K.tipFor = function (el) {
+    if (!el) return '';
+    var t = el.getAttribute('data-tip') || el.getAttribute('title');
+    if (t) { if (el.hasAttribute('title')) { el.setAttribute('data-tip', t); el.removeAttribute('title'); } return t; }
+    var txt = (el.textContent || '').trim(); if (!txt) return '';
+    var found = []; Object.keys(K.GLOSSARY).forEach(function (e) { if (txt.indexOf(e.trim()) >= 0 && found.indexOf(K.GLOSSARY[e]) < 0) found.push(e.trim() + ' ' + K.GLOSSARY[e]); });
+    return found.length ? found.join(' · ') : '';
+  };
+  (function tips() {
+    var tip = null, timer = null, lp = null, target = null;
+    function el() { if (!tip) { tip = K.el('div', 'kit-tip'); document.body.appendChild(tip); } var host = (K.Play && K.Play.isOpen() && K.$('#play-stage')) || document.body; if (tip.parentNode !== host) host.appendChild(tip); return tip; }
+    function showTip(t, text) {
+      if (!text) return; var e = el(); e.innerHTML = K.esc(text); e.classList.add('on');
+      var host = e.parentNode, r = t.getBoundingClientRect(), hr = host === document.body ? { left: 0, top: 0 } : host.getBoundingClientRect();
+      var x = r.left + r.width / 2 - hr.left, y = r.top - hr.top - 8;
+      if (K.Play && K.Play.isOpen() && K.Play.rot) { var p = K.Play.local(t, { clientX: r.left + r.width / 2, clientY: r.top }); var o = 0, n = t; x = p.x; y = p.y; var ox = 0, oy = 0; while (n && n !== host) { ox += n.offsetLeft; oy += n.offsetTop; n = n.offsetParent; } x = ox + t.offsetWidth / 2; y = oy - 8; }
+      e.style.left = Math.max(8, x) + 'px'; e.style.top = Math.max(8, y) + 'px';
+    }
+    function hideTip() { clearTimeout(timer); if (tip) tip.classList.remove('on'); target = null; }
+    var SEL = '[data-tip],[title],.chip,.coins-pill,.stat-pill,.price,.step-card,.shop-item,.lock';
+    document.addEventListener('pointerover', function (e) {
+      if (e.pointerType !== 'mouse') return;
+      var t = e.target.closest && e.target.closest(SEL); if (!t || t === target) return;
+      hideTip(); target = t; timer = setTimeout(function () { showTip(t, K.tipFor(t)); }, 380);
+    });
+    document.addEventListener('pointerout', function (e) { if (e.pointerType === 'mouse' && target && !(e.relatedTarget && target.contains(e.relatedTarget))) hideTip(); });
+    document.addEventListener('pointerdown', function (e) {
+      hideTip();
+      if (e.pointerType === 'mouse') return;
+      var t = e.target.closest && e.target.closest(SEL); if (!t || t.classList.contains('hold-btn')) return;
+      clearTimeout(lp); lp = setTimeout(function () { showTip(t, K.tipFor(t)); setTimeout(hideTip, 2200); }, 480);
+    }, true);
+    document.addEventListener('pointerup', function () { clearTimeout(lp); }, true);
+    document.addEventListener('pointercancel', function () { clearTimeout(lp); }, true);
+  })();
+
+  /* ---------------- SOUND (tiny synth, no files) ---------------- */
+  var AC = null, master = null, muted = false;
+  function ac() {
+    if (AC) return AC;
+    try { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); master = AC.createGain(); master.gain.value = 0.5; master.connect(AC.destination); } catch (e) { AC = null; }
+    return AC;
+  }
+  document.addEventListener('pointerdown', function () { var c = ac(); if (c && c.state === 'suspended') c.resume(); }, true);
+  K.mute = function (m) { muted = m; if (master) master.gain.value = m ? 0 : 0.5; };
+  K.isMuted = function () { return muted; };
+  function tone(f, d, type, vol, slide, delay) {
+    var c = ac(); if (!c || muted) return;
+    var t = c.currentTime + (delay || 0);
+    var o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, slide), t + d);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.3, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + d + 0.05);
+  }
+  function noise(d, vol, lp, delay) {
+    var c = ac(); if (!c || muted) return;
+    var t = c.currentTime + (delay || 0), n = Math.floor(c.sampleRate * d), buf = c.createBuffer(1, n, c.sampleRate), ch = buf.getChannelData(0);
+    for (var i = 0; i < n; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    var s = c.createBufferSource(); s.buffer = buf;
+    var f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp || 1200;
+    var g = c.createGain(); g.gain.value = vol || 0.4;
+    s.connect(f); f.connect(g); g.connect(master); s.start(t);
+  }
+  K.tone = tone; K.noise = noise;
+  var SFX = {
+    click: function () { tone(660, 0.06, 'square', 0.12); },
+    pop: function () { tone(520, 0.12, 'sine', 0.3, 1100); },
+    bonk: function () { tone(220, 0.15, 'triangle', 0.4, 90); noise(0.08, 0.2, 900); },
+    boom: function () { noise(0.6, 0.6, 500); tone(120, 0.4, 'sine', 0.4, 40); },
+    bigboom: function () { noise(1.0, 0.8, 380); tone(90, 0.7, 'sine', 0.5, 30); },
+    coin: function () { tone(988, 0.08, 'square', 0.15); tone(1319, 0.18, 'square', 0.15, null, 0.07); },
+    coins: function () { for (var i = 0; i < 5; i++) tone(900 + i * 120, 0.08, 'square', 0.1, null, i * 0.06); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.22, 'triangle', 0.3, null, i * 0.13); }); },
+    lose: function () { [392, 330, 262].forEach(function (f, i) { tone(f, 0.3, 'triangle', 0.25, null, i * 0.18); }); },
+    whoosh: function () { noise(0.25, 0.25, 2400); },
+    zap: function () { tone(1400, 0.15, 'sawtooth', 0.15, 300); },
+    buzz: function () { tone(140, 0.2, 'square', 0.15); },
+    squish: function () { tone(300, 0.18, 'sine', 0.3, 120); },
+    ding: function () { tone(1568, 0.3, 'sine', 0.25); },
+    shot: function () { tone(180, 0.12, 'square', 0.25, 60); noise(0.12, 0.3, 1500); },
+    pew: function () { tone(1200, 0.07, 'square', 0.1, 500); },
+    thud: function () { tone(90, 0.2, 'sine', 0.5, 40); noise(0.1, 0.25, 400); },
+    splash: function () { noise(0.5, 0.4, 1800); },
+    crunch: function () { noise(0.35, 0.5, 900); tone(80, 0.25, 'square', 0.2, 40); },
+    horn: function () { tone(330, 0.35, 'sawtooth', 0.18); tone(415, 0.35, 'sawtooth', 0.18); },
+    sparkle: function () { [1568, 2093, 2637].forEach(function (f, i) { tone(f, 0.12, 'sine', 0.12, null, i * 0.05); }); }
+  };
+  K.sfx = function (n) { try { if (SFX[n]) SFX[n](); } catch (e) { } };
+  K.SFX = SFX;
+
+  /* ---------------- HOLD BUTTONS + INSTANT TAPS ----------------
+     Pointer capture so a drifting finger never stops the hold;
+     preventDefault on touch and mouse, no context menu, no selection. */
+  function noSel(el) {
+    el.style.touchAction = 'none'; el.style.userSelect = 'none'; el.style.webkitUserSelect = 'none'; el.style.webkitTouchCallout = 'none';
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    el.addEventListener('selectstart', function (e) { e.preventDefault(); });
+    el.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
+    el.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+    el.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    el.addEventListener('dragstart', function (e) { e.preventDefault(); });
+  }
+  K.noSel = noSel;
+  K.hold = function (el, onDown, onUp) {
+    noSel(el); el.classList.add('hold-btn');
+    var held = false, pid = null;
+    function start(e) {
+      e.preventDefault(); if (held) return;
+      held = true; pid = e.pointerId;
+      try { el.setPointerCapture(e.pointerId); } catch (x) { }
+      el.classList.add('held'); if (onDown) onDown(e);
+    }
+    function end(e) {
+      if (!held || (e && pid != null && e.pointerId !== pid)) return;
+      held = false; el.classList.remove('held');
+      try { el.releasePointerCapture(pid); } catch (x) { }
+      pid = null; if (onUp) onUp(e);
+    }
+    el.addEventListener('pointerdown', start);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', end);
+    el.isHeld = function () { return held; };
+    el.release = function () { if (held) { held = false; el.classList.remove('held'); if (onUp) onUp(); } };
+    return el;
+  };
+  K.tap = function (el, fn) {
+    noSel(el);
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); if (el.disabled) return; fn(e); });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(e); } });
+    return el;
+  };
+  K.on = function (el, fn) { el.addEventListener('click', function (e) { if (el.disabled) return; K.sfx('click'); fn(e); }); return el; };
+
+  /* ---------------- DIALOGS + TOASTS (in-page) ---------------- */
+  K.dialog = function (o) {
+    var back = K.el('div', 'kit-dlg-back');
+    var box = K.el('div', 'kit-dlg');
+    box.innerHTML = (o.emoji ? '<div class="kit-dlg-emoji">' + o.emoji + '</div>' : '') + (o.title ? '<h2>' + o.title + '</h2>' : '') + (o.text ? '<p>' + o.text + '</p>' : '') + (o.html || '');
+    var row = K.el('div', 'kit-dlg-btns');
+    (o.buttons || [{ label: 'OK' }]).forEach(function (b) {
+      var btn = K.el('button', 'btn ' + (b.cls || 'btn-green'), b.label);
+      K.on(btn, function () { close(); if (b.fn) b.fn(); });
+      row.appendChild(btn);
+    });
+    box.appendChild(row); back.appendChild(box);
+    var host = (K.Play && K.Play.isOpen() && K.$('#play-stage')) || document.body;
+    host.appendChild(back);
+    function close() { if (back.parentNode) back.parentNode.removeChild(back); }
+    back.close = close; return back;
+  };
+  K.toast = function (msg, cls) {
+    var host = (K.Play && K.Play.isOpen() && K.$('#play-stage')) || document.body;
+    var t = K.el('div', 'kit-toast ' + (cls || ''), msg);
+    host.appendChild(t);
+    setTimeout(function () { t.classList.add('out'); }, 1700);
+    setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 2200);
+  };
+
+  /* ---------------- STEP CARDS ---------------- */
+  K.steps = function (host, steps, o) {
+    o = o || {};
+    var wrap = K.el('div', 'steps' + (o.mini ? ' steps-mini' : ''));
+    if (o.title) wrap.appendChild(K.el('div', 'steps-title', o.title));
+    var row = K.el('div', 'steps-row');
+    steps.forEach(function (s, i) {
+      var c = K.el('div', 'step-card');
+      c.innerHTML = '<div class="step-num">Step ' + (i + 1) + '</div><div class="step-pic">' + s[0] + '</div><div class="step-txt">' + s[1] + '</div>';
+      row.appendChild(c);
+    });
+    wrap.appendChild(row);
+    if (host) host.appendChild(wrap);
+    return wrap;
+  };
+
+  /* ---------------- DROP-DOWNS (one open at a time) ---------------- */
+  K.accordion = function (host, sections) {
+    var items = [];
+    sections.forEach(function (s) {
+      var it = K.el('div', 'acc');
+      var head = K.el('button', 'acc-head', '<span>' + s.title + '</span><span class="acc-arrow">▼</span>');
+      var body = K.el('div', 'acc-body');
+      it.appendChild(head); it.appendChild(body); host.appendChild(it);
+      var rec = { it: it, body: body, s: s, open: false };
+      items.push(rec);
+      K.on(head, function () { toggle(rec); });
+    });
+    function toggle(rec, force) {
+      var want = force != null ? force : !rec.open;
+      items.forEach(function (r) { if (r !== rec && r.open) { r.open = false; r.it.classList.remove('open'); r.body.innerHTML = ''; } });
+      rec.open = want; rec.it.classList.toggle('open', want);
+      rec.body.innerHTML = '';
+      if (want) rec.s.render(rec.body);
+    }
+    return {
+      open: function (id) { items.forEach(function (r) { if (r.s.id === id) toggle(r, true); }); },
+      refresh: function () { items.forEach(function (r) { if (r.open) { r.body.innerHTML = ''; r.s.render(r.body); } }); },
+      openId: function () { var o = null; items.forEach(function (r) { if (r.open) o = r.s.id; }); return o; },
+      items: items
+    };
+  };
+
+  /* ---------------- FULL SCREEN LAYER ----------------
+     A pure state flip into a whole-screen layer inside the page.
+     Portrait phones get a CSS rotation; Flip turns the view around. */
+  var P = { open: false, rot: 0, flipped: false, opts: {} };
+  K.Play = P;
+  P.isOpen = function () { return P.open; };
+  P.init = function (opts) {
+    P.opts = opts || {};
+    var layer = K.$('#play-layer');
+    if (!layer) {
+      layer = K.el('div', 'play-layer'); layer.id = 'play-layer';
+      layer.innerHTML = '<div id="play-stage" class="play-stage"><div class="play-strip" id="play-strip">' +
+        '<button class="sbtn sb-menu" id="pl-menu">🏠 Menu</button><button class="sbtn sb-flip" id="pl-flip">🔄 Flip</button>' +
+        '<button class="sbtn sb-close" id="pl-close">✖ Exit Full Screen</button><button class="sbtn sb-hide" id="pl-hide">🙈 Hide info</button>' +
+        '<div class="strip-info" id="strip-info"></div></div><button class="sbtn strip-show" id="pl-show">👀 Show</button>' +
+        '<div class="play-body" id="play-body"></div></div>';
+      document.body.appendChild(layer);
+    }
+    K.on(K.$('#pl-menu'), function () { P.close('menu'); });
+    K.on(K.$('#pl-close'), function () { P.close('close'); });
+    K.on(K.$('#pl-flip'), function () { P.flipped = !P.flipped; P.layout(); });
+    K.on(K.$('#pl-hide'), function () { K.$('#play-stage').classList.add('strip-hidden'); P.layout(); });
+    K.on(K.$('#pl-show'), function () { K.$('#play-stage').classList.remove('strip-hidden'); P.layout(); });
+    window.addEventListener('resize', function () { if (P.open) P.layout(); });
+    window.addEventListener('orientationchange', function () { setTimeout(function () { if (P.open) P.layout(); }, 200); });
+    return layer;
+  };
+  P.layout = function () {
+    var st = K.$('#play-stage'); if (!st) return;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var rot = (P.opts.rotate !== false && vh > vw) ? 90 : 0;
+    if (P.flipped) rot += 180;
+    P.rot = rot;
+    var side = rot % 180 !== 0;
+    var w = side ? vh : vw, h = side ? vw : vh;
+    st.style.width = w + 'px'; st.style.height = h + 'px';
+    st.style.left = ((vw - w) / 2) + 'px'; st.style.top = ((vh - h) / 2) + 'px';
+    st.style.transform = rot ? 'rotate(' + rot + 'deg)' : 'none';
+    P.w = w; P.h = h;
+    if (P.opts.onResize) P.opts.onResize(w, h);
+  };
+  P.show = function () {
+    if (P.open) return;
+    P.open = true;
+    document.documentElement.classList.add('playing');
+    K.$('#play-layer').classList.add('on');
+    window.scrollTo(0, 0);
+    P.layout();
+    if (P.opts.onOpen) P.opts.onOpen();
+    P.layout();
+  };
+  P.close = function (why) {
+    if (!P.open) return;
+    P.open = false;
+    K.$$('.kit-dlg-back', K.$('#play-stage')).forEach(function (d) { d.parentNode.removeChild(d); });
+    K.$('#play-layer').classList.remove('on');
+    document.documentElement.classList.remove('playing');
+    if (P.opts.onClose) P.opts.onClose(why || 'menu');
+  };
+  /* Map a pointer event to coordinates inside an element living in the
+     (possibly rotated) stage. Works when not rotated too. */
+  P.local = function (el, e) {
+    var st = K.$('#play-stage');
+    if (!P.open || !st.contains(el) || !P.rot) {
+      var r = el.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var dx = e.clientX - vw / 2, dy = e.clientY - vh / 2;
+    var a = -P.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    var x = dx * c - dy * s + P.w / 2, y = dx * s + dy * c + P.h / 2;
+    var ox = 0, oy = 0, n = el;
+    while (n && n !== st) { ox += n.offsetLeft; oy += n.offsetTop; n = n.offsetParent; }
+    return { x: x - ox, y: y - oy };
+  };
+  P.info = function (html) { var i = K.$('#strip-info'); if (i && i._h !== html) { i.innerHTML = html; i._h = html; } };
+
+  /* ---------------- LOADING ---------------- */
+  K.ready = function () {
+    var l = K.$('#loading'); if (l) l.parentNode.removeChild(l);
+    document.documentElement.classList.add('ready');
+  };
+  K.loadGuard = function (ms) {
+    setTimeout(function () {
+      var l = K.$('#loading'); if (!l) return;
+      l.innerHTML = '<div>😕 Still loading…</div><button class="btn btn-green" id="retry-load">🔁 Tap to try again</button>';
+      var b = K.$('#retry-load'); if (b) b.addEventListener('click', function () { location.reload(); });
+    }, ms || 15000);
+  };
+
+  /* ---------------- MISC ---------------- */
+  K.coinsFly = function (n, x, y) {
+    var host = (P.isOpen() && K.$('#play-stage')) || document.body;
+    var t = K.el('div', 'coin-fly', '+' + n + ' 🪙');
+    t.style.left = (x || 50) + 'px'; t.style.top = (y || 50) + 'px';
+    host.appendChild(t); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 1200);
+  };
+  K.fit = function (cv, w, h) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    return dpr;
+  };
+})();
+
+</script>
+<script>Kit.loadGuard(15000);</script>
+<script>
+/* Sea Ship Sandbox — data: 16 ships, 16 destruction tools, treasure. */
+(function () {
+  'use strict';
+  var SD = {};
+  window.SD = SD;
+  // len px, height px (hull), sections, mass, top speed, price, colours
+  SD.SHIPS = [
+    { id: 'sailboat', name: 'Sailboat', emoji: '⛵', len: 120, h: 28, n: 3, price: 0, hull: '#ffffff', deck: '#c58a4a', kind: 'sail', speed: 70 },
+    { id: 'rowboat', name: 'Rowboat', emoji: '🛶', len: 90, h: 22, n: 2, price: 0, hull: '#c58a4a', deck: '#8a5a2b', kind: 'row', speed: 50 },
+    { id: 'speedboat', name: 'Speedboat', emoji: '🚤', len: 130, h: 26, n: 3, price: 0, hull: '#ff4d4d', deck: '#ffffff', kind: 'speed', speed: 150 },
+    { id: 'fishing', name: 'Fishing Boat', emoji: '🎣', len: 150, h: 34, n: 3, price: 40, hull: '#3d8bfd', deck: '#ffffff', kind: 'fishing', speed: 60 },
+    { id: 'tug', name: 'Tugboat', emoji: '🚢', len: 140, h: 38, n: 3, price: 60, hull: '#e63946', deck: '#2b2b33', kind: 'tug', speed: 55 },
+    { id: 'pirate', name: 'Pirate Ship', emoji: '🏴‍☠️', len: 230, h: 50, n: 4, price: 120, hull: '#6b3f1f', deck: '#a0703f', kind: 'pirate', speed: 65 },
+    { id: 'cargo', name: 'Cargo Ship', emoji: '📦', len: 320, h: 48, n: 5, price: 150, hull: '#2f5d8a', deck: '#c4553b', kind: 'cargo', speed: 45 },
+    { id: 'sub', name: 'Submarine', emoji: '🟡', len: 220, h: 40, n: 4, price: 180, hull: '#ffd23f', deck: '#d9a400', kind: 'sub', speed: 60 },
+    { id: 'ferry', name: 'Ferry', emoji: '⛴️', len: 260, h: 54, n: 4, price: 160, hull: '#ffffff', deck: '#2fbf71', kind: 'ferry', speed: 55 },
+    { id: 'yacht', name: 'Yacht', emoji: '🛥️', len: 200, h: 40, n: 4, price: 200, hull: '#f4f4f4', deck: '#3d8bfd', kind: 'yacht', speed: 90 },
+    { id: 'paddle', name: 'Paddle Steamer', emoji: '🎡', len: 240, h: 50, n: 4, price: 220, hull: '#ffffff', deck: '#e63946', kind: 'paddle', speed: 45 },
+    { id: 'battleship', name: 'Battleship', emoji: '⚓', len: 340, h: 52, n: 5, price: 300, hull: '#7d8b9c', deck: '#5b6b7a', kind: 'battle', speed: 50 },
+    { id: 'tanker', name: 'Oil Tanker', emoji: '🛢️', len: 360, h: 50, n: 6, price: 280, hull: '#c4553b', deck: '#2b2b33', kind: 'tanker', speed: 40 },
+    { id: 'carrier', name: 'Aircraft Carrier', emoji: '✈️', len: 400, h: 56, n: 6, price: 400, hull: '#6b7280', deck: '#4b5563', kind: 'carrier', speed: 45 },
+    { id: 'liner', name: 'Big Liner', emoji: '🛳️', len: 420, h: 64, n: 6, price: 450, hull: '#1d3557', deck: '#ffffff', kind: 'liner', speed: 50 },
+    { id: 'titanic', name: 'RMS Titanic', emoji: '🎩', len: 460, h: 68, n: 6, price: 600, hull: '#15151c', deck: '#ffffff', kind: 'titanic', speed: 48 }
+  ];
+  SD.ship = function (id) { return SD.SHIPS.filter(function (s) { return s.id === id; })[0] || SD.SHIPS[0]; };
+  // destruction tools: a few free, most locked until bought
+  SD.TOOLS = [
+    { id: 'cannon', name: 'Cannonball', emoji: '⚫', price: 0, blurb: 'Classic bonk' },
+    { id: 'rock', name: 'Big Rock', emoji: '🪨', price: 0, blurb: 'Drops from the sky' },
+    { id: 'splash', name: 'Splash Bomb', emoji: '💦', price: 0, blurb: 'Makes a big wave' },
+    { id: 'bomb', name: 'Bomb', emoji: '💣', price: 40, blurb: 'Boom on the deck' },
+    { id: 'harpoon', name: 'Harpoon', emoji: '🔱', price: 60, blurb: 'Hooks and drags' },
+    { id: 'depth', name: 'Depth Charge', emoji: '🛢️', price: 60, blurb: 'Underwater geyser' },
+    { id: 'anchor', name: 'Giant Anchor', emoji: '⚓', price: 70, blurb: 'Dust-crunch dent' },
+    { id: 'torpedo', name: 'Torpedo', emoji: '🚀', price: 80, blurb: 'Zooms under water' },
+    { id: 'meteor', name: 'Meteor Shower', emoji: '☄️', price: 90, blurb: 'Ember meteors' },
+    { id: 'fireworks', name: 'Fireworks', emoji: '🎆', price: 100, blurb: 'Coloured stars' },
+    { id: 'iceberg', name: 'Iceberg', emoji: '🧊', price: 110, blurb: 'Rams the hull' },
+    { id: 'lightning', name: 'Lightning', emoji: '⚡', price: 120, blurb: 'Zap from the clouds' },
+    { id: 'whirlpool', name: 'Whirlpool', emoji: '🌀', price: 140, blurb: 'Spins ships down' },
+    { id: 'laser', name: 'Laser Cutter', emoji: '🔦', price: 150, blurb: 'Press on a ship, slide to slice' },
+    { id: 'tsunami', name: 'Tsunami', emoji: '🌊', price: 180, blurb: 'A giant wave' },
+    { id: 'mega', name: 'Mega Bomb', emoji: '💥', price: 200, blurb: 'Double-flash mega boom' },
+    { id: 'kraken', name: 'Kraken', emoji: '🐙', price: 250, blurb: 'Wraps, squeezes, drags' }
+  ];
+  SD.tool = function (id) { return SD.TOOLS.filter(function (t) { return t.id === id; })[0] || SD.TOOLS[0]; };
+  SD.LOOT = [
+    { id: 'coins', name: 'Gold Coins', emoji: '🪙', min: 10, max: 25 }, { id: 'pearl', name: 'Pearl', emoji: '🦪', min: 15, max: 30 },
+    { id: 'gem', name: 'Gem', emoji: '💎', min: 25, max: 45 }, { id: 'chest', name: 'Treasure Chest', emoji: '🧰', min: 35, max: 55 }, { id: 'crown', name: 'Crown', emoji: '👑', min: 45, max: 60 }
+  ];
+  SD.JUNK = [{ name: 'Old Boot', emoji: '👢' }, { name: 'Soggy Sock', emoji: '🧦' }, { name: 'Tin Can', emoji: '🥫' }, { name: 'Rubber Duck', emoji: '🦆' }];
+  SD.SINK_PAY = 10;
+})();
+
+</script>
+<script>
+/* Sea Ship Sandbox — the sea: thick viscous water you can grab, ships with section buoyancy,
+   3-stage section damage, flooding, breaking in two, sinking to the seabed, 17 tools. Fixed 120 Hz step. */
+(function () {
+  'use strict';
+  var K = window.Kit, Sea = {};
+  window.Sea = Sea;
+  var WW = 1280, WH = 720, SEA = 360, BED = 628, N = 161, DX = WW / (N - 1), G = 420, STEP = 1 / 120;
+  Sea.WW = WW; Sea.SEA = SEA; Sea.BED = BED;
+  var cv, ctx, dpr = 1, sc = 1, ox = 0, oy = 0, raf = 0, last = 0, acc = 0, st = null, bg = null;
+
+  /* ---------------- water ---------------- */
+  function newWater() { var w = { h: new Float32Array(N), v: new Float32Array(N), trench: new Float32Array(N), waveAmp: 1, waveSpeed: 1, level: 0, t: 0 }; return w; }
+  function surfY(x) { var W = st.water, f = K.clamp(x / DX, 0, N - 1.001), i = Math.floor(f), k = f - i; var y0 = SEA + W.level + W.trench[i] + W.h[i] + ambient(i), y1 = SEA + W.level + W.trench[i + 1] + W.h[i + 1] + ambient(i + 1); return y0 + (y1 - y0) * k; }
+  Sea.surfY = function (x) { return surfY(x); };
+  function ambient(i) { var W = st.water, t = W.t * W.waveSpeed; return W.waveAmp * (Math.sin(i * 0.19 + t * 1.3) * 5 + Math.sin(i * 0.07 - t * 0.8) * 7); }
+  function waterStep(dt) {
+    var W = st.water, h = W.h, v = W.v; W.t += dt;
+    // thick, viscous: soft springs, heavy damping, lazy spread
+    for (var i = 0; i < N; i++) { v[i] += (-14 * h[i] - 2.6 * v[i]) * dt; }
+    for (var pass = 0; pass < 2; pass++) for (var j = 1; j < N - 1; j++) { var d = (h[j - 1] + h[j + 1] - 2 * h[j]) * 0.08; v[j] += d * 60 * dt; }
+    for (var k = 0; k < N; k++) { h[k] += v[k] * dt; h[k] = K.clamp(h[k], -160, 160); }
+    // the grab: pull up into a column, push down, slosh sideways
+    var g = st.grab;
+    if (g && g.mode === 'pull') {
+      g.bx += (g.x - g.bx) * Math.min(1, dt * 2.2);   // the base follows the hand lazily (moves a little slower)
+      var surf = SEA + W.level, lift = surf - g.y;
+      for (var m = 0; m < N; m++) {
+        var dxm = (m * DX - g.bx) / 70, f = Math.exp(-dxm * dxm);
+        var want = lift > 0 ? -Math.min(120, lift * 0.5) * f : Math.min(110, -lift * 0.7) * f;
+        h[m] += (want - h[m]) * f * Math.min(1, dt * 5);
+        v[m] += (g.x - g.px) * 0.02 * f * (m * DX < g.bx ? -1 : 1);
+      }
+      g.px = g.x;
+    }
+    if (g && g.mode === 'dig') {   // pressing in and dragging digs trenches that stay dug
+      var depth = Math.min(140, (g.y - SEA) * 0.55); for (var q = 0; q < N; q++) { var dq = (q * DX - g.x) / 26; if (Math.abs(dq) < 3) W.trench[q] = Math.max(W.trench[q], depth * Math.exp(-dq * dq)); }
+    }
+  }
+  function releaseGrab(g) {
+    if (g.mode === 'pull') {
+      var surf = SEA + st.water.level, lift = surf - g.y;
+      if (lift > 20) { for (var i = 0; i < 24; i++) st.fx.push({ x: g.x + K.rand(-14, 14), y: g.y + K.rand(0, 20), vx: K.rand(-90, 90), vy: K.rand(-120, 40), t: K.rand(0.6, 1.2), col: 'rgba(170,220,255,.9)', r: K.rand(3, 7), g: G }); K.sfx('splash'); }
+      for (var m = 0; m < N; m++) { var d = (m * DX - g.bx) / 60, f = Math.exp(-d * d); st.water.v[m] += (lift > 0 ? 160 : -100) * f; }   // gentle snap-back and ripples
+      st.rings.push({ x: g.bx, t: 1.2 });
+    }
+    st.grab = null;
+  }
+
+  /* ---------------- ships ---------------- */
+  function spawnShip(id, x) {
+    var d = SD.ship(id), n = d.n, s = {
+      d: d, x: x != null ? x : K.rand(220, 1060), y: SEA - 10, ang: 0, vx: 0, vy: 0, w: 0, L: d.len, H: d.h, draft: d.h * (d.kind === 'sub' ? 0.85 : 0.55),
+      sec: [], sinking: false, split: -1, halves: null, onBed: false, uid: Math.random(), throttle: 0, dir: 1, fireT: 0, wrap: 0, cut: null
+    };
+    for (var i = 0; i < n; i++) s.sec.push({ hp: 100, flood: 0, scorch: 0, fire: 0, dents: [], laser: [], hole: 0 });
+    st.ships.push(s); st.driven = s;
+    if (st.ships.filter(function (q) { return !q.sinking && !q.onBed; }).length > 6) { var old = st.ships.filter(function (q) { return !q.sinking && !q.onBed && q !== s; })[0]; if (old) old.gone = true; }
+    st.ships = st.ships.filter(function (q) { return !q.gone; });
+    K.sfx('horn');
+    return s;
+  }
+  Sea.spawn = spawnShip;
+  function stage(sec) { return sec.hp < 15 ? 3 : sec.hp < 45 ? 2 : sec.hp < 75 ? 1 : 0; }
+  Sea.stage = stage;
+  function shipHealth(s) { return Math.round(s.sec.reduce(function (a, q) { return a + Math.max(0, q.hp); }, 0) / s.sec.length); }
+  Sea.health = shipHealth;
+  function localToWorld(s, lx, ly) { var c = Math.cos(s.ang), si = Math.sin(s.ang); return { x: s.x + lx * c - ly * si, y: s.y + lx * si + ly * c }; }
+  function worldToLocal(s, x, y) { var c = Math.cos(-s.ang), si = Math.sin(-s.ang), dx = x - s.x, dy = y - s.y; return { x: dx * c - dy * si, y: dx * si + dy * c }; }
+  function secAt(s, lx) { return K.clamp(Math.floor((lx + s.L / 2) / (s.L / s.sec.length)), 0, s.sec.length - 1); }
+  function hitShip(x, y, pad) { pad = pad || 0; for (var i = st.ships.length - 1; i >= 0; i--) { var s = st.ships[i]; if (s.halves) continue; var l = worldToLocal(s, x, y); if (Math.abs(l.x) < s.L / 2 + pad && l.y > -s.H * 1.6 - pad && l.y < s.draft + pad) return { s: s, l: l, i: secAt(s, l.x) }; } return null; }
+  Sea.hitShip = hitShip;
+  function damage(s, i, dmg, kind, lx, ly) {
+    if (s.halves || s.onBed) return;
+    var q = s.sec[i]; if (!q) return;
+    var before = stage(q);
+    q.hp = Math.max(0, q.hp - dmg);
+    if (kind === 'fire' || kind === 'boom') { q.scorch = Math.min(1, q.scorch + dmg / 60); if (Math.random() < 0.6) q.fire = Math.max(q.fire, 4 + Math.random() * 3); }
+    if (kind === 'dent' || kind === 'boom' || kind === 'hit') q.dents.push({ x: lx != null ? lx : (-s.L / 2 + (i + 0.5) * s.L / s.sec.length), y: ly != null ? K.clamp(ly, -s.H * 0.3, s.draft * 0.8) : 0, r: 6 + dmg / 6 });
+    if (q.dents.length > 6) q.dents.shift();
+    if (stage(q) > before) { K.sfx(stage(q) === 3 ? 'crunch' : 'thud'); if (stage(q) === 3) say('💥 Torn open!', '#ff3b30', localToWorld(s, -s.L / 2 + (i + 0.5) * s.L / s.sec.length, 0)); }
+    s.flash = 0.15;
+  }
+  Sea.damage = damage;
+  function shipStep(s, dt) {
+    if (s.onBed) return;
+    if (s.halves) { halvesStep(s, dt); return; }
+    var n = s.sec.length, segL = s.L / n, totalF = 0, torque = 0, mass = n;
+    for (var i = 0; i < n; i++) {
+      var q = s.sec[i], lx = -s.L / 2 + (i + 0.5) * segL, bot = localToWorld(s, lx, s.draft), sy = surfY(bot.x);
+      var d = K.clamp(bot.y - sy, 0, s.draft + s.H);
+      // flooding through damaged sections that sit in the water
+      var stg = stage(q), rate = stg === 3 ? 0.22 : stg === 2 ? 0.025 : stg === 1 ? 0.004 : 0;
+      if (d > s.draft * 0.3) q.flood = Math.min(1, q.flood + rate * dt);
+      if (q.fire > 0) { q.fire -= dt; q.hp = Math.max(0, q.hp - 1.2 * dt); q.scorch = Math.min(1, q.scorch + 0.02 * dt); }
+      var F = G * (d / (s.draft * 0.62)) * (1 - 0.96 * q.flood);
+      totalF += F; torque += F * lx; (s.dbg || (s.dbg = []))[i] = F;
+    }
+    for (var j = 0; j < n - 1; j++) { var a = s.sec[j], b = s.sec[j + 1], fl = (a.flood - b.flood) * 0.04 * dt; a.flood -= fl; b.flood += fl; }
+    var fy = G * mass - totalF;
+    s.vy += fy / mass * dt; s.vy *= 1 - 1.6 * dt;
+    s.w += (-torque / (mass * s.L * s.L / 14)) * dt * 60 - s.ang * 1.2 * dt; s.w *= 1 - 2.5 * dt;
+    // waves push ships along the slope of the water
+    var slope = (surfY(s.x + 20) - surfY(s.x - 20)) / 40; s.vx += -slope * 120 * dt;
+    if (st.driven === s && s.throttle !== 0) s.vx += s.dir * Math.abs(s.throttle) * s.d.speed * 0.5 * dt;
+    s.vx *= 1 - 0.9 * dt;
+    s.x += s.vx * dt; s.y += s.vy * dt; s.ang += s.w * dt; s.ang = K.clamp(s.ang, -1.2, 1.2);
+    if (s.x < s.L / 2) { s.x = s.L / 2; s.vx = Math.abs(s.vx) * 0.4; } if (s.x > WW - s.L / 2) { s.x = WW - s.L / 2; s.vx = -Math.abs(s.vx) * 0.4; }
+    // rocks
+    st.rocks.forEach(function (r) { var l = worldToLocal(s, r.x, r.top + 10); if (Math.abs(l.x) < s.L / 2 + 4 && s.y + s.draft > r.top) { var push = l.x > 0 ? -1 : 1, rel = Math.abs(s.vx); s.vx = push * Math.max(20, rel * 0.5); if (rel > 25) { damage(s, secAt(s, l.x), rel * 0.35, 'hit', l.x, s.draft * 0.6); K.sfx('crunch'); burst(r.x, r.top, '#bbb', 8); } } });
+    // a badly damaged ship sinks: when most of the hull is gone it cracks in two at the weakest point
+    var avgFlood = s.sec.reduce(function (a, q2) { return a + q2.flood; }, 0) / n, torn = s.sec.filter(function (q3) { return stage(q3) === 3; }).length;
+    if ((avgFlood > 0.55 || torn >= Math.ceil(n * 0.6) || shipHealth(s) < 12) && !s.sinking) startSinking(s);
+    if (s.y > BED - s.draft) { s.y = BED - s.draft; settle(s); }
+    if (s.flash > 0) s.flash -= dt;
+    // bubbles + water streaming in through torn holes
+    for (var h2 = 0; h2 < n; h2++) { var q4 = s.sec[h2]; if (stage(q4) >= 3 && Math.random() < dt * 8) { var p = localToWorld(s, -s.L / 2 + (h2 + 0.5) * segL, s.draft * 0.2); var underwater = p.y > surfY(p.x); st.fx.push({ x: p.x, y: p.y, vx: underwater ? K.rand(-10, 10) : K.rand(-40, 40), vy: underwater ? -K.rand(30, 70) : K.rand(-60, -20), t: 1, col: underwater ? 'rgba(220,245,255,.8)' : 'rgba(150,210,255,.9)', r: 3, g: underwater ? -40 : G, bub: underwater }); } }
+  }
+  function startSinking(s) {
+    s.sinking = true; K.sfx('bigboom');
+    var n = s.sec.length;
+    if (n >= 3) {   // crack in two at the weakest section
+      var weakest = 1, wh = 1e9; for (var i = 1; i < n - 1; i++) if (s.sec[i].hp < wh) { wh = s.sec[i].hp; weakest = i; }
+      s.split = weakest;
+      var tearX = -s.L / 2 + weakest * s.L / n;
+      s.halves = [{ from: 0, to: weakest, pivot: tearX, ang: s.ang, x: s.x, y: s.y, vy: 0, w: -0.25, bed: false }, { from: weakest, to: n, pivot: tearX, ang: s.ang, x: s.x, y: s.y, vy: 0, w: 0.25, bed: false }];
+      say('💔 She’s cracking in two!', '#ff3b30', { x: s.x, y: s.y - 80 });
+    } else { s.halves = [{ from: 0, to: n, pivot: 0, ang: s.ang, x: s.x, y: s.y, vy: 0, w: 0.1, bed: false }]; say('🫧 Glug glug… sinking!', '#3d8bfd', { x: s.x, y: s.y - 80 }); }
+    if (!s.paid) { s.paid = true; Game.addCoins(SD.SINK_PAY); Game.data.sunk++; Game.save(); K.coinsFly(SD.SINK_PAY, 640 * sc + ox, 120); }
+  }
+  function halvesStep(s, dt) {
+    var all = true;
+    s.halves.forEach(function (h) {
+      if (h.bed) return; all = false;
+      h.vy = Math.min(90, h.vy + 40 * dt); h.y += h.vy * dt;
+      h.ang += h.w * dt; h.w *= 1 - 0.3 * dt;   // the halves hinge apart at the tear as they flood
+      if (Math.random() < dt * 14) { var p = halfPoint(s, h, (h.from + h.to) / 2); st.fx.push({ x: p.x + K.rand(-20, 20), y: p.y, vx: K.rand(-8, 8), vy: -K.rand(30, 80), t: 1.6, col: 'rgba(220,245,255,.85)', r: K.rand(2, 5), g: -30, bub: true }); }
+      var low = Math.max(halfPoint(s, h, h.from).y, halfPoint(s, h, h.to).y) + s.draft;
+      if (low >= BED - 4) { h.bed = true; h.y -= low - (BED - 4); K.sfx('thud'); st.shake = Math.max(st.shake, 6); burst(halfPoint(s, h, (h.from + h.to) / 2).x, BED - 4, '#d8c79a', 18); }   // thump onto the seabed
+    });
+    if (all && !s.onBed) settle(s);
+  }
+  function halfPoint(s, h, secIdx) { var lx = -s.L / 2 + secIdx * s.L / s.sec.length - h.pivot, c = Math.cos(h.ang), si = Math.sin(h.ang); var px = s.x + h.pivot * Math.cos(s.ang); return { x: px + lx * c, y: h.y + lx * si }; }
+  function settle(s) { if (s.onBed) return; s.onBed = true; if (!s.halves) s.halves = [{ from: 0, to: s.sec.length, pivot: 0, ang: s.ang, x: s.x, y: s.y, bed: true }]; st.wrecks.push(s); if (st.driven === s) st.driven = st.ships.filter(function (q) { return !q.sinking && !q.onBed; })[0] || null; Sea.onWreck(); }
+  Sea.onWreck = function () { };
+
+  /* ---------------- tools ---------------- */
+  function useTool(id, x, y) {
+    var T = st.tools;
+    if (id === 'cannon') T.push({ k: 'ball', x: x < 640 ? -20 : WW + 20, y: 200, tx: x, ty: y, t: 0, dur: 0.9 });
+    if (id === 'rock') T.push({ k: 'rock', x: x, y: -40, vy: 0, t: 0 });
+    if (id === 'splash') { waveAt(x, 220); burst(x, surfY(x), 'rgba(170,220,255,.9)', 30); K.sfx('splash'); }
+    if (id === 'bomb') T.push({ k: 'bomb', x: x, y: -30, vy: 60, t: 0 });
+    if (id === 'harpoon') { var h = hitShip(x, y, 30) || nearestShip(x); if (h) { T.push({ k: 'harpoon', s: h.s || h, t: 0, dir: x < (h.s || h).x ? 1 : -1 }); damage(h.s || h, h.i != null ? h.i : 0, 10, 'hit'); K.sfx('zap'); } }
+    if (id === 'depth') T.push({ k: 'depth', x: x, y: surfY(x), vy: 40, t: 0 });
+    if (id === 'anchor') T.push({ k: 'anchor', x: x, y: -60, vy: 0, t: 0 });
+    if (id === 'torpedo') T.push({ k: 'torp', x: x < 640 ? -40 : WW + 40, y: SEA + 70, dir: x < 640 ? 1 : -1, tx: x, t: 0 });
+    if (id === 'meteor') for (var i = 0; i < 5; i++) T.push({ k: 'meteor', x: x + K.rand(-120, 120) - 200, y: -60 - i * 70, vx: 180, vy: 260, t: 0 });
+    if (id === 'fireworks') for (var f = 0; f < 4; f++) T.push({ k: 'fw', x: x + K.rand(-60, 60), y: surfY(x), vy: -K.rand(380, 460), t: 0, col: K.pick(['#ff3b30', '#ffcc00', '#34c759', '#3d8bfd', '#ff5ea8', '#8e5cff']) });
+    if (id === 'iceberg') T.push({ k: 'ice', x: x < 640 ? -80 : WW + 80, dir: x < 640 ? 1 : -1, tx: x, t: 0 });
+    if (id === 'lightning') { st.bolts.push({ x: x, t: 0.35 }); st.flash = 0.25; K.sfx('zap'); K.noise(0.4, 0.6, 3000); var hs = hitShipColumn(x); if (hs) { damage(hs.s, hs.i, 30, 'fire'); hs.s.sec[hs.i].fire = 6; } }
+    if (id === 'whirlpool') st.whirls.push({ x: x, t: 5 });
+    if (id === 'tsunami') { for (var m = 0; m < 30; m++) st.water.v[m] -= 300 - m * 8; st.tsunami = 2.5; K.sfx('whoosh'); st.ships.forEach(function (s) { if (!s.sinking && !s.onBed) { s.vx += 160; s.w += 0.4; damage(s, 0, 10, 'hit'); } }); }
+    if (id === 'mega') T.push({ k: 'mega', x: x, y: -40, vy: 80, t: 0 });
+    if (id === 'kraken') { var hk = hitShip(x, y, 40) || nearestShip(x); if (hk) { var sk = hk.s || hk; st.krakens.push({ s: sk, t: 0, dur: 4.5 }); K.sfx('squish'); say('🐙 KRAKEN!', '#8e5cff', { x: sk.x, y: sk.y - 90 }); } }
+  }
+  Sea.useTool = useTool;
+  function nearestShip(x) { var best = null, bd = 1e9; st.ships.forEach(function (s) { if (s.sinking || s.onBed) return; var d = Math.abs(s.x - x); if (d < bd) { bd = d; best = s; } }); return best; }
+  function hitShipColumn(x) { for (var i = st.ships.length - 1; i >= 0; i--) { var s = st.ships[i]; if (s.halves) continue; var l = worldToLocal(s, x, s.y); if (Math.abs(l.x) < s.L / 2) return { s: s, i: secAt(s, l.x) }; } return null; }
+  function waveAt(x, amp) { for (var m = 0; m < N; m++) { var d = (m * DX - x) / 50; st.water.v[m] += amp * Math.exp(-d * d); } }
+  function explodeAt(x, y, R, dmg, kind) {
+    burst(x, y, '#ff9f1c', 24); burst(x, y, '#555', 12); st.rings.push({ x: x, y: y, R: R, t: 0.4 });
+    st.ships.forEach(function (s) { if (s.halves) return; for (var i = 0; i < s.sec.length; i++) { var p = localToWorld(s, -s.L / 2 + (i + 0.5) * s.L / s.sec.length, 0), d = Math.hypot(p.x - x, p.y - y); if (d < R + 20) { var l = worldToLocal(s, x, y); damage(s, i, dmg * (1 - 0.5 * d / (R + 20)), kind || 'boom', l.x, l.y); s.vy -= 30; s.w += (x < s.x ? 0.2 : -0.2); } } });
+    if (Math.abs(y - surfY(x)) < 50) waveAt(x, 120);
+    st.shake = Math.max(st.shake, R / 12); K.sfx(R > 100 ? 'bigboom' : 'boom');
+  }
+  function toolStep(t, dt) {
+    t.t += dt;
+    if (t.k === 'ball') { var k = Math.min(1, t.t / t.dur); var x = K.lerp(t.x, t.tx, k), y = K.lerp(t.y, t.ty, k) - Math.sin(k * Math.PI) * 120; t.cx = x; t.cy = y; if (k >= 1) { var h = hitShip(x, y, 10); if (h) { damage(h.s, h.i, 22, 'hit', h.l.x, h.l.y); h.s.vx += (t.x < t.tx ? 40 : -40); burst(x, y, '#aaa', 10); K.sfx('crunch'); } else { burst(x, surfY(x), 'rgba(170,220,255,.9)', 14); waveAt(x, 60); K.sfx('splash'); } t.done = true; } return; }
+    if (t.k === 'rock' || t.k === 'bomb' || t.k === 'anchor' || t.k === 'mega') {
+      t.vy += G * 1.4 * dt; t.y += t.vy * dt;
+      var hs = hitShip(t.x, t.y, 6);
+      if (hs || t.y > surfY(t.x)) {
+        if (t.k === 'rock') { if (hs) { damage(hs.s, hs.i, 30, 'hit', hs.l.x, hs.l.y); hs.s.vy += 60; K.sfx('crunch'); } waveAt(t.x, 140); burst(t.x, surfY(t.x), 'rgba(170,220,255,.9)', 24); K.sfx('splash'); }
+        if (t.k === 'bomb') explodeAt(t.x, t.y, 70, 40, 'boom');
+        if (t.k === 'anchor') { if (hs) { damage(hs.s, hs.i, 35, 'dent', hs.l.x, -hs.s.H * 0.3); hs.s.vy += 90; burst(t.x, t.y, '#c9b38a', 26); K.sfx('crunch'); say('⚓ CRUNCH!', '#8a5a2b', { x: t.x, y: t.y - 30 }); } else { waveAt(t.x, 100); K.sfx('splash'); } }
+        if (t.k === 'mega') { explodeAt(t.x, t.y, 170, 80, 'boom'); st.flash = 0.18; st.flash2 = 0.45; }   // double flash
+        t.done = true;
+      }
+      return;
+    }
+    if (t.k === 'harpoon') { if (t.s.halves) { t.done = true; return; } t.s.vx += t.dir * 140 * dt; if (t.t > 2) t.done = true; return; }
+    if (t.k === 'depth') { if (!t.boom) { t.y += t.vy * dt; if (t.y > SEA + 150 || t.t > 1.6) { t.boom = true; t.bt = 0; K.sfx('boom'); var hs2 = hitShipColumn(t.x); if (hs2) { damage(hs2.s, hs2.i, 35, 'hit', null, hs2.s.draft * 0.7); hs2.s.vy -= 120; hs2.s.w += K.rand(-0.4, 0.4); } waveAt(t.x, -200); } } else { t.bt += dt; for (var i = 0; i < 4; i++) st.fx.push({ x: t.x + K.rand(-18, 18), y: t.y, vx: K.rand(-20, 20), vy: -K.rand(250, 420), t: 0.9, col: 'rgba(210,240,255,.9)', r: K.rand(3, 7), g: 200 }); if (t.bt > 0.6) t.done = true; } return; }   // underwater geyser
+    if (t.k === 'torp') { t.x += t.dir * 420 * dt; st.fx.push({ x: t.x - t.dir * 20, y: t.y, vx: 0, vy: -20, t: 0.6, col: 'rgba(230,250,255,.8)', r: 3, g: -20, bub: true }); var ht = hitShipColumn(t.x); if (ht && Math.abs(ht.s.y + ht.s.draft * 0.7 - t.y) < 60) { damage(ht.s, ht.i, 45, 'boom', null, ht.s.draft * 0.7); ht.s.vy -= 80; explodeAt(t.x, t.y, 50, 0); t.done = true; } if (t.x < -60 || t.x > WW + 60) t.done = true; return; }
+    if (t.k === 'meteor') { t.x += t.vx * dt; t.y += t.vy * dt; st.fx.push({ x: t.x, y: t.y, vx: K.rand(-20, 20), vy: K.rand(-20, 20), t: 0.5, col: K.pick(['rgba(255,160,40,.9)', 'rgba(255,90,30,.8)', 'rgba(255,220,90,.9)']), r: K.rand(2, 5), g: 0 }); var hm = hitShip(t.x, t.y, 4); if (hm || t.y > surfY(t.x)) { if (hm) { damage(hm.s, hm.i, 15, 'fire', hm.l.x, hm.l.y); } burst(t.x, t.y, '#ff9f1c', 10); K.sfx('thud'); t.done = true; } return; }   // ember meteors
+    if (t.k === 'fw') { t.vy += 200 * dt; t.y += t.vy * dt; if (t.vy > -30) { for (var s2 = 0; s2 < 26; s2++) { var a = s2 / 26 * Math.PI * 2; st.fx.push({ x: t.x, y: t.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, t: 1.3, col: t.col, star: true, r: 4, g: 120 }); } K.sfx('pop'); var hf = hitShipColumn(t.x); if (hf && Math.abs(hf.s.y - t.y) < 140) damage(hf.s, hf.i, 12, 'fire'); t.done = true; } return; }   // coloured star fireworks
+    if (t.k === 'ice') { t.x += t.dir * 230 * dt; var hi = hitShipColumn(t.x + t.dir * 40); if (hi) { damage(hi.s, hi.i, 40, 'dent', null, 0); hi.s.vx += t.dir * 120; hi.s.w += t.dir * 0.3; K.sfx('crunch'); burst(t.x, SEA, '#e6f6ff', 20); t.done = true; } if (t.x < -120 || t.x > WW + 120) t.done = true; return; }
+  }
+
+  /* ---------------- step ---------------- */
+  function step(dt) {
+    st.t += dt;
+    waterStep(dt);
+    st.ships.forEach(function (s) { shipStep(s, dt); });
+    // ship-to-ship bumps
+    for (var i = 0; i < st.ships.length; i++) for (var j = i + 1; j < st.ships.length; j++) {
+      var a = st.ships[i], b = st.ships[j]; if (a.halves || b.halves) continue;
+      var dx = b.x - a.x, minD = (a.L + b.L) / 2 * 0.9;
+      if (Math.abs(dx) < minD) { var rel = a.vx - b.vx, push = (minD - Math.abs(dx)) * 0.5 * Math.sign(dx || 1); a.x -= push; b.x += push; if (Math.abs(rel) > 30) { damage(a, dx > 0 ? a.sec.length - 1 : 0, Math.abs(rel) * 0.3, 'dent'); damage(b, dx > 0 ? 0 : b.sec.length - 1, Math.abs(rel) * 0.3, 'dent'); K.sfx('crunch'); } var avg = (a.vx + b.vx) / 2; a.vx = avg - Math.sign(dx || 1) * 15; b.vx = avg + Math.sign(dx || 1) * 15; }
+    }
+    st.tools.forEach(function (t) { toolStep(t, dt); });
+    st.tools = st.tools.filter(function (t) { return !t.done; });
+    st.whirls.forEach(function (w) { w.t -= dt; st.ships.forEach(function (s) { if (s.halves) return; var d = s.x - w.x; if (Math.abs(d) < 220) { s.vx -= d * 0.6 * dt; s.w += 0.9 * dt; s.sec.forEach(function (q) { q.flood = Math.min(1, q.flood + 0.03 * dt); }); s.vy += 30 * dt; } }); for (var m = 0; m < N; m++) { var dd = (m * DX - w.x) / 80; st.water.h[m] += 30 * Math.exp(-dd * dd) * dt; } });
+    st.whirls = st.whirls.filter(function (w) { return w.t > 0; });
+    st.krakens.forEach(function (k) { k.t += dt; var s = k.s; if (s.halves) { k.done = true; return; } if (k.t > 0.8 && k.t < k.dur - 0.6) { s.sec.forEach(function (q, i) { if (i % 2 === 0) damage(s, i, 15 * dt, 'squeeze'); }); s.vy += 40 * dt; s.vx += Math.sin(k.t * 2) * 60 * dt; } if (k.t > k.dur) k.done = true; });   // wraps, squeezes and drags
+    st.krakens = st.krakens.filter(function (k) { return !k.done; });
+    if (st.cut) laserStep(dt);
+    st.fx.forEach(function (p) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g == null ? G : p.g) * dt; if (p.bub && p.y < surfY(p.x)) p.t = 0; });
+    st.fx = st.fx.filter(function (p) { return p.t > 0; });
+    st.texts.forEach(function (p) { p.t -= dt; p.y -= 25 * dt; }); st.texts = st.texts.filter(function (p) { return p.t > 0; });
+    st.rings.forEach(function (r) { r.t -= dt; }); st.rings = st.rings.filter(function (r) { return r.t > 0; });
+    st.bolts.forEach(function (b) { b.t -= dt; }); st.bolts = st.bolts.filter(function (b) { return b.t > 0; });
+    if (st.flash > 0) st.flash -= dt; if (st.flash2 > 0) { st.flash2 -= dt; if (st.flash2 < 0.2 && st.flash2 > 0.18) st.flash = 0.18; }
+    st.shake *= Math.pow(0.03, dt);
+    var d = st.driven; if (d && !d.halves) { var steer = (ui.left ? -1 : 0) + (ui.right ? 1 : 0); if (steer) { d.dir = steer; d.throttle = Math.max(1, Math.abs(st.engine)); } else d.throttle = 0; if (st.engine && !steer) { d.dir = st.engine > 0 ? 1 : -1; d.throttle = Math.abs(st.engine); } }
+  }
+  function laserStep(dt) {
+    var c = st.cut, s = c.s; if (s.halves) { st.cut = null; return; }
+    var l = worldToLocal(s, c.x, c.y), i = secAt(s, l.x);
+    if (Math.abs(l.x) < s.L / 2 + 10 && l.y > -s.H * 1.2 && l.y < s.draft + 10) {
+      damage(s, i, 60 * dt, 'laser');
+      var q = s.sec[i]; if (!q.laser.length || Math.abs(q.laser[q.laser.length - 1].y - l.y) > 3) q.laser.push({ x: l.x, y: K.clamp(l.y, -s.H * 0.6, s.draft) }); if (q.laser.length > 40) q.laser.shift();
+      for (var k = 0; k < 3; k++) st.fx.push({ x: c.x, y: c.y, vx: K.rand(-160, 160), vy: K.rand(-200, 30), t: 0.35, col: K.pick(['#fff6a0', '#ffcc00', '#ff7b00']), r: 2, g: 500 });   // sparks
+      if (Math.random() < dt * 10) K.tone(1400 + Math.random() * 300, 0.05, 'sawtooth', 0.05);
+    }
+  }
+
+  /* ---------------- start/stop ---------------- */
+  var ui = {};
+  Sea.start = function () {
+    st = { t: 0, water: newWater(), ships: [], wrecks: [], tools: [], fx: [], texts: [], rings: [], bolts: [], whirls: [], krakens: [], grab: null, cut: null, shake: 0, flash: 0, flash2: 0, engine: 0, driven: null, tsunami: 0,
+      rocks: [{ x: 70, top: SEA - 26 }, { x: 1212, top: SEA - 20 }] };
+    buildDom(); resize(K.Play.w, K.Play.h);
+    spawnShip(Game.data.ship, 520);
+    last = performance.now(); acc = 0; cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
+    Diver.reset();
+  };
+  Sea.stop = function () { cancelAnimationFrame(raf); raf = 0; Diver.stop(); };
+  Sea.state = function () { return st; };
+  Sea._view = function () { return { sc: sc, ox: ox, oy: oy }; };
+  Sea._tool = useTool; Sea._sink = function (s) { startSinking(s); };
+  Sea.resize = function (w, h) { if (cv) resize(w, h); };
+  Sea._step = function (sec) { for (var t = 0; t < sec; t += STEP) step(STEP); };
+
+  var body;
+  function buildDom() {
+    body = K.$('#play-body'); body.innerHTML = '';
+    cv = K.el('canvas', 'sea-cv'); body.appendChild(cv); ctx = cv.getContext('2d');
+    var tools = K.el('div', 'tool-row'); tools.id = 'tool-row'; body.appendChild(tools); renderTools();
+    var bar = K.el('div', 'quick-bar'); bar.id = 'quick-bar';
+    bar.innerHTML = '<button class="qb steer" id="qb-left" data-tip="Hold to steer left">◀</button><button class="qb steer" id="qb-right" data-tip="Hold to steer right">▶</button>' +
+      '<button class="qb eng" id="qb-minus" data-tip="Engine slower">➖</button><span class="eng-lv" id="eng-lv" data-tip="Engine speed">⚙️ 0</span><button class="qb eng" id="qb-plus" data-tip="Engine faster">➕</button>' +
+      '<button class="qb diver" id="qb-diver" data-tip="Send a diver down to a wreck">🤿 Send Diver In</button><button class="qb ships" id="qb-ships" data-tip="Add a ship">🚢 +</button><button class="qb ctl" id="qb-ctl" data-tip="Control the Water">🎛️ Controls</button>';
+    body.appendChild(bar);
+    K.hold(K.$('#qb-left'), function () { ui.left = true; }, function () { ui.left = false; });
+    K.hold(K.$('#qb-right'), function () { ui.right = true; }, function () { ui.right = false; });
+    K.tap(K.$('#qb-minus'), function () { st.engine = Math.max(-3, st.engine - 1); updEng(); });
+    K.tap(K.$('#qb-plus'), function () { st.engine = Math.min(5, st.engine + 1); updEng(); });
+    K.tap(K.$('#qb-diver'), function () { Diver.go(); });
+    K.tap(K.$('#qb-ships'), function () { togglePicker(); });
+    K.tap(K.$('#qb-ctl'), function () { drawer.classList.toggle('on'); });
+    // Control the Water drawer starts hidden every time
+    var drawer = K.el('div', 'water-drawer'); drawer.id = 'water-drawer';
+    drawer.innerHTML = '<div class="wd-h"><b>🌊 Control the Water</b><button class="btn btn-grey wd-hide" id="wd-hide">Hide controls</button></div>' +
+      '<label>🌊 Wave size <input type="range" min="0" max="3" step="0.1" value="1" id="wd-amp"></label><label>💨 Wave speed <input type="range" min="0.2" max="3" step="0.1" value="1" id="wd-spd"></label><label>📏 Sea level <input type="range" min="-60" max="60" step="1" value="0" id="wd-lvl"></label>' +
+      '<div class="wd-btns"><button class="btn btn-blue" id="wd-wave">🌊 Big wave</button><button class="btn btn-green" id="wd-calm">😌 Calm</button><button class="btn btn-orange" id="wd-fill">🧹 Fill trenches</button></div><div class="wd-tip">✋ Grab the water any time — even with a tool picked!</div>';
+    body.appendChild(drawer);
+    K.on(K.$('#wd-hide'), function () { drawer.classList.remove('on'); });
+    K.$('#wd-amp').addEventListener('input', function (e) { st.water.waveAmp = +e.target.value; });
+    K.$('#wd-spd').addEventListener('input', function (e) { st.water.waveSpeed = +e.target.value; });
+    K.$('#wd-lvl').addEventListener('input', function (e) { st.water.level = -(+e.target.value); });
+    K.on(K.$('#wd-wave'), function () { waveAt(120, -260); K.sfx('whoosh'); });
+    K.on(K.$('#wd-calm'), function () { st.water.h.fill(0); st.water.v.fill(0); st.water.waveAmp = 0.2; K.$('#wd-amp').value = 0.2; });
+    K.on(K.$('#wd-fill'), function () { st.water.trench.fill(0); });
+    var picker = K.el('div', 'ship-picker'); picker.id = 'ship-picker'; body.appendChild(picker);
+    var info = K.el('div', 'dmg-map'); info.id = 'dmg-map'; body.appendChild(info);
+    cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    K.noSel(cv);
+  }
+  function updEng() { var e = K.$('#eng-lv'); if (e) e.textContent = '⚙️ ' + st.engine; K.sfx('click'); }
+  function renderTools() {
+    var r = K.$('#tool-row'); if (!r) return; r.innerHTML = '';
+    SD.TOOLS.forEach(function (t) { if (!Game.data.tools[t.id]) return; var b = K.el('button', 'tb' + (Game.data.tool === t.id ? ' on' : ''), t.emoji); b.setAttribute('data-tip', t.name + ': ' + t.blurb); K.tap(b, function () { Game.data.tool = t.id; Game.save(); renderTools(); }); r.appendChild(b); });
+  }
+  Sea.renderTools = renderTools;
+  function togglePicker() {
+    var p = K.$('#ship-picker'); if (p.classList.contains('on')) { p.classList.remove('on'); return; }
+    p.innerHTML = '<div class="sp-t">🚢 Tap a ship to add it</div>';
+    SD.SHIPS.forEach(function (sd) { if (!Game.data.ships[sd.id]) return; var b = K.el('button', 'spb', '<canvas width="90" height="44"></canvas><span>' + sd.name + '</span>'); Sea.drawShipIcon(b.querySelector('canvas'), sd); K.tap(b, function () { Game.data.ship = sd.id; Game.save(); spawnShip(sd.id); p.classList.remove('on'); }); p.appendChild(b); });
+    p.classList.add('on');
+  }
+  function resize(w, h) { if (body && body.clientWidth > 50) { w = body.clientWidth; h = body.clientHeight; } dpr = K.fit(cv, w, h); sc = Math.min(w / WW, h / WH); ox = (w - WW * sc) / 2; oy = (h - WH * sc) / 2; bg = null; }
+
+  /* ---------------- input: a tap uses the tool, a press-and-drag grabs the water ---------------- */
+  function toWorld(e) { var p = K.Play.local(cv, e); return { x: (p.x - ox) / sc, y: (p.y - oy) / sc }; }
+  var press = null;
+  function down(e) {
+    if (!st || Diver.active()) { if (Diver.active()) Diver.down(e, toWorld(e)); return; }
+    e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { }
+    var w = toWorld(e), sy = surfY(w.x);
+    press = { x: w.x, y: w.y, t: performance.now(), moved: false };
+    if (Game.data.tool === 'laser') { var h = hitShip(w.x, w.y, 4); if (h) { st.cut = { s: h.s, x: w.x, y: w.y }; press.laser = true; return; } }
+    if (w.y > sy + 45) st.grab = { mode: 'dig', x: w.x, y: w.y };
+    else st.grab = { mode: 'pull', x: w.x, y: w.y, bx: w.x, px: w.x };
+  }
+  function move(e) {
+    if (!st) return; if (Diver.active()) { Diver.move(e, toWorld(e)); return; }
+    var w = toWorld(e); if (!press) return;
+    if (Math.hypot(w.x - press.x, w.y - press.y) > 8) press.moved = true;
+    if (st.cut) { st.cut.x = w.x; st.cut.y = w.y; return; }
+    if (st.grab) { st.grab.x = w.x; st.grab.y = w.y; }
+  }
+  function up(e) {
+    if (!st) return; if (Diver.active()) { Diver.up(e); return; }
+    if (!press) return;
+    var quick = !press.moved && performance.now() - press.t < 350;
+    if (st.cut) { st.cut = null; press = null; return; }
+    if (st.grab) { var g = st.grab; if (quick) st.grab = null; else releaseGrab(g); }
+    if (quick && !press.laser) { var t = Game.data.tool; if (t === 'laser') K.toast('🔦 Press on a ship and slide!'); else useTool(t, press.x, press.y); }
+    press = null;
+  }
+
+  /* ---------------- render ---------------- */
+  function loop(now) {
+    raf = requestAnimationFrame(loop);
+    var dt = Math.min(0.1, (now - last) / 1000); last = now; if (!st) return;
+    if (Diver.active()) { Diver.frame(dt, ctx, cv, dpr, sc, ox, oy); return; }
+    acc += dt; var n = 0; while (acc >= STEP && n < 20) { step(STEP); acc -= STEP; n++; } if (n >= 20) acc = 0;
+    draw(); hud();
+  }
+  var hudT = 0;
+  function hud() {
+    if (performance.now() - hudT < 200) return; hudT = performance.now();
+    var d = st.driven, T = SD.tool(Game.data.tool);
+    K.Play.info('<span class="chip" style="background:#ffd23f;color:#4a3500">🪙 ' + Game.data.coins + '</span><span class="chip" style="background:#3d8bfd">' + T.emoji + ' ' + T.name + '</span>' + (d ? '<span class="chip" style="background:#2b2140">🚢 ' + d.d.name + ' ❤️ ' + shipHealth(d) + '%</span>' : '') + '<span class="chip" style="background:#5b6b7a">⚓ Wrecks ' + st.wrecks.length + '</span><span class="chip" style="background:#1f8f52">✋ Drag = grab water · Tap = ' + T.name + '</span>');
+    var m = K.$('#dmg-map'); if (!m) return;
+    if (!d || d.halves) { m.innerHTML = ''; m.style.display = 'none'; return; }
+    m.style.display = '';
+    m.innerHTML = '<div class="dm-t">' + d.d.emoji + ' ' + d.d.name + '</div><div class="dm-bar"><i style="width:' + shipHealth(d) + '%"></i></div><div class="dm-secs">' + d.sec.map(function (q) { var s = stage(q); return '<span class="dm-s s' + s + '" data-tip="Section: ' + Math.round(q.hp) + '% · ' + ['OK', 'cracked + dented', 'cracks + scorch', 'torn hole!'][s] + (q.flood > 0.05 ? ' · flooding ' + Math.round(q.flood * 100) + '%' : '') + '"><i style="height:' + Math.round(q.flood * 100) + '%"></i></span>'; }).join('') + '</div>';
+  }
+  function draw() {
+    var c = ctx, w = cv.width / dpr, h = cv.height / dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawBg(c, w, h);
+    var sx = st.shake > 0.3 ? K.rand(-st.shake, st.shake) : 0, sy = st.shake > 0.3 ? K.rand(-st.shake, st.shake) : 0;
+    c.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (ox + sx), dpr * (oy + sy));
+    // wrecks on the seabed and sinking halves, behind the water surface
+    st.ships.forEach(function (s) { if (s.halves) drawShip(c, s); });
+    drawWater(c);
+    st.rocks.forEach(function (r) { c.fillStyle = '#6b6f78'; c.beginPath(); c.moveTo(r.x - 40, BED); c.lineTo(r.x - 22, r.top + 14); c.lineTo(r.x - 6, r.top); c.lineTo(r.x + 14, r.top + 8); c.lineTo(r.x + 36, BED); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.moveTo(r.x - 6, r.top); c.lineTo(r.x + 4, r.top + 4); c.lineTo(r.x - 10, r.top + 22); c.fill(); });
+    st.ships.forEach(function (s) { if (!s.halves) drawShip(c, s); });
+    drawSurfaceTop(c);
+    st.krakens.forEach(function (k) { drawKraken(c, k); });
+    st.whirls.forEach(function (wh) { c.save(); c.translate(wh.x, surfY(wh.x) + 10); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; for (var i = 0; i < 5; i++) { c.beginPath(); c.ellipse(0, i * 6, 120 - i * 22, 16 - i * 2, 0, st.t * 4 + i, st.t * 4 + i + 4.5); c.stroke(); } c.restore(); });
+    st.tools.forEach(function (t) { drawTool(c, t); });
+    st.bolts.forEach(function (b) { c.strokeStyle = 'rgba(255,255,180,' + b.t * 3 + ')'; c.lineWidth = 6; c.beginPath(); var y = 0, x = b.x - 60; c.moveTo(x, y); while (y < surfY(b.x)) { y += 40; x += K.rand(-14, 14) + 60 * 40 / surfY(b.x); c.lineTo(x, y); } c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke(); });
+    if (st.grab && st.grab.mode === 'pull') drawColumn(c, st.grab);
+    if (st.grab && st.grab.mode === 'dig') { c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.arc(st.grab.x, st.grab.y, 14, 0, 7); c.fill(); }
+    if (st.cut) { c.strokeStyle = 'rgba(255,40,40,.9)'; c.lineWidth = 4; c.beginPath(); c.moveTo(st.cut.x, 0); c.lineTo(st.cut.x, st.cut.y); c.stroke(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); c.fillStyle = '#fff6a0'; c.beginPath(); c.arc(st.cut.x, st.cut.y, 6, 0, 7); c.fill(); }
+    st.fx.forEach(function (p) { c.globalAlpha = K.clamp(p.t * 2, 0, 1); c.fillStyle = p.col; if (p.star) { c.beginPath(); for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? p.r * 0.45 : p.r; c.lineTo(p.x + Math.cos(a) * q, p.y + Math.sin(a) * q); } c.fill(); } else { c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); if (p.bub) { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1; c.stroke(); } } });
+    c.globalAlpha = 1;
+    st.rings.forEach(function (r) { c.strokeStyle = 'rgba(255,255,255,' + Math.min(1, r.t) * 0.8 + ')'; c.lineWidth = 3; c.beginPath(); if (r.R) c.arc(r.x, r.y, r.R * (1.2 - r.t * 2), 0, 7); else c.ellipse(r.x, surfY(r.x), (1.3 - r.t) * 160, (1.3 - r.t) * 16, 0, 0, 7); c.stroke(); });
+    st.texts.forEach(function (p) { c.globalAlpha = K.clamp(p.t * 2, 0, 1); c.font = '900 24px ' + getComputedStyle(document.body).fontFamily; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#fff'; c.strokeText(p.txt, p.x, p.y); c.fillStyle = p.col; c.fillText(p.txt, p.x, p.y); });
+    c.globalAlpha = 1;
+    if (st.flash > 0) { c.fillStyle = 'rgba(255,255,255,' + Math.min(0.85, st.flash * 4) + ')'; c.fillRect(-50, -50, WW + 100, WH + 100); }
+    if (Sea.debug) drawDebug(c);
+  }
+  // Newton's physics overlay (off by default; press P or set Sea.debug = true)
+  Sea.debug = false;
+  function drawDebug(c) {
+    c.save(); c.font = '700 12px monospace'; c.fillStyle = '#ff0'; c.strokeStyle = '#ff0'; c.lineWidth = 2;
+    for (var i = 0; i < N; i += 4) { c.fillRect(i * DX - 1, surfY(i * DX) - 1, 3, 3); }
+    st.ships.forEach(function (s) {
+      if (s.halves || !s.dbg) return; var n = s.sec.length, segL = s.L / n;
+      for (var i = 0; i < n; i++) { var p = localToWorld(s, -s.L / 2 + (i + 0.5) * segL, s.draft), f = s.dbg[i] / G * 30; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y - f); c.stroke(); c.fillText(Math.round(s.sec[i].flood * 100) + '%', p.x - 10, p.y + 14); }
+      c.fillText('vx ' + s.vx.toFixed(0) + ' vy ' + s.vy.toFixed(0) + ' ang ' + (s.ang * 57.3).toFixed(0) + '° hp ' + shipHealth(s), s.x - 60, s.y - s.H * 2.2);
+    });
+    c.textAlign = 'left'; c.fillText('step 1/120 s · ships ' + st.ships.length + ' · fx ' + st.fx.length, 90, WH - 100);
+    c.restore();
+  }
+  function drawBg(c, w, h) {
+    if (!bg) {
+      bg = document.createElement('canvas'); bg.width = Math.round(w * dpr); bg.height = Math.round(h * dpr);
+      var g = bg.getContext('2d'); g.scale(dpr, dpr);
+      var sk = g.createLinearGradient(0, 0, 0, h); sk.addColorStop(0, '#4fa8ff'); sk.addColorStop(0.5, '#bfe6ff'); sk.addColorStop(1, '#0b3a6e'); g.fillStyle = sk; g.fillRect(0, 0, w, h);
+      g.save(); g.translate(ox, oy); g.scale(sc, sc);
+      var sun = g.createRadialGradient(1050, 90, 10, 1050, 90, 120); sun.addColorStop(0, 'rgba(255,250,210,1)'); sun.addColorStop(0.3, 'rgba(255,240,170,.8)'); sun.addColorStop(1, 'rgba(255,240,170,0)'); g.fillStyle = sun; g.beginPath(); g.arc(1050, 90, 120, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.9)'; [[180, 90], [520, 60], [820, 120]].forEach(function (q) { [0, 34, 70].forEach(function (d, i) { g.beginPath(); g.arc(q[0] + d, q[1] - (i === 1 ? 16 : 0), 30, 0, 7); g.fill(); }); });
+      g.fillStyle = '#6aa27a'; g.beginPath(); g.moveTo(240, SEA); g.quadraticCurveTo(330, SEA - 60, 420, SEA); g.fill(); g.fillStyle = '#5b8f69'; g.beginPath(); g.moveTo(900, SEA); g.quadraticCurveTo(980, SEA - 40, 1080, SEA); g.fill();
+      var sea = g.createLinearGradient(0, SEA, 0, BED); sea.addColorStop(0, '#2b8fd6'); sea.addColorStop(0.5, '#155a9c'); sea.addColorStop(1, '#0a2f5c'); g.fillStyle = sea; g.fillRect(-500, SEA - 10, WW + 1000, BED - SEA + 10);
+      for (var r = 0; r < 7; r++) { g.fillStyle = 'rgba(255,255,255,.05)'; g.beginPath(); g.moveTo(100 + r * 180, SEA); g.lineTo(160 + r * 180, SEA); g.lineTo(260 + r * 180, BED); g.lineTo(140 + r * 180, BED); g.fill(); }   // light rays
+      g.fillStyle = '#d8c79a'; g.beginPath(); g.moveTo(-500, BED + 30); for (var x = -500; x <= WW + 500; x += 40) g.lineTo(x, BED - 4 + Math.sin(x * 0.02) * 6); g.lineTo(WW + 500, WH + 200); g.lineTo(-500, WH + 200); g.fill();
+      g.strokeStyle = '#2f8f5a'; g.lineWidth = 4; for (var s = 0; s < 18; s++) { var bx = 40 + s * 72; g.beginPath(); g.moveTo(bx, BED); g.quadraticCurveTo(bx + 14, BED - 30, bx - 4, BED - 54 - (s % 3) * 10); g.stroke(); }
+      g.fillStyle = 'rgba(30,60,100,.35)'; [[300, 560], [760, 610], [1100, 520]].forEach(function (f) { g.beginPath(); g.ellipse(f[0], f[1], 22, 9, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(f[0] + 20, f[1]); g.lineTo(f[0] + 34, f[1] - 8); g.lineTo(f[0] + 34, f[1] + 8); g.fill(); });
+      g.restore();
+    }
+    c.drawImage(bg, 0, 0, w, h);
+  }
+  function drawWater(c) {
+    c.save(); c.globalAlpha = 0.86;
+    var gr = c.createLinearGradient(0, SEA - 40, 0, BED); gr.addColorStop(0, '#3aa0e8'); gr.addColorStop(0.35, '#1c6fb5'); gr.addColorStop(1, 'rgba(10,47,92,.4)');
+    c.fillStyle = gr; c.beginPath(); c.moveTo(-60, BED + 40);
+    for (var i = 0; i < N; i++) c.lineTo(i * DX, surfY(i * DX));
+    c.lineTo(WW + 60, surfY(WW)); c.lineTo(WW + 60, BED + 40); c.closePath(); c.fill();
+    c.restore();
+  }
+  function drawSurfaceTop(c) {
+    c.save(); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 3; c.beginPath();
+    for (var i = 0; i < N; i++) { var x = i * DX, y = surfY(x); if (i) c.lineTo(x, y); else c.moveTo(x, y); }
+    c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.25)'; c.lineWidth = 8; c.stroke();
+    // trenches show as darker grooves
+    c.restore();
+  }
+  // one smooth stretchy column: wide at the sea, narrowing as it stretches, small rounded cap at the hand, no giant bubble
+  function drawColumn(c, g) {
+    var surf = surfY(g.bx), top = g.y; if (top > surf - 6) return;
+    var len = surf - top, wob = Math.sin(st.t * 3.2) * Math.min(14, len * 0.05), baseW = 70 + Math.min(70, len * 0.15), topW = Math.max(9, 26 - len * 0.03), tx = g.x + wob;
+    var gr = c.createLinearGradient(0, top, 0, surf); gr.addColorStop(0, 'rgba(120,200,255,.92)'); gr.addColorStop(1, 'rgba(40,140,220,.92)');
+    c.save(); c.fillStyle = gr; c.beginPath();
+    c.moveTo(g.bx - baseW, surf + 6);
+    c.bezierCurveTo(g.bx - baseW * 0.35, surf - len * 0.15, tx - topW * 1.6, top + len * 0.45, tx - topW, top + topW);
+    c.arc(tx, top + topW, topW, Math.PI, 0);
+    c.bezierCurveTo(tx + topW * 1.6, top + len * 0.45, g.bx + baseW * 0.35, surf - len * 0.15, g.bx + baseW, surf + 6);
+    c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 3; c.beginPath(); c.moveTo(tx - topW * 0.4, top + topW * 0.6); c.bezierCurveTo(tx - topW, top + len * 0.4, g.bx - baseW * 0.25, surf - len * 0.2, g.bx - baseW * 0.5, surf); c.stroke();
+    c.restore();
+  }
+  function drawTool(c, t) {
+    c.save();
+    if (t.k === 'ball') { c.fillStyle = '#222'; c.beginPath(); c.arc(t.cx || t.x, t.cy || t.y, 9, 0, 7); c.fill(); }
+    if (t.k === 'rock') { c.fillStyle = '#7a7f8a'; c.beginPath(); c.arc(t.x, t.y, 18, 0, 7); c.fill(); }
+    if (t.k === 'bomb' || t.k === 'mega') { var r = t.k === 'mega' ? 22 : 13; c.fillStyle = '#1d1a24'; c.beginPath(); c.arc(t.x, t.y, r, 0, 7); c.fill(); c.fillStyle = '#ffcc00'; c.beginPath(); c.arc(t.x + r * 0.6, t.y - r, 4 + Math.random() * 2, 0, 7); c.fill(); }
+    if (t.k === 'anchor') { c.translate(t.x, t.y); c.strokeStyle = '#4b5563'; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, -36); c.lineTo(0, 20); c.moveTo(-24, 6); c.quadraticCurveTo(0, 38, 24, 6); c.moveTo(-14, -24); c.lineTo(14, -24); c.stroke(); }
+    if (t.k === 'depth' && !t.boom) { c.fillStyle = '#c4553b'; c.fillRect(t.x - 8, t.y - 12, 16, 24); }
+    if (t.k === 'torp') { c.translate(t.x, t.y); c.scale(t.dir, 1); c.fillStyle = '#9aa1ab'; c.beginPath(); c.ellipse(0, 0, 26, 6, 0, 0, 7); c.fill(); c.fillStyle = '#ff3b30'; c.beginPath(); c.arc(24, 0, 5, 0, 7); c.fill(); }
+    if (t.k === 'meteor') { c.fillStyle = '#ff7b00'; c.beginPath(); c.arc(t.x, t.y, 9, 0, 7); c.fill(); c.fillStyle = '#ffe14d'; c.beginPath(); c.arc(t.x, t.y, 4, 0, 7); c.fill(); }
+    if (t.k === 'fw') { c.fillStyle = t.col; c.beginPath(); c.arc(t.x, t.y, 4, 0, 7); c.fill(); }
+    if (t.k === 'ice') { var y = surfY(t.x); c.fillStyle = '#e6f6ff'; c.strokeStyle = '#9bd3ee'; c.lineWidth = 3; c.beginPath(); c.moveTo(t.x - 60, y + 30); c.lineTo(t.x - 40, y - 50); c.lineTo(t.x, y - 70); c.lineTo(t.x + 30, y - 40); c.lineTo(t.x + 60, y + 30); c.closePath(); c.fill(); c.stroke(); }
+    c.restore();
+  }
+  function drawKraken(c, k) {
+    var s = k.s, a = Math.min(1, k.t / 0.8) * Math.min(1, (k.dur - k.t) / 0.6), n = 5;
+    c.save(); c.globalAlpha = Math.max(0, a);
+    for (var i = 0; i < n; i++) {
+      var lx = -s.L / 2 + (i + 0.5) * s.L / n, base = localToWorld(s, lx, s.draft + 30), topP = localToWorld(s, lx + Math.sin(st.t * 3 + i) * 10, -s.H * 0.9 * a);
+      c.strokeStyle = '#8e5cff'; c.lineWidth = 16; c.lineCap = 'round'; c.beginPath(); c.moveTo(base.x, base.y); c.quadraticCurveTo(base.x + (i % 2 ? 40 : -40), (base.y + topP.y) / 2, topP.x, topP.y); c.stroke();
+      c.strokeStyle = '#c4a6ff'; c.lineWidth = 6; c.stroke();
+      c.fillStyle = '#f2e6ff'; for (var j = 0; j < 3; j++) { var tt = 0.3 + j * 0.25; c.beginPath(); c.arc(base.x + (topP.x - base.x) * tt, base.y + (topP.y - base.y) * tt, 3, 0, 7); c.fill(); }
+    }
+    var eye = localToWorld(s, 0, s.draft + 50); c.fillStyle = '#8e5cff'; c.beginPath(); c.ellipse(eye.x, eye.y, 50, 30, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(eye.x - 14, eye.y - 4, 8, 0, 7); c.arc(eye.x + 14, eye.y - 4, 8, 0, 7); c.fill(); c.fillStyle = '#2b2140'; c.beginPath(); c.arc(eye.x - 12, eye.y - 3, 4, 0, 7); c.arc(eye.x + 16, eye.y - 3, 4, 0, 7); c.fill();
+    c.restore();
+  }
+
+  /* ---------------- ship drawing ---------------- */
+  function hullPath(c, s) { var L = s.L, H = s.H, D = s.draft, k = s.d.kind; c.beginPath(); if (k === 'sub') { c.ellipse(0, D * 0.2, L / 2, D * 0.85, 0, 0, Math.PI * 2); return; } c.moveTo(-L / 2, -H * 0.4); c.lineTo(L / 2 + H * 0.3, -H * 0.5); c.quadraticCurveTo(L / 2 - H * 0.1, D * 0.6, L / 2 - H * 0.7, D); c.lineTo(-L / 2 + H * 0.4, D); c.quadraticCurveTo(-L / 2 - 2, D * 0.6, -L / 2, -H * 0.4); c.closePath(); }
+  function drawShipBody(c, s) {
+    var L = s.L, H = s.H, D = s.draft, d = s.d, k = d.kind, n = s.sec.length, segL = L / n;
+    // superstructure (behind hull edge so damage reads on the hull)
+    drawSuper(c, s);
+    hullPath(c, s); c.fillStyle = d.hull; c.fill();
+    c.save(); hullPath(c, s); c.clip();
+    if (k !== 'sub') { c.fillStyle = k === 'titanic' || k === 'liner' ? '#b42318' : '#8f2d2d'; c.fillRect(-L, D * 0.35, L * 2, D); c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(-L, -H * 0.22, L * 2, 3); }
+    if (k === 'titanic') { c.fillStyle = '#ffffff'; c.fillRect(-L, -H * 0.5, L * 2, H * 0.12); }
+    // portholes
+    if (L > 180 && k !== 'sub') { c.fillStyle = 'rgba(20,30,50,.75)'; for (var p = -L / 2 + 20; p < L / 2 - 20; p += 18) { c.beginPath(); c.arc(p, -H * 0.05, 2.4, 0, 7); c.fill(); } }
+    // section damage: 3 stages + scorch + dents + laser marks
+    for (var i = 0; i < n; i++) {
+      var q = s.sec[i], x0 = -L / 2 + i * segL, cx = x0 + segL / 2, sg = stage(q);
+      if (q.scorch > 0.05) { var gs = c.createRadialGradient(cx, -H * 0.1, 2, cx, -H * 0.1, segL * 0.6); gs.addColorStop(0, 'rgba(20,15,10,' + Math.min(0.85, q.scorch) + ')'); gs.addColorStop(1, 'rgba(20,15,10,0)'); c.fillStyle = gs; c.fillRect(x0, -H, segL, H + D); }
+      q.dents.forEach(function (dn) { c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 2; c.beginPath(); c.arc(dn.x, dn.y, dn.r, 0.3, Math.PI - 0.3); c.stroke(); c.fillStyle = 'rgba(0,0,0,.12)'; c.beginPath(); c.arc(dn.x, dn.y, dn.r, 0, 7); c.fill(); });
+      c.strokeStyle = 'rgba(30,20,20,.8)'; c.lineWidth = 1.6;
+      if (sg >= 1) { c.beginPath(); c.moveTo(cx - 6, -H * 0.3); c.lineTo(cx + 2, -H * 0.1); c.lineTo(cx - 4, D * 0.2); c.stroke(); }
+      if (sg >= 2) { c.beginPath(); c.moveTo(cx + 2, -H * 0.1); c.lineTo(cx + 14, -H * 0.02); c.lineTo(cx + 20, D * 0.3); c.moveTo(cx - 4, D * 0.2); c.lineTo(cx - 16, D * 0.45); c.moveTo(cx + 14, -H * 0.02); c.lineTo(cx + 10, -H * 0.35); c.stroke(); }
+      if (sg >= 3) { c.fillStyle = '#0b0e16'; c.beginPath(); var hw = segL * 0.36, hh = (H + D) * 0.32, hy = D * 0.05; for (var a = 0; a < 14; a++) { var an = a / 14 * Math.PI * 2, rr = (a % 2 ? 0.6 : 1) * (0.9 + 0.1 * Math.sin(a * 7 + i)); c.lineTo(cx + Math.cos(an) * hw * rr, hy + Math.sin(an) * hh * rr); } c.closePath(); c.fill(); c.strokeStyle = 'rgba(120,120,130,.9)'; c.lineWidth = 2; c.stroke(); }   // jagged torn hole
+      q.laser.forEach(function (lm, j) { if (j) { var p0 = q.laser[j - 1]; c.strokeStyle = 'rgba(255,120,40,.95)'; c.lineWidth = 3; c.beginPath(); c.moveTo(p0.x, p0.y); c.lineTo(lm.x, lm.y); c.stroke(); c.strokeStyle = 'rgba(30,20,10,.8)'; c.lineWidth = 1; c.stroke(); } });
+      if (q.flood > 0.05) { c.fillStyle = 'rgba(40,140,220,.35)'; c.fillRect(x0 + 2, D - (H + D) * q.flood, segL - 4, (H + D) * q.flood); }
+    }
+    c.restore();
+    hullPath(c, s); c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 2; c.stroke();
+    if (s.flash > 0) { hullPath(c, s); c.fillStyle = 'rgba(255,80,80,.35)'; c.fill(); }
+    // fires on deck with glow + smoke
+    for (var f = 0; f < n; f++) { var qf = s.sec[f]; if (qf.fire > 0) { var fx = -L / 2 + (f + 0.5) * segL, fy = -H * 0.45; var glow = c.createRadialGradient(fx, fy, 2, fx, fy, 40); glow.addColorStop(0, 'rgba(255,170,40,.6)'); glow.addColorStop(1, 'rgba(255,120,0,0)'); c.fillStyle = glow; c.beginPath(); c.arc(fx, fy, 40, 0, 7); c.fill(); for (var j2 = 0; j2 < 4; j2++) { c.fillStyle = j2 % 2 ? 'rgba(255,140,0,.9)' : 'rgba(255,220,70,.95)'; c.beginPath(); c.moveTo(fx - 12 + j2 * 7, fy); c.quadraticCurveTo(fx - 9 + j2 * 7, fy - 18 - Math.sin(st.t * 14 + j2 + f) * 7, fx - 5 + j2 * 7, fy); c.fill(); } if (Math.random() < 0.15) st.fx.push({ x: s.x + fx, y: s.y + fy - 20, vx: K.rand(-10, 10), vy: -30, t: 1.6, col: 'rgba(70,70,75,.45)', r: K.rand(6, 12), g: -10 }); } }
+  }
+  function drawSuper(c, s) {
+    var L = s.L, H = s.H, d = s.d, k = d.kind, deck = -H * 0.42;
+    function box(x, y, w, h, col) { c.fillStyle = col; c.fillRect(x, y, w, h); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1.5; c.strokeRect(x, y, w, h); }
+    function windows(x, y, w, n2) { c.fillStyle = '#1d3557'; for (var i = 0; i < n2; i++) c.fillRect(x + 4 + i * (w - 8) / n2, y + 3, (w - 8) / n2 - 3, 5); }
+    function funnel(x, w, h, col, top) { box(x, deck - h, w, h, col); c.fillStyle = top || '#1d1a24'; c.fillRect(x, deck - h, w, h * 0.22); }
+    if (k === 'sail') { c.strokeStyle = '#6b4423'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, deck); c.lineTo(0, deck - 90); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(3, deck - 86); c.lineTo(48, deck - 6); c.lineTo(3, deck - 6); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(-3, deck - 70); c.lineTo(-36, deck - 6); c.lineTo(-3, deck - 6); c.fill(); }
+    if (k === 'row') { c.strokeStyle = '#8a5a2b'; c.lineWidth = 3; c.beginPath(); c.moveTo(-20, deck + 4); c.lineTo(-44, deck + 26); c.moveTo(20, deck + 4); c.lineTo(44, deck + 26); c.stroke(); }
+    if (k === 'speed') { c.fillStyle = 'rgba(160,220,255,.8)'; c.beginPath(); c.moveTo(10, deck); c.lineTo(26, deck - 16); c.lineTo(-10, deck - 16); c.lineTo(-14, deck); c.fill(); }
+    if (k === 'fishing') { box(-50, deck - 30, 50, 30, '#fff'); windows(-50, deck - 30, 50, 3); c.strokeStyle = '#555'; c.lineWidth = 3; c.beginPath(); c.moveTo(30, deck); c.lineTo(50, deck - 50); c.lineTo(70, deck - 10); c.stroke(); }
+    if (k === 'tug') { box(-30, deck - 36, 56, 36, '#fff'); windows(-30, deck - 36, 56, 3); funnel(-50, 18, 46, '#ffd23f'); }
+    if (k === 'pirate') { [-60, 0, 60].forEach(function (x, i) { c.strokeStyle = '#4a2a10'; c.lineWidth = 4; c.beginPath(); c.moveTo(x, deck); c.lineTo(x, deck - 120 + i * 10); c.stroke(); c.fillStyle = '#f2ead2'; [0, 1].forEach(function (j) { c.beginPath(); c.moveTo(x - 30, deck - 100 + i * 10 + j * 44); c.quadraticCurveTo(x, deck - 86 + i * 10 + j * 44, x + 30, deck - 100 + i * 10 + j * 44); c.lineTo(x + 26, deck - 66 + i * 10 + j * 44); c.lineTo(x - 26, deck - 66 + i * 10 + j * 44); c.fill(); }); }); c.fillStyle = '#1d1a24'; c.fillRect(60, deck - 132, 26, 16); c.fillStyle = '#fff'; c.beginPath(); c.arc(73, deck - 124, 4, 0, 7); c.fill(); }
+    if (k === 'cargo') { var cols = ['#e63946', '#3d8bfd', '#2fbf71', '#ff9f1c', '#8e5cff']; for (var i = 0; i < 9; i++) for (var j = 0; j < 2; j++) box(-L / 2 + 40 + i * 24, deck - 18 - j * 18, 22, 18, cols[(i + j * 2) % 5]); box(L / 2 - 66, deck - 56, 44, 56, '#fff'); windows(L / 2 - 66, deck - 56, 44, 3); }
+    if (k === 'sub') { box(-20, deck - 26, 44, 30, d.deck); c.fillStyle = '#555'; c.fillRect(0, deck - 46, 4, 22); c.fillStyle = '#1d3557'; [-60, -20, 20, 60].forEach(function (x) { c.beginPath(); c.arc(x, 6, 6, 0, 7); c.fill(); }); }
+    if (k === 'ferry' || k === 'yacht' || k === 'liner' || k === 'titanic') {
+      var tiers = k === 'yacht' ? 2 : k === 'ferry' ? 2 : 3, w0 = L * (k === 'yacht' ? 0.5 : 0.78);
+      for (var t = 0; t < tiers; t++) { var w = w0 - t * L * 0.08, x = -w / 2 - (k === 'yacht' ? 10 : 0); box(x, deck - (t + 1) * 16, w, 16, k === 'titanic' ? '#f6f1e3' : '#fff'); windows(x, deck - (t + 1) * 16, w, Math.floor(w / 14)); }
+      if (k === 'ferry') funnel(-10, 22, 54, d.deck);
+      if (k === 'liner') [-60, 0, 60].forEach(function (x) { funnel(x, 26, 74, '#e63946'); });
+      if (k === 'titanic') { [-150, -70, 10, 90].forEach(function (x) { funnel(x, 26, 80, '#e0a92a', '#1d1a24'); }); c.fillStyle = '#fff'; for (var lb = -L / 2 + 60; lb < L / 2 - 60; lb += 34) { c.beginPath(); c.ellipse(lb, deck - 52, 10, 4, 0, 0, 7); c.fill(); } c.strokeStyle = '#555'; c.lineWidth = 2; c.beginPath(); c.moveTo(-L / 2 + 20, deck - 10); c.lineTo(-L / 2 + 30, deck - 120); c.moveTo(L / 2 - 30, deck - 10); c.lineTo(L / 2 - 40, deck - 120); c.stroke(); }   // four golden funnels
+    }
+    if (k === 'paddle') { box(-L * 0.35, deck - 32, L * 0.7, 32, '#fff'); windows(-L * 0.35, deck - 32, L * 0.7, 8); funnel(-30, 14, 70, '#1d1a24'); funnel(10, 14, 70, '#1d1a24'); c.save(); c.translate(0, deck + 4); c.rotate(st.t * 2); c.strokeStyle = '#e63946'; c.lineWidth = 4; c.beginPath(); c.arc(0, 0, 28, 0, 7); c.stroke(); for (var sp = 0; sp < 8; sp++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(sp * 0.785) * 28, Math.sin(sp * 0.785) * 28); c.stroke(); } c.restore(); }
+    if (k === 'battle') { box(-30, deck - 50, 60, 50, '#9aa1ab'); box(-14, deck - 76, 28, 26, '#9aa1ab'); [-120, -70, 70, 120].forEach(function (x) { box(x - 16, deck - 16, 32, 16, '#7d8b9c'); c.fillStyle = '#5b6b7a'; c.fillRect(x + (x > 0 ? 14 : -40), deck - 12, 26, 5); }); }
+    if (k === 'tanker') { c.strokeStyle = '#ffd23f'; c.lineWidth = 3; c.beginPath(); c.moveTo(-L / 2 + 30, deck - 6); c.lineTo(L / 2 - 90, deck - 6); c.stroke(); box(L / 2 - 80, deck - 50, 50, 50, '#fff'); windows(L / 2 - 80, deck - 50, 50, 3); }
+    if (k === 'carrier') { box(-L / 2, deck - 10, L + 20, 10, '#5b6470'); c.strokeStyle = '#fff'; c.setLineDash([10, 8]); c.lineWidth = 2; c.beginPath(); c.moveTo(-L / 2 + 10, deck - 5); c.lineTo(L / 2, deck - 5); c.stroke(); c.setLineDash([]); box(L / 2 - 110, deck - 60, 34, 50, '#7d8b9c'); c.fillStyle = '#c3c9d1'; [-100, -20].forEach(function (x) { c.beginPath(); c.moveTo(x, deck - 14); c.lineTo(x + 26, deck - 11); c.lineTo(x, deck - 8); c.fill(); }); }
+  }
+  function drawShip(c, s) {
+    if (!s.halves) { c.save(); c.translate(s.x, s.y); c.rotate(s.ang); drawShipBody(c, s); c.restore(); if (!s.sinking) { var hb = shipHealth(s); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(s.x - 30, s.y - s.H * 1.9 - 14, 60, 6); c.fillStyle = hb > 50 ? '#2fbf71' : hb > 25 ? '#ffb020' : '#ff3b30'; c.fillRect(s.x - 30, s.y - s.H * 1.9 - 14, 60 * hb / 100, 6); if (st.driven === s) { c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(s.x, s.y - s.H * 1.9 - 18); c.lineTo(s.x - 8, s.y - s.H * 1.9 - 30); c.lineTo(s.x + 8, s.y - s.H * 1.9 - 30); c.fill(); } } return; }
+    // two halves hinged at the tear
+    s.halves.forEach(function (h) {
+      var x0 = -s.L / 2 + h.from * s.L / s.sec.length, x1 = -s.L / 2 + h.to * s.L / s.sec.length;
+      var px = s.x + h.pivot * Math.cos(s.ang);
+      c.save(); c.translate(px, h.y); c.rotate(h.ang); c.translate(-h.pivot, 0);
+      c.beginPath(); c.rect(x0 - 2, -s.H * 3, x1 - x0 + 4, s.H * 6); c.clip();
+      drawShipBody(c, s);
+      c.restore();
+    });
+  }
+  Sea.drawShipIcon = function (cvs, d) {
+    var c = cvs.getContext('2d'); c.clearRect(0, 0, cvs.width, cvs.height);
+    var fake = { L: d.len, H: d.h, draft: d.h * (d.kind === 'sub' ? 0.85 : 0.55), d: d, sec: [{ hp: 100, flood: 0, scorch: 0, dents: [], laser: [], fire: 0 }], x: 0, y: 0, ang: 0 };
+    var k = Math.min(cvs.width / (d.len + 60), cvs.height / (d.h * 3.2));
+    var saveSt = st; st = st || { t: 0, fx: [] }; c.save(); c.translate(cvs.width / 2, cvs.height * 0.68); c.scale(k, k); drawShipBody(c, fake); c.restore(); st = saveSt;
+  };
+  function say(txt, col, p) { st.texts.push({ txt: txt, col: col, x: p.x, y: p.y, t: 1.4 }); }
+  function burst(x, y, col, n) { for (var i = 0; i < n; i++) { var a = Math.random() * 7, s = K.rand(60, 260); st.fx.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 100, t: K.rand(0.4, 1), col: col, r: K.rand(2, 5) }); } }
+  Sea.ui = ui;
+})();
+
+</script>
+<script>
+/* Sea Ship Sandbox — Diver mode: swim down INSIDE a sunken wreck, look around its water-filled rooms,
+   search one spot per section (treasure 10–60 coins, or junk), dodge 2 homing sharks, the kraken and whirlpools.
+   A bump sends the diver back to the surface, keeping treasure already found. */
+(function () {
+  'use strict';
+  var K = window.Kit, D = {};
+  window.Diver = D;
+  var WW = 1280, WH = 720, on = false, w = null, hold = null, keys = {};
+  var ROOMS = ['Captain’s Cabin', 'Galley', 'Cargo Hold', 'Engine Room', 'Ballroom', 'Bunk Room', 'Map Room', 'Lounge'];
+  var GLINT_R = 120, SEARCH_R = 56, DIVER_SPD = 170, SHARK_SPD = 78;
+  D.active = function () { return on; };
+  D.reset = function () { on = false; w = null; };
+  D.stop = function () { on = false; hold = null; };
+  D.state = function () { return w; };
+
+  function pickWreck() {
+    var st = Sea.state(); if (!st) return null;
+    for (var i = st.wrecks.length - 1; i >= 0; i--) { var s = st.wrecks[i]; ensureLoot(s); if (s.loot.some(function (l) { return !l.found; })) return s; }
+    return st.wrecks.length ? st.wrecks[st.wrecks.length - 1] : null;
+  }
+  function ensureLoot(s) {
+    if (s.loot) return;
+    s.loot = s.sec.map(function () {
+      if (Math.random() < 0.25) { var j = K.pick(SD.JUNK); return { junk: true, name: j.name, emoji: j.emoji, v: 0, found: false }; }   // loot is NOT always good
+      var L = K.pick(SD.LOOT); return { junk: false, name: L.name, emoji: L.emoji, v: Math.round(K.rand(L.min, L.max)), found: false };
+    });
+  }
+  D.go = function () {
+    var s = pickWreck();
+    if (!s) { K.toast('🚢 Sink a ship first — then send the diver!', 'bad'); K.sfx('buzz'); return false; }
+    build(s); on = true;
+    K.$('#play-body').classList.add('diving');
+    var bar = K.el('div', 'dive-bar'); bar.id = 'dive-bar';
+    bar.innerHTML = '<button class="qb up" id="dv-up" data-tip="Swim back up to your boat">⬆️ Back to the Boat</button><button class="qb search" id="dv-search" data-tip="Search the spot you are next to">🔍 Search</button><span class="dv-hint">👆 Hold where you want to swim</span>';
+    K.$('#play-body').appendChild(bar);
+    K.tap(K.$('#dv-up'), function () { surface('🙂 Back on the boat!'); });
+    K.tap(K.$('#dv-search'), function () { search(); });
+    K.sfx('splash');
+    return true;
+  };
+
+  function build(s) {
+    var n = s.sec.length, x0 = 150, x1 = 1130, top = 230, bot = 596, rw = (x1 - x0) / n, walls = [], T = 16;
+    var tear = s.split > 0 ? s.split : -1;
+    // hull: floor, two end walls, a ceiling with an entry hole over room 0 and an open tear where it cracked
+    walls.push({ x: x0 - T, y: bot, w: x1 - x0 + 2 * T, h: T });
+    walls.push({ x: x0 - T, y: top, w: T, h: bot - top });
+    walls.push({ x: x1, y: top, w: T, h: bot - top });
+    for (var i = 0; i < n; i++) {
+      var rx = x0 + i * rw, hole = i === 0 || i === tear || (i === tear - 1);
+      if (i === 0) { walls.push({ x: rx, y: top - T, w: rw * 0.25, h: T }); walls.push({ x: rx + rw * 0.65, y: top - T, w: rw * 0.35, h: T }); }
+      else if (i === tear) walls.push({ x: rx + rw * 0.5, y: top - T, w: rw * 0.5, h: T });
+      else walls.push({ x: rx, y: top - T, w: rw, h: T });
+      if (i > 0) { if (i === tear) continue; walls.push({ x: rx - 6, y: top, w: 12, h: 92 }); walls.push({ x: rx - 6, y: top + 210, w: 12, h: bot - top - 210 }); }   // inner walls with doorways
+    }
+    var rooms = [], deb = [];
+    for (var r = 0; r < n; r++) {
+      var cx = x0 + (r + 0.5) * rw;
+      rooms.push({ x: x0 + r * rw, w: rw, name: ROOMS[r % ROOMS.length], spot: { x: cx + K.rand(-rw * 0.25, rw * 0.25), y: bot - 26, kind: K.pick(['chest', 'locker', 'pile']) }, loot: s.loot[r] });
+      for (var d = 0; d < 3; d++) deb.push({ x: cx + K.rand(-rw * 0.35, rw * 0.35), y: K.rand(top + 40, bot - 80), vx: 0, vy: 0, k: K.pick(['crate', 'barrel', 'chair', 'book', 'lamp']), a: K.rand(0, 6), ph: K.rand(0, 6) });
+    }
+    w = {
+      s: s, t: 0, walls: walls, rooms: rooms, deb: deb, top: top, bot: bot, x0: x0, x1: x1, fx: [], texts: [],
+      diver: { x: 110, y: 70, vx: 0, vy: 0, face: 1, kick: 0, safe: 1.5 }, found: 0, coins: 0,
+      sharks: [{ x: 1200, y: 140, vx: -40, vy: 0, face: -1 }, { x: 60, y: 200, vx: 40, vy: 0, face: 1, delay: 3 }],
+      kraken: { x: 1200, y: 540, t: 0 },
+      whirls: [{ x: 640, y: 150, r: 120 }].concat(n >= 4 ? [{ x: x0 + rw * (n - 1.5), y: (top + bot) / 2, r: 90 }] : [])
+    };
+  }
+
+  function solid(x, y, r) { for (var i = 0; i < w.walls.length; i++) { var q = w.walls[i]; if (x + r > q.x && x - r < q.x + q.w && y + r > q.y && y - r < q.y + q.h) return q; } return null; }
+  function collide(o, r) {
+    w.walls.forEach(function (q) {
+      var nx = K.clamp(o.x, q.x, q.x + q.w), ny = K.clamp(o.y, q.y, q.y + q.h), dx = o.x - nx, dy = o.y - ny, d = Math.hypot(dx, dy);
+      if (d < r) { if (d < 0.01) { dy = -1; d = 1; } o.x += dx / d * (r - d); o.y += dy / d * (r - d); var dot = (o.vx * dx + o.vy * dy) / d; if (dot < 0) { o.vx -= dot * dx / d; o.vy -= dot * dy / d; } }
+    });
+    o.x = K.clamp(o.x, r, WW - r); o.y = K.clamp(o.y, 40 + r, WH - 90 - r);
+  }
+  function step(dt) {
+    w.t += dt;
+    var dv = w.diver; if (dv.safe > 0) dv.safe -= dt;
+    var ax = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), ay = (keys.d ? 1 : 0) - (keys.u ? 1 : 0);
+    if (hold) { var dx = hold.x - dv.x, dy = hold.y - dv.y, d = Math.hypot(dx, dy); if (d > 10) { ax = dx / d; ay = dy / d; } }
+    var m = Math.hypot(ax, ay); if (m > 1) { ax /= m; ay /= m; }
+    dv.vx += (ax * DIVER_SPD - dv.vx) * Math.min(1, dt * 3); dv.vy += (ay * DIVER_SPD - dv.vy) * Math.min(1, dt * 3);
+    if (ax) dv.face = ax > 0 ? 1 : -1; dv.kick += dt * (m ? 9 : 3);
+    // whirlpools drag the diver round and in
+    w.whirls.forEach(function (q) { var ex = q.x - dv.x, ey = q.y - dv.y, d2 = Math.hypot(ex, ey); if (d2 < q.r) { var f = (1 - d2 / q.r) * 160; dv.vx += (ex / d2 * f * 0.6 - ey / d2 * f) * dt; dv.vy += (ey / d2 * f * 0.6 + ex / d2 * f) * dt; } });
+    // the kraken waves the diver off (a big friendly shove, no bump)
+    var kr = w.kraken; kr.t += dt; var kd = Math.hypot(dv.x - kr.x, dv.y - kr.y);
+    if (kd < 170) { var p = (170 - kd) * 6; dv.vx += (dv.x - kr.x) / kd * p * dt; dv.vy += (dv.y - kr.y) / kd * p * dt; if (!kr.said || w.t - kr.said > 2) { kr.said = w.t; say('🐙 Shoo, shoo!', '#8e5cff', kr.x - 60, kr.y - 120); K.sfx('squish'); } }
+    dv.x += dv.vx * dt; dv.y += dv.vy * dt; collide(dv, 16);
+    if (Math.random() < dt * 3) w.fx.push({ x: dv.x + dv.face * 10, y: dv.y - 12, vy: -50, t: 2, r: K.rand(2, 4) });
+    // two patrolling sharks home in on the diver
+    w.sharks.forEach(function (sh) {
+      if (sh.delay > 0) { sh.delay -= dt; return; }
+      var tx = dv.x - sh.x, ty = dv.y - sh.y, td = Math.hypot(tx, ty) || 1, spd = SHARK_SPD * (td < 260 ? 1.25 : 1);
+      if (sh.back > 0) { sh.back -= dt; tx = -tx; ty = -ty; }
+      sh.vx += (tx / td * spd - sh.vx) * Math.min(1, dt * 1.2); sh.vy += (ty / td * spd - sh.vy) * Math.min(1, dt * 1.2) + Math.sin(w.t * 2 + sh.x * 0.01) * 6 * dt;
+      sh.x += sh.vx * dt; sh.y += sh.vy * dt; collide(sh, 22); if (Math.abs(sh.vx) > 5) sh.face = sh.vx > 0 ? 1 : -1;
+      if (td < 36 && dv.safe <= 0) { sh.back = 2; bump('🦈 Bump! Back up to the boat — you keep your treasure!'); }
+    });
+    if (!on) return;
+    // floating debris bobs and gets nudged by the diver
+    w.deb.forEach(function (b) { b.ph += dt; b.vy += Math.sin(b.ph * 1.3) * 6 * dt; var ex = b.x - dv.x, ey = b.y - dv.y, d3 = Math.hypot(ex, ey); if (d3 < 34 && d3 > 0) { b.vx += ex / d3 * 60 * dt * 4; b.vy += ey / d3 * 60 * dt * 4; } b.vx *= 1 - dt; b.vy *= 1 - dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx * 0.01 * dt; collide(b, 12); });
+    w.fx.forEach(function (f) { f.t -= dt; f.y += f.vy * dt; f.x += Math.sin(f.t * 5) * 0.4; }); w.fx = w.fx.filter(function (f) { return f.t > 0 && f.y > 40; });
+    w.texts.forEach(function (f) { f.t -= dt; f.y -= 20 * dt; }); w.texts = w.texts.filter(function (f) { return f.t > 0; });
+    var sb = K.$('#dv-search'), near = nearSpot(); if (sb) sb.classList.toggle('ready', !!near);
+    if (dv.y < 56 && dv.vy < 0 && w.t > 1.5) surface('🙂 Back on the boat!');
+  }
+  function nearSpot() { var dv = w.diver, best = null; w.rooms.forEach(function (r) { if (r.loot.found) return; var d = Math.hypot(r.spot.x - dv.x, r.spot.y - dv.y); if (d < SEARCH_R) best = r; }); return best; }
+  function search() {
+    var r = nearSpot(); if (!r) { K.toast('🔍 Swim right up to a ✨ glinting spot first!'); return; }
+    var L = r.loot; L.found = true; w.found++;
+    if (L.junk) { say(L.emoji + ' ' + L.name + ' — junk!', '#6b7280', r.spot.x, r.spot.y - 40); K.sfx('buzz'); }
+    else { w.coins += L.v; Game.addCoins(L.v); Game.data.treasure = (Game.data.treasure || 0) + 1; Game.data.best = Math.max(Game.data.best || 0, L.v); Game.save(); say(L.emoji + ' ' + L.name + ' +' + L.v + ' 🪙', '#b07d00', r.spot.x, r.spot.y - 40); K.sfx('coins'); }
+    if (w.rooms.every(function (q) { return q.loot.found; })) setTimeout(function () { if (on) K.toast('🎉 Every spot searched in this wreck!', 'good'); }, 600);
+  }
+  D.search = search;
+  function bump(msg) { K.sfx('bonk'); surface(msg); }
+  function surface(msg) {
+    if (!on) return;
+    on = false; hold = null;
+    var b = K.$('#dive-bar'); if (b) b.parentNode.removeChild(b);
+    K.$('#play-body').classList.remove('diving');
+    K.toast(msg + (w && w.coins ? ' (+' + w.coins + ' 🪙 this dive)' : ''), 'good');
+  }
+  D.surface = surface;
+  function say(t, c, x, y) { w.texts.push({ txt: t, col: c, x: x, y: y, t: 2 }); }
+
+  D.down = function (e, p) { hold = p; var r = nearSpot(); if (r && Math.hypot(p.x - r.spot.x, p.y - r.spot.y) < 50) { hold = null; search(); } };
+  D.move = function (e, p) { if (hold) hold = p; };
+  D.up = function () { hold = null; };
+  D.key = function (k, isDown) { keys[k] = isDown; };
+  D._step = function (sec) { for (var t = 0; t < sec && on; t += 1 / 60) step(1 / 60); };
+  D._teleport = function (x, y) { w.diver.x = x; w.diver.y = y; w.diver.vx = w.diver.vy = 0; };
+
+  D.frame = function (dt, c, cv, dpr, sc, ox, oy) {
+    if (!w) return;
+    var n = Math.min(4, Math.ceil(dt / (1 / 60))); for (var i = 0; i < n && on; i++) step(dt / n);
+    var W = cv.width / dpr, H = cv.height / dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#2a86c9'); g.addColorStop(1, '#06254a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * ox, dpr * oy);
+    // surface strip and light rays
+    c.fillStyle = 'rgba(200,240,255,.35)'; c.fillRect(-400, 0, WW + 800, 40); c.fillStyle = '#fff'; c.font = '900 18px system-ui,sans-serif'; c.textAlign = 'left'; c.fillText('⬆️ Surface — your boat is up here', 16, 26);
+    for (var r = 0; r < 6; r++) { c.fillStyle = 'rgba(255,255,255,.05)'; c.beginPath(); c.moveTo(80 + r * 220, 40); c.lineTo(140 + r * 220, 40); c.lineTo(240 + r * 220, WH); c.lineTo(120 + r * 220, WH); c.fill(); }
+    c.fillStyle = '#c9b88a'; c.fillRect(-400, w.bot + 16, WW + 800, 200);
+    // the wreck cut away: dark hull, rooms behind
+    var s = w.s;
+    w.rooms.forEach(function (rm, i) {
+      c.fillStyle = i % 2 ? '#2e4a63' : '#34536e'; c.fillRect(rm.x, w.top, rm.w, w.bot - w.top);
+      c.fillStyle = 'rgba(120,200,255,.12)'; c.fillRect(rm.x, w.top, rm.w, w.bot - w.top);
+      c.fillStyle = 'rgba(255,255,255,.85)'; c.font = '800 15px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(rm.name, rm.x + rm.w / 2, w.top + 26);
+      // room details: portholes, a tilted picture, planks
+      c.strokeStyle = 'rgba(255,255,255,.08)'; c.lineWidth = 2; for (var p = w.top + 50; p < w.bot; p += 34) { c.beginPath(); c.moveTo(rm.x, p); c.lineTo(rm.x + rm.w, p); c.stroke(); }
+      c.fillStyle = '#9ad1f5'; c.strokeStyle = '#c9a227'; c.lineWidth = 4; [0.3, 0.7].forEach(function (f) { c.beginPath(); c.arc(rm.x + rm.w * f, w.top + 64, 12, 0, 7); c.fill(); c.stroke(); });
+      c.save(); c.translate(rm.x + rm.w * 0.5, w.top + 120); c.rotate(0.2 * (i % 2 ? 1 : -1)); c.fillStyle = '#8a5a2b'; c.fillRect(-20, -14, 40, 28); c.fillStyle = '#ffd23f'; c.fillRect(-14, -8, 28, 16); c.restore();
+      // searchable spot
+      var sp = rm.spot, dv = w.diver, near = Math.hypot(sp.x - dv.x, sp.y - dv.y);
+      c.save(); c.translate(sp.x, sp.y);
+      if (sp.kind === 'chest') { c.fillStyle = rm.loot.found ? '#6b4a2a' : '#8a5a2b'; c.fillRect(-22, -16, 44, 30); c.fillStyle = '#c9a227'; c.fillRect(-22, -6, 44, 4); c.fillRect(-4, -8, 8, 10); if (rm.loot.found) { c.fillStyle = '#5a3a1a'; c.fillRect(-22, -30, 44, 10); } }
+      else if (sp.kind === 'locker') { c.fillStyle = rm.loot.found ? '#5b6b7a' : '#7d8b9c'; c.fillRect(-16, -40, 32, 54); c.fillStyle = '#c3c9d1'; c.fillRect(6, -16, 4, 8); }
+      else { c.fillStyle = '#7a6a4a'; c.beginPath(); c.ellipse(0, 6, 28, 12, 0, 0, 7); c.fill(); c.fillStyle = '#5e5136'; c.beginPath(); c.ellipse(-8, 0, 12, 8, 0, 0, 7); c.fill(); }
+      if (!rm.loot.found && near < GLINT_R) { var a = 0.5 + 0.5 * Math.sin(w.t * 8); c.fillStyle = 'rgba(255,240,150,' + a + ')'; for (var k = 0; k < 4; k++) { var an = k * Math.PI / 2 + w.t; c.beginPath(); c.moveTo(Math.cos(an) * 26, -10 + Math.sin(an) * 26); c.lineTo(Math.cos(an + 0.2) * 8, -10 + Math.sin(an + 0.2) * 8); c.lineTo(Math.cos(an - 0.2) * 8, -10 + Math.sin(an - 0.2) * 8); c.fill(); } c.font = '24px system-ui'; c.fillText('✨', 0, -36); }   // glints only when close
+      if (rm.loot.found) { c.font = '20px system-ui'; c.fillText(rm.loot.junk ? rm.loot.emoji : '✔', 0, -40); }
+      c.restore();
+    });
+    c.fillStyle = '#1b2733'; w.walls.forEach(function (q) { c.fillRect(q.x, q.y, q.w, q.h); });
+    c.fillStyle = '#7a2f2f'; c.fillRect(w.x0 - 16, w.bot + 2, w.x1 - w.x0 + 32, 14);
+    c.fillStyle = '#fff'; c.font = '900 20px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText(s.d.emoji + ' Wreck of the ' + s.d.name, (w.x0 + w.x1) / 2, w.top - 30);
+    // debris
+    w.deb.forEach(function (b) { c.save(); c.translate(b.x, b.y); c.rotate(b.a); if (b.k === 'crate') { c.fillStyle = '#b07a3f'; c.fillRect(-12, -12, 24, 24); c.strokeStyle = '#7a4f22'; c.lineWidth = 2; c.strokeRect(-12, -12, 24, 24); c.beginPath(); c.moveTo(-12, -12); c.lineTo(12, 12); c.stroke(); } else if (b.k === 'barrel') { c.fillStyle = '#8a5a2b'; c.beginPath(); c.ellipse(0, 0, 10, 14, 0, 0, 7); c.fill(); c.fillStyle = '#555'; c.fillRect(-10, -6, 20, 3); c.fillRect(-10, 4, 20, 3); } else if (b.k === 'chair') { c.strokeStyle = '#c58a4a'; c.lineWidth = 4; c.beginPath(); c.moveTo(-8, -14); c.lineTo(-8, 10); c.lineTo(8, 10); c.lineTo(8, 0); c.moveTo(-8, 2); c.lineTo(8, 2); c.stroke(); } else if (b.k === 'book') { c.fillStyle = '#e63946'; c.fillRect(-10, -7, 20, 14); c.fillStyle = '#fff'; c.fillRect(-8, -5, 16, 2); } else { c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(0, 0, 8, 0, 7); c.fill(); c.fillStyle = '#555'; c.fillRect(-2, -14, 4, 6); } c.restore(); });
+    // whirlpools
+    w.whirls.forEach(function (q) { c.save(); c.translate(q.x, q.y); c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 3; for (var i2 = 0; i2 < 4; i2++) { c.beginPath(); c.arc(0, 0, q.r * (1 - i2 * 0.22), w.t * 3 + i2, w.t * 3 + i2 + 4); c.stroke(); } c.restore(); });
+    // kraken (friendly purple, waves tentacles)
+    var kr = w.kraken; c.save(); c.translate(kr.x, kr.y);
+    for (var t = 0; t < 5; t++) { var ang = -Math.PI / 2 - 0.9 + t * 0.45 + Math.sin(w.t * 2 + t) * 0.25; c.strokeStyle = '#8e5cff'; c.lineWidth = 14; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(Math.cos(ang) * 60 + Math.sin(w.t * 3 + t) * 20, Math.sin(ang) * 60, Math.cos(ang) * 120, Math.sin(ang) * 120); c.stroke(); }
+    c.fillStyle = '#8e5cff'; c.beginPath(); c.ellipse(0, 10, 56, 40, 0, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(-18, 0, 11, 0, 7); c.arc(18, 0, 11, 0, 7); c.fill(); c.fillStyle = '#2b2140'; c.beginPath(); c.arc(-16, 2, 5, 0, 7); c.arc(20, 2, 5, 0, 7); c.fill(); c.strokeStyle = '#2b2140'; c.lineWidth = 3; c.beginPath(); c.arc(0, 18, 10, 0.2, Math.PI - 0.2); c.stroke();
+    c.restore();
+    // sharks (cartoon, closed smile, no teeth)
+    w.sharks.forEach(function (sh) { if (sh.delay > 0) return; c.save(); c.translate(sh.x, sh.y); c.scale(sh.face, 1); c.fillStyle = '#7d93a8'; c.beginPath(); c.ellipse(0, 0, 40, 15, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(-34, 0); c.lineTo(-58, -16); c.lineTo(-54, 0); c.lineTo(-58, 16); c.fill(); c.beginPath(); c.moveTo(-4, -12); c.lineTo(6, -32); c.lineTo(14, -12); c.fill(); c.fillStyle = '#e8eef4'; c.beginPath(); c.ellipse(4, 6, 30, 7, 0, 0, Math.PI); c.fill(); c.fillStyle = '#1d1a24'; c.beginPath(); c.arc(24, -4, 3.5, 0, 7); c.fill(); c.strokeStyle = '#1d1a24'; c.lineWidth = 2; c.beginPath(); c.arc(26, 4, 6, 0.2, 1.6); c.stroke(); c.restore(); });
+    // diver
+    var dv = w.diver; c.save(); c.translate(dv.x, dv.y); c.scale(dv.face * 1.5, 1.5); if (dv.safe > 0 && Math.floor(w.t * 10) % 2) c.globalAlpha = 0.5;
+    c.strokeStyle = '#ff9f1c'; c.lineWidth = 6; c.lineCap = 'round'; var kk = Math.sin(dv.kick) * 6; c.beginPath(); c.moveTo(-10, 4); c.lineTo(-28, 6 + kk); c.moveTo(-10, 8); c.lineTo(-28, 12 - kk); c.stroke();
+    c.fillStyle = '#ffd23f'; c.fillRect(-12, -14, 10, 18); c.fillStyle = '#1d3557'; c.beginPath(); c.ellipse(0, 2, 16, 9, 0, 0, 7); c.fill(); c.fillStyle = '#f2c79a'; c.beginPath(); c.arc(14, -4, 8, 0, 7); c.fill(); c.fillStyle = 'rgba(160,230,255,.9)'; c.strokeStyle = '#ff3b30'; c.lineWidth = 2; c.beginPath(); c.ellipse(17, -5, 6, 5, 0, 0, 7); c.fill(); c.stroke();
+    c.restore();
+    w.fx.forEach(function (f) { c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.beginPath(); c.arc(f.x, f.y, f.r, 0, 7); c.stroke(); });
+    if (hold) { c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 3; c.beginPath(); c.arc(hold.x, hold.y, 14, 0, 7); c.stroke(); }
+    w.texts.forEach(function (f) { c.globalAlpha = Math.min(1, f.t); c.font = '900 22px system-ui,sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = '#fff'; c.strokeText(f.txt, f.x, f.y); c.fillStyle = f.col; c.fillText(f.txt, f.x, f.y); });
+    c.globalAlpha = 1;
+    var left = w.rooms.filter(function (q) { return !q.loot.found; }).length;
+    K.Play.info('<span class="chip" style="background:#ffd23f;color:#4a3500">🪙 ' + Game.data.coins + '</span><span class="chip" style="background:#1f8f52">🤿 Diving · ' + left + ' spot' + (left === 1 ? '' : 's') + ' left</span><span class="chip" style="background:#b07d00">💰 +' + w.coins + ' this dive</span><span class="chip" style="background:#5b6b7a">🦈 Dodge sharks · 🌀 whirlpools pull</span>');
+  };
+})();
+
+</script>
+<script>
+/* Sea Ship Sandbox — menu, ship picker, tool shop, step cards, saving (profiles + slots). */
+(function () {
+  'use strict';
+  var K = window.Kit;
+  var DEFAULTS = { coins: 0, ship: 'sailboat', ships: { sailboat: true, rowboat: true, speedboat: true }, tool: 'cannon', tools: { cannon: true, rock: true, splash: true }, sunk: 0, treasure: 0, best: 0 };
+  var HOWTO = [
+    { title: 'How to Play', steps: [['▶️', 'Tap Play'], ['🚤', 'Drive'], ['✋', 'Grab Water'], ['💥', 'Smash and Sink'], ['🤿', 'Dive!']] },
+    { title: 'Water', steps: [['✋', 'Press the sea'], ['⬆️', 'Pull up, down, sideways'], ['⛏️', 'Press deep + drag = trench']] },
+    { title: 'Diving', steps: [['🫧', 'Sink a ship'], ['🤿', 'Send Diver In'], ['✨', 'Swim to a glint'], ['🔍', 'Search — dodge 🦈']] }
+  ];
+  function summary(d) { return '🪙 ' + d.coins + ' · ⚓ ' + d.sunk + ' sunk · 💎 ' + d.treasure + ' treasure'; }
+  var S = K.game('seaship', DEFAULTS, { title: 'Sea Ship Sandbox', logo: '🚢🌊', summary: summary, howTo: HOWTO, onChange: function () { normalize(); renderAll(); } });
+  function normalize() {
+    var d = S.data;
+    ['sailboat', 'rowboat', 'speedboat'].forEach(function (id) { d.ships[id] = true; });
+    ['cannon', 'rock', 'splash'].forEach(function (id) { d.tools[id] = true; });
+    if (!d.ships[d.ship]) d.ship = 'sailboat';
+    if (!d.tools[d.tool]) d.tool = 'cannon';
+    S.save();
+  }
+  normalize();
+  var Game = window.Game = {
+    get data() { return S.data; }, store: S,
+    save: function () { S.save(); updateTop(); },
+    addCoins: function (n) { S.data.coins = Math.max(0, S.data.coins + n); S.save(); updateTop(); }
+  };
+
+  var acc;
+  function build() {
+    K.$('#app').innerHTML =
+      '<header class="top"><div class="logo">Sea Ship <span>Sandbox</span></div><div class="top-stats"><span id="mm-host"></span><span class="coins-pill" id="coins"></span><span class="stat-pill" id="sunk"></span><span class="stat-pill" id="treas"></span></div></header>' +
+      '<div id="howto"></div>' +
+      '<div class="pick-now" id="pick-now"></div>' +
+      '<button class="btn btn-huge play-cta" id="play-btn">▶ Full Screen — Play!</button>' +
+      '<div class="steps-2"><div id="st-water"></div><div id="st-dive"></div></div>' +
+      '<div class="hints"><div>💥 <b>Damage:</b> crack → scorch → torn hole. Torn holes flood fast!</div><div>🧰 <b>Tools:</b> tap the sea to use one. Drag = grab the water, always.</div></div>' +
+      '<h2 class="store-h">🛒 Shop <small>— one drop-down open at a time</small></h2><div id="shops"></div><footer class="foot">Progress saves by itself ✔</footer>';
+    K.steps(K.$('#howto'), HOWTO[0].steps, { title: 'How to Play — Follow the Steps!' });
+    K.steps(K.$('#st-water'), HOWTO[1].steps, { mini: true, title: '🌊 Play with the Water' });
+    K.steps(K.$('#st-dive'), HOWTO[2].steps, { mini: true, title: '🤿 Diving' });
+    K.on(K.$('#play-btn'), function () { K.Play.show(); });
+    acc = K.accordion(K.$('#shops'), [
+      { id: 'ships', title: '🚢 Ships <span class="lvl" id="ship-count"></span>', render: renderShips },
+      { id: 'tools', title: '💣 Destroying Tools <span class="lvl" id="tool-count"></span>', render: renderTools }
+    ]);
+    renderAll();
+  }
+  function renderAll() { if (!acc) return; updateTop(); renderPick(); acc.refresh(); }
+  function updateTop() {
+    var c = K.$('#coins'); if (!c) return; var d = S.data;
+    c.textContent = '🪙 ' + d.coins; c.setAttribute('data-tip', 'Coins: ' + d.coins + '. Sink ships (+' + SD.SINK_PAY + ' each) and find treasure (10–60) to earn more.');
+    K.$('#sunk').textContent = '⚓ ' + d.sunk + ' sunk'; K.$('#sunk').setAttribute('data-tip', 'Ships you have sunk');
+    K.$('#treas').textContent = '💎 ' + d.treasure; K.$('#treas').setAttribute('data-tip', 'Treasure found by your diver. Best find: ' + d.best + ' coins');
+    var mh = K.$('#mm-host'); mh.innerHTML = ''; mh.appendChild(K.mainMenuChip(S));
+    var sc = K.$('#ship-count'); if (sc) sc.textContent = Object.keys(d.ships).length + ' / ' + SD.SHIPS.length + ' owned';
+    var tc = K.$('#tool-count'); if (tc) tc.textContent = Object.keys(d.tools).length + ' / ' + SD.TOOLS.length + ' owned';
+  }
+  function renderPick() {
+    var d = S.data, sd = SD.ship(d.ship), td = SD.tool(d.tool), el = K.$('#pick-now');
+    el.innerHTML = '<div class="pn-box"><canvas width="160" height="70" id="pn-cv"></canvas><div><b>Your ship: ' + sd.emoji + ' ' + sd.name + '</b><div class="line">Your tool: ' + td.emoji + ' ' + td.name + ' — ' + td.blurb + '</div></div></div>';
+    Sea.drawShipIcon(K.$('#pn-cv'), sd);
+  }
+  function buyBtn(price, label, fn, what) {
+    var can = S.data.coins >= price, b = K.el('button', 'btn ' + (can ? 'btn-yellow' : 'btn-grey'), can ? (label || 'Buy') + ' for 🪙 ' + price : '🔒 Need 🪙 ' + (price - S.data.coins) + ' more');
+    b.setAttribute('data-tip', what + ' costs ' + price + ' coins. You have ' + S.data.coins + '.');
+    K.on(b, function () { if (S.data.coins < price) { K.toast('🪙 Not enough coins yet — sink ships and dive for treasure!', 'bad'); K.sfx('buzz'); return; } S.data.coins -= price; fn(); S.save(); K.sfx('coins'); K.toast('✔ ' + what + ' is yours!', 'good'); renderAll(); });
+    return b;
+  }
+  function renderShips(el) {
+    el.innerHTML = '<div class="line"><b>Tap a ship you own to drive it. 3 ships are free.</b></div>';
+    var g = K.el('div', 'shop-grid');
+    SD.SHIPS.forEach(function (sd) {
+      var own = !!S.data.ships[sd.id], on = S.data.ship === sd.id, box = K.el('div', 'shop-item' + (own ? ' owned' : ' locked'));
+      var cv = document.createElement('canvas'); cv.width = 150; cv.height = 70; box.appendChild(cv); Sea.drawShipIcon(cv, sd);
+      box.insertAdjacentHTML('beforeend', (own ? '' : '<span class="lock" data-tip="Locked — buy it with coins">🔒</span>') + '<div class="si-name">' + sd.emoji + ' ' + sd.name + '</div><div class="si-blurb">' + (sd.price ? '🪙 ' + sd.price : '🆓 Free') + ' · ' + sd.n + ' sections</div>');
+      var b;
+      if (own) { b = K.el('button', 'btn ' + (on ? 'btn-green' : 'btn-blue'), on ? '✔ Driving' : 'Drive it'); K.on(b, function () { S.data.ship = sd.id; S.save(); renderAll(); }); }
+      else b = buyBtn(sd.price, 'Buy', function () { S.data.ships[sd.id] = true; S.data.ship = sd.id; }, sd.name);
+      box.appendChild(b); g.appendChild(box);
+    });
+    el.appendChild(g);
+  }
+  function renderTools(el) {
+    el.innerHTML = '<div class="line"><b>3 tools are free. Save up for the rest!</b></div>';
+    var g = K.el('div', 'shop-grid');
+    SD.TOOLS.forEach(function (t) {
+      var own = !!S.data.tools[t.id], on = S.data.tool === t.id, box = K.el('div', 'shop-item' + (own ? ' owned' : ' locked'));
+      box.innerHTML = (own ? '' : '<span class="lock" data-tip="Locked — buy it with coins">🔒</span>') + '<div class="si-pic">' + t.emoji + '</div><div class="si-name">' + t.name + '</div><div class="si-blurb">' + t.blurb + ' · ' + (t.price ? '🪙 ' + t.price : '🆓 Free') + '</div>';
+      var b;
+      if (own) { b = K.el('button', 'btn ' + (on ? 'btn-green' : 'btn-blue'), on ? '✔ Picked' : 'Pick'); K.on(b, function () { S.data.tool = t.id; S.save(); renderAll(); }); }
+      else b = buyBtn(t.price, 'Buy', function () { S.data.tools[t.id] = true; S.data.tool = t.id; }, t.name);
+      box.appendChild(b); g.appendChild(box);
+    });
+    el.appendChild(g);
+  }
+  Game.buyTool = function (id) { var t = SD.tool(id); if (S.data.tools[id]) return 'own'; if (S.data.coins < t.price) return 'poor'; S.data.coins -= t.price; S.data.tools[id] = true; S.save(); return 'ok'; };
+  Game.buyShip = function (id) { var t = SD.ship(id); if (S.data.ships[id]) return 'own'; if (S.data.coins < t.price) return 'poor'; S.data.coins -= t.price; S.data.ships[id] = true; S.save(); return 'ok'; };
+
+  // keyboard: arrows steer the ship (or swim the diver), +/- engine
+  var KEYMAP = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowUp: 'u', w: 'u', ArrowDown: 'd', s: 'd' };
+  function key(e, isDown) {
+    if (!K.Play.isOpen()) return;
+    if (isDown && (e.key === 'p' || e.key === 'P')) { Sea.debug = !Sea.debug; return; } var k = KEYMAP[e.key]; if (!k) return; e.preventDefault();
+    if (Diver.active()) { Diver.key(k, isDown); return; }
+    if (k === 'l') Sea.ui.left = isDown; if (k === 'r') Sea.ui.right = isDown;
+  }
+  window.addEventListener('keydown', function (e) { key(e, true); });
+  window.addEventListener('keyup', function (e) { key(e, false); });
+
+  K.Play.init({
+    rotate: true,
+    onOpen: function () { Sea.start(); },
+    onClose: function () { Sea.stop(); renderAll(); },
+    onResize: function (w, h) { Sea.resize(w, h); }
+  });
+  build();
+  K.mainMenu(S, { title: 'Sea Ship Sandbox', logo: '🚢🌊', howTo: HOWTO, summary: summary, info: function (d) { return '🪙 ' + d.coins + ' · ⚓ ' + d.sunk + ' sunk · 💎 ' + d.treasure + ' treasure'; }, onPlay: function () { renderAll(); } }).show('home');
+  K.ready();
+})();
+
+</script>
+</body>
+</html>
