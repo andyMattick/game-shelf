@@ -347,7 +347,7 @@ function settle(dt,agl,a,V,stalled){const f=F,pp=f.P,dc=f.dc;
  if(f.onG&&f.y-g<.06){const rel=f.th-Math.atan(sl),gr=strip<0;if(f.heli)f.th=mix(f.th,0,.1);f.om+=(-rel*3-f.om*2)*dt;
   if(rel<0){f.th-=rel;f.om=Math.max(0,f.om)}if(rel>.25){f.th-=rel-.25;f.om=Math.min(0,f.om)}
   if(f.wire){f.shake=Math.max(f.shake,.6);if(f.vf<1)f.wire=0}
-  const br=f.wire?15:f.heli?(f.thr<.4?9:1):f.noGear?6:(f.thr<.05?3.1:.15)+(gr?1.5:0),dv=br*dt;f.vf=Math.abs(f.vf)<dv?0:f.vf-Math.sign(f.vf)*dv;
+  const br=f.wire?15:f.heli?(f.thr<.4?9:1):f.noGear?6:(f.thr<.05?5.2:.15)+(gr?1.5:0),dv=br*dt;f.vf=Math.abs(f.vf)<dv?0:f.vf-Math.sign(f.vf)*dv;
   if(f.noGear&&f.vf>4&&R()<.5)spark();
   if(gr&&f.vf>13){f.wG-=9*dt;f.shake=1;f.comfort-=6*dt;if(f.wG<6&&!f.noGear){f.noGear=true;f.wF-=15;burst(.5,.8,700);say('You','There go the wheels.',1)}}
   if(gr&&f.vf>6&&Math.abs(sl)>.3)return crash('ran into a hillside',9+f.vf*.3);
