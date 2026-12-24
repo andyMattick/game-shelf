@@ -827,3 +827,10 @@ farthest from the middle?"
 - **Leading a side changes nothing in the vote.** The game never said so; Why? says it now. Whether it should count is Andy's call.
 - **Your own people's votes** show two bars, the shorter one closer, in place of steps.
 Same games as before: only the screen and that one tie changed.
+**Found by the fresh-eyes playtest, fixed before release:**
+- "2nd in line: undefined" for a leader who had just lost the seat. The place in line is now worked out as if the wait were over.
+- Badges pushed apart to be readable could land in another quarter. Lines now start where the leader truly stands, with a dot there.
+- Two leaders level on a colour: both are marked tied, and the order drawn at the start, which decides it, is shown.
+- Losing a seat opened two sheets, the second with the winner's reason. It is one now.
+- "Closer" was wrong when two leaders stood equally far; it says HALCYON broke the tie.
+- Buttons stay in reach when a sheet is long. The count says how votes are given, and that the shorter bar is closer.

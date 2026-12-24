@@ -309,19 +309,19 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   CG.notEligibleWhy = notEligibleWhy;
   // every leader's place for a seat, by the very rule that fills it: who fits; then the fewest other seats; then who the
   // President likes most; then the least standing in all; then the seat order. A row: { s, ok, bar (just lost it), out (what
-  // keeps them out), tr, seats, like, total, holds }. The holder comes first when `hold` is set (they keep it while they fit)
+  // keeps them out), hit (the lowest or highest they are), tr, seats, like, total, holds }. The holder comes first when `hold` is set (they keep it while they fit)
   function seatRank(st, cz, hold) {
     const d = X.czars[cz], T = d.not || d.only, pr = st.cz.president;
     const L = st.prio.map(s => ({ s, ok: eligible(st, cz, s) ? 1 : 0, bar: st.noHold[s] && st.noHold[s][cz] >= st.round ? 1 : 0, holds: hold && st.cz[cz] === s ? 1 : 0,
       out: d.not ? T.filter(([w, k]) => extreme(st, k, w === 'high') === s) : T.some(([w, k]) => extreme(st, k, w === 'high') === s) ? [] : T.slice(),
-      tr: Object.fromEntries(T.map(([, k]) => [k, st.P[s].tr[k]])), seats: X.CZ.filter(c => c !== cz && st.cz[c] === s).length, like: pr && s !== pr ? relOf(st, pr, s) : 0, total: total(st, s) }));
+      hit: T.filter(([w, k]) => extreme(st, k, w === 'high') === s).map(([, k]) => k), tr: Object.fromEntries(T.map(([, k]) => [k, st.P[s].tr[k]])), seats: X.CZ.filter(c => c !== cz && st.cz[c] === s).length, like: pr && s !== pr ? relOf(st, pr, s) : 0, total: total(st, s) }));
     return L.sort((a, b) => b.holds - a.holds || b.ok - a.ok || a.seats - b.seats || b.like - a.like || a.total - b.total);
   }
   // what put a over b
   const seatBy = (a, b) => !b || !b.ok ? 'only' : a.seats !== b.seats ? 'seats' : a.like !== b.like ? 'like' : a.total !== b.total ? 'total' : 'order';
   // what s must change to fit a seat, tried out on a copy so it is exactly enough, and where in line that would put them
   function seatPlan(st, cz, s) {
-    const d = X.czars[cz], t = Object.assign({}, st, { P: Object.fromEntries(SEATS.map(x => [x, Object.assign({}, st.P[x], { tr: Object.assign({}, st.P[x].tr) })])) }), tr = t.P[s].tr;
+    const d = X.czars[cz], t = Object.assign({}, st, { noHold: Object.assign({}, st.noHold, { [s]: null }),  P: Object.fromEntries(SEATS.map(x => [x, Object.assign({}, st.P[x], { tr: Object.assign({}, st.P[x].tr) })])) }), tr = t.P[s].tr;
     const is = ([w, k]) => extreme(t, k, w === 'high') === s, need = [];
     const move = (w, k, be) => { const v0 = tr[k], up = (w === 'high') === !!be; let n = 0; while (is([w, k]) !== !!be && n < 99) { n++; tr[k] = v0 + (up ? n : -n); } return { k, dir: up ? 'up' : 'down', n, v0 }; };
     if (d.not) { for (const [w, k] of d.not) if (is([w, k])) { const m = move(w, k, 0); need.push(m); } }
