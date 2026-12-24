@@ -156,10 +156,13 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
 .lock{position:absolute;top:6px;right:8px;font-size:18px}
 /* play screen */
 .sea-cv{position:absolute;left:0;top:0;touch-action:none;user-select:none;-webkit-user-select:none}
-.tool-row{position:absolute;left:6px;top:6px;right:6px;display:flex;gap:5px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;z-index:5;pointer-events:auto}
+.tool-row{position:absolute;left:0;top:0;right:0;padding:8px 10px 10px;align-items:center;display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;z-index:5;pointer-events:auto}
 .tool-row::-webkit-scrollbar{display:none}
 .tb{flex:0 0 auto;width:46px;height:46px;font-size:24px;border-radius:12px;border:3px solid rgba(255,255,255,.8);background:rgba(20,40,70,.55);color:#fff;touch-action:none}
-.tb.on{background:#ffd23f;border-color:#fff;box-shadow:0 0 0 3px #e63946}
+.tb.on{background:#ffd23f;color:#3a2a00;border-color:#fff;box-shadow:0 0 0 4px #e63946,0 0 14px 5px rgba(255,210,63,.95);transform:scale(1.14);z-index:1}
+.tb-water{width:auto;display:flex;align-items:center;gap:4px;padding:0 10px 0 6px;background:rgba(31,143,82,.8)}.tb-water span{font-size:14px;font-weight:900;white-space:nowrap}
+.tool-sep{flex:0 0 4px;align-self:stretch;margin:2px 4px;border-radius:3px;background:rgba(255,255,255,.85)}
+.qb-tool{flex:0 0 auto;display:flex;align-items:center;gap:6px;height:52px;padding:0 14px;border-radius:14px;background:#ffd23f;color:#3a2a00;border:3px solid #fff;box-shadow:0 0 0 3px #e63946;font-weight:900;font-size:17px;white-space:nowrap}.qb-tool b{font-size:26px}
 .quick-bar,.dive-bar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:6px;align-items:center;justify-content:center;padding:6px;background:rgba(11,37,69,.72);z-index:6;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 .qb{flex:0 0 auto;min-width:52px;height:52px;border-radius:14px;border:3px solid #fff;font-size:20px;font-weight:900;color:#fff;background:#3d8bfd;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:0 10px}
 .qb.steer{font-size:26px;min-width:64px;background:#1f8f52}
@@ -169,7 +172,7 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
 .qb.search{background:#7d8b9c}.qb.search.ready{background:#ffd23f;color:#3a2a00;animation:ctaPulse 1s infinite}
 .eng-lv{color:#fff;font-weight:900;font-size:18px;min-width:52px;text-align:center}
 .dv-hint{color:#fff;font-weight:800}
-.water-drawer{position:absolute;right:8px;top:60px;width:250px;max-width:46%;background:rgba(255,255,255,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);border:2px solid rgba(255,255,255,.75);border-radius:16px;padding:8px 10px;z-index:7;display:none;color:#0b2545;font-weight:800;font-size:14px}
+.water-drawer{position:absolute;right:8px;top:74px;width:250px;max-width:46%;background:rgba(255,255,255,.42);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);border:2px solid rgba(255,255,255,.75);border-radius:16px;padding:8px 10px;z-index:7;display:none;color:#0b2545;font-weight:800;font-size:14px}
 .water-drawer.on{display:block}
 .water-drawer label{display:block;margin:5px 0}.water-drawer input{width:100%}
 .wd-h{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -181,7 +184,7 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
 .sp-t{grid-column:1/-1;font-weight:900;color:#2b2140}
 .spb{border:3px solid #e5dcff;border-radius:12px;background:#faf7ff;padding:4px;display:flex;flex-direction:column;align-items:center;font-size:13px;font-weight:800;color:#2b2140}
 .spb canvas{width:90px;height:44px}
-.dmg-map{position:absolute;left:8px;top:60px;background:rgba(255,255,255,.88);border:3px solid #0b2545;border-radius:14px;padding:6px 8px;z-index:5;color:#1b1b2b;font-weight:800;font-size:13px;min-width:150px}
+.dmg-map{position:absolute;left:8px;top:74px;background:rgba(255,255,255,.88);border:3px solid #0b2545;border-radius:14px;padding:6px 8px;z-index:5;color:#1b1b2b;font-weight:800;font-size:13px;min-width:150px}
 .dm-bar{height:9px;background:#ddd;border-radius:6px;overflow:hidden;margin:3px 0}.dm-bar i{display:block;height:100%;background:linear-gradient(90deg,#ff3b30,#ffb020,#2fbf71)}
 .dm-secs{display:flex;gap:3px}
 .dm-s{position:relative;flex:1;height:22px;border-radius:5px;border:2px solid #0b2545;overflow:hidden}
@@ -774,7 +777,9 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     { id: 'mega', name: 'Mega Bomb', emoji: '💥', price: 200, blurb: 'Double-flash mega boom' },
     { id: 'kraken', name: 'Kraken', emoji: '🐙', price: 250, blurb: 'Wraps, squeezes, drags' }
   ];
-  SD.tool = function (id) { return SD.TOOLS.filter(function (t) { return t.id === id; })[0] || SD.TOOLS[0]; };
+  // the Water Hand is always yours and is the only tool that grabs the sea (not sold in the shop)
+  SD.WATER = { id: 'water', name: 'Water Hand', emoji: '✋', price: 0, blurb: 'Grab the sea: pull, push, dig' };
+  SD.tool = function (id) { if (id === 'water') return SD.WATER; return SD.TOOLS.filter(function (t) { return t.id === id; })[0] || SD.TOOLS[0]; };
   SD.LOOT = [
     { id: 'coins', name: 'Gold Coins', emoji: '🪙', min: 10, max: 25 }, { id: 'pearl', name: 'Pearl', emoji: '🦪', min: 15, max: 30 },
     { id: 'gem', name: 'Gem', emoji: '💎', min: 25, max: 45 }, { id: 'chest', name: 'Treasure Chest', emoji: '🧰', min: 35, max: 55 }, { id: 'crown', name: 'Crown', emoji: '👑', min: 45, max: 60 }
@@ -793,53 +798,149 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
   window.Sea = Sea;
   var WW = 1280, WH = 720, SEA = 360, BED = 628, N = 161, DX = WW / (N - 1), G = 420, STEP = 1 / 120;
   Sea.WW = WW; Sea.SEA = SEA; Sea.BED = BED;
-  var cv, ctx, dpr = 1, sc = 1, ox = 0, oy = 0, raf = 0, last = 0, acc = 0, st = null, bg = null;
+  var hudT = 0, cv, ctx, dpr = 1, sc = 1, ox = 0, oy = 0, raf = 0, last = 0, acc = 0, st = null, bg = null;
 
-  /* ---------------- water ---------------- */
+  /* ---------------- water: 1D height field (springs between columns + damping), reflecting walls ---------------- */
+  var WAVE_C = 300, WAVE_C2 = WAVE_C * WAVE_C / (DX * DX), WAVE_K = 6, WAVE_DAMP = 0.45;
   function newWater() { var w = { h: new Float32Array(N), v: new Float32Array(N), trench: new Float32Array(N), waveAmp: 1, waveSpeed: 1, level: 0, t: 0 }; return w; }
   function surfY(x) { var W = st.water, f = K.clamp(x / DX, 0, N - 1.001), i = Math.floor(f), k = f - i; var y0 = SEA + W.level + W.trench[i] + W.h[i] + ambient(i), y1 = SEA + W.level + W.trench[i + 1] + W.h[i + 1] + ambient(i + 1); return y0 + (y1 - y0) * k; }
   Sea.surfY = function (x) { return surfY(x); };
+  function dynY(x) { var W = st.water, f = K.clamp(x / DX, 0, N - 1.001), i = Math.floor(f), k = f - i; return (W.trench[i] + W.h[i]) * (1 - k) + (W.trench[i + 1] + W.h[i + 1]) * k; }
   function ambient(i) { var W = st.water, t = W.t * W.waveSpeed; return W.waveAmp * (Math.sin(i * 0.19 + t * 1.3) * 5 + Math.sin(i * 0.07 - t * 0.8) * 7); }
   function waterStep(dt) {
     var W = st.water, h = W.h, v = W.v; W.t += dt;
-    // thick, viscous: soft springs, heavy damping, lazy spread
-    for (var i = 0; i < N; i++) { v[i] += (-14 * h[i] - 2.6 * v[i]) * dt; }
-    for (var pass = 0; pass < 2; pass++) for (var j = 1; j < N - 1; j++) { var d = (h[j - 1] + h[j + 1] - 2 * h[j]) * 0.08; v[j] += d * 60 * dt; }
-    for (var k = 0; k < N; k++) { h[k] += v[k] * dt; h[k] = K.clamp(h[k], -160, 160); }
-    // the grab: pull up into a column, push down, slosh sideways
+    // each column is a spring tied to its neighbours (wave equation) plus a soft pull back to sea level and damping.
+    // The end columns mirror themselves, so ripples bounce off the walls.
+    for (var i = 0; i < N; i++) {
+      var l = i > 0 ? h[i - 1] : h[i], r = i < N - 1 ? h[i + 1] : h[i];
+      v[i] += (WAVE_C2 * (l + r - 2 * h[i]) - WAVE_K * h[i] - WAVE_DAMP * v[i]) * dt;
+    }
+    // the Water Hand: pull up into a column, push down, slosh sideways
     var g = st.grab;
     if (g && g.mode === 'pull') {
-      g.bx += (g.x - g.bx) * Math.min(1, dt * 2.2);   // the base follows the hand lazily (moves a little slower)
-      var surf = SEA + W.level, lift = surf - g.y;
+      var surf = SEA + W.level, lift = surf - g.y, want0 = lift > 0 ? -Math.min(150, lift * 0.65) : Math.min(110, -lift * 0.8);
+      // the base follows a high hand lazily (stretchy column), but a hand down in the water drags the water right along with it
+      var near = 1 - K.clamp(Math.abs(lift) / 60, 0, 1);
+      g.bx += (g.x - g.bx) * Math.min(1, dt * (2.2 + 10 * near));
+      // Newton: sweeping the hand sideways shoves water: it heaps up in front of the hand and leaves a dip behind
+      // (the old code pushed it the wrong way round, and the column spring flattened it to nothing)
+      g.u = (g.u || 0) + ((g.x - g.px) / dt - (g.u || 0)) * Math.min(1, dt * 10);
+      var A = K.clamp(g.u * 0.07, -50, 50);
       for (var m = 0; m < N; m++) {
-        var dxm = (m * DX - g.bx) / 70, f = Math.exp(-dxm * dxm);
-        var want = lift > 0 ? -Math.min(120, lift * 0.5) * f : Math.min(110, -lift * 0.7) * f;
-        h[m] += (want - h[m]) * f * Math.min(1, dt * 5);
-        v[m] += (g.x - g.px) * 0.02 * f * (m * DX < g.bx ? -1 : 1);
+        var dxm = (m * DX - g.bx) / 70, f = Math.exp(-dxm * dxm); if (f < 0.002) continue;
+        var ds = (m * DX - g.bx) / 60, sweep = -A * 2.33 * ds * Math.exp(-ds * ds);
+        v[m] += ((want0 * f + sweep - h[m]) * 140 - v[m] * 7) * f * dt;
       }
       g.px = g.x;
     }
     if (g && g.mode === 'dig') {   // pressing in and dragging digs trenches that stay dug
       var depth = Math.min(140, (g.y - SEA) * 0.55); for (var q = 0; q < N; q++) { var dq = (q * DX - g.x) / 26; if (Math.abs(dq) < 3) W.trench[q] = Math.max(W.trench[q], depth * Math.exp(-dq * dq)); }
     }
+    for (var k = 0; k < N; k++) { h[k] += v[k] * dt; if (h[k] > 170) { h[k] = 170; v[k] = Math.min(0, v[k]); } else if (h[k] < -170) { h[k] = -170; v[k] = Math.max(0, v[k]); } }
   }
   function releaseGrab(g) {
     if (g.mode === 'pull') {
       var surf = SEA + st.water.level, lift = surf - g.y;
-      if (lift > 20) { for (var i = 0; i < 24; i++) st.fx.push({ x: g.x + K.rand(-14, 14), y: g.y + K.rand(0, 20), vx: K.rand(-90, 90), vy: K.rand(-120, 40), t: K.rand(0.6, 1.2), col: 'rgba(170,220,255,.9)', r: K.rand(3, 7), g: G }); K.sfx('splash'); }
-      for (var m = 0; m < N; m++) { var d = (m * DX - g.bx) / 60, f = Math.exp(-d * d); st.water.v[m] += (lift > 0 ? 160 : -100) * f; }   // gentle snap-back and ripples
+      if (lift > 20) { for (var i = 0; i < 24; i++) st.fx.push({ x: g.x + K.rand(-14, 14), y: g.y + K.rand(0, 20), vx: K.rand(-90, 90), vy: K.rand(-120, 40), t: K.rand(0.6, 1.2), col: 'rgba(170,220,255,.9)', r: K.rand(3, 7), g: G, drop: true }); K.sfx('splash'); }
+      for (var m = 0; m < N; m++) { var d = (m * DX - g.bx) / 60, f = Math.exp(-d * d); st.water.v[m] += (lift > 0 ? 180 : -110) * f; }   // the column crashes down and sends out ripples
+      // the splash rocks nearby ships
+      var k0 = Math.min(1, Math.abs(lift) / 120);
+      st.ships.forEach(function (s) { if (s.halves || s.onBed) return; var dx = s.x - g.bx, dd = Math.abs(dx); if (dd > 320) return; var k = (1 - dd / 320) * k0, sg = dx >= 0 ? 1 : -1; kick(s, sg * 70 * k, -50 * k); spin(s, sg * 0.55 * k); });
       st.rings.push({ x: g.bx, t: 1.2 });
     }
     st.grab = null;
+  }
+  // a tall pulled column is a wall of water: it shoves and tips ships it touches
+  function columnPush(dt) {
+    var g = st.grab; if (!g || g.mode !== 'pull') return;
+    var surf = surfY(g.bx), len = surf - g.y; if (len < 30) return;
+    var baseW = 70 + Math.min(70, len * 0.15), topW = Math.max(9, 26 - len * 0.03);
+    st.ships.forEach(function (s) {
+      if (s.halves || s.onBed) return;
+      var n = s.sec.length, segL = s.L / n, ms = s.m / n;
+      for (var i = 0; i < n; i++) {
+        var p = localToWorld(s, -s.L / 2 + (i + 0.5) * segL, 0); if (p.y < g.y - 10) continue;
+        var t = K.clamp((surf - p.y) / len, 0, 1), cx = g.bx + (g.x - g.bx) * t, hw = baseW * (1 - t) + topW * t;
+        var ov = hw + segL * 0.5 - Math.abs(p.x - cx); if (ov <= 0) continue;
+        var sg = p.x >= cx ? 1 : -1, Fx = sg * Math.min(ov, 60) * 11 * ms * Math.min(1, len / 120), Fy = -Math.abs(Fx) * 0.3;
+        var at = localToWorld(s, -s.L / 2 + (i + 0.5) * segL, -s.H * 0.4), rx = at.x - s.x, ry = at.y - s.y;
+        s.vx += Fx / s.mEff * dt; s.vy += Fy / s.mEff * dt; s.w += (rx * Fy - ry * Fx) / s.IEff * dt;
+      }
+    });
+  }
+
+  /* ---------------- floating bodies: per-section buoyancy (ships, halves and debris all use this) ---------------- */
+  // A body has samples along its bottom. Each sample is pushed up by how deep it sits under the local
+  // water surface, and pulled down by any flood water inside. Gravity acts at the centre of mass.
+  function floatBody(b, dt, secs) {
+    var c = Math.cos(b.ang), si = Math.sin(b.ang), fx = 0, fy = 0, tq = 0, sub = 0, fw = 0, ns = b.samples.length, W = st.water;
+    if (b.dbg) for (var z = 0; z < b.dbg.length; z++) b.dbg[z] = 0;
+    for (var i = 0; i < ns; i++) {
+      var p = b.samples[i], bx = b.x + p.lx * c - b.bot * si, by = b.y + p.lx * si + b.bot * c;
+      var d = K.clamp(by - surfY(bx), 0, b.hullH), fr = d / b.hullH; sub += fr; p.fr = fr;
+      // push up at the middle of the part that is under water
+      var wu = b.mS * G * p.share, F = wu * d / b.D0, aly = b.bot - d * 0.5, rx = p.lx * c - aly * si, ry = p.lx * si + aly * c;
+      fy -= F; tq -= rx * F;
+      if (b.dbg) b.dbg[p.sec] += F;
+      var fl = secs ? secs[p.sec].flood : (b.soak || 0);
+      if (fl > 0) { var Wf = wu * b.cap * fl, ly = b.bot - b.hullH * fl * 0.5, wx = p.lx * c - ly * si; fy += Wf; tq += wx * Wf; fw += Wf / G; }
+      // a hull moving up and down at the surface makes little ripples
+      if (PH.ripple && fr > 0 && fr < 1) { var vy = b.vy + b.w * rx, ci = Math.round(bx / DX); if (ci >= 0 && ci < N) W.v[ci] += K.clamp(vy, -150, 150) * 0.35 * dt; }
+    }
+    if (b.tear) { var tw = b.tear.W, tx = b.tear.lx * c - b.bot * 0.5 * si; fy += tw; tq += tx * tw; fw += tw / G; }   // the open, broken end of a half drags it down first
+    sub /= ns; b.sub = sub;
+    var mE = b.m + fw, IE = b.I * mE / b.m; b.mEff = mE; b.IEff = IE;
+    fy += b.m * G; tq += -b.cg * si * b.m * G;   // gravity at the centre of mass (below the waterline: self-righting)
+    // waves: a floating hull slides down the slope of the water
+    // (big waves you make push fully; the gentle background swell only a little, so ships bob instead of drifting away)
+    if (sub > 0.02 && sub < 0.98) { var slope = (dynY(b.x + 24) - dynY(b.x - 24)) / 48 + 0.15 * (surfY(b.x + 24) - dynY(b.x + 24) - surfY(b.x - 24) + dynY(b.x - 24)) / 48; fx += slope * G * 0.9 * mE * Math.min(1, sub * 3); }   // Newton: y grows downward, so +slope means the surface falls to the right: slide that way (downhill). It was the wrong sign: ships climbed up hills of water.
+    b.vx += fx / mE * dt; b.vy += fy / mE * dt; b.w += tq / IE * dt;
+    // water drag: strongest while bobbing at the surface (wave-making), lighter when deep, very light in air
+    var shape = 4 * sub * (1 - sub), wet = sub > 0.01;
+    b.vy -= b.vy * (wet ? 1.0 + 3.4 * shape : 0.05) * dt; b.vy -= 0.008 * b.vy * Math.abs(b.vy) * sub * dt;
+    b.vx -= b.vx * (wet ? 0.15 + 0.75 * sub : 0.03) * dt;
+    b.w -= b.w * (wet ? 0.8 + 3 * shape + 1.2 * sub : 0.2) * dt;
+    b.vx = K.clamp(b.vx, -600, 600); b.vy = K.clamp(b.vy, -700, 700); b.w = K.clamp(b.w, -4, 4);
+    b.x += b.vx * dt; b.y += b.vy * dt; b.ang += b.w * dt;
+    if (b.y < 30) { b.y = 30; b.vy = Math.max(0, b.vy); }
+  }
+  // the seabed: corners of the hull can't go through it; impulse with a little bounce and sandy friction
+  var FLOOR = BED - 4, PH = Sea.PH = { ripple: 1 };
+  function bedContact(b, dt) {
+    var c = Math.cos(b.ang), si = Math.sin(b.ang), hit = false, pts = [[b.lx0, b.bot], [b.lx1, b.bot], [0, b.bot], [b.lx0, b.top], [b.lx1, b.top]];
+    for (var i = 0; i < pts.length; i++) {
+      var lx = pts[i][0], ly = pts[i][1], rx = lx * c - ly * si, ry = lx * si + ly * c, pen = b.y + ry - FLOOR;
+      if (pen <= 0) continue; hit = true;
+      b.y -= pen * 0.5;
+      var vpx = b.vx - b.w * ry, vpy = b.vy + b.w * rx;
+      if (vpy > 0) {
+        var jn = -(1.15 * vpy) / (1 / b.mEff + rx * rx / b.IEff); b.vy += jn / b.mEff; b.w += rx * jn / b.IEff;
+        var jt = K.clamp(-vpx / (1 / b.mEff + ry * ry / b.IEff), -0.6 * Math.abs(jn), 0.6 * Math.abs(jn)); b.vx += jt / b.mEff; b.w -= ry * jt / b.IEff;
+      }
+    }
+    return hit;
+  }
+  function setupBody(b, s, from, to, cx) {
+    var n = s.sec.length, segL = s.L / n;
+    b.samples = []; b.dbg = []; b.mS = s.m; b.m = s.m * (to - from) / n; b.len = (to - from) * segL;
+    for (var i = from; i < to; i++) { b.dbg[i] = 0; for (var k = 0; k < 3; k++) b.samples.push({ lx: -s.L / 2 + (i + (k + 0.5) / 3) * segL - cx, sec: i, share: 1 / (3 * n) }); }
+    b.lx0 = -s.L / 2 + from * segL - cx; b.lx1 = -s.L / 2 + to * segL - cx;
+    b.top = -s.H * 0.4; b.bot = s.draft; b.hullH = s.draft + s.H * 0.4; b.D0 = s.draft * 0.62; b.cap = (b.hullH / b.D0) * 1.05; b.cg = s.draft * 0.3;
+    b.I = b.m * (b.len * b.len / 12 + b.hullH * b.hullH / 12); b.mEff = b.m; b.IEff = b.I; b.sub = 0;
+    return b;
   }
 
   /* ---------------- ships ---------------- */
   function spawnShip(id, x) {
     var d = SD.ship(id), n = d.n, s = {
-      d: d, x: x != null ? x : K.rand(220, 1060), y: SEA - 10, ang: 0, vx: 0, vy: 0, w: 0, L: d.len, H: d.h, draft: d.h * (d.kind === 'sub' ? 0.85 : 0.55),
-      sec: [], sinking: false, split: -1, halves: null, onBed: false, uid: Math.random(), throttle: 0, dir: 1, fireT: 0, wrap: 0, cut: null
+      d: d, x: x != null ? x : K.rand(220, 1060), y: SEA, ang: 0, vx: 0, vy: 0, w: 0, L: d.len, H: d.h, draft: d.h * (d.kind === 'sub' ? 0.85 : 0.55),
+      sec: [], sinking: false, split: -1, halves: null, onBed: false, uid: Math.random(), throttle: 0, dir: 1, fireT: 0, wrap: 0, cut: null, awash: 0,
+      m: d.len * d.h / 1000
     };
     for (var i = 0; i < n; i++) s.sec.push({ hp: 100, flood: 0, scorch: 0, fire: 0, dents: [], laser: [], hole: 0 });
+    setupBody(s, s, 0, n, 0);
+    s.x = K.clamp(s.x, s.L / 2, WW - s.L / 2);
+    s.y = surfY(s.x) + s.D0 - s.draft - 6;   // drop in just above where it floats, for a gentle bob
     st.ships.push(s); st.driven = s;
     if (st.ships.filter(function (q) { return !q.sinking && !q.onBed; }).length > 6) { var old = st.ships.filter(function (q) { return !q.sinking && !q.onBed && q !== s; })[0]; if (old) old.gone = true; }
     st.ships = st.ships.filter(function (q) { return !q.gone; });
@@ -856,6 +957,18 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
   function secAt(s, lx) { return K.clamp(Math.floor((lx + s.L / 2) / (s.L / s.sec.length)), 0, s.sec.length - 1); }
   function hitShip(x, y, pad) { pad = pad || 0; for (var i = st.ships.length - 1; i >= 0; i--) { var s = st.ships[i]; if (s.halves) continue; var l = worldToLocal(s, x, y); if (Math.abs(l.x) < s.L / 2 + pad && l.y > -s.H * 1.6 - pad && l.y < s.draft + pad) return { s: s, l: l, i: secAt(s, l.x) }; } return null; }
   Sea.hitShip = hitShip;
+  // Newton: hits push by MASS. dvx/dvy is the speed change a reference sailboat would get; heavier ships get less
+  // (sqrt of the mass ratio: a deliberate exaggeration so big ships still visibly react, but a Titanic shrugs off
+  // what flings a rowboat). Given a hit point (ship-local lx, ly), the push also spins the hull (off-centre hits tip it).
+  var MREF = 3.36, LREF = 120;
+  function kick(s, dvx, dvy, lx, ly) {
+    var m = s.mEff || s.m, f = Math.min(1.4, Math.sqrt(MREF / m)), jx = dvx * f * m, jy = dvy * f * m;
+    s.vx += jx / m; s.vy += jy / m;
+    if (lx != null) { var c = Math.cos(s.ang), si = Math.sin(s.ang), py = (ly || 0) - (s.cg || 0), rx = lx * c - py * si, ry = lx * si + py * c; s.w += (rx * jy - ry * jx) / (s.IEff || s.I); }
+  }
+  // a spin kick without a hit point (whirlpool, tsunami...), scaled down for long heavy hulls
+  function spin(s, dw) { s.w += dw * Math.min(1.4, Math.sqrt(MREF / (s.mEff || s.m)) * LREF / s.L); }
+  Sea._kick = kick;
   function damage(s, i, dmg, kind, lx, ly) {
     if (s.halves || s.onBed) return;
     var q = s.sec[i]; if (!q) return;
@@ -864,40 +977,37 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     if (kind === 'fire' || kind === 'boom') { q.scorch = Math.min(1, q.scorch + dmg / 60); if (Math.random() < 0.6) q.fire = Math.max(q.fire, 4 + Math.random() * 3); }
     if (kind === 'dent' || kind === 'boom' || kind === 'hit') q.dents.push({ x: lx != null ? lx : (-s.L / 2 + (i + 0.5) * s.L / s.sec.length), y: ly != null ? K.clamp(ly, -s.H * 0.3, s.draft * 0.8) : 0, r: 6 + dmg / 6 });
     if (q.dents.length > 6) q.dents.shift();
-    if (stage(q) > before) { K.sfx(stage(q) === 3 ? 'crunch' : 'thud'); if (stage(q) === 3) say('💥 Torn open!', '#ff3b30', localToWorld(s, -s.L / 2 + (i + 0.5) * s.L / s.sec.length, 0)); }
+    if (stage(q) > before) { K.sfx(stage(q) === 3 ? 'crunch' : 'thud'); if (stage(q) === 3) { var tp = localToWorld(s, -s.L / 2 + (i + 0.5) * s.L / s.sec.length, 0); say('💥 Torn open!', '#ff3b30', tp); spawnDebris(tp.x, tp.y, s.d.hull, 2); } }
     s.flash = 0.15;
   }
   Sea.damage = damage;
   function shipStep(s, dt) {
     if (s.onBed) return;
     if (s.halves) { halvesStep(s, dt); return; }
-    var n = s.sec.length, segL = s.L / n, totalF = 0, torque = 0, mass = n;
-    for (var i = 0; i < n; i++) {
-      var q = s.sec[i], lx = -s.L / 2 + (i + 0.5) * segL, bot = localToWorld(s, lx, s.draft), sy = surfY(bot.x);
-      var d = K.clamp(bot.y - sy, 0, s.draft + s.H);
-      // flooding through damaged sections that sit in the water
-      var stg = stage(q), rate = stg === 3 ? 0.22 : stg === 2 ? 0.025 : stg === 1 ? 0.004 : 0;
-      if (d > s.draft * 0.3) q.flood = Math.min(1, q.flood + rate * dt);
-      if (q.fire > 0) { q.fire -= dt; q.hp = Math.max(0, q.hp - 1.2 * dt); q.scorch = Math.min(1, q.scorch + 0.02 * dt); }
-      var F = G * (d / (s.draft * 0.62)) * (1 - 0.96 * q.flood);
-      totalF += F; torque += F * lx; (s.dbg || (s.dbg = []))[i] = F;
-    }
-    for (var j = 0; j < n - 1; j++) { var a = s.sec[j], b = s.sec[j + 1], fl = (a.flood - b.flood) * 0.04 * dt; a.flood -= fl; b.flood += fl; }
-    var fy = G * mass - totalF;
-    s.vy += fy / mass * dt; s.vy *= 1 - 1.6 * dt;
-    s.w += (-torque / (mass * s.L * s.L / 14)) * dt * 60 - s.ang * 1.2 * dt; s.w *= 1 - 2.5 * dt;
-    // waves push ships along the slope of the water
-    var slope = (surfY(s.x + 20) - surfY(s.x - 20)) / 40; s.vx += -slope * 120 * dt;
+    var n = s.sec.length, segL = s.L / n;
+    floatBody(s, dt, s.sec);
     if (st.driven === s && s.throttle !== 0) s.vx += s.dir * Math.abs(s.throttle) * s.d.speed * 0.5 * dt;
-    s.vx *= 1 - 0.9 * dt;
-    s.x += s.vx * dt; s.y += s.vy * dt; s.ang += s.w * dt; s.ang = K.clamp(s.ang, -1.2, 1.2);
+    // keep an afloat ship from flipping right over
+    if (Math.abs(s.ang) > 0.9) { s.ang = K.clamp(s.ang, -0.9, 0.9); if (s.ang * s.w > 0) s.w *= -0.2; }
     if (s.x < s.L / 2) { s.x = s.L / 2; s.vx = Math.abs(s.vx) * 0.4; } if (s.x > WW - s.L / 2) { s.x = WW - s.L / 2; s.vx = -Math.abs(s.vx) * 0.4; }
+    bedContact(s, dt);
+    // flooding: damaged sections under water let water in; water over the deck pours into every section
+    var secSub = [];
+    for (var j = 0; j < s.samples.length; j++) { var sp = s.samples[j]; secSub[sp.sec] = Math.max(secSub[sp.sec] || 0, sp.fr || 0); }
+    for (var i = 0; i < n; i++) {
+      var q = s.sec[i], stg = stage(q), rate = stg === 3 ? 0.22 : stg === 2 ? 0.025 : stg === 1 ? 0.004 : 0, fr = secSub[i] || 0;
+      if (fr > 0.15) q.flood = Math.min(1, q.flood + rate * dt);
+      if (fr > 0.97 && (stg > 0 || s.awash > 0.3)) q.flood = Math.min(1, q.flood + 0.12 * dt);   // a wave splashing over a sound deck drains off; over a broken or low-riding hull it pours in
+      if (q.fire > 0) { q.fire -= dt; q.hp = Math.max(0, q.hp - 1.2 * dt); q.scorch = Math.min(1, q.scorch + 0.02 * dt); if (fr > 0.9) q.fire = 0; }
+    }
+    for (var k = 0; k < n - 1; k++) { var a = s.sec[k], b = s.sec[k + 1], fl = (a.flood - b.flood) * (0.04 + 0.5 * Math.abs(s.ang)) * dt; a.flood -= fl; b.flood += fl; }   // water runs downhill through the hull when it tilts
     // rocks
-    st.rocks.forEach(function (r) { var l = worldToLocal(s, r.x, r.top + 10); if (Math.abs(l.x) < s.L / 2 + 4 && s.y + s.draft > r.top) { var push = l.x > 0 ? -1 : 1, rel = Math.abs(s.vx); s.vx = push * Math.max(20, rel * 0.5); if (rel > 25) { damage(s, secAt(s, l.x), rel * 0.35, 'hit', l.x, s.draft * 0.6); K.sfx('crunch'); burst(r.x, r.top, '#bbb', 8); } } });
-    // a badly damaged ship sinks: when most of the hull is gone it cracks in two at the weakest point
-    var avgFlood = s.sec.reduce(function (a, q2) { return a + q2.flood; }, 0) / n, torn = s.sec.filter(function (q3) { return stage(q3) === 3; }).length;
-    if ((avgFlood > 0.55 || torn >= Math.ceil(n * 0.6) || shipHealth(s) < 12) && !s.sinking) startSinking(s);
-    if (s.y > BED - s.draft) { s.y = BED - s.draft; settle(s); }
+    st.rocks.forEach(function (r) { var l = worldToLocal(s, r.x, r.top + 10); if (Math.abs(l.x) < s.L / 2 + 4 && s.y + s.draft > r.top) { var push = l.x > 0 ? -1 : 1, rel = Math.abs(s.vx), into = s.vx * push < 0; s.x += push * 0.5; if (!into) return; s.vx = push * Math.max(20, rel * 0.5); if (rel > 25) { damage(s, secAt(s, l.x), rel * 0.35, 'hit', l.x, s.draft * 0.6); K.sfx('crunch'); burst(r.x, r.top, '#bbb', 8); } } });
+    // it sinks when the deck stays under water, the hull is mostly full, or the hull gives way
+    s.awash = s.sub > 0.95 ? s.awash + dt : Math.max(0, s.awash - dt);
+    var avgFl = s.sec.reduce(function (a2, q2) { return a2 + q2.flood; }, 0) / n;
+    s.listT = Math.abs(s.ang) > 0.8 && avgFl > 0.35 ? (s.listT || 0) + dt : 0;   // hanging nose-down, full of water: she's going under
+    if ((s.awash > 0.6 || s.listT > 2.5 || shipHealth(s) < 12) && !s.sinking) startSinking(s);
     if (s.flash > 0) s.flash -= dt;
     // bubbles + water streaming in through torn holes
     for (var h2 = 0; h2 < n; h2++) { var q4 = s.sec[h2]; if (stage(q4) >= 3 && Math.random() < dt * 8) { var p = localToWorld(s, -s.L / 2 + (h2 + 0.5) * segL, s.draft * 0.2); var underwater = p.y > surfY(p.x); st.fx.push({ x: p.x, y: p.y, vx: underwater ? K.rand(-10, 10) : K.rand(-40, 40), vy: underwater ? -K.rand(30, 70) : K.rand(-60, -20), t: 1, col: underwater ? 'rgba(220,245,255,.8)' : 'rgba(150,210,255,.9)', r: 3, g: underwater ? -40 : G, bub: underwater }); } }
@@ -905,29 +1015,56 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
   function startSinking(s) {
     s.sinking = true; K.sfx('bigboom');
     var n = s.sec.length;
+    function half(from, to, kick) {
+      var cx = -s.L / 2 + (from + to) / 2 * s.L / n, p = localToWorld(s, cx, 0), h = { from: from, to: to, cx: cx, x: p.x, y: p.y, ang: s.ang, vx: s.vx - s.w * (p.y - s.y) + kick * 120, vy: s.vy + s.w * (p.x - s.x), w: s.w + kick, bed: false, bedT: 0 };
+      setupBody(h, s, from, to, cx);
+      if (from > 0 || to < n) h.tear = { lx: from > 0 ? h.lx0 : h.lx1, W: Math.max(0.9, 0.45 * (to - from)) * s.m * G / n };
+      return h;
+    }
     if (n >= 3) {   // crack in two at the weakest section
       var weakest = 1, wh = 1e9; for (var i = 1; i < n - 1; i++) if (s.sec[i].hp < wh) { wh = s.sec[i].hp; weakest = i; }
       s.split = weakest;
-      var tearX = -s.L / 2 + weakest * s.L / n;
-      s.halves = [{ from: 0, to: weakest, pivot: tearX, ang: s.ang, x: s.x, y: s.y, vy: 0, w: -0.25, bed: false }, { from: weakest, to: n, pivot: tearX, ang: s.ang, x: s.x, y: s.y, vy: 0, w: 0.25, bed: false }];
+      s.halves = [half(0, weakest, -0.35), half(weakest, n, 0.35)];
+      var tear = localToWorld(s, -s.L / 2 + weakest * s.L / n, 0); spawnDebris(tear.x, tear.y, s.d.hull, 6);
       say('💔 She’s cracking in two!', '#ff3b30', { x: s.x, y: s.y - 80 });
-    } else { s.halves = [{ from: 0, to: n, pivot: 0, ang: s.ang, x: s.x, y: s.y, vy: 0, w: 0.1, bed: false }]; say('🫧 Glug glug… sinking!', '#3d8bfd', { x: s.x, y: s.y - 80 }); }
+    } else { s.halves = [half(0, n, 0.1)]; say('🫧 Glug glug… sinking!', '#3d8bfd', { x: s.x, y: s.y - 80 }); }
     if (!s.paid) { s.paid = true; Game.addCoins(SD.SINK_PAY); Game.data.sunk++; Game.save(); K.coinsFly(SD.SINK_PAY, 640 * sc + ox, 120); }
   }
+  // the halves are floating bodies too: open at the tear, they fill up (tear end first), tip, sink and land on the seabed
   function halvesStep(s, dt) {
-    var all = true;
+    var all = true, n = s.sec.length;
     s.halves.forEach(function (h) {
       if (h.bed) return; all = false;
-      h.vy = Math.min(90, h.vy + 40 * dt); h.y += h.vy * dt;
-      h.ang += h.w * dt; h.w *= 1 - 0.3 * dt;   // the halves hinge apart at the tear as they flood
-      if (Math.random() < dt * 14) { var p = halfPoint(s, h, (h.from + h.to) / 2); st.fx.push({ x: p.x + K.rand(-20, 20), y: p.y, vx: K.rand(-8, 8), vy: -K.rand(30, 80), t: 1.6, col: 'rgba(220,245,255,.85)', r: K.rand(2, 5), g: -30, bub: true }); }
-      var low = Math.max(halfPoint(s, h, h.from).y, halfPoint(s, h, h.to).y) + s.draft;
-      if (low >= BED - 4) { h.bed = true; h.y -= low - (BED - 4); K.sfx('thud'); st.shake = Math.max(st.shake, 6); burst(halfPoint(s, h, (h.from + h.to) / 2).x, BED - 4, '#d8c79a', 18); }   // thump onto the seabed
+      for (var i = h.from; i < h.to; i++) { var nearTear = s.split > 0 && (i === s.split || i === s.split - 1); s.sec[i].flood = Math.min(1, s.sec[i].flood + (nearTear ? 0.9 : 0.3) * dt); if (s.sec[i].flood > 0.5) s.sec[i].fire = 0; }   // water puts the fires out
+      floatBody(h, dt, s.sec);
+      if (Math.abs(h.ang - s.ang) > 0.8) { h.ang = s.ang + K.clamp(h.ang - s.ang, -0.8, 0.8); if ((h.ang - s.ang) * h.w > 0) h.w *= -0.2; }   // halves tip, but don't somersault
+      if (h.x < h.len / 2) { h.x = h.len / 2; h.vx = Math.abs(h.vx) * 0.3; } if (h.x > WW - h.len / 2) { h.x = WW - h.len / 2; h.vx = -Math.abs(h.vx) * 0.3; }
+      if (h.sub > 0.3 && Math.random() < dt * 14) { var p = localToWorld(h, 0, 0); st.fx.push({ x: p.x + K.rand(-h.len * 0.3, h.len * 0.3), y: p.y, vx: K.rand(-8, 8), vy: -K.rand(30, 80), t: 1.6, col: 'rgba(220,245,255,.85)', r: K.rand(2, 5), g: -30, bub: true }); }
+      if (bedContact(h, dt)) {
+        if (!h.bedT) { K.sfx('thud'); st.shake = Math.max(st.shake, 6); burst(h.x, FLOOR, '#d8c79a', 18); }   // thump onto the seabed
+        h.bedT += dt;
+        if ((h.bedT > 0.4 && Math.abs(h.vy) < 10 && Math.abs(h.vx) < 10 && Math.abs(h.w) < 0.08) || h.bedT > 6) { h.bed = true; h.vx = h.vy = h.w = 0; }
+      }
     });
     if (all && !s.onBed) settle(s);
   }
-  function halfPoint(s, h, secIdx) { var lx = -s.L / 2 + secIdx * s.L / s.sec.length - h.pivot, c = Math.cos(h.ang), si = Math.sin(h.ang); var px = s.x + h.pivot * Math.cos(s.ang); return { x: px + lx * c, y: h.y + lx * si }; }
-  function settle(s) { if (s.onBed) return; s.onBed = true; if (!s.halves) s.halves = [{ from: 0, to: s.sec.length, pivot: 0, ang: s.ang, x: s.x, y: s.y, bed: true }]; st.wrecks.push(s); if (st.driven === s) st.driven = st.ships.filter(function (q) { return !q.sinking && !q.onBed; })[0] || null; Sea.onWreck(); }
+  function settle(s) { if (s.onBed) return; s.onBed = true; s.sec.forEach(function (q) { q.fire = 0; }); if (!s.halves) s.halves = [setupBody({ from: 0, to: s.sec.length, cx: 0, x: s.x, y: s.y, ang: s.ang, vx: 0, vy: 0, w: 0, bed: true }, s, 0, s.sec.length, 0)]; st.wrecks.push(s); if (st.driven === s) st.driven = st.ships.filter(function (q) { return !q.sinking && !q.onBed; })[0] || null; Sea.onWreck(); }
+  // broken hull planks: same buoyancy as ships; they float, slowly soak up water, sink and rest on the seabed
+  function spawnDebris(x, y, col, n) {
+    for (var i = 0; i < n; i++) {
+      var len = K.rand(14, 30), b = { x: x + K.rand(-20, 20), y: y + K.rand(-10, 10), ang: K.rand(-1, 1), vx: K.rand(-120, 120), vy: K.rand(-220, -60), w: K.rand(-4, 4), col: col, soak: K.rand(0, 0.2), life: 0, bedT: 0, len: len };
+      b.mS = b.m = len * 0.05; b.samples = [{ lx: -len / 4, share: 0.5 }, { lx: len / 4, share: 0.5 }]; b.lx0 = -len / 2; b.lx1 = len / 2; b.top = -3; b.bot = 3; b.hullH = 6; b.D0 = 3; b.cap = 2.1; b.cg = 0; b.I = b.m * len * len / 12; b.mEff = b.m; b.IEff = b.I;
+      st.debris.push(b);
+    }
+    if (st.debris.length > 40) st.debris.splice(0, st.debris.length - 40);
+  }
+  function debrisStep(b, dt) {
+    b.life += dt; b.soak = Math.min(1, b.soak + 0.03 * dt);
+    if (b.rest) { b.restT += dt; return; }
+    floatBody(b, dt, null);
+    b.x = K.clamp(b.x, 10, WW - 10);
+    if (bedContact(b, dt)) { b.bedT += dt; if (b.bedT > 1.5 && Math.abs(b.vy) < 6) { b.rest = true; b.restT = 0; } }
+  }
   Sea.onWreck = function () { };
 
   /* ---------------- tools ---------------- */
@@ -946,7 +1083,7 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     if (id === 'iceberg') T.push({ k: 'ice', x: x < 640 ? -80 : WW + 80, dir: x < 640 ? 1 : -1, tx: x, t: 0 });
     if (id === 'lightning') { st.bolts.push({ x: x, t: 0.35 }); st.flash = 0.25; K.sfx('zap'); K.noise(0.4, 0.6, 3000); var hs = hitShipColumn(x); if (hs) { damage(hs.s, hs.i, 30, 'fire'); hs.s.sec[hs.i].fire = 6; } }
     if (id === 'whirlpool') st.whirls.push({ x: x, t: 5 });
-    if (id === 'tsunami') { for (var m = 0; m < 30; m++) st.water.v[m] -= 300 - m * 8; st.tsunami = 2.5; K.sfx('whoosh'); st.ships.forEach(function (s) { if (!s.sinking && !s.onBed) { s.vx += 160; s.w += 0.4; damage(s, 0, 10, 'hit'); } }); }
+    if (id === 'tsunami') { for (var m = 0; m < 30; m++) st.water.v[m] -= 300 - m * 8; st.tsunami = 2.5; K.sfx('whoosh'); st.ships.forEach(function (s) { if (!s.sinking && !s.onBed) { kick(s, 160, 0); spin(s, 0.4); damage(s, 0, 10, 'hit'); } }); }
     if (id === 'mega') T.push({ k: 'mega', x: x, y: -40, vy: 80, t: 0 });
     if (id === 'kraken') { var hk = hitShip(x, y, 40) || nearestShip(x); if (hk) { var sk = hk.s || hk; st.krakens.push({ s: sk, t: 0, dur: 4.5 }); K.sfx('squish'); say('🐙 KRAKEN!', '#8e5cff', { x: sk.x, y: sk.y - 90 }); } }
   }
@@ -956,52 +1093,61 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
   function waveAt(x, amp) { for (var m = 0; m < N; m++) { var d = (m * DX - x) / 50; st.water.v[m] += amp * Math.exp(-d * d); } }
   function explodeAt(x, y, R, dmg, kind) {
     burst(x, y, '#ff9f1c', 24); burst(x, y, '#555', 12); st.rings.push({ x: x, y: y, R: R, t: 0.4 });
-    st.ships.forEach(function (s) { if (s.halves) return; for (var i = 0; i < s.sec.length; i++) { var p = localToWorld(s, -s.L / 2 + (i + 0.5) * s.L / s.sec.length, 0), d = Math.hypot(p.x - x, p.y - y); if (d < R + 20) { var l = worldToLocal(s, x, y); damage(s, i, dmg * (1 - 0.5 * d / (R + 20)), kind || 'boom', l.x, l.y); s.vy -= 30; s.w += (x < s.x ? 0.2 : -0.2); } } });
+    st.ships.forEach(function (s) { if (s.halves) return; var dmin = 1e9; for (var i = 0; i < s.sec.length; i++) { var p = localToWorld(s, -s.L / 2 + (i + 0.5) * s.L / s.sec.length, 0), d = Math.hypot(p.x - x, p.y - y); dmin = Math.min(dmin, d); if (d < R + 20) { var l = worldToLocal(s, x, y); damage(s, i, dmg * (1 - 0.5 * d / (R + 20)), kind || 'boom', l.x, l.y); } }
+      // one shove per ship (not one per section), away from the blast, applied where the blast is: off-centre blasts tip the hull
+      if (dmin < R + 20) { var lb = worldToLocal(s, x, y), lx = K.clamp(lb.x, -s.L / 2, s.L / 2), ly = K.clamp(lb.y, -s.H * 0.4, s.draft), hp = localToWorld(s, lx, ly), ex = hp.x - x, ey = hp.y - y, el = Math.hypot(ex, ey) || 1, mag = (60 + R * 0.6) * (1 - 0.6 * dmin / (R + 20)); kick(s, ex / el * mag * 0.6, ey / el * mag, lx, ly); } });
     if (Math.abs(y - surfY(x)) < 50) waveAt(x, 120);
     st.shake = Math.max(st.shake, R / 12); K.sfx(R > 100 ? 'bigboom' : 'boom');
   }
   function toolStep(t, dt) {
     t.t += dt;
-    if (t.k === 'ball') { var k = Math.min(1, t.t / t.dur); var x = K.lerp(t.x, t.tx, k), y = K.lerp(t.y, t.ty, k) - Math.sin(k * Math.PI) * 120; t.cx = x; t.cy = y; if (k >= 1) { var h = hitShip(x, y, 10); if (h) { damage(h.s, h.i, 22, 'hit', h.l.x, h.l.y); h.s.vx += (t.x < t.tx ? 40 : -40); burst(x, y, '#aaa', 10); K.sfx('crunch'); } else { burst(x, surfY(x), 'rgba(170,220,255,.9)', 14); waveAt(x, 60); K.sfx('splash'); } t.done = true; } return; }
+    if (t.k === 'ball') { var k = Math.min(1, t.t / t.dur); var x = K.lerp(t.x, t.tx, k), y = K.lerp(t.y, t.ty, k) - Math.sin(k * Math.PI) * 120; t.cx = x; t.cy = y; if (k >= 1) { var h = hitShip(x, y, 10); if (h) { damage(h.s, h.i, 22, 'hit', h.l.x, h.l.y); kick(h.s, t.x < t.tx ? 60 : -60, 0, h.l.x, h.l.y); burst(x, y, '#aaa', 10); K.sfx('crunch'); } else { burst(x, surfY(x), 'rgba(170,220,255,.9)', 14); waveAt(x, 60); K.sfx('splash'); } t.done = true; } return; }
     if (t.k === 'rock' || t.k === 'bomb' || t.k === 'anchor' || t.k === 'mega') {
       t.vy += G * 1.4 * dt; t.y += t.vy * dt;
       var hs = hitShip(t.x, t.y, 6);
       if (hs || t.y > surfY(t.x)) {
-        if (t.k === 'rock') { if (hs) { damage(hs.s, hs.i, 30, 'hit', hs.l.x, hs.l.y); hs.s.vy += 60; K.sfx('crunch'); } waveAt(t.x, 140); burst(t.x, surfY(t.x), 'rgba(170,220,255,.9)', 24); K.sfx('splash'); }
+        if (t.k === 'rock') { if (hs) { damage(hs.s, hs.i, 30, 'hit', hs.l.x, hs.l.y); kick(hs.s, 0, 90, hs.l.x, hs.l.y); K.sfx('crunch'); } waveAt(t.x, 140); burst(t.x, surfY(t.x), 'rgba(170,220,255,.9)', 24); K.sfx('splash'); }
         if (t.k === 'bomb') explodeAt(t.x, t.y, 70, 40, 'boom');
-        if (t.k === 'anchor') { if (hs) { damage(hs.s, hs.i, 35, 'dent', hs.l.x, -hs.s.H * 0.3); hs.s.vy += 90; burst(t.x, t.y, '#c9b38a', 26); K.sfx('crunch'); say('⚓ CRUNCH!', '#8a5a2b', { x: t.x, y: t.y - 30 }); } else { waveAt(t.x, 100); K.sfx('splash'); } }
+        if (t.k === 'anchor') { if (hs) { damage(hs.s, hs.i, 35, 'dent', hs.l.x, -hs.s.H * 0.3); kick(hs.s, 0, 130, hs.l.x, -hs.s.H * 0.3); burst(t.x, t.y, '#c9b38a', 26); K.sfx('crunch'); say('⚓ CRUNCH!', '#8a5a2b', { x: t.x, y: t.y - 30 }); } else { waveAt(t.x, 100); K.sfx('splash'); } }
         if (t.k === 'mega') { explodeAt(t.x, t.y, 170, 80, 'boom'); st.flash = 0.18; st.flash2 = 0.45; }   // double flash
         t.done = true;
       }
       return;
     }
-    if (t.k === 'harpoon') { if (t.s.halves) { t.done = true; return; } t.s.vx += t.dir * 140 * dt; if (t.t > 2) t.done = true; return; }
-    if (t.k === 'depth') { if (!t.boom) { t.y += t.vy * dt; if (t.y > SEA + 150 || t.t > 1.6) { t.boom = true; t.bt = 0; K.sfx('boom'); var hs2 = hitShipColumn(t.x); if (hs2) { damage(hs2.s, hs2.i, 35, 'hit', null, hs2.s.draft * 0.7); hs2.s.vy -= 120; hs2.s.w += K.rand(-0.4, 0.4); } waveAt(t.x, -200); } } else { t.bt += dt; for (var i = 0; i < 4; i++) st.fx.push({ x: t.x + K.rand(-18, 18), y: t.y, vx: K.rand(-20, 20), vy: -K.rand(250, 420), t: 0.9, col: 'rgba(210,240,255,.9)', r: K.rand(3, 7), g: 200 }); if (t.bt > 0.6) t.done = true; } return; }   // underwater geyser
-    if (t.k === 'torp') { t.x += t.dir * 420 * dt; st.fx.push({ x: t.x - t.dir * 20, y: t.y, vx: 0, vy: -20, t: 0.6, col: 'rgba(230,250,255,.8)', r: 3, g: -20, bub: true }); var ht = hitShipColumn(t.x); if (ht && Math.abs(ht.s.y + ht.s.draft * 0.7 - t.y) < 60) { damage(ht.s, ht.i, 45, 'boom', null, ht.s.draft * 0.7); ht.s.vy -= 80; explodeAt(t.x, t.y, 50, 0); t.done = true; } if (t.x < -60 || t.x > WW + 60) t.done = true; return; }
+    if (t.k === 'harpoon') { if (t.s.halves) { t.done = true; return; } kick(t.s, t.dir * 140 * dt, 0); if (t.t > 2) t.done = true; return; }
+    if (t.k === 'depth') { if (!t.boom) { t.y += t.vy * dt; if (t.y > SEA + 150 || t.t > 1.6) { t.boom = true; t.bt = 0; K.sfx('boom'); var hs2 = hitShipColumn(t.x); if (hs2) { damage(hs2.s, hs2.i, 35, 'hit', null, hs2.s.draft * 0.7); kick(hs2.s, 0, -160, -hs2.s.L / 2 + (hs2.i + 0.5) * hs2.s.L / hs2.s.sec.length + K.rand(-10, 10), hs2.s.draft); } waveAt(t.x, -200); } } else { t.bt += dt; for (var i = 0; i < 4; i++) st.fx.push({ x: t.x + K.rand(-18, 18), y: t.y, vx: K.rand(-20, 20), vy: -K.rand(250, 420), t: 0.9, col: 'rgba(210,240,255,.9)', r: K.rand(3, 7), g: 200 }); if (t.bt > 0.6) t.done = true; } return; }   // underwater geyser
+    if (t.k === 'torp') { t.x += t.dir * 420 * dt; st.fx.push({ x: t.x - t.dir * 20, y: t.y, vx: 0, vy: -20, t: 0.6, col: 'rgba(230,250,255,.8)', r: 3, g: -20, bub: true }); var ht = hitShipColumn(t.x); if (ht && Math.abs(ht.s.y + ht.s.draft * 0.7 - t.y) < 60) { damage(ht.s, ht.i, 45, 'boom', null, ht.s.draft * 0.7); kick(ht.s, t.dir * 40, -110, -ht.s.L / 2 + (ht.i + 0.5) * ht.s.L / ht.s.sec.length, ht.s.draft * 0.7); explodeAt(t.x, t.y, 50, 0); t.done = true; } if (t.x < -60 || t.x > WW + 60) t.done = true; return; }
     if (t.k === 'meteor') { t.x += t.vx * dt; t.y += t.vy * dt; st.fx.push({ x: t.x, y: t.y, vx: K.rand(-20, 20), vy: K.rand(-20, 20), t: 0.5, col: K.pick(['rgba(255,160,40,.9)', 'rgba(255,90,30,.8)', 'rgba(255,220,90,.9)']), r: K.rand(2, 5), g: 0 }); var hm = hitShip(t.x, t.y, 4); if (hm || t.y > surfY(t.x)) { if (hm) { damage(hm.s, hm.i, 15, 'fire', hm.l.x, hm.l.y); } burst(t.x, t.y, '#ff9f1c', 10); K.sfx('thud'); t.done = true; } return; }   // ember meteors
     if (t.k === 'fw') { t.vy += 200 * dt; t.y += t.vy * dt; if (t.vy > -30) { for (var s2 = 0; s2 < 26; s2++) { var a = s2 / 26 * Math.PI * 2; st.fx.push({ x: t.x, y: t.y, vx: Math.cos(a) * 190, vy: Math.sin(a) * 190, t: 1.3, col: t.col, star: true, r: 4, g: 120 }); } K.sfx('pop'); var hf = hitShipColumn(t.x); if (hf && Math.abs(hf.s.y - t.y) < 140) damage(hf.s, hf.i, 12, 'fire'); t.done = true; } return; }   // coloured star fireworks
-    if (t.k === 'ice') { t.x += t.dir * 230 * dt; var hi = hitShipColumn(t.x + t.dir * 40); if (hi) { damage(hi.s, hi.i, 40, 'dent', null, 0); hi.s.vx += t.dir * 120; hi.s.w += t.dir * 0.3; K.sfx('crunch'); burst(t.x, SEA, '#e6f6ff', 20); t.done = true; } if (t.x < -120 || t.x > WW + 120) t.done = true; return; }
+    if (t.k === 'ice') { t.x += t.dir * 230 * dt; var hi = hitShipColumn(t.x + t.dir * 40); if (hi) { damage(hi.s, hi.i, 40, 'dent', null, 0); kick(hi.s, t.dir * 150, 0, -hi.s.L / 2 + (hi.i + 0.5) * hi.s.L / hi.s.sec.length, 0); K.sfx('crunch'); burst(t.x, SEA, '#e6f6ff', 20); t.done = true; } if (t.x < -120 || t.x > WW + 120) t.done = true; return; }
   }
 
   /* ---------------- step ---------------- */
   function step(dt) {
     st.t += dt;
     waterStep(dt);
+    columnPush(dt);
     st.ships.forEach(function (s) { shipStep(s, dt); });
-    // ship-to-ship bumps
+    st.debris.forEach(function (b) { debrisStep(b, dt); });
+    st.debris = st.debris.filter(function (b) { return !(b.rest && b.restT > 12); });
+    // ship-to-ship bumps: push apart by mass, bounce a little, dent on a hard hit
     for (var i = 0; i < st.ships.length; i++) for (var j = i + 1; j < st.ships.length; j++) {
-      var a = st.ships[i], b = st.ships[j]; if (a.halves || b.halves) continue;
-      var dx = b.x - a.x, minD = (a.L + b.L) / 2 * 0.9;
-      if (Math.abs(dx) < minD) { var rel = a.vx - b.vx, push = (minD - Math.abs(dx)) * 0.5 * Math.sign(dx || 1); a.x -= push; b.x += push; if (Math.abs(rel) > 30) { damage(a, dx > 0 ? a.sec.length - 1 : 0, Math.abs(rel) * 0.3, 'dent'); damage(b, dx > 0 ? 0 : b.sec.length - 1, Math.abs(rel) * 0.3, 'dent'); K.sfx('crunch'); } var avg = (a.vx + b.vx) / 2; a.vx = avg - Math.sign(dx || 1) * 15; b.vx = avg + Math.sign(dx || 1) * 15; }
+      var a = st.ships[i], b = st.ships[j]; if (a.halves || b.halves || a.onBed || b.onBed) continue;
+      var dx = b.x - a.x, minD = (a.L + b.L) / 2 * 0.9, sg = Math.sign(dx || 1);
+      if (Math.abs(dx) < minD) {
+        var ia = 1 / a.mEff, ib = 1 / b.mEff, pen = minD - Math.abs(dx); a.x -= sg * pen * ia / (ia + ib); b.x += sg * pen * ib / (ia + ib);
+        var rel = (a.vx - b.vx) * sg;
+        if (rel > 0) { var jn = 1.3 * rel / (ia + ib); a.vx -= sg * jn * ia; b.vx += sg * jn * ib; if (rel > 30) { damage(a, dx > 0 ? a.sec.length - 1 : 0, rel * 0.3, 'dent'); damage(b, dx > 0 ? 0 : b.sec.length - 1, rel * 0.3, 'dent'); K.sfx('crunch'); } }
+      }
     }
     st.tools.forEach(function (t) { toolStep(t, dt); });
     st.tools = st.tools.filter(function (t) { return !t.done; });
-    st.whirls.forEach(function (w) { w.t -= dt; st.ships.forEach(function (s) { if (s.halves) return; var d = s.x - w.x; if (Math.abs(d) < 220) { s.vx -= d * 0.6 * dt; s.w += 0.9 * dt; s.sec.forEach(function (q) { q.flood = Math.min(1, q.flood + 0.03 * dt); }); s.vy += 30 * dt; } }); for (var m = 0; m < N; m++) { var dd = (m * DX - w.x) / 80; st.water.h[m] += 30 * Math.exp(-dd * dd) * dt; } });
+    st.whirls.forEach(function (w) { w.t -= dt; st.ships.forEach(function (s) { if (s.halves) return; var d = s.x - w.x; if (Math.abs(d) < 220) { kick(s, -d * 0.6 * dt, 0); spin(s, 0.9 * dt); s.sec.forEach(function (q) { q.flood = Math.min(1, q.flood + 0.03 * dt); }); kick(s, 0, 30 * dt); } }); for (var m = 0; m < N; m++) { var dd = (m * DX - w.x) / 80; st.water.h[m] += 30 * Math.exp(-dd * dd) * dt; } });
     st.whirls = st.whirls.filter(function (w) { return w.t > 0; });
-    st.krakens.forEach(function (k) { k.t += dt; var s = k.s; if (s.halves) { k.done = true; return; } if (k.t > 0.8 && k.t < k.dur - 0.6) { s.sec.forEach(function (q, i) { if (i % 2 === 0) damage(s, i, 15 * dt, 'squeeze'); }); s.vy += 40 * dt; s.vx += Math.sin(k.t * 2) * 60 * dt; } if (k.t > k.dur) k.done = true; });   // wraps, squeezes and drags
+    st.krakens.forEach(function (k) { k.t += dt; var s = k.s; if (s.halves) { k.done = true; return; } if (k.t > 0.8 && k.t < k.dur - 0.6) { s.sec.forEach(function (q, i) { if (i % 2 === 0) damage(s, i, 15 * dt, 'squeeze'); }); kick(s, Math.sin(k.t * 2) * 60 * dt, 40 * dt); } if (k.t > k.dur) k.done = true; });   // wraps, squeezes and drags
     st.krakens = st.krakens.filter(function (k) { return !k.done; });
     if (st.cut) laserStep(dt);
-    st.fx.forEach(function (p) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g == null ? G : p.g) * dt; if (p.bub && p.y < surfY(p.x)) p.t = 0; });
+    st.fx.forEach(function (p) { p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.g == null ? G : p.g) * dt; if (p.bub && p.y < surfY(p.x)) p.t = 0; if (p.drop && p.vy > 0 && p.y > surfY(p.x)) p.t = 0; });
     st.fx = st.fx.filter(function (p) { return p.t > 0; });
     st.texts.forEach(function (p) { p.t -= dt; p.y -= 25 * dt; }); st.texts = st.texts.filter(function (p) { return p.t > 0; });
     st.rings.forEach(function (r) { r.t -= dt; }); st.rings = st.rings.filter(function (r) { return r.t > 0; });
@@ -1011,20 +1157,18 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     var d = st.driven; if (d && !d.halves) { var steer = (ui.left ? -1 : 0) + (ui.right ? 1 : 0); if (steer) { d.dir = steer; d.throttle = Math.max(1, Math.abs(st.engine)); } else d.throttle = 0; if (st.engine && !steer) { d.dir = st.engine > 0 ? 1 : -1; d.throttle = Math.abs(st.engine); } }
   }
   function laserStep(dt) {
-    var c = st.cut, s = c.s; if (s.halves) { st.cut = null; return; }
-    var l = worldToLocal(s, c.x, c.y), i = secAt(s, l.x);
-    if (Math.abs(l.x) < s.L / 2 + 10 && l.y > -s.H * 1.2 && l.y < s.draft + 10) {
-      damage(s, i, 60 * dt, 'laser');
-      var q = s.sec[i]; if (!q.laser.length || Math.abs(q.laser[q.laser.length - 1].y - l.y) > 3) q.laser.push({ x: l.x, y: K.clamp(l.y, -s.H * 0.6, s.draft) }); if (q.laser.length > 40) q.laser.shift();
-      for (var k = 0; k < 3; k++) st.fx.push({ x: c.x, y: c.y, vx: K.rand(-160, 160), vy: K.rand(-200, 30), t: 0.35, col: K.pick(['#fff6a0', '#ffcc00', '#ff7b00']), r: 2, g: 500 });   // sparks
-      if (Math.random() < dt * 10) K.tone(1400 + Math.random() * 300, 0.05, 'sawtooth', 0.05);
-    }
+    var c = st.cut, hs = hitShip(c.x, c.y, 10); c.on = !!hs; if (!hs) return;
+    var s = hs.s, l = hs.l, i = hs.i;
+    damage(s, i, 60 * dt, 'laser');
+    var q = s.sec[i]; if (!q.laser.length || Math.abs(q.laser[q.laser.length - 1].y - l.y) > 3 || Math.abs(q.laser[q.laser.length - 1].x - l.x) > 3) q.laser.push({ x: l.x, y: K.clamp(l.y, -s.H * 0.6, s.draft) }); if (q.laser.length > 40) q.laser.shift();
+    for (var k = 0; k < 3; k++) st.fx.push({ x: c.x, y: c.y, vx: K.rand(-160, 160), vy: K.rand(-200, 30), t: 0.35, col: K.pick(['#fff6a0', '#ffcc00', '#ff7b00']), r: 2, g: 500 });   // sparks
+    if (Math.random() < dt * 10) K.tone(1400 + Math.random() * 300, 0.05, 'sawtooth', 0.05);
   }
 
   /* ---------------- start/stop ---------------- */
   var ui = {};
   Sea.start = function () {
-    st = { t: 0, water: newWater(), ships: [], wrecks: [], tools: [], fx: [], texts: [], rings: [], bolts: [], whirls: [], krakens: [], grab: null, cut: null, shake: 0, flash: 0, flash2: 0, engine: 0, driven: null, tsunami: 0,
+    st = { t: 0, water: newWater(), ships: [], wrecks: [], tools: [], fx: [], texts: [], rings: [], bolts: [], whirls: [], krakens: [], debris: [], grab: null, cut: null, shake: 0, flash: 0, flash2: 0, engine: 0, driven: null, tsunami: 0,
       rocks: [{ x: 70, top: SEA - 26 }, { x: 1212, top: SEA - 20 }] };
     buildDom(); resize(K.Play.w, K.Play.h);
     spawnShip(Game.data.ship, 520);
@@ -1044,7 +1188,7 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     cv = K.el('canvas', 'sea-cv'); body.appendChild(cv); ctx = cv.getContext('2d');
     var tools = K.el('div', 'tool-row'); tools.id = 'tool-row'; body.appendChild(tools); renderTools();
     var bar = K.el('div', 'quick-bar'); bar.id = 'quick-bar';
-    bar.innerHTML = '<button class="qb steer" id="qb-left" data-tip="Hold to steer left">◀</button><button class="qb steer" id="qb-right" data-tip="Hold to steer right">▶</button>' +
+    bar.innerHTML = '<span class="qb-tool" id="qb-tool" data-tip="The tool you picked. Change it in the row at the top."></span><button class="qb steer" id="qb-left" data-tip="Hold to steer left">◀</button><button class="qb steer" id="qb-right" data-tip="Hold to steer right">▶</button>' +
       '<button class="qb eng" id="qb-minus" data-tip="Engine slower">➖</button><span class="eng-lv" id="eng-lv" data-tip="Engine speed">⚙️ 0</span><button class="qb eng" id="qb-plus" data-tip="Engine faster">➕</button>' +
       '<button class="qb diver" id="qb-diver" data-tip="Send a diver down to a wreck">🤿 Send Diver In</button><button class="qb ships" id="qb-ships" data-tip="Add a ship">🚢 +</button><button class="qb ctl" id="qb-ctl" data-tip="Control the Water">🎛️ Controls</button>';
     body.appendChild(bar);
@@ -1059,7 +1203,7 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     var drawer = K.el('div', 'water-drawer'); drawer.id = 'water-drawer';
     drawer.innerHTML = '<div class="wd-h"><b>🌊 Control the Water</b><button class="btn btn-grey wd-hide" id="wd-hide">Hide controls</button></div>' +
       '<label>🌊 Wave size <input type="range" min="0" max="3" step="0.1" value="1" id="wd-amp"></label><label>💨 Wave speed <input type="range" min="0.2" max="3" step="0.1" value="1" id="wd-spd"></label><label>📏 Sea level <input type="range" min="-60" max="60" step="1" value="0" id="wd-lvl"></label>' +
-      '<div class="wd-btns"><button class="btn btn-blue" id="wd-wave">🌊 Big wave</button><button class="btn btn-green" id="wd-calm">😌 Calm</button><button class="btn btn-orange" id="wd-fill">🧹 Fill trenches</button></div><div class="wd-tip">✋ Grab the water any time — even with a tool picked!</div>';
+      '<div class="wd-btns"><button class="btn btn-blue" id="wd-wave">🌊 Big wave</button><button class="btn btn-green" id="wd-calm">😌 Calm</button><button class="btn btn-orange" id="wd-fill">🧹 Fill trenches</button></div><div class="wd-tip">✋ Pick ✋ Water Hand to grab the sea</div>';
     body.appendChild(drawer);
     K.on(K.$('#wd-hide'), function () { drawer.classList.remove('on'); });
     K.$('#wd-amp').addEventListener('input', function (e) { st.water.waveAmp = +e.target.value; });
@@ -1072,11 +1216,20 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     var info = K.el('div', 'dmg-map'); info.id = 'dmg-map'; body.appendChild(info);
     cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     K.noSel(cv);
+    renderTools();
   }
   function updEng() { var e = K.$('#eng-lv'); if (e) e.textContent = '⚙️ ' + st.engine; K.sfx('click'); }
+  // tool row: the Water Hand first (it is the only tool that grabs the sea), then the smashing tools you own
+  function pickTool(id) { Game.data.tool = id; Game.save(); renderTools(); K.sfx('click'); }
   function renderTools() {
     var r = K.$('#tool-row'); if (!r) return; r.innerHTML = '';
-    SD.TOOLS.forEach(function (t) { if (!Game.data.tools[t.id]) return; var b = K.el('button', 'tb' + (Game.data.tool === t.id ? ' on' : ''), t.emoji); b.setAttribute('data-tip', t.name + ': ' + t.blurb); K.tap(b, function () { Game.data.tool = t.id; Game.save(); renderTools(); }); r.appendChild(b); });
+    var wb = K.el('button', 'tb tb-water' + (Game.data.tool === 'water' ? ' on' : ''), '✋<span>Water Hand</span>'); wb.id = 'tb-water';
+    wb.setAttribute('data-tip', 'Water Hand: press the sea and drag to pull it up, push it down or dig a trench'); K.tap(wb, function () { pickTool('water'); }); r.appendChild(wb);
+    r.appendChild(K.el('span', 'tool-sep'));
+    SD.TOOLS.forEach(function (t) { if (!Game.data.tools[t.id]) return; var b = K.el('button', 'tb' + (Game.data.tool === t.id ? ' on' : ''), t.emoji); b.setAttribute('data-tool', t.id); b.setAttribute('data-tip', t.name + ': ' + t.blurb); K.tap(b, function () { pickTool(t.id); }); r.appendChild(b); });
+    var T = SD.tool(Game.data.tool), q = K.$('#qb-tool'); if (q) q.innerHTML = '<b>' + T.emoji + '</b> ' + T.name;
+    if (cv) cv.style.cursor = Game.data.tool === 'water' ? 'grab' : 'crosshair';
+    hudT = 0;
   }
   Sea.renderTools = renderTools;
   function togglePicker() {
@@ -1087,34 +1240,38 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
   }
   function resize(w, h) { if (body && body.clientWidth > 50) { w = body.clientWidth; h = body.clientHeight; } dpr = K.fit(cv, w, h); sc = Math.min(w / WW, h / WH); ox = (w - WW * sc) / 2; oy = (h - WH * sc) / 2; bg = null; }
 
-  /* ---------------- input: a tap uses the tool, a press-and-drag grabs the water ---------------- */
+  /* ---------------- input: only the ✋ Water Hand grabs the sea; any other tool is used where you tap ---------------- */
   function toWorld(e) { var p = K.Play.local(cv, e); return { x: (p.x - ox) / sc, y: (p.y - oy) / sc }; }
   var press = null;
   function down(e) {
     if (!st || Diver.active()) { if (Diver.active()) Diver.down(e, toWorld(e)); return; }
     e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (x) { }
-    var w = toWorld(e), sy = surfY(w.x);
-    press = { x: w.x, y: w.y, t: performance.now(), moved: false };
-    if (Game.data.tool === 'laser') { var h = hitShip(w.x, w.y, 4); if (h) { st.cut = { s: h.s, x: w.x, y: w.y }; press.laser = true; return; } }
-    if (w.y > sy + 45) st.grab = { mode: 'dig', x: w.x, y: w.y };
-    else st.grab = { mode: 'pull', x: w.x, y: w.y, bx: w.x, px: w.x };
+    var w = toWorld(e), t = Game.data.tool;
+    press = { x: w.x, y: w.y, tool: t };
+    if (t === 'water') {
+      if (w.y > surfY(w.x) + 45) st.grab = { mode: 'dig', x: w.x, y: w.y };
+      else st.grab = { mode: 'pull', x: w.x, y: w.y, bx: w.x, px: w.x };
+      if (cv) cv.style.cursor = 'grabbing';
+      return;
+    }
+    if (t === 'laser') { st.cut = { x: w.x, y: w.y }; return; }   // drag tool: slide across a hull to slice it
+    useTool(t, w.x, w.y);
   }
   function move(e) {
     if (!st) return; if (Diver.active()) { Diver.move(e, toWorld(e)); return; }
-    var w = toWorld(e); if (!press) return;
-    if (Math.hypot(w.x - press.x, w.y - press.y) > 8) press.moved = true;
+    if (!press) return; var w = toWorld(e);
     if (st.cut) { st.cut.x = w.x; st.cut.y = w.y; return; }
     if (st.grab) { st.grab.x = w.x; st.grab.y = w.y; }
   }
   function up(e) {
     if (!st) return; if (Diver.active()) { Diver.up(e); return; }
     if (!press) return;
-    var quick = !press.moved && performance.now() - press.t < 350;
-    if (st.cut) { st.cut = null; press = null; return; }
-    if (st.grab) { var g = st.grab; if (quick) st.grab = null; else releaseGrab(g); }
-    if (quick && !press.laser) { var t = Game.data.tool; if (t === 'laser') K.toast('🔦 Press on a ship and slide!'); else useTool(t, press.x, press.y); }
+    if (st.cut) st.cut = null;
+    if (st.grab) releaseGrab(st.grab);
+    if (cv) cv.style.cursor = Game.data.tool === 'water' ? 'grab' : 'crosshair';
     press = null;
   }
+  Sea._pickTool = pickTool;
 
   /* ---------------- render ---------------- */
   function loop(now) {
@@ -1124,11 +1281,11 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     acc += dt; var n = 0; while (acc >= STEP && n < 20) { step(STEP); acc -= STEP; n++; } if (n >= 20) acc = 0;
     draw(); hud();
   }
-  var hudT = 0;
   function hud() {
     if (performance.now() - hudT < 200) return; hudT = performance.now();
     var d = st.driven, T = SD.tool(Game.data.tool);
-    K.Play.info('<span class="chip" style="background:#ffd23f;color:#4a3500">🪙 ' + Game.data.coins + '</span><span class="chip" style="background:#3d8bfd">' + T.emoji + ' ' + T.name + '</span>' + (d ? '<span class="chip" style="background:#2b2140">🚢 ' + d.d.name + ' ❤️ ' + shipHealth(d) + '%</span>' : '') + '<span class="chip" style="background:#5b6b7a">⚓ Wrecks ' + st.wrecks.length + '</span><span class="chip" style="background:#1f8f52">✋ Drag = grab water · Tap = ' + T.name + '</span>');
+    var tip = Game.data.tool === 'water' ? '✋ Water Hand: press the sea and drag' : (Game.data.tool === 'laser' ? '🔦 Slide across a ship' : '👆 Tap = ' + T.name) + ' · Pick ✋ Water Hand to grab the sea';
+    K.Play.info('<span class="chip" style="background:#ffd23f;color:#4a3500">🪙 ' + Game.data.coins + '</span><span class="chip" id="hint-chip" style="background:#1f8f52">' + tip + '</span>' + (d ? '<span class="chip" style="background:#2b2140">🚢 ' + d.d.name + ' ❤️ ' + shipHealth(d) + '%</span>' : '') + '<span class="chip" style="background:#5b6b7a">⚓ Wrecks ' + st.wrecks.length + '</span>');
     var m = K.$('#dmg-map'); if (!m) return;
     if (!d || d.halves) { m.innerHTML = ''; m.style.display = 'none'; return; }
     m.style.display = '';
@@ -1142,6 +1299,7 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     c.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (ox + sx), dpr * (oy + sy));
     // wrecks on the seabed and sinking halves, behind the water surface
     st.ships.forEach(function (s) { if (s.halves) drawShip(c, s); });
+    drawDebris(c);
     drawWater(c);
     st.rocks.forEach(function (r) { c.fillStyle = '#6b6f78'; c.beginPath(); c.moveTo(r.x - 40, BED); c.lineTo(r.x - 22, r.top + 14); c.lineTo(r.x - 6, r.top); c.lineTo(r.x + 14, r.top + 8); c.lineTo(r.x + 36, BED); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.beginPath(); c.moveTo(r.x - 6, r.top); c.lineTo(r.x + 4, r.top + 4); c.lineTo(r.x - 10, r.top + 22); c.fill(); });
     st.ships.forEach(function (s) { if (!s.halves) drawShip(c, s); });
@@ -1167,11 +1325,15 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     c.save(); c.font = '700 12px monospace'; c.fillStyle = '#ff0'; c.strokeStyle = '#ff0'; c.lineWidth = 2;
     for (var i = 0; i < N; i += 4) { c.fillRect(i * DX - 1, surfY(i * DX) - 1, 3, 3); }
     st.ships.forEach(function (s) {
-      if (s.halves || !s.dbg) return; var n = s.sec.length, segL = s.L / n;
-      for (var i = 0; i < n; i++) { var p = localToWorld(s, -s.L / 2 + (i + 0.5) * segL, s.draft), f = s.dbg[i] / G * 30; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y - f); c.stroke(); c.fillText(Math.round(s.sec[i].flood * 100) + '%', p.x - 10, p.y + 14); }
-      c.fillText('vx ' + s.vx.toFixed(0) + ' vy ' + s.vy.toFixed(0) + ' ang ' + (s.ang * 57.3).toFixed(0) + '° hp ' + shipHealth(s), s.x - 60, s.y - s.H * 2.2);
+      if (s.onBed) return;
+      var bodies = s.halves ? s.halves.filter(function (h) { return !h.bed; }) : [s], wu = s.m * G / s.sec.length;
+      bodies.forEach(function (b) {
+        for (var i = 0; i < b.samples.length; i += 3) { var sp = b.samples[i + 1], p = localToWorld(b, sp.lx, b.bot), f = (b.dbg[sp.sec] || 0) / wu * 14; c.strokeStyle = '#ff0'; c.beginPath(); c.moveTo(p.x, p.y); c.lineTo(p.x, p.y - f); c.stroke(); c.fillText(Math.round(s.sec[sp.sec].flood * 100) + '%', p.x - 10, p.y + 14); }
+        var cg = localToWorld(b, 0, b.cg); c.fillStyle = '#f0f'; c.beginPath(); c.arc(cg.x, cg.y, 4, 0, 7); c.fill(); c.fillStyle = '#ff0';
+        c.fillText('vx ' + b.vx.toFixed(0) + ' vy ' + b.vy.toFixed(0) + ' ang ' + (b.ang * 57.3).toFixed(0) + '° sub ' + Math.round(b.sub * 100) + '%' + (s.halves ? '' : ' hp ' + shipHealth(s)), b.x - 70, b.y - s.H * 2.7);
+      });
     });
-    c.textAlign = 'left'; c.fillText('step 1/120 s · ships ' + st.ships.length + ' · fx ' + st.fx.length, 90, WH - 100);
+    c.textAlign = 'left'; c.fillText('fixed step 1/120 s · wave c ' + WAVE_C + ' px/s · ships ' + st.ships.length + ' · debris ' + st.debris.length + ' · fx ' + st.fx.length, 90, WH - 100);
     c.restore();
   }
   function drawBg(c, w, h) {
@@ -1305,15 +1467,18 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
   }
   function drawShip(c, s) {
     if (!s.halves) { c.save(); c.translate(s.x, s.y); c.rotate(s.ang); drawShipBody(c, s); c.restore(); if (!s.sinking) { var hb = shipHealth(s); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(s.x - 30, s.y - s.H * 1.9 - 14, 60, 6); c.fillStyle = hb > 50 ? '#2fbf71' : hb > 25 ? '#ffb020' : '#ff3b30'; c.fillRect(s.x - 30, s.y - s.H * 1.9 - 14, 60 * hb / 100, 6); if (st.driven === s) { c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(s.x, s.y - s.H * 1.9 - 18); c.lineTo(s.x - 8, s.y - s.H * 1.9 - 30); c.lineTo(s.x + 8, s.y - s.H * 1.9 - 30); c.fill(); } } return; }
-    // two halves hinged at the tear
+    // the halves are bodies of their own: draw each one's slice of the hull at its own spot and angle
     s.halves.forEach(function (h) {
       var x0 = -s.L / 2 + h.from * s.L / s.sec.length, x1 = -s.L / 2 + h.to * s.L / s.sec.length;
-      var px = s.x + h.pivot * Math.cos(s.ang);
-      c.save(); c.translate(px, h.y); c.rotate(h.ang); c.translate(-h.pivot, 0);
-      c.beginPath(); c.rect(x0 - 2, -s.H * 3, x1 - x0 + 4, s.H * 6); c.clip();
+      c.save(); c.translate(h.x, h.y); c.rotate(h.ang); c.translate(-h.cx, 0);
+      c.beginPath(); c.rect(x0 - (h.from ? 0 : s.H), -s.H * 3, x1 - x0 + (h.from ? 0 : s.H) + (h.to === s.sec.length ? s.H : 0), s.H * 6); c.clip();
       drawShipBody(c, s);
+      if (s.split > 0) { var tx = h.from === s.split ? x0 : x1; c.strokeStyle = '#0b0e16'; c.lineWidth = 4; c.beginPath(); for (var k = 0; k <= 8; k++) c.lineTo(tx + (k % 2 ? 5 : -5) * (h.from === s.split ? 1 : -1), -s.H * 0.5 + k * (s.H * 0.4 + s.draft) / 8 * 1.05); c.stroke(); }   // jagged torn edge
       c.restore();
     });
+  }
+  function drawDebris(c) {
+    st.debris.forEach(function (b) { c.save(); c.globalAlpha = b.rest ? Math.max(0, 1 - (b.restT - 9) / 3) : 1; c.translate(b.x, b.y); c.rotate(b.ang); c.fillStyle = b.col; c.fillRect(-b.len / 2, -3, b.len, 6); c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 1.5; c.strokeRect(-b.len / 2, -3, b.len, 6); c.restore(); });
   }
   Sea.drawShipIcon = function (cvs, d) {
     var c = cvs.getContext('2d'); c.clearRect(0, 0, cvs.width, cvs.height);
@@ -1532,8 +1697,8 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
   var K = window.Kit;
   var DEFAULTS = { coins: 0, ship: 'sailboat', ships: { sailboat: true, rowboat: true, speedboat: true }, tool: 'cannon', tools: { cannon: true, rock: true, splash: true }, sunk: 0, treasure: 0, best: 0 };
   var HOWTO = [
-    { title: 'How to Play', steps: [['▶️', 'Tap Play'], ['🚤', 'Drive'], ['✋', 'Grab Water'], ['💥', 'Smash and Sink'], ['🤿', 'Dive!']] },
-    { title: 'Water', steps: [['✋', 'Press the sea'], ['⬆️', 'Pull up, down, sideways'], ['⛏️', 'Press deep + drag = trench']] },
+    { title: 'How to Play', steps: [['▶️', 'Tap Play'], ['🚤', 'Drive'], ['✋', 'Pick ✋ Water Hand to grab the sea'], ['💥', 'Smash and Sink'], ['🤿', 'Dive!']] },
+    { title: 'Water', steps: [['✋', 'Pick ✋ Water Hand to grab the sea'], ['⬆️', 'Pull up, down, sideways'], ['⛏️', 'Press deep + drag = trench']] },
     { title: 'Diving', steps: [['🫧', 'Sink a ship'], ['🤿', 'Send Diver In'], ['✨', 'Swim to a glint'], ['🔍', 'Search — dodge 🦈']] }
   ];
   function summary(d) { return '🪙 ' + d.coins + ' · ⚓ ' + d.sunk + ' sunk · 💎 ' + d.treasure + ' treasure'; }
@@ -1543,7 +1708,7 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
     ['sailboat', 'rowboat', 'speedboat'].forEach(function (id) { d.ships[id] = true; });
     ['cannon', 'rock', 'splash'].forEach(function (id) { d.tools[id] = true; });
     if (!d.ships[d.ship]) d.ship = 'sailboat';
-    if (!d.tools[d.tool]) d.tool = 'cannon';
+    if (d.tool !== 'water' && !d.tools[d.tool]) d.tool = 'cannon';
     S.save();
   }
   normalize();
@@ -1561,7 +1726,7 @@ body{background:linear-gradient(180deg,#8fd3ff,#d9f2ff 40%,#2b8fd6 41%,#155a9c);
       '<div class="pick-now" id="pick-now"></div>' +
       '<button class="btn btn-huge play-cta" id="play-btn">▶ Full Screen — Play!</button>' +
       '<div class="steps-2"><div id="st-water"></div><div id="st-dive"></div></div>' +
-      '<div class="hints"><div>💥 <b>Damage:</b> crack → scorch → torn hole. Torn holes flood fast!</div><div>🧰 <b>Tools:</b> tap the sea to use one. Drag = grab the water, always.</div></div>' +
+      '<div class="hints"><div>💥 <b>Damage:</b> crack → scorch → torn hole. Torn holes flood fast!</div><div>🧰 <b>Tools:</b> pick a tool, then tap the sea to use it. Pick ✋ Water Hand to grab the sea.</div></div>' +
       '<h2 class="store-h">🛒 Shop <small>— one drop-down open at a time</small></h2><div id="shops"></div><footer class="foot">Progress saves by itself ✔</footer>';
     K.steps(K.$('#howto'), HOWTO[0].steps, { title: 'How to Play — Follow the Steps!' });
     K.steps(K.$('#st-water'), HOWTO[1].steps, { mini: true, title: '🌊 Play with the Water' });
