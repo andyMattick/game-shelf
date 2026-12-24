@@ -15,6 +15,8 @@ const G = { // T: test handle, E: engine, who(st): seats that must act, secrets(
   'midnight-manor': { p: 'mm', T: '__mm', E: 'MM', who: '[g.pending&&g.pending.pid!=null?g.pending.pid:g.turn]', bot: 'MM.botAction(g,s)', leak: 'g.players.some(p=>p.hand.concat(p.clues).some(c=>c!=="?"))' },
   'iron-veil': { p: 'iv', T: '__iv', E: 'IV', who: '(g.phase==="setup"?g.players.filter(p=>!g.ready[p.id]).map(p=>p.id):[g.turn])', bot: 'IV.botAction(g,s)', leak: 'g.pieces.some(p=>p.alive&&p.r!==-1&&!(IV.memoryLeft(g,p)>0))' },
   'legions-of-rome': { p: 'lr', T: '__lr', E: 'LR', who: '(g.opts.simul&&LR.simDeciders?LR.simDeciders(g):[g.turn])', bot: 'LR.botAction(g,s)', leak: 'g.seed||g.players.some(p=>p.persona)' },
+  'ai-game': { p: 'CFG', T: '__sn', E: 'SN', who: '(SN.waitingAll?SN.waitingAll(g):g.players.filter(p=>g.phase==="choose"?p.choice==null:!p.guesses).map(p=>p.id))', bot: 'g.phase==="choose"?{t:"choose",pick:SN.botChoose(g,s)}:{t:"guess",guesses:SN.botGuess(g,s)}', leak: 'g.players.some(p=>p.choice||p.guesses||p.agenda||p.intel.length)||["L","M"].some(k=>g.cores[k].some(c=>c.alive&&!c.known&&c.d>=0))' },
+  'chopper-game': { p: 'CFG', T: '__ss', E: 'SS', who: '[g.turn]', bot: 'SS.botAction(g,s)', leak: 'g.seed' },
   'iron-fronts': { p: 'if', T: '__if', E: 'IFE', who: '[IFE.actor(g)].map(q=>q<0?null:g.ctrl[q])', pw: 1, bot: 'IFBots.botAction(g,IFE.actor(g))', leak: 'g.seed||g.players.some(p=>p.persona)||(g.sig&&g.sig.orders)' }
 };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; }, sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -26,7 +28,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     const url = BASE + '/' + name + '/index.html', A = await ctx.newPage(); // A only drives the room; it stays on the title screen
     await A.goto(url);
     const mk = await A.evaluate(({ c }) => {
-      const E = window[c.E], players = [{ name: 'Ann', cid: 'ann', bot: false }, { name: 'Ben', cid: 'ben', bot: false }].map((p, i) => Object.assign(p, c.def ? { side: i ? 'hive' : 'def' } : {}));
+      if (c.p === 'CFG') c.p = window.GAME_CONFIG.prefix; const E = window[c.E], players = [{ name: 'Ann', cid: 'ann', bot: false }, { name: 'Ben', cid: 'ben', bot: false }].map((p, i) => Object.assign(p, { team: i, color: ['#d22', '#28d'][i] }, c.def ? { side: i ? 'hive' : 'def' } : {}));
       window.KEY = c.p + '-room-WATCH'; window.get = () => JSON.parse(localStorage.getItem(KEY)); window.put = d => { d.rev++; d.at = Date.now(); localStorage.setItem(KEY, JSON.stringify(d)); };
       window.begin = () => { const d = get(); d.status = 'play'; d.game = c.new ? new Function('players', 'return ' + c.new)(players) : E.newGame({ players, options: {}, len: 'short', diff: 'normal' }); put(d); };
       const who = new Function('g', 'return ' + c.who), bot = new Function('g', 's', 'return ' + c.bot);
@@ -36,8 +38,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     }, { c });
     const W = await ctx.newPage(); W.on('pageerror', e => errs.push(e.message.slice(0, 120) + " @" + (String(e.stack).match(/[\w.]+js[^)]*:\d+:\d+/g) || []).slice(0, 4).map(x => x.replace(/\?[^:]*/, "")).join(" < "))); W.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load/.test(m.text())) errs.push('log ' + m.text().slice(0, 200)); });
     await W.goto(url); await W.evaluate(() => { window.__res = 0; window.addEventListener('arcade:result', () => window.__res++); });
-    const vis = await W.evaluate(() => { const t = [...document.querySelectorAll('[data-mode=online],[data-tab=online],[data-p=online]')][0] || [...document.querySelectorAll('.tabs button,#title button')].find(q => /online/i.test(q.textContent)); if (t) t.click(); const w = document.getElementById('watchRoom'); document.getElementById('joinCode').value = 'watch'; const r = w.getBoundingClientRect(); return { w: r.width, h: r.height, r: r.right }; });
-    ok(mk && vis.w > 30 && vis.h > 20 && vis.r <= (process.env.PHONE ? 390 : 1100), `${name}: a Watch button sits beside Join (${JSON.stringify(vis)})`);
+    const vis = await W.evaluate(() => { const t = [...document.querySelectorAll('[data-mode=online],[data-tab=online],[data-p=online]')][0] || [...document.querySelectorAll('.tabs button,#title button')].find(q => /online/i.test(q.textContent)); if (t) t.click(); const w = document.getElementById('watchRoom'); document.getElementById('joinCode').value = 'watch'; const r = w.getBoundingClientRect(); const p = w.parentElement.getBoundingClientRect(); return { w: r.width, h: r.height, r: r.right, out: Math.round(r.right - p.right) }; });
+    ok(mk && vis.w > 30 && vis.h > 20 && vis.out <= 1 && vis.r <= (process.env.PHONE ? 390 : 1100), `${name}: a Watch button sits beside Join (${JSON.stringify(vis)})`);
     if (SHOTS) await W.screenshot({ path: `${SHOTS}/${name}-title.png` });
     await W.click('#watchRoom'); await sleep(1300);
     ok(await W.evaluate(() => /not started yet/.test((document.getElementById('watchWait') || {}).textContent || '')), `${name}: before the start, it says the game has not started`);
@@ -60,13 +62,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
       if (sw < 30 && await W.isVisible('#watchBar [data-w=next]')) { await W.evaluate(() => document.querySelector('#watchBar [data-w=next]').click()); sw++; await sleep(250); const q = await st(); if (sw === 1) ok(/Ben/.test(q.bar), `${name}: Next player shows Ben (${q.bar})`); leak = leak || q.leak; }
     }
     if (!over) over = await A.evaluate(() => { for (let i = 0; i < 60; i++) { const r = step(200); if (r.over) return true; if (!r.k) return false; } return false; });
-    await sleep(4000); s = await st(); ok(over && s.phase === 'over', `${name}: the watcher sees the game through to its end (${sw} switches; ${JSON.stringify(s)})`);
+    for (let i = 0; i < 40; i++) { await sleep(500); s = await st(); if (s.phase === 'over' && i > 3) break; } // (a slow machine needs longer to draw it)
+    ok(over && s.phase === 'over', `${name}: the watcher sees the game through to its end (${sw} switches; ${JSON.stringify(s)})`);
     if (SHOTS) await W.screenshot({ path: `${SHOTS}/${name}-end.png` });
     ok(!leak, `${name}: no secret reaches a watcher before the end`);
     ok(await W.evaluate(() => window.__res) === 0, `${name}: a watcher reports no result`);
     ok(!errs.length, `${name}: no errors (${errs.length}: ${[...new Set(errs)].slice(0, 4).join(' | ')})`);
     // a seated player is told, and cannot watch their own game
-    await A.evaluate(({ p }) => { const d = get(); d.status = 'lobby'; d.game = null; d.watch = []; d.seats = [{ name: 'Me', cid: sessionStorage.getItem(p + ':cid') || 'x', bot: false, side: 'def' }]; d.host = d.seats[0].cid; put(d); }, { p: c.p });
+    await A.evaluate(({ p }) => { p = window.GAME_CONFIG.prefix; const d = get(); d.status = 'lobby'; d.game = null; d.watch = []; d.seats = [{ name: 'Me', cid: sessionStorage.getItem(p + ':cid') || 'x', bot: false, side: 'def' }]; d.host = d.seats[0].cid; put(d); }, { p: c.p });
     await A.evaluate(() => Watch.start('WATCH')); await sleep(400);
     ok(await A.evaluate(() => !Watch.on), `${name}: somebody with a seat is sent to Join instead`);
     await ctx.close();

@@ -103,7 +103,7 @@
     const room = Net.Room(adapter, code, onDoc);
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : 'No room with code ' + code + '.'); }
-    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That battle has already started.'); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That battle has already started. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => {
         if (d.status !== 'lobby') return false; if (d.seats.some(s => s.cid === ME)) return; if (d.seats.length >= 4) return false;
@@ -114,6 +114,9 @@
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); },
+    mask: d => { d.game.seed = 0; } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.mode = 'online'; S.paused = false; S.pauseShown = false; room.start(1000); onDoc(room.doc, null); }
   async function updateMySeat() { await S.room.edit(d => { const s = d.seats.find(q => q.cid === ME); if (!s || d.status !== 'lobby') return false; s.name = myName(); if (!d.seats.some(q => q !== s && q.team === profile.team)) s.team = profile.team; }); }
   $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= 4 || d.status !== 'lobby') return false; const used = d.seats.map(s => s.team); const t = [0, 1, 2, 3].find(k => !used.includes(k)); d.seats.push({ cid: 'bot-' + t, name: TEAMS[t].name, team: t, bot: true }); });
@@ -142,6 +145,7 @@
     renderTeams(doc.seats.filter(s => s.cid !== ME).map(s => s.team));
   }
   function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); leaveRoom(); return; }
     if (doc.status === 'lobby') {
@@ -150,7 +154,7 @@
       return renderLobby(doc);
     }
     if (doc.status === 'play' && doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That battle has already started.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That battle has already started. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) { S.game = null; showGame(); S.lastFx = doc.game.fx.seq; } // (re)joining: don't replay old moves
       if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.lastFx = 0; S.overShown = false; } S.game = doc.game; onState(); }
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online battle', detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
@@ -225,7 +229,7 @@
   function showTitle() { clearTimeout(S.botT); closeOverlay(); Saves.closePause(); S.pauseShown = false; $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitleArt(); if (cont) cont.render(); }
 
   const humans = () => S.game.players.filter(p => !p.bot);
-  const mine = pid => pid != null && pid >= 0 && (S.mode === 'local' ? !S.game.players[pid].bot : S.game.players[pid].cid === ME);
+  const mine = pid => pid != null && pid >= 0 && (S.mode === 'local' ? !S.game.players[pid].bot : !Watch.on && S.game.players[pid].cid === ME);
   const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
   const myTurn = () => { const st = S.game; return st && st.phase === 'play' && st.turn === S.viewer && mine(st.turn) && !S.acting && !(R && R.watching && R.watching()); };
   // pass and play: what each person has watched, so after the hand-over they see every order they missed
@@ -605,7 +609,7 @@
     box.classList.remove('hidden');
   }
   // ---------- the 💡 line: the most useful next order, and why ----------
-  const coachOn = () => store.get('coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('coach', true) !== false;
   function renderCoach() {
     const box = $('#coachLine'), st = S.game;
     const v = S.viewer;
@@ -650,7 +654,7 @@
     if (!myTurn() || document.querySelector('.overlay') || document.getElementById('passCover')) return;
     S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && S.game.phase === 'play' && store.get('tour', '') !== 'done') startTour(); }, 900 * (window.SS_TEST_SPEED || 1));
   }
-  function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); renderAway(); }
+  function startTour() { if (Watch.on) return; if (!S.game) return; S.tour = { i: 0 }; renderTour(); renderAway(); }
   function endTour() { S.tour = null; store.set('tour', 'done'); const b = $('#coach'); b.classList.add('hidden'); b.innerHTML = ''; tourHi(); }
   function renderTour() {
     const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');

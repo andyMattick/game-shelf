@@ -11,15 +11,16 @@
 #watchBar .t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#watchBar .t small{font-weight:400;font-size:13px;color:#c5d5e2}
 #watchBar button,#watchWait button{flex:none;min-height:32px;padding:0 10px;border:1px solid #6d8ea8;border-radius:7px;background:#26394a;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer}
 html.watching #game{top:40px!important;height:calc(var(--appH,100dvh) - 40px)!important;bottom:auto!important}
+html.watching body:not(:has(#game)){padding-top:40px!important}
 #watchWait{position:fixed;inset:40px 0 0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(10,16,22,.94);color:#fff;font:16px/1.4 system-ui,sans-serif;padding:20px;text-align:center}#watchWait b{font-size:20px}
 @media(max-width:620px){#watchBar .t small{display:none}#watchBar button{padding:0 8px}}`;
 
   function mount(opts) {
     o = opts;
     const join = D.getElementById('joinRoom'), st = D.createElement('style'); st.textContent = CSS; D.head.appendChild(st);
-    if (join) {
-      const b = D.createElement('button'); b.id = 'watchRoom'; b.type = 'button'; b.className = join.className; b.textContent = 'Watch'; b.title = 'See a game without playing, even one that has already started'; b.style.marginLeft = '6px';
-      b.onclick = () => start(D.getElementById('joinCode').value.trim().toUpperCase()); join.insertAdjacentElement('afterend', b);
+    if (join && !D.getElementById('watchRoom')) { // (a game may draw its own)
+      const b = D.createElement('button'); b.id = 'watchRoom'; b.type = 'button'; b.className = join.className; b.textContent = 'Watch'; b.title = 'See a game without playing, even one that has already started';
+      b.onclick = () => start(D.getElementById('joinCode').value.trim().toUpperCase()); join.insertAdjacentElement('afterend', b); const row = join.parentElement; row.style.flexWrap = 'wrap'; if (!(parseFloat(root.getComputedStyle(row).columnGap) > 0)) b.style.marginLeft = '6px';
     }
     D.addEventListener('pointerdown', e => { if (on && !(e.target.closest && e.target.closest('#watchBar'))) tapped = Date.now(); }, true);
     const send = root.dispatchEvent.bind(root); // a watcher has no result to report
@@ -28,7 +29,7 @@ html.watching #game{top:40px!important;height:calc(var(--appH,100dvh) - 40px)!im
   }
   async function start(code) {
     if (!/^[A-Z0-9]{4,8}$/.test(code)) return o.toast('Type the room code of the game you want to watch.');
-    const r = o.net.Room(o.adapter, code, d => o.onDoc(d)), doc = await r.refresh();
+    let live = false; const r = o.net.Room(o.adapter, code, d => { if (live) o.onDoc(d); }), doc = await r.refresh();
     if (!doc) { r.stop(); return o.toast(r.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
     if (doc.status === 'closed') { r.stop(); return o.toast('That room was closed.'); }
     if (doc.host === o.me || (doc.seats || []).some(s => s.cid === o.me)) { r.stop(); return o.toast('You have a seat in that game. Press Join to go back to it.'); }
@@ -36,7 +37,7 @@ html.watching #game{top:40px!important;height:calc(var(--appH,100dvh) - 40px)!im
     on = true; room = r; D.documentElement.classList.add('watching');
     if (root.Saves) { root.Saves.rememberRoom = () => {}; root.Saves.forgetRoom = () => {}; root.Saves.saveLocal = () => {}; }
     try { root.history.replaceState(null, '', root.location.pathname + '?room=' + code + '&watch=1'); } catch (e) { /* framed */ }
-    bar(); o.enter(r); sayHello(edit);
+    bar(); live = true; o.enter(r); sayHello(edit);
   }
   async function sayHello(edit) { // tell the room who came to watch; a busy room can refuse, so ask again
     for (let i = 0; i < 6 && on; i++) {
@@ -59,6 +60,7 @@ html.watching #game{top:40px!important;height:calc(var(--appH,100dvh) - 40px)!im
     wait(null); if (!can.includes(seat)) seat = can[0];
     const over = o.over ? o.over(doc) : doc.game && doc.game.phase === 'over', d = clone(doc); d._watched = 1;
     if (!over) o.mask(d, seat);
+    if (o.sit) o.sit(d, seat); // (a game that knows its players by something other than cid)
     const p = o.players(d)[seat]; p.cid = o.me; p.bot = false; d.seats = (d.seats || []).map(s => (s.cid && s.cid === ps[seat].cid ? Object.assign({}, s, { cid: o.me }) : s));
     bar(p.name, can.length); return d;
   }
