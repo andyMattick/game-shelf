@@ -9,7 +9,7 @@
   const speed = f => 31 * Math.sqrt(f.mass / (f.P.wing * (1 - f.ice * .4))) + Math.max(0, -(f.wu || 0) * f.dir) * .2;
   // the power that holds this plane on a slope of sl at v: the same lift, drag and pull as in ui.js, solved for the throttle
   function power(f, sl, v) {
-    const P = f.P, q = .0135 * v * v, CL = 9.81 * f.mass / (q * P.wing), flap = .045 * [1, 1.6, 2.1, 2.1, 2.5, 1.6, 1][f.kind]; let t = 0;
+    const P = f.P, q = .0135 * v * v, CL = 9.81 * f.mass / (q * P.wing), flap = .045 * [1, 1.6, 2.1, 2.1, 2.5, 1.6, 1, 2.7][f.kind]; let t = 0;
     for (; t < 1; t += .01) if (6 * P.pw * t * f.hurt.pow * (1 - v / 95 / P.vn) - q * (.04 * P.dr + .055 * Math.min(CL * CL, 3) + f.ice * .05 + flap * (1 - Math.min(1, t * 2.2))) >= -9.81 * sl * f.mass) break;
     return t;
   }
