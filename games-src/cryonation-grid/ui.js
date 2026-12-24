@@ -1174,8 +1174,8 @@
     const ph = phaseKey(st);
     // a phone's draft: "Play 1/3", your move shown by the cards themselves
     const dr = phone() && mine && step.k === 'draft';
-    { const pi = step && st.round && !st.over ? Tl.phase(step.k) : -1, t = dr ? `Vote ${step.pass} of ${step.of}: where do we go?` : PHNAME[step ? step.k : ph] || '';
-      $('nowPh').innerHTML = `${pi >= 0 && !dr ? `<button class="stepn" data-a="roundinfo" title="${esc(Tl.ROUND[pi][2])} Tap for the whole round">${phone() ? '' : 'Step '}${pi + 1}/${Tl.ROUND.length}</button>` : ''}<b>${esc(t)}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(waiters().map(s => P(s).name).join(', ') || P(step.who).name)}…</span>` : mine && !dr ? (phone() && step.k === 'commit' && U.tab === 'do' ? ` <span style="color:var(--gilt)">${freeN()} free${tripAt() ? ' · tap who goes' : ''}</span>` : ' <span style="color:var(--gilt)">your move</span>') : ''}${!st.round ? '' : `<button class="stepn right" data-a="council" title="Seats, people and stores: what your three advisors see">💬${phone() ? '' : ' Advisors'}</button>`}`; }
+    { const pi = step && st.round && !st.over ? Tl.phase(step.k) : -1, t = dr || (mine && step.k === 'draft') ? `Vote ${step.pass} of ${step.of}: where do we go?` : PHNAME[step ? step.k : ph] || '';
+      $('nowPh').innerHTML = `${pi >= 0 && !dr ? `<button class="stepn" data-a="roundinfo" title="${esc(Tl.ROUND[pi][2])} Tap for the whole round">${phone() ? '' : 'Step '}${pi + 1}/${Tl.ROUND.length}</button>` : ''}<b>${esc(t)}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(waiters().map(s => P(s).name).join(', ') || P(step.who).name)}…</span>` : mine && step.k !== 'draft' ? (phone() && step.k === 'commit' && U.tab === 'do' ? ` <span style="color:var(--gilt)">${freeN()} free${tripAt() ? ' · tap who goes' : ''}</span>` : ' <span style="color:var(--gilt)">your move</span>') : ''}${!st.round ? '' : `<button class="stepn right" data-a="council" title="Seats, people and stores: what your three advisors see">💬${phone() ? '' : ' Advisors'}</button>`}`; }
     { const sy = mine && !st.over ? (step.k === 'commit' ? { t: advice(), why: ['building'] } : Tl.story(st, me())) : step && !st.over ? { t: `${P(step.who).name.split(' ').pop()} ${waitWhat(step)}`, why: Tl.waitWhy(step.k) } : { t: st.over ? 'The game is over.' : 'Watch the round.', why: ['win'] }; $('nowGoal').innerHTML = sy ? `<span class="adv">${esc(sy.t)}</span>${whyB(sy.why)}` : ''; }
     if (phone()) for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === U.tab);
     let h = ''; U.whys = [];
@@ -1370,7 +1370,7 @@
     // it in words and chips (its extra and push, your share, the danger, who hands out the extras, the cube); the rest is
     // in the tooltip and behind Why?, or all of it with "Show everything". A mixed card has two ends: tap one to play it.
     const key = x => x.t === 'risk' || x.t === 'land' || (x.t === 'res' && !x.pot), own = x => x.t === 'fx' || x.t === 'push' || x.t === 'research';
-    const votesFor = c => X.ends(CG.cardDef(c.id) || c).map(l => (st.tower || []).filter(t => t.loc === l).length).map((n, i, a) => `${a.length > 1 && i ? '· ' : ''}${n} vote${n === 1 ? '' : 's'}`).join(' ') + ' so far';
+    const votesFor = c => !X.ends(CG.cardDef(c.id) || c).some(l => (st.tower || []).some(t => t.loc === l)) ? '' : X.ends(CG.cardDef(c.id) || c).map(l => (st.tower || []).filter(t => t.loc === l).length).map((n, i, a) => `${a.length > 1 && i ? '· ' : ''}${n} vote${n === 1 ? '' : 's'}`).join(' ') + ' so far';
     const cards = hand.map(c => {
       const cd = CG.cardDef(c.id) || {}, ends = X.ends(cd), J = l => X.jobs[X.locs[l].job], mix = ends.length > 1;
       const chs = l => cm[l === c.loc ? c.id : c.id + '@' + l] || [];
@@ -1386,7 +1386,7 @@
       if (!mix) return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${why(c.loc)}">Why?</button><button class="dcard opt" ${play(c.loc)} data-job="${c.job}" style="${k}">${head}${end(c.loc)}</button></div>`;
       return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${why(ends[0])}">Why?</button><div class="dcard mix" data-a="ends" data-card="${c.id}" data-job="${c.job}" style="${k}">${head}<span class="ends">${ends.map(l => `<button class="end opt" ${play(l)} data-job="${X.locs[l].job}" style="--k:${J(l).color}">${end(l)}</button>`).join('<i class="or">or</i>')}</span></div></div>`;
     }).join('');
-    return `<div class="sec">${advH()}${phone() ? '' : `<h3>Vote for where the colony goes <small>card ${step.pass} of ${step.of}</small> ${whyB(['votes'])}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">${phone() ? "" : "Rest "}→ ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
+    return `<div class="sec">${advH()}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">${phone() ? "" : "Rest "}→ ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
   }
   function buildHtml(step) {
     const st = U.st, s0 = me(), p = P(s0);
