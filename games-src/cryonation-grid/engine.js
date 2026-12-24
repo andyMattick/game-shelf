@@ -122,6 +122,7 @@
     if (!n || a === b || !a || !b || st.over) return;
     if (!st.rel) st.rel = {};
     const r = st.rel[a] = st.rel[a] || {}; r[b] = (r[b] || 0) + n;
+    const w = st.relWhy = st.relWhy || {}, l = (w[a] = w[a] || {})[b] = (w[a][b] || []); l.push({ n, why, r: st.round }); if (l.length > 6) l.shift(); // for the screen: why they like or dislike each other
     ev(st, { t: 'rel', from: a, to: b, n, why });
   }
   // what everyone else thinks of s, summed (−/+), and kept within the regard bounds
@@ -523,7 +524,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (st.round >= X.game.rounds) { finish(st); return null; }
     st.round++;
     const r = st.round;
-    st.flags = {}; st.recAI = null; st.recPres = null; st.order = null; st.run = []; st.plan = {}; st.report = null; st.led = { r, at: clone(st.pot), l: [] }; st.tower = []; st.draft = null; st.lock = null; st.miss = {}; st.sup = null; st.train = [];
+    st.flags = {}; st.recAI = null; st.recPres = null; st.order = null; st.run = []; st.plan = {}; st.report = null; st.lastTally = st.led ? tally(st) : null; st.led = { r, at: clone(st.pot), l: [] }; st.tower = []; st.draft = null; st.lock = null; st.miss = {}; st.sup = null; st.train = [];
     st.hits = (st.hits || []).filter(h => h.r >= r);
     for (const s of SEATS) { const p = st.P[s]; p.made = { o2: 0, food: 0, energy: 0 }; p.use = { o2: 0, food: 0, energy: 0 }; p.paid = { o2: 0, food: 0, energy: 0 }; p.useBy = {}; p.cut = {}; p.builtR = 0; p.req = 0; p.stashFill = 0; }
     st.crisis = {};
@@ -907,7 +908,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (a.choice === 'obey' || soft) {
       if (o.id === 'core') { o.n = Math.min(st.pot.metal, soft ? 1 : 3); potMove(st, 'metal', -o.n, 'sent to HALCYON\'s core on its order', 'order', s); st.coreFed = (st.coreFed || 0) + o.n; }
       if (o.id === 'divert') { o.n = Math.min(st.pot.energy, soft ? 1 : 3); potMove(st, 'energy', -o.n, 'power sent below on HALCYON\'s order', 'order', s); st.drunk += o.n; }
-      if (o.id === 'ration') { const t = st.P[o.target]; o.n = soft ? 1 : 2; const take = lawIs(st, 'sealed') ? 0 : Math.min(t.stash.food, o.n); stash(st, o.target, 'food', -take, 'the Admin cut your rations on the AI\'s order'); uses(st, o.target, 'food', o.n - take, 'order'); }
+      if (o.id === 'ration') { const t = st.P[o.target]; o.n = soft ? 1 : 2; const take = lawIs(st, 'sealed') ? 0 : Math.min(t.stash.food, o.n); stash(st, o.target, 'food', -take, 'the Admin cut your rations on the AI\'s order'); uses(st, o.target, 'food', o.n - take, 'cut'); }
       if (o.id === 'bait') { st.flags.bait = soft ? 1 : 2; }
       if (o.id === 'switch') { const b = st.B[o.iid]; if (b) { if (soft) b.half = st.round; else b.dark = Math.max(b.dark, st.round); ev(st, { t: 'dark', s: b.owner, iid: b.iid, why: 'order' }); } }
       if (o.id === 'quarantine') for (const c of Object.values(st.col)) if (c.guest && c.owner === o.target && c.state === 'awake') { c.quar = st.round + (soft ? 0 : 1); unassign(st, c); }
@@ -1102,7 +1103,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const S = st.sup, mid = M.mid; if (E.ok) return {};
     if (M.hungry.length && E.sum + X.lack.dice * M.hungry.length >= E.tg) {
       const was = S.was[mid] || 0, per = packFeeds(st);
-      if (st.ann.by && ((S.give[mid] || 0) < Math.min(was, M.need) || S.dry.indexOf(mid) >= 0)) return { fault: 'mission', who: st.ann.by };
+      if (st.ann.by && ((S.give[mid] || 0) < Math.min(was, M.need) || S.dry.indexOf(mid) >= 0)) return { fault: 'mission', who: st.ann.by, dry: was ? 0 : 1 };
       if (M.had && M.had * per < M.crew.length) return { fault: 'crowd' };
       if (S.by && S.max > S.all) return { fault: 'supply', who: S.by };
       return { fault: 'empty' };
@@ -1891,7 +1892,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       const by = {}; for (const s of SEATS) for (const g of Object.keys((st.P[s].useBy || {})[k] || {})) by[g] = (by[g] || 0) + st.P[s].useBy[k][g];
       if (k === 'energy' && pods) by.pods = pods;
       let miss = 0;
-      for (const g of ['wake', 'eat', 'power', 'pods', 'lines', 'order']) if (by[g]) miss += by[g] + potMove(st, k, -by[g], X.useWhy[g][k === 'o2' ? 'o2' : 'all'] || X.useWhy[g].all, g);
+      for (const g of ['wake', 'eat', 'power', 'pods', 'lines', 'cut']) if (by[g]) miss += by[g] + potMove(st, k, -by[g], X.useWhy[g][k === 'o2' ? 'o2' : 'all'] || X.useWhy[g].all, g);
       if (miss > 0) short[k] = miss;
     }
     ev(st, { t: 'burn', pods, paid: Object.fromEntries(SEATS.map(s => [s, Object.assign({}, st.P[s].paid)])), use: Object.fromEntries(SEATS.map(s => [s, Object.assign({}, st.P[s].use)])), made: Object.fromEntries(SEATS.map(s => [s, Object.assign({}, st.P[s].made)])), short });

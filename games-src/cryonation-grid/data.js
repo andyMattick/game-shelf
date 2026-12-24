@@ -183,7 +183,7 @@
   X.tithe = 2; // of every 2 metal a mine digs, 1 goes to the pot
   X.crowd = 3; // every 3 buildings on your grid make the next one cost 1 more metal
   // why the pot goes down at the round's end, in words
-  X.useWhy = { eat: { all: 'everybody awake eats', o2: 'everybody awake drinks' }, wake: { all: 'waking people up' }, power: { all: 'running the buildings' }, pods: { all: 'keeping the sleepers frozen' }, lines: { all: 'extra from the people at some buildings' }, order: { all: 'cut by the Admin on HALCYON\'s order' } };
+  X.useWhy = { eat: { all: 'everybody awake eats', o2: 'everybody awake drinks' }, wake: { all: 'waking people up' }, power: { all: 'running the buildings' }, pods: { all: 'keeping the sleepers frozen' }, lines: { all: 'extra from the people at some buildings' }, cut: { all: 'cut by the Admin on HALCYON\'s order' } };
 
   // ---------- the draft and the World Tower ----------
   // the eight locations on the planet map, two per colour (job). The Hole's mission is its current level.

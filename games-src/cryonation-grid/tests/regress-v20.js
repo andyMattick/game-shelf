@@ -13,7 +13,7 @@ for (let g = 1; g <= 24; g++) play(g * 4099 + 7, {
     for (const e of st.ev) {
       if (e.t === 'swap') swaps++; if (e.t === 'dealt') deals++; if (e.t === 'caught') caught++; if (e.t === 'greed') greeds++;
       if (e.t === 'election') { if (Object.values(e.greed).some(Boolean)) elGreed++; if (SEATS.some(s => st.P[s].greed)) bad.greed.push(g); }
-      if (e.t === 'burn') { burns++; const n = CG.tonight(prev); for (const k of ['food', 'o2', 'energy']) { const y = st.tally[k].rows.filter(r => ['eat', 'wake', 'power', 'pods', 'lines', 'order'].indexOf(r.g) >= 0).reduce((x, r) => x - r.n + r.miss, 0); if (prev.step.k === 'build' && a.type === 'done' && y !== n[k].all) bad.night.push(`${g} r${prev.round} ${k}: said ${n[k].all}, took ${y}`); } }
+      if (e.t === 'burn') { burns++; const n = CG.tonight(prev); for (const k of ['food', 'o2', 'energy']) { const y = st.tally[k].rows.filter(r => ['eat', 'wake', 'power', 'pods', 'lines', 'cut'].indexOf(r.g) >= 0).reduce((x, r) => x - r.n + r.miss, 0); if (prev.step.k === 'build' && a.type === 'done' && y !== n[k].all) bad.night.push(`${g} r${prev.round} ${k}: said ${n[k].all}, took ${y}`); } }
     }
     delete st._t;
   } });
