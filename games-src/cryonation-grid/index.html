@@ -532,11 +532,13 @@ i.str{font-style:normal;font-weight:800;min-width:22px;height:22px;line-height:2
 .trk[data-a]{cursor:pointer}.aeb{cursor:pointer}
 .volcbig .volc{width:min(440px,86vw);height:auto;display:block;margin:0 auto}
 .volcbig .volc.erupt,.evmodal.volcbig .volc{width:min(460px,86vw)!important;height:min(400px,44vh)!important;max-width:none;margin:0 auto}
-@media (max-width:760px) and (max-height:759px){:root{--room:522px}#tower .odds .aix{display:none!important}body.sending #tower{display:none}}
-@media (max-width:760px) and (max-height:600px){:root{--room:363px}#tabs{padding:2px 6px}#mood{display:none!important}#nowPh .btn{min-height:21px}#now{padding:1px 9px}#nowGoal .whyb{min-height:24px;padding:3px 8px}}
+@media (max-width:760px) and (max-height:759px){:root{--room:522px}#tower .odds .aix{display:none!important}body.sending #tower{display:none}
+body.sending .mdrop{display:flex;flex-wrap:wrap;align-items:center;gap:1px 5px;min-height:0;padding:2px 6px}body.sending .mdrop>b{flex:0 0 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.sending .mdrop .who{flex:1 1 0;min-width:0;min-height:20px;margin:0;overflow:hidden;white-space:nowrap;flex-wrap:nowrap}body.sending .mdrop .mft{flex:none}body.sending .mdrops{gap:4px}
+body.sending .tword span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}body.sending .tword .whyb{min-height:22px;padding:2px 8px}body.sending .sendrow{padding:3px 0 0}}
+@media (max-width:760px) and (max-height:600px){:root{--room:363px}#tabs{padding:2px 6px}#mood{display:none!important}body.sending #now,body.sending .tword{display:none}body.sending .mdrops{flex-wrap:nowrap;gap:3px}body.sending .mdrops .mdrop,body.sending .mdrops.m4 .mdrop{flex:1 1 0;min-width:0;padding:1px 4px;gap:0 3px;font-size:12px}body.sending .mdrop .who{flex:0 0 100%;min-height:16px;line-height:16px;font-size:11px}body.sending .mdrop .who .w{padding:0 3px;font-size:11px;line-height:15px;min-height:0}body.sending .mdrop .mft{flex-wrap:nowrap;overflow:hidden}body.sending .learn{margin:2px 0}body.sending .learn .ldrop{min-height:26px!important;padding:1px 8px!important}body.sending #pbody .tray .cc :is(.pf,.bel){display:none}body.sending #pbody .tray .cc{padding-top:12px}#nowPh .btn{min-height:21px}#now{padding:1px 9px}#nowGoal .whyb{min-height:24px;padding:3px 8px}}
 @media (max-width:760px){
 #tower .twf{flex-direction:column;align-items:stretch;gap:0}#tower .odds .aix{display:inline;margin-left:4px;white-space:nowrap}
-body.sending :is(#mood,#seesaw){display:none}body.sending{--cell:clamp(30px,calc((100vh - 622px)/6),calc((100vw - 16px)/6))!important}
+body.sending :is(#mood,#seesaw){display:none}body.sending{--cell:clamp(30px,calc((100vh - 646px)/6),calc((100vw - 16px)/6))!important}
 .mdrops.m4 .mdrop{flex:1 1 46%}.dcard .suits{display:inline;font-size:11px;line-height:1.1}
 body.dealt{--art:clamp(26px,calc((100vh - 768px)/2 + 38px),104px)}
 body.sending .learn{flex-wrap:nowrap;overflow-x:auto}body.sending .ldrop{flex:0 0 auto}body.sending .tray{margin-top:3px}

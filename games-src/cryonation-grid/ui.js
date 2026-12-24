@@ -1188,7 +1188,7 @@
     }
     if (st.over) h = `<div class="sec"><h3>The game is over</h3><button class="btn go big" data-a="endsheet">See how it ended</button></div>`;
     else if (mine && busy() && !(OPENLY.test(step.k) && U.shown === shownKey(step))) { h = `<div class="sec muted small">…</div>`; U.needRender = true; }
-    else if (mine) { U.shown = shownKey(step); h = (/^(wake|hit|reply|punish|grant|give|approve)$/.test(step.k) || (step.k === 'build' && !phone()) ? advH() : '') + stepHtml(step); }
+    else if (mine) { U.shown = shownKey(step); h = ((/^(wake|hit|reply|grant|give|approve)$/.test(step.k) || (step.k === 'punish' && !phone())) || (step.k === 'build' && !phone()) ? advH() : '') + stepHtml(step); }
     else h = waitHtml();
     const tr0 = $('pbody').querySelector('.tray'), sx = tr0 ? tr0.scrollLeft : 0; $('pbody').innerHTML = h; if (sx) { const tr1 = $('pbody').querySelector('.tray'); if (tr1) tr1.scrollLeft = sx; }
     { const k = step ? `${st.round}.${step.k}.${step.who}` : ''; if (U.atStep !== k) { U.atStep = k; $('pbody').scrollTop = 0; } } // a new choice opens at its top
