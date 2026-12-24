@@ -25,8 +25,9 @@ the same to you.
 
 **Why cars** (2026-12-24): the first players found the flight out and back dull. Measured: 31% of the time in the air
 nothing was in reach, with 18 stretches of more than 12 seconds in a battle between six planes. The cars are on your own half, which you
-cross both ways, and every plane has a gun: dip, shoot, pull up. Now it is 7% and one stretch. The map, the flying, the
-targets and the ground guns are as they were.
+cross both ways, and every plane has a gun: dip, shoot, pull up. Now it is 8% and one stretch. The map, the flying, the
+targets and the ground guns are as they were. Bots go for half of the cars they meet (nine in ten with guns only, which
+is what that load is for), as many on day one as on day eight: a day gets harder in the air, not on the road.
 
 ## Before each takeoff you choose (everybody at the same time, nobody waits)
 - **Bombs:** four of them. The plane is slower until they are gone.

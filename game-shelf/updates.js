@@ -1,6 +1,7 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
  "stick-pilot": [
+  {"date": "2026-12-24", "text": "The Front: something to do on the way out and home. Cars drive down the road at the other side's field, a point each. Dive, shoot, pull up. The camera pulls back as you climb, so you always see the ground. And the landing line is clearer: slow just above your own grass, keep the nose level."},
   {"date": "2026-12-24", "text": "New: The Front. Biplanes, two squadrons, six minutes. Bomb their targets from a view straight down, bring photos home, burst the balloon, shoot planes down, and keep turning, because stick men on the ground guns aim at where you will be. Eight days on your own against the bots, or up to six friends on either side. And anybody with a room code can now watch, even in the middle."},
   {"date": "2026-12-24", "text": "The planes you buy are yours for good: crash one and it is a wreck you can earn back. A plane jar the bank cannot touch. When the bank closes your company, you see everything you lost. Flying left, the controls trade sides."},
   {"date": "2026-12-24", "text": "The Corkscrew, a trick plane that flies loops. Buy it and enter air races: everybody at once, checkpoint to checkpoint, loops on the way, and do not hit each other. Online, air races take the place of ring races."},
@@ -583,4 +584,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":16,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":6,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":12,"iron-fronts":8,"last-stand":12,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":6,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":3,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":6,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":12,"iron-fronts":8,"last-stand":12,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":6,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":3,"wanderdisc":1,"pinwheel":12};
