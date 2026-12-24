@@ -20,7 +20,7 @@ The older parts of Stick Pilot were made before this list. These lines are about
 ## Again for a change: cars on the road (2026-12-24)
 Andy: "And the dull stretch in stick". Steps 4 to 12 again, for what changed.
 
-4. Balance: BIPLANES.md, "Why cars". The beginner's curve is where it was
+4. Balance: 750 battles between bots on the finished rules: Larks 377, Crows 348, 25 draws. The beginner's curve is where it was: 96, 71, 75, 50, 46, 35, 42, 33 days won in a hundred. BIPLANES.md, "Why cars"
 5. Looks: somebody who didn't build it gave phone 7, computer 5, phone sideways 6. The computer mark was for the yellow line lying on your own plane. Fixed, and tested on all three: the line sits on the side you fly to, cars stand in front of everything with a name tag, one row at the top on a phone held sideways
 6. Explains itself: "Their car on the road! Nose down, shoot, pull up", only when you are low enough to see it and nobody is in front of you; then "Pull up now!"
 7. Less waiting: 31% of the flying had nothing in reach, now 8%
