@@ -20,6 +20,14 @@ the same to you.
 | Their balloon | 3 | It hangs near the front with guns round it. A new one after 105 seconds |
 | A plane shot down | 2 | Any plane, by gun or by flak. Yours count for them |
 | Your bomber gets there | 2 | A slow friend sets off every 100 seconds. Theirs too: shooting it down is 2 for you |
+| Their car stopped | 1 | An open car leaves the front every 36 seconds and drives at the other side's field. Three or four hits stop it |
+| Your car gets there | 1 | Nobody stopped it |
+
+**Why cars** (2026-12-24): the first players found the flight out and back dull. Measured: 31% of the time in the air
+nothing was in reach, with 18 stretches of more than 12 seconds in a battle between six planes. The cars are on your own half, which you
+cross both ways, and every plane has a gun: dip, shoot, pull up. Now it is 8% and one stretch. The map, the flying, the
+targets and the ground guns are as they were. Bots go for half of the cars they meet (nine in ten with guns only, which
+is what that load is for), as many on day one as on day eight: a day gets harder in the air, not on the road.
 
 ## Before each takeoff you choose (everybody at the same time, nobody waits)
 - **Bombs:** four of them. The plane is slower until they are gone.
