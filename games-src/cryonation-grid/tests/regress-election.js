@@ -70,6 +70,21 @@ const N = x => Math.round(x * 10) / 10, cl = o => JSON.parse(JSON.stringify(o));
   ok(b.col.w.loyal === 'zenith' && !b.ev.some(e => e.away), 'somebody from another side does not');
   ok(CG.botAction(st, me).cid === 'w', 'a bot picks somebody from another side first');
 }
+{ // Andy (2026-12-24): "I like the likes you less, but if there are other people on the mission who would move, mention them too? Maybe the
+  // top 3 reactions?": each choice says who else would move, at most 3 lines, and what it says is what happens
+  let n = 0, trip = 0, moved = 0, bad = {}; const put = (k, x) => { (bad[k] = bad[k] || []).push(x); };
+  for (let g = 0; g < 16 && CG.reactions; g++) { const st = CG.newGame(700 + g, {}); let i = 0; while (!st.over && i++ < 9000) { const sp = st.step, who = sp.who;
+    if (sp.k === 'hurt') for (const cid of sp.pool) { n++; const l = CG.reactions(st, who, cid), nx = CG.preview(st, who, { type: 'hurt', cid }), mv = nx.ev.filter(e => e.t === 'belief');
+      if (!l.length || l.length > 3) put('count', l.length);
+      if (st.col[cid].owner !== who && !l.some(x => x.t === 'rel' && x.s === st.col[cid].owner)) put('their leader is left out', cid);
+      for (const x of l.filter(x => x.cid)) { moved++; if (!CG.knows(st, st.col[x.cid], who)) put('told about somebody nobody has read', x.cid); const e = mv.find(e => e.cid === x.cid); if (!e || e.to !== x.to || e.from !== x.from) put('not what happens', x.cid); if (x.trip) trip++; }
+      if (l.length < 3) for (const e of mv) if (CG.knows(st, st.col[e.cid], who) && !l.some(x => x.cid === e.cid)) put('somebody left out', e.cid);
+      // whoever was on the trip feels it first
+      for (const e of mv.filter(e => e.sorry)) { const on = c => (st.plan[c.owner] || {})[c.id] === 'm:' + sp.mid, c = st.col[e.cid]; if (!on(c) && CG.awake(st, c.owner).some(o => o.id !== c.id && on(o) && o.id !== cid && CG.wouldPity(st, o, st.col[cid].loyal))) put('somebody at home moved before the crew', e.cid); }
+    }
+    CG.applyInPlace(st, who, CG.botAction(st, who)); } }
+  ok(n > 40 && trip > 5 && !Object.keys(bad).length, `an accident choice says the top 3 reactions, and they come true (${n} choices, ${moved} people moved, ${trip} of them on the trip) ${JSON.stringify(Object.fromEntries(Object.entries(bad).map(([k, v]) => [k, v.length])))}`);
+}
 { // the Volcano's hurt lands on the other sides first
   let own = 0, free = 0, n = 0; for (let g = 0; g < 12; g++) { let st = CG.newGame(300 + g, {}), i = 0; while (!st.over && i++ < 9000) { const p = st, sp = st.step; st = CG.apply(st, sp.who, CG.botAction(st, sp.who)); if ((sp.k === 'hit' || sp.k === 'reply') && CG.sideOf) { const k = CG.sideOf(p, sp.who), H = (st.ev || []).filter(e => e.t === 'hitfx' && (e.what === 'hurt' || e.what === 'confined')); for (const e of H) { n++; const c = p.col[e.cid]; if (c.loyal === k) { own++; const hit = H.map(x => x.cid); if (CG.awake(p, c.owner).some(x => x.health === 2 && x.loyal !== k && !hit.includes(x.id))) free++; } } } } }
   ok(n > 10 && !free, `the Volcano and HALCYON hurt the President's leader's own side only when nobody else is left (${n} people, ${own} of them)`);

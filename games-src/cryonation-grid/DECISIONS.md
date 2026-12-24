@@ -850,6 +850,9 @@ allowed to be mean to people if they are the farthest away from us".
   but it's going to push them away, even if they were zealots. That would flip someone"). When a Mission Czar picks who is hurt, people of
   other sides come first in the list; their own side can be picked, at that price, and the button says so. The person's two opposite beliefs
   swap places. The Volcano picks its own victims, so it spares that side while there is anybody else.
+- **Top 3 reactions** (Andy, same day: "if there are other people on the mission who would move, mention them too? Maybe the top 3 reactions?"):
+  each accident choice lists who turns on you, whose leader likes you less, and who else would move, worked out by playing the choice ahead.
+  People on the trip feel sorry before people at home now; it was whoever held their side least. Nobody unread is named.
 - **Who leads each side** is gone from the election sheet and the rules: it decided nothing, and people run now.
 - **A Czar seat's reason** was reworded on the sheet you see when you gain it. `regress-tell-why.js` caught that it no longer matched the reason
   given at the time. The sheet now shows that reason itself, so they cannot differ.

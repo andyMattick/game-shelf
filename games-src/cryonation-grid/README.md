@@ -103,7 +103,8 @@ Forge). The shape's centroid is where they fall. The nearest arm is their side, 
 the other axis is where they lean next. A good trip pulls each of the crew 1 toward the side of who they went with;
 after 2 good trips together they are friends, and a friend pulls 2. A pull also takes 1 from the opposite belief. When a
 side is hurt, or its leader is cut, blamed or bitten, one person on each grid who leans that way feels sorry and is
-pulled 1, once a round.
+pulled 1, once a round. After an accident that is somebody who was on the trip, if one of them leans that way. The accident screen lists
+the top 3 reactions to each choice.
 
 **Zealots.** At 5 in a direction a mind is made up for good: that belief never falls and the opposite one stays at 0. A
 person can be set in none, one or two directions, and some wake that way (about 70%, 24% and 7%). The screen warns when

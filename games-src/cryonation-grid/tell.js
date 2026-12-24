@@ -115,6 +115,7 @@
     pot: st => { const n = needs(st); return { ask: 'What is the shared pot?', t: `Everybody eats, drinks and uses power from one shared pot. Tonight that takes ${n.o2} water, ${n.food} food and ${n.energy} power in all. The pot has ${st.pot.o2}, ${st.pot.food} and ${st.pot.energy}.`, next: ['blame', null, 'What if it runs out?'] }; },
     blame: () => ({ ask: 'What if the pot runs out?', t: 'One leader gets blamed: the one who made the least, or used the most. They pay for it. And the Czar who looks after it loses the seat.', next: ['win', null, 'So how do I win?'] }),
     danger: (st, me, n) => ({ ask: 'How likely is that?', t: `A die is rolled on the trip. If it shows ${n > 1 ? `${n} or less` : '1'}, someone gets hurt. If the trip fails, the danger is 1 higher.`, next: ['hurt', null, 'What if someone gets hurt?'] }),
+    pity: () => ({ ask: 'Why would they move?', t: 'They already lean a little toward the side of whoever gets hurt, so they feel sorry. One person in each colony can feel it each round, and whoever was on the trip feels it first.', next: ['sway', null, 'Why do they change?'] }),
     hurt: () => ({ ask: 'What happens to them?', t: 'They need time to heal. If they get hurt again before that, they die.', next: ['hands', null, 'What do I lose then?'] }),
     hands: () => ({ ask: 'What do I lose then?', t: 'A pair of hands. One less to run a building or go on a trip.', next: ['win', null, 'So how do I win?'] }),
     dark: () => ({ ask: 'What is a dark building?', t: 'It makes nothing until the lights come back.', next: ['win', null, 'So how do I win?'] }),
@@ -179,6 +180,14 @@
     }
   };
 
+  // what each reaction to an accident choice says (CG.reactions)
+  T.reactions = (st, me, cid) => CG.reactions(st, me, cid).map(x => {
+    const n = x.cid && st.col[x.cid].name.split(' ')[0], N = k => X.tracks[k].name, w = x.cid && `${n} (${x.s === me ? 'yours' : short(st, x.s)}${x.trip ? ', on the trip' : ''})`;
+    if (x.t === 'away') return { c: '⇄', bad: 1, t: `You are ${N(x.from)} too. ${n} would turn to ${N(x.to)}${CG.hard(st, st.col[x.cid]) ? ', zealot or not' : ''}`, why: ['safe'] };
+    if (x.t === 'rel') return { c: '✚', bad: 1, t: `${short(st, x.s)} likes you less`, why: ['regard'] };
+    if (x.t === 'none') return { c: '✚', t: 'Nobody else minds', why: ['hurt'] };
+    return { c: x.t === 'turn' ? '⇄' : x.t === 'set' ? '🔒' : '↗', t: `${w} ${x.t === 'turn' ? `would join ${N(x.to)}` : x.t === 'set' ? `would be ${N(x.k)} for good` : `would lean more to ${N(x.k)}`}`, why: ['pity'] };
+  });
   T.waitWhy = k => ({ draft: ['votes'], announce: ['votes'], commit: ['secret'], reply: ['answer'], build: ['building'], place: ['building'], wake: ['people'], supply: ['supplyjob'], hit: ['draw'], give: ['prize'], claim: ['prize'], nominate: ['vote'], law: ['law'], order: ['whisper'], find: ['find'], hurt: ['hurt'], punish: ['blame'], side: ['goal'], market: ['market'], answer: ['market'], approve: ['yours'], perk: ['perk'], grant: ['land'], meet: ['people'], recommend: ['cheer'], sabotage: ['dark'] })[k] || ['boss'];
 
   // ---------- a chip as a sentence ----------
