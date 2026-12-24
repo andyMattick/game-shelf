@@ -26,6 +26,7 @@ const TR = D.TR, SEATS = CG.SEATS;
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 const fn = k => typeof CG[k] === 'function';
 const clone = x => JSON.parse(JSON.stringify(x));
+const upTo0 = (l, x) => l.slice(0, l.indexOf(x));
 const seedOf = g => g * 7919 + 13;
 // the events an action itself caused, before the engine ran on to the next decision
 const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted'); return i < 0 ? null : ev.slice(0, i); };
@@ -95,7 +96,8 @@ if (!CHIPS) {
       const elected = (n.ev || []).find(e => e.t === 'election');
       if (elected && !n.over) {
         // (nor can anyone know who volunteers for HALCYON as the new round opens: they are gone before the vote)
-        const chance = (n.ev || []).some(e => (e.t === 'strike' && !e.fizzle) || e.t === 'punish' || e.t === 'dead' || e.t === 'volunteer');
+        const chance = (n.ev || []).some(e => (e.t === 'strike' && !e.fizzle) || e.t === 'punish' || e.t === 'dead' || e.t === 'volunteer')
+          || upTo0(n.ev, elected).some(e => e.t === 'greed'); // greed in the very tap that opens the vote costs votes at once; the forecast is of before the tap
         // people vote by what they believe at that moment: a trip or a friend in between can change that, or who is awake
         // (the last decision before a vote is often who wakes up, so the new people are added, as they were before the vote moved them)
         const upTo = n.ev.slice(0, n.ev.indexOf(elected)), t = clone(st);

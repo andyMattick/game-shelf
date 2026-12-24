@@ -128,7 +128,7 @@ function watch(g, opts, on) {
           capOk++; sizes[Object.values(a.plan).filter(t => /^m:/.test(t)).length] = 1;
           if (sp.mids.join() !== st.trips.join()) cbad.push(`g${g} r${st.round}: asked for ${sp.mids}, announced ${st.trips}`);
           if (who === 's0') {
-            const all = CG.awake(st, who), free = all.filter(c => !CG.goWhy(st, who, c)), no = all.find(c => CG.goWhy(st, who, c)), m = sp.mids[0], go = crew => CG.apply(st, who, { type: 'commit', plan: Object.assign({}, sp.forced, ...Object.keys(crew).map(x => Object.fromEntries(crew[x].map(c => [c, 'm:' + x])))) }).lastRefused;
+            const all = CG.awake(st, who), free = all.filter(c => !CG.goWhy(st, who, c)), no = all.find(c => CG.goWhy(st, who, c)), m = sp.mids[0]; if (!m) return; const go = crew => CG.apply(st, who, { type: 'commit', plan: Object.assign({}, sp.forced, ...Object.keys(crew).map(x => Object.fromEntries(crew[x].map(c => [c, 'm:' + x])))) }).lastRefused;
             for (const k of [0, 1, free.length]) { if (k > free.length) continue; anySize++; const r = go({ [m]: free.slice(0, k).map(c => c.id) }); if (r) cbad.push(`g${g} r${st.round}: ${k} people refused: ${r.why}`); }
             if (no && (sp.forced || {})[no.id] !== 'm:' + m && !go({ [m]: [no.id] })) // (HALCYON's volunteer may well be on that very trip)
               cbad.push(`g${g} r${st.round}: ${no.name} went: ${CG.goWhy(st, who, no)}`);
@@ -194,7 +194,8 @@ if (sp.k === 'supply') { const m = sp.mids[0], all = Math.min(st.pot.food, st.po
         if (sp.k === 'announce') {
           n++; if (who !== by('pitboss')) bad.push(`${id}: announced by ${who}`);
           const voted = [...new Set(st.tower.map(t => CG.locMission(st, t.loc)))].sort().join(); if (sp.mids.slice().sort().join() !== voted) bad.push(`${id}: offered ${sp.mids}, voted ${voted}`);
-          if (!no({ type: 'announce', mids: [] }) || (sp.mids.length > D.trips && !no({ type: 'announce', mids: sp.mids.slice(0, D.trips + 1) }))) bad.push(`${id}: none or too many announced`);
+          // (Andy, 2026-12-24: "mission czar can't move supplies. If he chooses to run an unsupplied mission, it's on him"; so with no packs anywhere he may send none)
+          if (!!no({ type: 'announce', mids: [] }) !== sp.mids.some(m => st.sup.was[m] > 0) || (sp.mids.length > D.trips && !no({ type: 'announce', mids: sp.mids.slice(0, D.trips + 1) }))) bad.push(`${id}: none or too many announced`);
         }
       });
     } catch (e) { bad.push(String(e.message || e).slice(0, 120)); }

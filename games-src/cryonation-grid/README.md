@@ -65,8 +65,8 @@ pods, take more food, lock it out. `X.techs` in data.js.
    pack is 1 food and 1 water and feeds 6 people (5 under Rationing). They lose the seat if the colony ends a round short of
    either one.
 4. **The trips.** The Mission Czar sees the votes and the packs and announces up to 3 trips (HALCYON may send one of its
-   own). They may move the packs. Every report names whose fault a failure was: if people went hungry because the packs were
-   moved, it is the Mission Czar's, not the Supply Czar's. If more than half of the announced trips fail, the Mission Czar
+   own). They cannot move packs. A trip to a place that got none may still be announced, and if it fails it is the Mission
+   Czar's fault, not the Supply Czar's. If no place got packs, they may send no trips. If more than half of the announced trips fail, the Mission Czar
    loses the seat. A leader who gets none of their votes likes that Czar less.
 5. **Who goes where.** In one step, and all leaders at once, everybody places their people: on a trip, in a building, or
    learning a job. Then all is shown together. Each hungry person rolls 4 lower; some hungry is 1 more danger, all hungry is
@@ -140,6 +140,13 @@ line shows how the colony feels about HALCYON and what HALCYON will do about it.
 cubes by colour, the likeliest pairs at the next draw, and the control tally. Building tiles show output
 and upkeep; tap one for its chart.
 
+## Waiting
+
+`tests/waiting.js` counts it (`pipeline/briefs/11-less-waiting.md`). About 77% of the choices in a round are made with every
+leader choosing at once: waking, the votes, who goes where, trading, building, blueprints and the secret side. About 14 a round
+are made by one leader while the rest watch: picking prizes (4, strongest first), the two Czars' calls, HALCYON's order and its
+answer, who gets hurt, and gifts. The test fails if less than 3 in 4 are made at once.
+
 ## Files
 
 - `data.js` every number and line of text; `engine.js` the rules (pure, seeded); `bots.js` the bot leaders (in every seat without a person).
@@ -173,4 +180,4 @@ and upkeep; tap one for its chart.
   (control, payout, last colour, goals, scoring, retired saves), `tests/regress-volcano-standing.js` (where standing
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
   `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots). `tests/regress-supply-czar.js` (one Supply Czar, packs,
-  moved packs and whose fault) and `tests/regress-v20.js` (shares, metal, trades, private deals, greed, choosing at once).
+  trips with no packs and whose fault), `tests/regress-blame.js` (HALCYON's own trips blame nobody, the seat line gives its reason, packs set out follow the adviser) and `tests/regress-v20.js` (shares, metal, trades, private deals, greed, choosing at once).
