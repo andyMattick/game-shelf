@@ -14,8 +14,8 @@ const URL = 'file://' + path.join(__dirname, '..', 'index.html');
   p = await open(); await p.click('#gsContinue .go'); ok(await at(p) === was, 'a damaged save falls back to the backup');
   // mid-flight: leaving puts you back before takeoff
   await p.evaluate(() => { const G = StickPilot; G.begin({ from: 1, to: 2, wx: G.weather('breezy', 1, 2), job: { who: 'X', type: 'nervous', to: 2, pay: 1, limit: 99 } }); }); await p.click('#pause'); await p.click('#gsQuit'); await p.click('#gsContinue .go'); ok(await at(p) === was, 'leaving a flight keeps the company as it was before takeoff');
-  // the bank closes the company: one line for the score pad, and no Continue for a dead company
-  await p.evaluate(() => { window.got = []; addEventListener('arcade:result', e => got.push(e.detail)); StickPilot.state = { exam: 3, flights: 12, fares: 2, cash: -990, eng: 20, gear: 90, frame: 90 }; StickPilot.hangar(); }); await p.click('[data-tab=shop]'); await p.click('[data-fix=eng]');
+  // the bank closes the company: one line for the score pad, and no Continue for a dead company (pawned: a plane bought earlier has already bought it out once)
+  await p.evaluate(() => { window.got = []; addEventListener('arcade:result', e => got.push(e.detail)); StickPilot.state = { exam: 3, flights: 12, fares: 2, pawned: 1, cash: -990, eng: 20, gear: 90, frame: 90 }; StickPilot.hangar(); }); await p.click('[data-tab=shop]'); await p.click('[data-fix=eng]');
   const got = await p.evaluate(() => got); ok(got.length === 1 && got[0].game === 'stick-pilot' && got[0].players[0].won === false && got[0].players[0].score === 2, 'a closed company is written to the score pad once');
   await p.waitForTimeout(500); await p.close(); p = await open(); ok(!await p.$('#gsContinue:not([hidden])'), 'a closed company is not offered again');
   await b.close(); console.log(bad.length ? 'FAIL ' + bad.join('; ') : 'PASS save'); process.exit(bad.length ? 1 : 0);
