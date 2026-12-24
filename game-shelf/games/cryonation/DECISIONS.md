@@ -747,3 +747,30 @@ President. Or ai rewards."
 
 - **More metal from the miners' trips** (the Hole and the Ice Caves, 1 to 2 more): stronger groups take a bigger share home, and
   the pot had slipped under the 2 metal it should hold on average.
+
+## One Supply Czar, faults with names, and four batches from the table (2026-12-24)
+
+Andy, after a game together: "let's just make 1 czar for food/water. they lose the job if either one is lost. the supply guy
+should be able to specifically say WHICH missions he is sending food to. the mission czar can override, but if the mission fails
+because of that, it should be clear that it is his fault [...] (and I believe the mission czar should lose his position if a
+majority of the missions fail?). food czar just loses if at the end, the colony went negative. go ahead and fix that along with
+teh 4 batches." The batches are 21 fixes from the group's notes.
+
+- **Packs.** Supplies go to a place as packs of 1 food and 1 water. Two separate numbers per place was too much to set.
+- **Whose fault.** Each failed trip has one cause: hungry because the Mission Czar moved the packs; hungry because the Supply Czar
+  kept some back that the pot had; the pot was empty; more people came than were fed; too few or too weak; or a bad throw. It is a
+  supply fault only when the trip would have worked fed. Those who went hungry like the one at fault 1 less.
+- **More than half,** not half: 1 of 2 failing keeps the Mission Czar in the seat. HALCYON's own trip, when nobody announced it,
+  does not count.
+- **3 trips, was 4,** and each round they need 2 more on the dice. People now go to trips and buildings in one step, so fewer trips
+  makes the choice matter, and late trips were too sure.
+- **Metal:** the Hole and the Ice Caves give 1 more in rounds 1 to 3 and 1 less from round 7. A metal trip that works always
+  leaves the pot at least 1.
+- **The fear deck is gone.** The seesaw alone says whether HALCYON helps or bites.
+- **Everybody chooses at once** where nobody learns anything from the order: the votes, who goes where, building and choosing a side.
+- **Trading.** 2 offers a leader a round, no lending and no promises. A bot says yes when it gains, judged only on what everybody can
+  see. The screen says how likely a yes is, and why.
+- **Private deals.** One a round, HALCYON's or a rebel's. Each moves the seesaw 1, and 1 in 3 is found out.
+- **Greed:** half a step farther from every voter for each time. Enough to turn a close vote, not a safe one.
+- **Bots:** the planet sympathiser won 33% with the new rules, so she wants finds and Recycling a little less.
+- **Games in progress from version 19 cannot go on;** the title screen says so.

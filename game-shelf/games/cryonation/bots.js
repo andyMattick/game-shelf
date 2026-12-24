@@ -61,16 +61,17 @@
     let v = 1 + d.tier * 1.6;
     const mk = Object.keys(d.make)[0];
     if (mk && def[mk] > 0) v += 2 + def[mk] * 1.2;
-    if (mk && pot[mk] < 10) v += 2;
+    if (mk && pot[mk] < 10) v += mk === 'energy' ? 3 : 2;
+    if (mk && mk !== 'metal' && pot[mk] > 20) v -= Math.min(5, (pot[mk] - 20) / 5); // plenty of it already
     if (d.mine && !CG.blds(st, s).some(b => B[b.id].mine)) v += 3;
     if (mk === 'metal') v += 1;
     const ae = CG.gridAeth(st, s), mz = Math.max(...st.zA[s]);
     if (d.clean || d.shield || d.bio) v += ae / 5 + (mz >= 5 ? mz / 2 : 0);
     if ((d.aeth || 0) >= 2 && mz >= 8) v -= 2;
-    if (bid === 'lab') v += (CG.has(st, s, 'lab') ? -4 : 0) + (st.round <= 4 ? 1.5 : 0) + (L === 'green' ? 1 : 0);
+    if (bid === 'lab') v += (CG.has(st, s, 'lab') ? -4 : 0) + (st.round <= 4 ? 1.5 : 0);
     if (bid === 'barracks') v += 0.5;
     if (L === 'baron') { if (d.mine || bid === 'fusion' || bid === 'fcore') v += 3; if (d.kind === 'heavy') v += 1; }
-    if (L === 'green') { if (d.kind === 'clean') v += 3.2; if (d.kind === 'heavy' && !d.mine) v -= 1.5; if (bid === 'recycling') v += 1.5; }
+    if (L === 'green') { if (d.kind === 'clean') v += 3.2; if (d.kind === 'heavy' && !d.mine) v -= 1.5; if (bid === 'recycling') v += 0.5; }
     if (L === 'loyal') { if (d.kind === 'heavy') v += 2.8; if (d.kind === 'clean') v -= 1; }
     if (L === 'smug') { if (['vault', 'recycling', 'incinerator', 'aquaponics', 'hydro', 'relay'].indexOf(bid) >= 0) v += 1.5; if (d.tier === 3) v += 1.5; }
     // workers: a building nobody can staff is worth less
@@ -99,7 +100,7 @@
     }
     if (best && best.short) {
       if (p.stash.goods > 0 && st.pot.metal > keep(st, s)) return { type: 'trade', res: 'metal' };
-      if (!st.flags['req' + s] && st.pot.metal >= 2 + keep(st, s) && !(st.fear && st.fear.id === 'hoarding')) return { type: 'withdraw' };
+      if (!st.flags['req' + s] && st.pot.metal >= 2 + keep(st, s)) return { type: 'withdraw' };
       return { type: 'done' };
     }
     if (best) return { type: 'build', bid: best.bid, x: best.pl.x, y: best.pl.y, rot: best.pl.rot, bp: true };
@@ -115,7 +116,7 @@
     if (m.fac === LEAN_TR[L]) v += 2.5;
     if (st.recAI === mid) v += (L === 'loyal' ? 3 : 0.8) + (st.P[s].goal === 'crew' && st.P[s].side === 'ai' ? 2.5 : 0);
     if (st.recPres === mid) v += 1.2;
-    if (m.research) v += 1; if (m.find) v += L === 'smug' ? 3.5 : L === 'green' ? 3.5 : 1.5;
+    if (m.research) v += 1; if (m.find) v += L === 'smug' ? 3.5 : L === 'green' ? 2 : 1.5;
     if (m.land) v += CG.openable(st, s).length ? 1.5 + (['fusion', 'aquaponics', 'filtration', 'recycling'].some(x => CG.placements(st, s, x).length) ? 0 : 2.5) : -0.5; // no room left to build
     if (m.clear) v += CG.gridAeth(st, s) / 4;
     if (m.sabotage) v += L === 'smug' ? 0 : -1;
@@ -153,30 +154,32 @@
     for (const h of hand) for (const loc of X.ends(CG.cardDef(h.id) || h)) { const c = { id: h.id, loc, job: X.locs[loc].job }, v = cardValue(st, s, c, want); if (v > bv) { bv = v; best = c; } }
     return { type: 'draft', card: best.id, loc: best.loc };
   }
-  // who goes where, once the trips are announced: the buildings keep a worker each; then one by one, whoever suits a trip
-  // best, to the trips worth most, spread so that no group is too thin or too big for the food
+  // everybody gets a job in one go: first who goes on a trip (the buildings keep a worker each; then one by one, whoever
+  // suits a trip best, to the trips worth most, no more than are fed), then the jobs at home
   function commit(st, s, step) {
-    const all = CG.awake(st, s).filter(c => CG.canWork(st, c)), free = all.filter(c => !CG.goWhy(st, s, c)), slots = CG.blds(st, s).filter(b => !CG.isDark(st, b)).reduce((a, b) => a + B[b.id].slots.length, 0);
-    const own = mid => CG.missionNeed(st, mid, 0), fed = ['food', 'o2'].map(k => Math.max(0, step[k] - step.mids.reduce((a, m) => a + own(m)[k], 0)) * X.need.per), share = Math.min(...fed) / SEATS.length;
-    let n = Math.max(all.length - Math.ceil(slots * 0.75), Math.ceil(all.length * 0.55)); n = Math.min(n, Math.max(2, Math.ceil(share) + 1), free.length);
-    const crew = {}, val = {}; for (const m of step.mids) { crew[m] = []; const loc = CG.mdef(m).loc; val[m] = missionValue(st, s, m, 1) + CG.pool(st, loc).give.length * 0.8 - Math.max(0, CG.mdef(m).tg + CG.aiHard(st, m) - 18) * 0.2; }
+    const plan = Object.assign({}, step.forced), all = CG.awake(st, s).filter(c => CG.canWork(st, c)), free = all.filter(c => !plan[c.id] && !CG.goWhy(st, s, c)), slots = CG.blds(st, s).filter(b => !CG.isDark(st, b)).reduce((a, b) => a + B[b.id].slots.length, 0);
+    // votes and packs show where the others will go too: a trip needs a crowd
+    const fed = {}, crew = {}, val = {}; for (const m of step.mids) { fed[m] = (step.give[m] || 0) * CG.packFeeds(st); crew[m] = Object.keys(plan).filter(c => plan[c] === 'm:' + m); const loc = CG.mdef(m).loc; val[m] = missionValue(st, s, m, 1) + CG.pool(st, loc).give.length * 0.8 - Math.max(0, CG.mdef(m).tg + CG.aiHard(st, m) - 18) * 0.2 + (fed[m] ? Math.min(3, fed[m] / 5) : -3.5) + (st.voted.find(v => v.mid === m) || { by: [] }).by.length * 0.9; }
+    const share = Object.values(fed).reduce((a, b) => a + b, 0) / SEATS.length;
+    let n = Math.max(all.length - Math.ceil(slots * 0.75), Math.ceil(all.length * 0.55)); n = Math.min(n, Math.max(2, Math.ceil(share) + 1), free.length); if (!step.mids.length) n = 0;
     while (n-- > 0 && free.length) {
       let best = null, bv = -1e9;
       for (const c of free) for (const m of step.mids) {
-        const k = crew[m].length, v = val[m] * (k ? 1.1 : 0.8) / (1 + k * 0.16) + CG.strength(st, c, m) * 0.9 + c.skill * 0.4 + CG.mood(st, crew[m].concat(c.id), s, CG.mdef(m)).n * 0.5 + coin(st, s, 'go' + m) * 1.5;
+        const k = crew[m].length, v = val[m] * (k ? 1.1 : 0.8) / (1 + k * 0.16) + CG.strength(st, c, m) * 0.9 + c.skill * 0.4 + CG.mood(st, crew[m].concat(c.id), s, CG.mdef(m)).n * 0.5 + coin(st, s, 'go' + m) * 0.8 - (k >= Math.max(1, Math.ceil(fed[m] / 3)) ? 2.5 : 0);
         if (v > bv || (v === bv && c.id < best.c.id)) { bv = v; best = { c, m }; }
       }
-      crew[best.m].push(best.c.id); free.splice(free.indexOf(best.c), 1);
+      crew[best.m].push(best.c.id); plan[best.c.id] = 'm:' + best.m; free.splice(free.indexOf(best.c), 1);
     }
-    return { type: 'commit', crew };
+    return { type: 'commit', plan: home(st, s, plan) };
   }
+  CG.homePlan = (st, s, plan) => home(st, s, Object.assign({}, plan));
   // home: the buildings first, best fit to each; then train whoever is over (civilians first)
-  function assign(st, s, step) {
-    const plan = Object.assign({}, step.forced), p = st.P[s];
+  function home(st, s, plan) {
+    const p = st.P[s];
     let free = CG.awake(st, s).filter(c => CG.canWork(st, c) && !plan[c.id]);
     const mine = CG.blds(st, s).filter(b => !CG.isDark(st, b)), def = deficits(st, s);
     const waste = Object.values(plan).some(t => /^m:/.test(t) && CG.mdef(t.slice(2)).tags.indexOf('waste') >= 0);
-    const prio = b => { const d = B[b.id], mk = Object.keys(d.make)[0]; let v = d.tier; if (mk && ['o2', 'food', 'energy'].indexOf(mk) >= 0) v += 2 + Math.max(0, def[mk]) * 0.5 + (st.pot[mk] < 6 ? 3 : 0); if (mk === 'metal') v += 2.5; if (d.clean) v += CG.gridAeth(st, s) / 6; if (d.shield) v += 0.5; if (d.train) v -= 1; if (d.lab) v += (X.RK.some(k => p.research[k] > 0) ? 2 : -1); return v; };
+    const prio = b => { const d = B[b.id], mk = Object.keys(d.make)[0]; let v = d.tier; if (mk && ['o2', 'food', 'energy'].indexOf(mk) >= 0) v += 2 + Math.max(0, def[mk]) * 0.5 + (st.pot[mk] < 8 ? 3 : st.pot[mk] > 24 ? -3 : 0); if (mk === 'metal') v += 2.5; if (d.clean) v += CG.gridAeth(st, s) / 6; if (d.shield) v += 0.5; if (d.train) v -= 1; if (d.lab) v += (X.RK.some(k => p.research[k] > 0) ? 2 : -1); return v; };
     mine.sort((a, b) => prio(b) - prio(a) || (a.iid < b.iid ? -1 : 1));
     // a few civilians learn a job each round, while the buildings that matter still run
     const slots = mine.reduce((a, b) => a + B[b.id].slots.length, 0), sp = {}; for (const c of CG.awake(st, s)) sp[c.spec] = (sp[c.spec] || 0) + 1;
@@ -197,23 +200,53 @@
     }
     // whoever is left goes up a level
     for (const b of mine) { if (!free.length || st.round >= X.game.rounds) break; if (nt[b.iid]) continue; const c = free.find(c => B[b.id].slots.indexOf(c.spec) >= 0 && c.skill < 3) || free.find(c => c.spec === 'civilian'); if (!c) continue; const spec = c.spec === 'civilian' ? B[b.id].slots[0] : c.spec; plan[c.id] = 't:' + b.iid + ':' + spec; nt[b.iid] = 1; free = free.filter(x => x !== c); }
-    return { type: 'assign', plan };
+    return plan;
   }
   // ---------- the Czars' choices about missions ----------
-  // food or water for the trips: what the likely trips want, less what the pot should keep for tonight (what the colony
-  // will eat, less what the farms made last round)
+  // how many trips the colony has the people for: about one person for every 2 to 3 on its target
+  const tripsFor = (st, max) => { const n = SEATS.reduce((a, x) => a + CG.awake(st, x).filter(c => CG.canWork(st, c)).length, 0) * 0.55; return Math.max(1, Math.min(max, Math.round(n / ((18 + CG.colder(st)) / 2.6)))); };
+  // supplies for the trips: what the pot can spare beside tonight (less what the farms made last round), to the places
+  // likeliest to go, about six people each; its own votes come first when there is little
   function supply(st, s, step) {
-    const k = step.res, eat = SEATS.reduce((a, x) => a + Math.ceil(CG.awake(st, x).length / X.burn.per), 0), made = st.lastMade ? st.lastMade[k] : 10;
-    const can = Math.min(step.pot, Math.max(Math.round(step.pot * 0.6), step.pot - Math.max(0, eat - made))), likely = st.voted.slice(0, X.trips);
-    const people = SEATS.reduce((a, x) => a + CG.awake(st, x).length, 0) * 0.6, want = likely.reduce((a, v) => a + CG.missionNeed(st, v.mid, 0)[k], 0) + Math.ceil(people / X.need.per) + Math.ceil(likely.length / 2);
-    return { type: 'supply', n: Math.max(0, Math.min(can, want)) };
+    const n = CG.tonight(st), can = k => { const made = st.lastMade ? st.lastMade[k] : 10; return Math.min(step[k], Math.max(Math.round(step[k] * 0.5), step[k] - Math.max(0, n[k].all + 2 - made))); };
+    let left = Math.min(step.max, can('food'), can('o2')); const by = m => (st.voted.find(v => v.mid === m) || { by: [] }).by, give = {};
+    const l = step.mids.slice().sort((a, b) => (by(b).length + (by(b).indexOf(s) >= 0 ? 0.6 : 0)) - (by(a).length + (by(a).indexOf(s) >= 0 ? 0.6 : 0))).slice(0, tripsFor(st, X.trips));
+    const people = SEATS.reduce((a, x) => a + CG.awake(st, x).length, 0) * 0.55, each = Math.max(1, Math.ceil(people / Math.max(1, l.length) / CG.packFeeds(st)));
+    for (let i = 0; i < each && left > 0; i++) for (const m of l) if (left > 0) { give[m] = (give[m] || 0) + 1; left--; }
+    return { type: 'supply', give };
   }
-  // the Mission Czar's trips: its own votes and what it wants first, then what the others asked for, as many as can be fed
+  // the Mission Czar's trips: its own votes and what it wants first, then what the others asked for; a trip with no
+  // supplies only when it wants that one badly, and then it moves some of the others' packs there
   function announce(st, s, step) {
-    const by = m => st.voted.find(v => v.mid === m).by, v = m => missionValue(st, s, m, 1) * 0.6 + by(m).length * 0.9 + by(m).filter(x => x === s).length * 1.2 + CG.pool(st, CG.mdef(m).loc).give.length * 0.5 + coin(st, s, 'tr' + m) * 0.4;
-    const l = step.mids.slice().sort((a, b) => v(b) - v(a)), out = []; let f = st.sup.food, w = st.sup.o2;
-    for (const m of l) { if (out.length >= step.max) break; const n = CG.missionNeed(st, m, 1); if (out.length >= 2 && (n.food > f || n.o2 > w)) continue; f -= n.food; w -= n.o2; out.push(m); }
-    return { type: 'announce', mids: out };
+    const by = m => st.voted.find(v => v.mid === m).by, v = m => missionValue(st, s, m, 1) * 0.6 + by(m).length * 0.9 + by(m).filter(x => x === s).length * 1.2 + CG.pool(st, CG.mdef(m).loc).give.length * 0.5 + (step.give[m] ? 2.5 : 0) + coin(st, s, 'tr' + m) * 0.4;
+    const l = step.mids.slice().sort((a, b) => v(b) - v(a)), n = tripsFor(st, step.max), out = l.filter(m => step.give[m]).slice(0, n);
+    for (const m of l) if (out.length < Math.min(2, n) && out.indexOf(m) < 0) out.push(m);
+    const give = {}; let all = step.all; for (const m of out) { give[m] = Math.min(all, step.give[m] || 0); all -= give[m]; }
+    // packs for places that aren't going move to the trips with none, then to the biggest
+    for (const m of out.slice().sort((a, b) => give[a] - give[b])) if (all > 0 && !give[m]) { give[m]++; all--; }
+    return { type: 'announce', mids: out, give };
+  }
+
+  // ---------- trading ----------
+  // the swap that helps this bot most and that the other would likely take; never twice the same round
+  function bestSwap(st, s) {
+    const M = {}, W = k => M[s + k] != null ? M[s + k] : (M[s + k] = CG.worth(st, s, k)); // each worth is worked out once
+    let best = null, bv = 0.35;
+    for (const to of SEATS) if (to !== s) for (const g of X.market.things) for (const w of X.market.things) {
+      if (g === w) continue; const hg = CG.have(st, s, g), hw = CG.have(st, to, w); if (!hg || !hw) continue;
+      for (let ng = 1; ng <= Math.min(5, hg); ng++) for (let nw = 1; nw <= Math.min(2, hw); nw++) {
+        const v = W(w) * nw - W(g) * ng; if (v <= bv) continue;
+        if (CG.wouldTake(st, to, s, { [g]: ng }, { [w]: nw }, M).hint < 2) continue; bv = v; best = { type: 'offer', to, give: { [g]: ng }, want: { [w]: nw } };
+      }
+    }
+    return best;
+  }
+  CG.bestSwap = bestSwap;
+  function trade(st, s, step) {
+    const L = lean(st, s);
+    if (step.left === X.market.offers && coin(st, s, 'swap') < 0.6) { const b = bestSwap(st, s); if (b) return b; }
+    if (!step.dealt && coin(st, s, 'deal') < 0.12) return { type: 'deal', with: L === 'loyal' ? 'halcyon' : L === 'green' ? 'rebel' : coin(st, s, 'dealw') < 0.5 ? 'halcyon' : 'rebel' };
+    return { type: 'done' };
   }
 
   // ---------- everything else ----------
@@ -237,8 +270,8 @@
       return { type: 'claim', i: step.opts.slice().sort((a, b) => val(step.prizes[b]) - val(step.prizes[a]) || a - b)[0] };
     }
     if (k === 'give') {
-      // a tie: the President goes first if they are in it (they can be shamed out of it), else a friend first
-      if (step.opts.indexOf(s) >= 0) return { type: 'give', to: s };
+      // a tie: a greedy President in it goes first (and the voters notice), else a friend does
+      if (step.opts.indexOf(s) >= 0 && (L === 'baron' || L === 'smug')) return { type: 'give', to: s };
       const lead = leader(st, s); return { type: 'give', to: step.opts.slice().sort((a, b) => CG.relOf(st, s, b) - CG.relOf(st, s, a) || (a === lead) - (b === lead) || step.opts.indexOf(a) - step.opts.indexOf(b))[0] };
     }
     if (k === 'side') {
@@ -254,26 +287,24 @@
       // green to the dirtiest grid, the smuggler to whoever it likes least; a grudge (regard) always counts
       const rg = x => CG.relOf(st, s, x), r = coin(st, s, 'hit');
       const lead = CG.standings(st, s)[0].s;
-      const sc = x => -rg(x) + CG.apart(st, s, x, s) * 0.6 + (x === lead ? 0.8 : 0) + (L === 'loyal' ? -st.P[x].meter * 0.6 : L === 'baron' ? CG.total(st, x) * 0.05 : L === 'green' ? CG.gridAeth(st, x) * 0.3 : (coin(st, x, 'hit' + s) - 0.5) * 2) + r * 0.01;
+      const sc = x => -rg(x) + CG.apart(st, s, x, s) * 0.6 + (x === lead ? 1.8 : 0) + (L === 'loyal' ? -st.P[x].meter * 0.6 : L === 'baron' ? CG.total(st, x) * 0.05 : L === 'green' ? CG.gridAeth(st, x) * 0.3 : (coin(st, x, 'hit' + s) - 0.5) * 2) + r * 0.01;
       const best = step.opts.map(o => ({ o, v: o.split('.').reduce((a, x) => a + sc(x), 0) })).sort((a, b) => b.v - a.v || (a.o < b.o ? -1 : 1))[0];
       return { type: k, to: best.o };
     }
     if (k === 'place') { const bid = step.need[0], pl = bestPlace(st, s, bid); return { type: 'place', bid, x: pl.x, y: pl.y, rot: pl.rot }; }
     if (k === 'law') { const pr = LAWS[L]; return { type: 'law', id: step.opts.slice().sort((a, b) => (pr.indexOf(a) < 0 ? 99 : pr.indexOf(a)) - (pr.indexOf(b) < 0 ? 99 : pr.indexOf(b)))[0] }; }
     if (k === 'order') {
-      const o = st.order, r = coin(st, s, 'ord'), quiet = st.fear && st.fear.id === 'quiet';
+      const o = st.order, r = coin(st, s, 'ord');
       let c;
       if (L === 'loyal') c = r < 0.9 ? 'obey' : 'change';
       else if (L === 'green') c = st.P[s].meter <= -3 ? (r < 0.35 ? 'expose' : 'change') : r < 0.45 ? 'expose' : r < 0.8 ? 'defy' : 'change';
       else if (L === 'smug') c = (o.id === 'ration' || o.id === 'switch') && o.target !== s ? 'obey' : r < 0.4 ? 'change' : r < 0.6 ? 'obey' : r < 0.8 ? 'defy' : 'expose';
       else c = o.id === 'core' ? (r < 0.5 ? 'change' : r < 0.8 ? 'defy' : 'expose') : r < 0.35 ? 'obey' : r < 0.7 ? 'change' : 'expose';
-      if (c === 'expose' && quiet) c = 'defy';
       // people are control (the Volcano update): a leader the AI is about to stop waking softens instead of defying
       if ((c === 'expose' || c === 'defy') && st.P[s].meter <= -1) c = 'change';
       return { type: 'order', choice: c };
     }
     if (k === 'recommend') { const own = step.opts.find(m => CG.mdef(m).fac === LEAN_TR[L]); return { type: 'recommend', mid: own || step.opts.slice().sort((a, b) => missionValue(st, s, b, 1) - missionValue(st, s, a, 1))[0] }; }
-    if (k === 'assign') return assign(st, s, step);
     if (k === 'draft') return draftPick(st, s);
     if (k === 'hurt') { const top = leader(st, s); const pool = step.pool.slice().sort((a, b) => ((st.col[b].owner === top) - (st.col[a].owner === top)) || ((st.col[a].owner === s) - (st.col[b].owner === s)) || (a < b ? -1 : 1)); return { type: 'hurt', cid: pool[0] }; }
     if (k === 'sabotage') { const top = leader(st, s); const bs = CG.blds(st, top).concat(Object.values(st.B).filter(b => b.owner !== s)); bs.sort((a, b) => B[b.id].tier - B[a.id].tier || (a.iid < b.iid ? -1 : 1)); return { type: 'sabotage', iid: bs[0].iid }; }
@@ -284,8 +315,10 @@
       return { type: 'find', choice: c };
     }
     if (k === 'meet') { const r = coin(st, s, 'meet'); return { type: 'meet', choice: L === 'green' || (L === 'baron' && r < 0.6) || (L === 'smug' && r < 0.3) ? 'home' : 'leave' }; }
-    if (k === 'grant') { const open = x => st.P[x].open.filter(Boolean).length; const to = SEATS.slice().sort((a, b) => open(a) - open(b) || ((b === s) - (a === s)))[0]; return { type: 'grant', to }; }
+    if (k === 'grant') { const open = x => st.P[x].open.filter(Boolean).length; const to = SEATS.slice().sort((a, b) => open(a) - open(b) || (L === 'smug' || L === 'baron' ? (b === s) - (a === s) : (a === s) - (b === s)))[0]; return { type: 'grant', to }; }
     if (k === 'perk') { const pr = PERKS[L]; return { type: 'perk', id: step.opts.slice().sort((a, b) => (pr.indexOf(a) < 0 ? 99 : pr.indexOf(a)) - (pr.indexOf(b) < 0 ? 99 : pr.indexOf(b)))[0] }; }
+    if (k === 'market') return trade(st, s, step);
+    if (k === 'answer') return { type: 'answer', ok: CG.wouldTake(st, s, step.from, step.give, step.want).ok };
     if (k === 'build') return buildTurn(st, s);
     if (k === 'approve') { const top = CG.standings(st, s)[0].s; return { type: 'approve', ok: !(step.for === top && st.pot.metal < 8) && st.pot.metal >= 2 + keep(st, s) }; }
     if (k === 'punish') { const pk = step.low === s ? 'high' : step.high === s ? 'low' : CG.total(st, step.high) + 2 * CG.apart(st, s, step.high, s) > CG.total(st, step.low) + 2 * CG.apart(st, s, step.low, s) ? 'high' : 'low'; return { type: 'punish', pick: pk }; }

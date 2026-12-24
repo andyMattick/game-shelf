@@ -11,7 +11,7 @@ on the side of one of four factions (see Beliefs), and that side changes what th
 Play alone against three bot leaders, or online: 2 to 4 people in a room, each on their own phone or computer, with
 bots in the empty seats. One person creates a room (Play online, then Create a room) and the others join with its
 5-letter code or the invite link (`?room=CODE&join=1`); the host starts. Every person gets the same choices a lone
-player gets (their own wake line-up, placement, cards, crews, supplies, trips to send or stop, Volcano choices, secret goal side and votes). The host's screen moves
+player gets (their own wake line-up, placement, cards, crews, supplies, trades, Volcano choices, secret goal side and votes). The host's screen moves
 the bots; if the host goes quiet, the next person's screen takes over. A refresh, or Continue on the start screen,
 puts you back in your seat. Leave for good from the menu and a bot takes your seat; if someone goes quiet for a
 minute on their move, the others can hand their seat to a bot. The room document holds the full game state, so hiding
@@ -55,28 +55,33 @@ pods, take more food, lock it out. `X.techs` in data.js.
 
 1. **Wake.** The pods open: each leader picks who wakes from a line-up two longer than the count (the AI wakes more
    for leaders it likes, and adds its own pick when its mission went out short-handed; those passed over go back to
-   sleep and may turn up later). A mood card is dealt from the colony's mood's own deck. In rounds 1, 3, 5, 7 and 9 there
+   sleep and may turn up later). How far the seesaw leans says whether HALCYON will help or bite this round. In rounds 1, 3, 5, 7 and 9 there
    is an election (see Elections). The AI sends the Systems Admin a private order: obey, change it, defy it, or expose it.
 2. **Vote.** Each leader is dealt 4 of 48 cards: 24 of one colour and 24 mixed (two places of different colours; whoever
    plays it picks an end, which sets the place and the cube). A card is a vote for a place. Play one face down; when all have
    played, the cards are shown, each pushes the seesaw and drops a cube of its colour in the Volcano, and each hand passes to
    the next leader. Three plays; the last card is thrown out: 12 cubes a round. Nobody is sent yet.
-3. **Supplies.** The Food Czar says how much food the trips get and the Water Czar how much water, neither seeing the other's
-   number.
-4. **The trips.** The Mission Czar sees the votes and announces up to 4 trips. A leader who gets none of their votes likes
-   that Czar less. Then every leader secretly sends any of their people, and all is shown at once. A trip needs its own food
-   or water, and 1 more of each for every 5 people; the trip with the most votes eats first. For each of the two a trip lacks
-   everybody rolls 2 lower, danger is 2 higher, and one more person gets hurt.
-5. **Jobs at home.** Everybody else runs a building or learns a job.
+3. **Supplies.** One Supply Czar looks after food and water. They say which places with votes get packs, and how many: a
+   pack is 1 food and 1 water and feeds 6 people (5 under Rationing). They lose the seat if the colony ends a round short of
+   either one.
+4. **The trips.** The Mission Czar sees the votes and the packs and announces up to 3 trips (HALCYON may send one of its
+   own). They may move the packs. Every report names whose fault a failure was: if people went hungry because the packs were
+   moved, it is the Mission Czar's, not the Supply Czar's. If more than half of the announced trips fail, the Mission Czar
+   loses the seat. A leader who gets none of their votes likes that Czar less.
+5. **Who goes where.** In one step, and all leaders at once, everybody places their people: on a trip, in a building, or
+   learning a job. Then all is shown together. Each hungry person rolls 4 lower; some hungry is 1 more danger, all hungry is
+   2 more and one more hurt. Trips need 2 more on the dice each round after the first.
 6. **Results.** Missions roll on the planet map; staffed buildings pay out. A leader's group is as strong as its people:
    1 for a Civilian, 2 for somebody with a job, 3 for the trip's own job. It brings home 1 of each thing for every 4 strength,
    into their stash; the pot gets the rest. The cards' extras, a full success's bonus
    and any find make up to 3 prizes. The strongest group picks first, then the second, and the third takes what is left; the
    fourth gets none. If two went, the first gets two of three; one alone takes all. In a tie the President says who picks first.
-7. **Build.** Spend metal on the next building in your tech lines and research on the tech tree, open new land, ask the pot
-   for metal, or scrap or replace an old building. Then everybody eats and drinks (1 per 8 people); shortages are blamed on
+7. **Trade.** Each leader may make 2 offers to the others (metal, goods, rare metal, artifacts, blueprints, food, water,
+   energy) and take one private deal, with HALCYON or with a rebel. 1 private deal in 3 is found out, and the colony minds.
+8. **Build.** Spend metal on the next building in your tech lines and research on the tech tree, open new land, ask the pot
+   for metal, or scrap or replace an old building. Then everybody eats and drinks (1 food for every 10 people, 1 water for every 5); shortages are blamed on
    someone.
-8. **The Volcano.** The seesaw locks. 2 cubes come out (the rest stay: 100 left after round 10) and name one of 10 events.
+9. **The Volcano.** The seesaw locks. 2 cubes come out (the rest stay: 100 left after round 10) and name one of 10 events.
    First the Aether bites: mild, hard from 30 Aether on the four grids (×1.5), very hard from 55 (×2). The President picks who
    takes it. Then HALCYON answers the same two cubes, harder the further the seesaw leans to our own way, and the President
    picks who takes that too; if the colony leans on HALCYON by 3 or more it gives a reward instead, 3 metal, to whoever the
@@ -106,6 +111,12 @@ someone is one push away. Zealots taint every choice: on a trip each adds 1 at t
 the opposite side's; two from opposite sides on one trip always cost 3; they never vote for a leader across the middle;
 and whenever their leader helps their side or hurts its opposite they cheer (+1 standing), or the other way round boo (-1).
 
+**Greed.** Each time a Czar or the President uses the seat to help themselves, every voter stands half a step farther from
+them at the next vote. The election lists it beside each leader.
+
+**Advisors.** Tap 💬 for three advisors: how close you are to each seat, why people like or dislike you and what would help, and
+what to trade. One of them says a line at the big choices. Tap a number, a standing bar or a Czar's seat for its full sum.
+
 **Distance.** Two people (or leaders) are as many steps apart as the distance between their places on the compass. A
 trip's roll changes with the average over every pair who goes, friends counting half: under 2 steps +1, under 4 nothing,
 under 6 -1, under 8 -2, then -3. A leader stands at the average of their people. Every choice of who gets hurt shows how
@@ -125,7 +136,7 @@ goods in or out of your stash (shown in the top bar beside the shared pot), Czar
 
 Every choice carries chips worked out from the rules (standing, metal, the AI, seesaw pushes, grudges, odds, seats).
 The Seats box (a tab on a phone) shows next round's Czar seats and the next vote, and moves as you plan. The mood
-card shows how the colony feels about HALCYON, the card in play, and the last few pushes. The Volcano box shows its
+line shows how the colony feels about HALCYON and what HALCYON will do about it. The Volcano box shows its
 cubes by colour, the likeliest pairs at the next draw, and the control tally. Building tiles show output
 and upkeep; tap one for its chart.
 
@@ -161,4 +172,5 @@ and upkeep; tap one for its chart.
   HALCYON's answer), `tests/regress-mixed-cards.js` (the 24 mixed cards, and what a card looks like), `tests/regress-volcano-cards.js` (the 24 of one colour, pools, the prize, base share), `tests/regress-volcano-win.js`
   (control, payout, last colour, goals, scoring, retired saves), `tests/regress-volcano-standing.js` (where standing
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
-  `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots).
+  `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots). `tests/regress-supply-czar.js` (one Supply Czar, packs,
+  moved packs and whose fault) and `tests/regress-v20.js` (shares, metal, trades, private deals, greed, choosing at once).
