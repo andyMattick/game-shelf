@@ -49,7 +49,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     let s = await st(); for (let i = 0; i < 30 && !s.game; i++) { await sleep(500); s = await st(); } // (some boards load a 3D library first)
     ok(s.game && /Ann/.test(s.bar), `${name}: the game shows when it starts (${JSON.stringify(s)})`);
     let leak = s.leak, sw = 0, over = false; const t0 = Date.now();
-    const close = () => W.evaluate(() => { const x = [...document.querySelectorAll('.overlay button,.modal button')].find(q => /ok|start|got it|close|to the|begin|skip/i.test(q.textContent)); if (x) x.click(); });
+    const close = () => W.evaluate(() => { const x = [...document.querySelectorAll('.overlay button,.modal button')].find(q => /ok|start|got it|close|to the|to arms|begin|skip/i.test(q.textContent)); if (x) x.click(); });
     await close(); await A.evaluate(() => step(4)); await sleep(1500); if (SHOTS) await W.screenshot({ path: `${SHOTS}/${name}-play.png` });
     // whatever a watcher taps, the room's game stays as it is
     const v0 = await A.evaluate(() => JSON.stringify(get().game)), box = W.viewportSize();
@@ -59,10 +59,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
     await W.keyboard.press('Escape');
     while (Date.now() - t0 < MAXMS && !over) {
       const r = await A.evaluate(n => step(n), 6 + sw * 4); over = r.over; await sleep(500); s = await st(); leak = leak || s.leak; if (!r.k && !over) { console.log('     bots stopped at', JSON.stringify(r)); break; }
-      if (sw < 30 && await W.isVisible('#watchBar [data-w=next]')) { await W.evaluate(() => document.querySelector('#watchBar [data-w=next]').click()); sw++; await sleep(250); const q = await st(); if (sw === 1) ok(/Ben/.test(q.bar), `${name}: Next player shows Ben (${q.bar})`); leak = leak || q.leak; }
+      if (sw < 30 && await W.isVisible('#watchBar [data-w=next]')) { await W.evaluate(() => document.querySelector('#watchBar [data-w=next]').click()); sw++; await sleep(250); const q = await st(); if (sw === 1) ok(!(await W.evaluate(() => /to arms/i.test((document.querySelector('.overlay') || {}).textContent || ''))), `${name}: looking at another player does not open the first card again`); if (sw === 1) ok(/Ben/.test(q.bar), `${name}: Next player shows Ben (${q.bar})`); leak = leak || q.leak; }
     }
     if (!over) over = await A.evaluate(() => { for (let i = 0; i < 60; i++) { const r = step(200); if (r.over) return true; if (!r.k) return false; } return false; });
     for (let i = 0; i < 40; i++) { await sleep(500); s = await st(); if (s.phase === 'over' && i > 3) break; } // (a slow machine needs longer to draw it)
+    { const c = await W.evaluate(() => { const o = [...document.querySelectorAll('.overlay')].filter(e => e.offsetHeight), h = document.getElementById('watchBar').offsetHeight; return o.map(e => [...e.children].filter(k => k.offsetHeight).map(k => { const q = k.getBoundingClientRect(); return [Math.round(q.top), Math.round(q.bottom)]; })).flat().filter(q => q[0] < h || q[1] > innerHeight + 1); }); ok(!c.length, `${name}: no card slides under the bar or off the screen ${JSON.stringify(c)}`); }
+    { const t = await W.evaluate(() => { const e = document.querySelector('#watchBar .s'), r = e && e.getBoundingClientRect(), g = document.getElementById('game').getBoundingClientRect(); return { t: e ? e.textContent : '', w: r && r.width, cut: e ? e.scrollWidth > e.clientWidth + 1 : true, under: g.top >= document.getElementById('watchBar').offsetHeight - 1 }; }); ok(/only watching/i.test(t.t) && /“You” is/.test(t.t) && /over/i.test(t.t) && !t.cut && t.under, `${name}: the bar always says you only watch, who "you" is and that it is over, all of it readable`, t); if (process.env.V) console.log(JSON.stringify(t)); }
     ok(over && s.phase === 'over', `${name}: the watcher sees the game through to its end (${sw} switches; ${JSON.stringify(s)})`);
     if (SHOTS) await W.screenshot({ path: `${SHOTS}/${name}-end.png` });
     ok(!leak, `${name}: no secret reaches a watcher before the end`);

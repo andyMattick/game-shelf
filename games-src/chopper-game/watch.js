@@ -6,14 +6,15 @@
   'use strict';
   const D = root.document, esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const clone = x => JSON.parse(JSON.stringify(x));
-  let o = null, on = false, room = null, seat = null, raw = null, seen = null, tapped = 0, noted = 0, said = '';
-  const CSS = `#watchBar{position:fixed;top:0;left:0;right:0;height:40px;z-index:2147483000;display:flex;align-items:center;gap:6px;padding:0 8px;box-sizing:border-box;background:#14202b;color:#fff;font:600 14px/1.15 system-ui,sans-serif;border-bottom:1px solid #4a6b86}
-#watchBar .t{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#watchBar .t small{font-weight:400;font-size:13px;color:#c5d5e2}
+  let o = null, on = false, room = null, seat = null, raw = null, seen = null, tapped = 0, noted = 0;
+  const CSS = `:root{--watchH:40px}#watchBar{position:fixed;top:0;left:0;right:0;height:var(--watchH);z-index:2147483000;display:flex;align-items:center;gap:6px;padding:0 8px;box-sizing:border-box;background:#14202b;color:#fff;font:600 14px/1.15 system-ui,sans-serif;border-bottom:1px solid #4a6b86}
+#watchBar .t{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#watchBar .s{flex:1 1 0;min-width:0;font-weight:400;font-size:13px;color:#c5d5e2}
 #watchBar button,#watchWait button{flex:none;min-height:32px;padding:0 10px;border:1px solid #6d8ea8;border-radius:7px;background:#26394a;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer}
-html.watching #game{top:40px!important;height:calc(var(--appH,100dvh) - 40px)!important;bottom:auto!important}
-html.watching body:not(:has(#game)){padding-top:40px!important}
-#watchWait{position:fixed;inset:40px 0 0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(10,16,22,.94);color:#fff;font:16px/1.4 system-ui,sans-serif;padding:20px;text-align:center}#watchWait b{font-size:20px}
-@media(max-width:620px){#watchBar .t small{display:none}#watchBar button{padding:0 8px}}`;
+html.watching #game{top:var(--watchH)!important;height:calc(var(--appH,100dvh) - var(--watchH))!important;bottom:auto!important}
+html.watching body:not(:has(#game)){padding-top:var(--watchH)!important}
+html.watching .overlay{top:var(--watchH)!important}html.watching .overlay>*{max-height:calc(100dvh - var(--watchH) - 20px)!important;overflow-y:auto}
+#watchWait{position:fixed;inset:var(--watchH) 0 0;z-index:2147482000;display:flex;align-items:center;justify-content:center;background:rgba(10,16,22,.94);color:#fff;font:16px/1.4 system-ui,sans-serif;padding:20px;text-align:center}#watchWait b{font-size:20px}
+@media(max-width:620px){:root{--watchH:60px}#watchBar{flex-wrap:wrap;gap:0 6px;align-content:center}#watchBar .t{flex:1 1 0;max-width:none}#watchBar .s{order:9;flex:1 0 100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#watchBar button{padding:0 8px}}`;
 
   function mount(opts) {
     o = opts;
@@ -21,6 +22,7 @@ html.watching body:not(:has(#game)){padding-top:40px!important}
     if (join && !D.getElementById('watchRoom')) { // (a game may draw its own)
       const b = D.createElement('button'); b.id = 'watchRoom'; b.type = 'button'; b.className = join.className; b.textContent = 'Watch'; b.title = 'See a game without playing, even one that has already started';
       b.onclick = () => start(D.getElementById('joinCode').value.trim().toUpperCase()); join.insertAdjacentElement('afterend', b); const row = join.parentElement; row.style.flexWrap = 'wrap'; if (!(parseFloat(root.getComputedStyle(row).columnGap) > 0)) b.style.marginLeft = '6px';
+      const w = D.createElement('div'); w.textContent = 'Watch: look on without playing, even in the middle of a game.'; w.style.cssText = 'flex:1 0 100%;font-size:14px;line-height:1.3;opacity:.85;text-align:left;margin-top:2px'; row.appendChild(w);
     }
     D.addEventListener('pointerdown', e => { if (on && !(e.target.closest && e.target.closest('#watchBar'))) tapped = Date.now(); }, true);
     const send = root.dispatchEvent.bind(root); // a watcher has no result to report
@@ -62,21 +64,22 @@ html.watching body:not(:has(#game)){padding-top:40px!important}
     if (!over) o.mask(d, seat);
     if (o.sit) o.sit(d, seat); // (a game that knows its players by something other than cid)
     const p = o.players(d)[seat]; p.cid = o.me; p.bot = false; d.seats = (d.seats || []).map(s => (s.cid && s.cid === ps[seat].cid ? Object.assign({}, s, { cid: o.me }) : s));
-    bar(p.name, can.length); if (said !== p.name && root.innerWidth <= 620) o.toast(`“You” here means ${p.name}. Secrets stay hidden until the end.`); said = p.name; return d; // (the bar has no room to say it on a phone)
+    bar(p.name, can.length, over); return d;
   }
   function hello(doc) { // for the people playing: say it once when somebody comes to watch
     const w = doc.watch || [], key = doc.code; if (!seen || seen.key !== key) seen = { key, ids: new Set(o && doc.game ? w.map(x => x.cid) : []) };
     for (const x of w) if (!seen.ids.has(x.cid)) { seen.ids.add(x.cid); o.toast(`👁 ${x.name} came to watch.`); }
   }
-  function bar(name, n) {
+  function bar(name, n, over) {
     let b = D.getElementById('watchBar');
     if (!b) {
-      b = D.createElement('div'); b.id = 'watchBar'; b.innerHTML = '<div class="t"></div><button data-w="next" hidden>Next player</button><button data-w="link">Copy link</button><button data-w="stop">Stop</button>'; D.body.appendChild(b);
+      b = D.createElement('div'); b.id = 'watchBar'; b.innerHTML = '<div class="t"></div><div class="s"></div><button data-w="next" hidden>Next player</button><button data-w="link">Copy link</button><button data-w="stop">Stop</button>'; D.body.appendChild(b);
       b.querySelector('[data-w=next]').onclick = () => { const c = list(raw); seat = c[(c.indexOf(seat) + 1) % c.length]; o.again(); };
       b.querySelector('[data-w=stop]').onclick = stop;
       b.querySelector('[data-w=link]').onclick = async () => { const u = root.location.origin + root.location.pathname + '?room=' + room.code + '&watch=1'; try { await root.navigator.clipboard.writeText(u); o.toast('Link copied. Anyone who opens it can watch.'); } catch (e) { o.toast(u); } };
     }
-    b.querySelector('.t').innerHTML = name ? `👁 Watching ${esc(name)} <small>“You” here means ${esc(name)}. Secrets stay hidden until the end.</small>` : '👁 Watching';
+    b.querySelector('.t').innerHTML = name ? `👁 Watching ${esc(name)}` : '👁 Watching';
+    b.querySelector('.s').textContent = name ? `${over ? 'The game is over. ' : ''}You are only watching. “You” is ${name}.` : 'You are only watching.';
     b.querySelector('[data-w=next]').hidden = !(n > 1);
   }
   function wait(t, doc) {

@@ -167,7 +167,7 @@
       S.camp = doc.campaign || null;
       if ($('#game').classList.contains('hidden')) showGame();
       const fresh = !S.game || doc.game.gid !== S.game.gid;
-      if (fresh || doc.game.v !== S.game.v) { if (fresh) { S.overShown = false; S.reported = false; closeOverlay(); } else noteFlows(S.game, doc.game); S.game = doc.game; onState(); if (fresh) { briefing(); setTimeout(() => R && R.fit(), 30); } }
+      if (fresh || doc.game.v !== S.game.v) { if (fresh) { S.overShown = false; S.reported = false; closeOverlay(); } else noteFlows(S.game, doc.game); S.game = doc.game; onState(); if (fresh) { if (!Watch.on || !S.told) briefing(); S.told = 1; setTimeout(() => R && R.fit(), 30); } }
       if (doc.status === 'between' && S.overShown && S.betweenSeen !== doc.campaign.history.length) { S.betweenSeen = doc.campaign.history.length; gameOver(); }
       const goesOn = doc.game.phase !== 'over' || (doc.campaign && !doc.campaign.over);
       if (goesOn) Saves.rememberRoom(doc.code, { label: doc.campaign ? 'Online campaign' : 'Online battle', detail: saveDetail(doc.game, doc.campaign) }); else Saves.forgetRoom(doc.code);
