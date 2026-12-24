@@ -9,7 +9,7 @@
   const DT = 1 / 60, LEN = 2700, FRONT = LEN / 2, G = 9.8, SECS = 360, TAU = Math.PI * 2;
   const cl = (v, a, b) => (v < a ? a : v > b ? b : v), wrap = a => { while (a > Math.PI) a -= TAU; while (a < -Math.PI) a += TAU; return a; };
   const SIDES = ['Larks', 'Crows'], home = s => (s ? LEN : 0), way = s => (s ? -1 : 1), at = (s, d) => home(s) + way(s) * d; // d metres in front of a side's own field
-  const FIELD = 180, E = 24;                          // half a field, and how high it lies
+  const FIELD = 230, E = 24, GLIDE = .12;                          // half a field, and how high it lies
   const PLANES = [
     { n: 'The Moth', turn: 1.25, v: 44, hp: 100, need: 0, why: 'Does everything well enough.' },
     { n: 'The Hornet', turn: 1.45, v: 41, hp: 85, need: 3, why: 'Turns inside anybody. Slow, and made of paper.' },
@@ -78,7 +78,7 @@
       const w = Math.cos(p.a) >= 0 ? 1 : -1; p.top = false; p.y = E; p.v = Math.max(0, p.v + (p.thr > .05 ? pow * 1.5 / heavy : -9) * DT); p.x += w * p.v * DT; const off = Math.abs(p.x - home(p.side)) > FIELD;
       if (p.v < 1 && p.thr <= .05) { p.ready += DT; if (p.ready >= 3 && !p.full) { p.full = true; if (p.film.length) emit(B, { k: 'photo', by: p.id, s: p.side, c: p.film.length }); p.hp = S.hp; stock(p); p.heat = p.jam = 0; p.served = B.t; } } else p.ready = 0;
       if (I.turn && p.v < 6) { p.a = Math.cos(p.a) >= 0 ? Math.PI : 0; p.up = -p.up; }
-      if (p.v > 28 && (I.p > 0 || off)) { p.st = 'air'; p.left = B.t; p.y = E + .6; p.a = w > 0 ? .12 : Math.PI - .12; p.up = w; p.full = false; } else if (off) { p.x = home(p.side) + Math.sign(p.x - home(p.side)) * FIELD; p.v = Math.min(p.v, 0); p.a = p.x > home(p.side) ? Math.PI : 0; p.up = p.a ? -1 : 1; }
+      if (p.v > 28 && p.thr > .5 && (I.p > 0 || off)) { p.st = 'air'; p.left = B.t; p.y = E + .6; p.a = w > 0 ? .12 : Math.PI - .12; p.up = w; p.full = false; } else if (off) { p.x = home(p.side) + Math.sign(p.x - home(p.side)) * FIELD; p.v = Math.min(p.v, 0); p.a = p.x > home(p.side) ? Math.PI : 0; p.up = p.a ? -1 : 1; }
       return;
     }
     // ----- in the air -----
@@ -95,7 +95,7 @@
     if (I.look && over(p)) { p.top = true; p.z = p.z0 = (rnd(B) - .5) * 90; p.vz = 0; p.a = Math.cos(p.a) >= 0 ? 0 : Math.PI; p.up = p.a ? -1 : 1; p.w = 0; p.hold = p.y; return; }
     if (p.y <= ground(p.x)) {
       const w = Math.cos(p.a) >= 0 ? 1 : -1, sink = -sn * p.v, level = Math.abs(wrap(p.a - (w > 0 ? 0 : Math.PI)));
-      if (Math.abs(p.x - home(p.side)) <= FIELD && upright(p) && level < .3 && sink < 6 && p.v < 43) { p.st = 'field'; p.y = E; p.a = w > 0 ? 0 : Math.PI; p.up = w; p.w = 0; p.ready = 0; p.full = false; p.landed = B.t; p.sink = sink; if (sink > 3.5) { p.hp = Math.max(8, p.hp - (sink - 3.5) * 14); p.bent = B.t; } }
+      if (Math.abs(p.x - home(p.side)) <= FIELD + 60 && upright(p) && level < .3 && sink < 6 && p.v < 43) { p.st = 'field'; p.y = E; p.a = w > 0 ? 0 : Math.PI; p.up = w; p.w = 0; p.ready = 0; p.full = false; p.landed = B.t; p.sink = sink; if (sink > 3.5) { p.hp = Math.max(8, p.hp - (sink - 3.5) * 14); p.bent = B.t; } }
       else { p.y = ground(p.x); p.how = Math.abs(p.x - home(p.side)) > FIELD ? 'ground' : !upright(p) ? 'over' : p.v >= 43 ? 'fast' : 'steep'; lose(B, p, true); } }
   }
   const zone = s => at(s, ZONE), over = p => { const d = (zone(1 - p.side) - p.x) * (Math.cos(p.a) >= 0 ? 1 : -1); return p.st === 'air' && !p.turn && d < LOOK && d > -AFTER && alt(p) > 30 && upright(p) && Math.abs(Math.sin(p.a)) < .6; };
@@ -207,9 +207,11 @@
     if (p.top) return p.load === 'bomb' ? (p.n ? 'Ring on a target, then drop' : 'No bombs left') : p.load === 'cam' ? (alt(p) > 230 ? 'Too high for a sharp picture' : p.n ? 'Target in the frame, then take the picture' : 'No film left') : 'Nothing to drop. Look up again';
     if (p.v < STALL) return 'Too slow: nose down'; if (!upright(p) && Math.abs(p.w) < .3) return 'You are upside down. Turn round rolls you upright'; if (p.jam > 0) return `Gun jammed, ${Math.ceil(p.jam)}`;
     if (p.hp < spec(p).hp * .35) return `Badly hit. Home is ${away} feet ${w > 0 ? 'left' : 'right'}`; if (p.film.length && (!p.n || p.film.length > 1)) return home1 + `, ${away} feet ${w > 0 ? 'left' : 'right'}`;
+    if (p.landing && dirOK === false) { const y = path(p.side, p.x); if (y) return p.y > y + 14 ? 'Above the dots: engine off, nose down a little' : p.y < y - 12 ? 'Below the dots: engine on' : p.v > 40 ? 'On the dots. Engine off to slow down' : 'On the dots. Keep it there'; if (alt(p) < 40) return p.v > 42 ? 'Too fast to land: engine off' : 'Engine off, nose level, let it sink'; }
     if (p.ammo <= 0) return 'No bullets. Land at home for more'; if (p.load === 'bomb' && !p.n) return `Bombs gone. Shoot, or go home for more, ${away} feet`;
     if (p.load !== 'gun') return over(p) ? 'Look down now' : Math.abs(e - p.x) < LOOK && !upright(p) ? 'Level out to look down' : `Their targets: ${far} feet ${e > p.x ? 'right' : 'left'}`;
     const bl = B.balloon[1 - p.side], bm = B.bomber[1 - p.side]; if (bm && bm.hp > 0 && !bm.home) return `Their bomber: ${Math.round(Math.abs(bm.x - p.x) * 3.281 / 100) * 100} feet ${bm.x > p.x ? 'right' : 'left'}`; return bl.hp > 0 ? `Their balloon: ${Math.round(Math.abs(bl.x - p.x) * 3.281 / 100) * 100} feet ${bl.x > p.x ? 'right' : 'left'}` : 'Look for somebody to shoot'; }
-  const api = { DT, LEN, FRONT, SECS, FIELD, E, SIDES, PLANES, LOADS, PTS, GUN, FLAK, SKILL, TR, ZONE, LOOK, BOMBER, BR, BHP, STALL, home, way, at, zone, ground, alt, flying, upright, over, lead, scatter, fallT, spec, by, battle, step, emit, apply, ghostShot, fresh, next, owns, wrap, face };
+  const path = (s, x) => { const d = (x - home(s)) * way(s) - 150; return d < 0 || d > 850 ? null : E + 2 + d * GLIDE; }; // the way down to a side's own field
+  const api = { path, DT, LEN, FRONT, SECS, FIELD, E, SIDES, PLANES, LOADS, PTS, GUN, FLAK, SKILL, TR, ZONE, LOOK, BOMBER, BR, BHP, STALL, home, way, at, zone, ground, alt, flying, upright, over, lead, scatter, fallT, spec, by, battle, step, emit, apply, ghostShot, fresh, next, owns, wrap, face };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StickAces = api;
 })(typeof window !== 'undefined' ? window : globalThis);
