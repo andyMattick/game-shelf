@@ -71,7 +71,13 @@ and a replacement plane that needs no repairs.)
   70% of the way pays 15% of the fare, 90% pays 25%. Bots keep to theirs, so only leaving yours puts you in front of one. They never hit you from behind.
 - **Crates:** drop them on the circles. A marker shows where one would land; gusts move it more the higher you are. Middle pays all, near misses less.
 - **Helicopter:** The Whirligig hovers, needs no runway and is the only one that gets rescue calls: hold still over them for 3.5 seconds.
-- **Planes:** The Beater, Sky Dart, Old Faithful, The Duchess, Stick Jet, The Stork (five crates), The Whirligig. Cabin fittings bring better customers.
+- **Trick plane and air races:** The Corkscrew (level 3, $3,200) loops in about six seconds: full power, hold Nose up. It is tame on short taps and only
+  pulls hard while the stick is held (`pull`). Any plane can loop, the others slowly. The skill mission "Loop the loop" lends you one.
+  Owning it brings air races: you and three bots (ace, pilot, learner) take off together over the same checkpoints, with a loop after each ring that
+  says LOOP. The clock stops at the last checkpoint; a missed one adds 5 seconds, a skipped loop 8. Prizes by place, only if you land. Your best time
+  between every two checkpoints is kept in `sp:splits`. Rules in `ui.js` (`markLoops`, `checkpoint`, `place`), the bots' race in `bots.js` (`racer`, `marks`).
+  Fly into the one in front and you crash, but not while you loop or for 1.5 seconds after. Right behind somebody you get a slipstream.
+- **Planes:** The Beater, Sky Dart, Old Faithful, The Duchess, Stick Jet, The Stork (five crates), The Whirligig, The Corkscrew. Cabin fittings bring better customers.
 - **Inspections:** four parts, a set of tools, limited minutes. Call each part good, repair or replace, then sign. A
   fault you miss flies with you and can break in the air; the debrief names the clue and the test you skipped.
 - **Crashes:** insurance sends a plane in full working order: no worn parts, no hidden faults, five flights to the next
@@ -83,9 +89,9 @@ and a replacement plane that needs no repairs.)
 Each day has the same steps and everybody does each one at the same time: choose (fares, repairs, inspection, shop), fly, read
 the results. The next step starts when everybody is ready, or after a minute when somebody presses "Go on without them".
 - Same field, weather and fares for all. Two pilots on one customer: the first to land keeps the fare, the other keeps a quarter.
-- Every third day (or every day in a race room) is a ring race in identical planes: $40 for being first through each ring, by each
-  pilot's own flight clock, and a prize for landing first. Flying close behind another plane gives you a slipstream.
-- Planes don't collide. The company worth the most (cash plus half the plane) after the last day wins.
+- Every third day (or every day in a race room) is an air race, everybody in the trick plane: $500, $300, $150, $75, $40 for the fastest over the line
+  who then land it, never for the last one. Everybody's clock at each checkpoint travels with their track, so the goal line knows who is ahead.
+- Planes do collide (see Hits). The company worth the most (cash plus half the plane) after the last day wins.
 - Everybody starts at level 3 with $1,500. Solo companies are not touched.
 - **Bots:** the host adds them in the lobby (Learner, Pilot, Ace), or "Just me against bots" plays the same game on this device with no server.
   A bot's flight is decided at takeoff (`make.botFly`), so every screen draws it in the same place (`bots.js`). Nobody ever waits for one.
@@ -105,6 +111,7 @@ the results. The next step starts when everybody is ready, or after a minute whe
 ## Tests (need Playwright)
 ```bash
 node tests/sim.js 1000          # bot flights: every plane, weather and fault; page errors, bad numbers, landing rate
+node tests/airrace.js 64        # a test pilot races the bots: can they be beaten, is it a challenge, does anybody crash unfairly
 node tests/smoke.js /tmp/shots  # phone upright, phone sideways, desktop: taps through, with screenshots
 node tests/regress-license.js   # keys, the license kept, pay for each skill, the replacement plane
 node tests/regress-ratings.js   # ratings kept, their jobs tied to reputation, skill missions

@@ -16,7 +16,8 @@ const N = +process.argv[2] || 24, PAGES = 4;
         while (!f.over && n < 120 * 240) {
           if (n % lag === 0) {
             k.up = k.down = k.more = k.less = 0; const agl = f.y - G.ground(f.x), key = (e, a, b, t) => { if (e > t) k[a] = 1; else if (e < -t) k[b] = 1; };
-            if (sk.up) { k.more = 1; const th = sloppy && id === 'topUp' && !f.onG ? 9 : sloppy && f.V >= lift ? .42 : f.V < lift && f.onG ? .02 : f.V < 30 ? -.03 : Math.min(.24, .1 + (f.V - 34) * .015); key(th - f.th - f.om * .45, 'up', 'down', .02); }
+            if (sk.loops) { k.more = 1; if (Math.abs(f.rot) > .5 || f.V > (sloppy ? 25 : 40)) k.up = 1; else key((f.V < 34 ? -.08 : .04) - f.th - f.om * .45, 'up', 'down', .02); }
+            else if (sk.up) { k.more = 1; const th = sloppy && id === 'topUp' && !f.onG ? 9 : sloppy && f.V >= lift ? .42 : f.V < lift && f.onG ? .02 : f.V < 30 ? -.03 : Math.min(.24, .1 + (f.V - 34) * .015); key(th - f.th - f.om * .45, 'up', 'down', .02); }
             else {
               const from = D.x - D.len / 2, gone = from - f.x, V = 32 - f.wx.wind * .12, alt = D.e + Math.max(0, gone * .075) + 2;
               if (f.onG) k.less = 1;

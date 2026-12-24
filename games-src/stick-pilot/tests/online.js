@@ -17,7 +17,7 @@ const PILOT = 'const G=StickPilot,skill=1;G.manual(true);const f=G.flight;' + sr
   const b = await chromium.launch(), errs = [], P = [];
   for (const [i, n] of ['Ann', 'Ben', 'Cy'].entries()) {
     const phone = i === 0, c = await b.newContext(phone ? { viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : { viewport: { width: 1000, height: 700 } });
-    await c.route('**/*', r => (r.request().url().startsWith(at) ? r.continue() : r.abort())); const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => errs.push(n + ': ' + e.message)); await p.goto(at);
+    await c.route('**/*', r => (r.request().url().startsWith(at) ? r.continue() : r.abort())); const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', e => errs.push(n + ': ' + (e.stack || e.message).split('\n').slice(0, 3).join(' '))); await p.goto(at);
     await p.evaluate(() => localStorage.setItem('sp:license', JSON.stringify(3))); p.n = n; P.push(p);
   }
   const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/' + n + '.png' }); }, phase = c => rooms['sp-room-' + c].game, all = f => Promise.all(P.map(f));
@@ -60,11 +60,16 @@ const PILOT = 'const G=StickPilot,skill=1;G.manual(true);const f=G.flight;' + sr
     await until(() => phase(code).phase === 'over', 'the end'); await all(p => p.waitForFunction(() => StickOnline.shown === 'over')); await shot(P[0], 'taxi-7-over'); ok((await text(P[0])).includes('win'), 'somebody wins');
     ok(await P[0].evaluate(() => { StickOnline.leave(); return !document.getElementById('b1').hidden && /company|Start|test/.test(document.getElementById('b1').textContent); }), 'leaving goes back to the title'); await P[1].evaluate(() => StickOnline.leave()); await P[2].evaluate(() => StickOnline.leave());
     }
-    // ---- a ring race, watched at real speed for a few seconds, then somebody goes away ----
+    // ---- an air race, watched at real speed for a few seconds, then somebody goes away ----
     if (ONLY !== 'taxi') {
     code = await gather('race', 3); await all(p => p.waitForSelector('#b1')); await shot(P[1], 'race-2-card'); await all(p => p.click('#b1')); await all(p => p.waitForFunction(() => StickPilot.flight && StickPilot.flight.race));
     await wait(1500); await shot(P[0], 'race-3-count'); await all(p => p.evaluate(() => { StickPilot.keys.more = 1; })); await wait(8500); await all(p => p.evaluate(() => { StickPilot.keys.up = 1; })); await wait(1200); await all(p => p.evaluate(() => { StickPilot.keys.up = 0; })); await wait(2500); await shot(P[0], 'race-4-sky'); await shot(P[1], 'race-5-sky');
     const near = await P[1].evaluate(() => [...StickOnline.tracks.values()].map(r => Math.round(Math.abs(r.px - StickPilot.flight.x)))); ok(near.length === 2 && near.every(d => d < 400), 'both rivals are drawn near where they are: ' + near.join(', ') + ' m off');
+    // Ann flies a loop at a safe height. The others see her go round, close to where she really is, though they only hear from her about once a second
+    await all(p => p.evaluate(() => { const f = StickPilot.flight; if (f.over) f.over = null; Object.assign(f, { t: 40, hold: 0, ev: [], onG: false, flown: true, x: 9000, vf: 60 * f.dir * f.dir, vy: 0, th: 0, om: 0, rot: 0, y: StickKit.high(9000, -1500, 1500) + 220, thr: 1, rpm: 1 }); StickPilot.keys.up = 0; }));
+    await wait(2500); await P[0].evaluate(() => { StickPilot.keys.up = 1; }); const off = [];
+    for (let i = 0; i < 14; i++) { await wait(300); const me = await P[0].evaluate(() => { const f = StickPilot.flight; return { t: f.t, y: f.y, x: f.x, loops: f.loops, th: f.th }; }), r = await P[1].evaluate(() => { const r = [...StickOnline.tracks.values()].find(r => r.p.name === 'Ann'); return { t: StickPilot.flight.t, x: r.px, y: r.py }; }); off.push([Math.round(r.y - me.y), Math.round(me.th * 10) / 10, Math.round((r.t - me.t) * 10) / 10]); if (i === 6) await shot(P[1], 'race-6-loop'); }
+    await P[0].evaluate(() => { StickPilot.keys.up = 0; }); const mid = off.map(o => Math.abs(o[0])).sort((a, b) => a - b)[7]; console.log('  height off, her pitch, clock off:', off.join(' | ')); ok(mid < 40, 'a loop is drawn as a loop: usually within ' + mid + ' m of the real height');
     }
     ok(errs.length === 0, 'no page errors ' + errs.slice(0, 3).join(' | ')); console.log('  room writes that lost a race and were retried: ' + clash);
   } catch (e) { bad++; console.log('STOPPED', e && e.message, errs.slice(0, 4)); }

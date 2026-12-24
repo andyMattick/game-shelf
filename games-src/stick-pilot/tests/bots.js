@@ -1,4 +1,4 @@
-// a whole game against bots only, on this device: taxi days and a ring race, in every world. Usage: node tests/bots.js [shots folder]
+// a whole game against bots only, on this device: taxi days and an air race, in every world. Usage: node tests/bots.js [shots folder]
 const { chromium } = require('playwright'), path = require('path'), assert = require('assert');
 const shots = process.argv[2];
 (async () => {

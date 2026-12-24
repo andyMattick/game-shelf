@@ -7,8 +7,8 @@ const { chromium } = require('playwright'), path = require('path');
   // every kind of fare, every pair of neighbours, every world, every weather, from the very first flight
   const laid = await p.evaluate(() => {
     const G = StickPilot, out = []; G.manual(true);
-    for (let w = 0; w < 4; w++) for (const type of ['nervous', 'thrill', 'hurry', 'star', 'parcel', 'heavy', 'drop', 'rescue', 'busy']) for (const [from, to] of [[0, 1], [1, 0], [1, 2], [2, 3], [3, 2], [3, 4], [4, 3], [0, 2], [4, 2]]) for (const wx of ['breezy', 'ice', 'storm']) {
-      const plane = type === 'drop' ? 5 : type === 'rescue' ? 6 : 0, busy = type === 'busy' ? 3 : 0;
+    for (let w = 0; w < 4; w++) for (const type of ['nervous', 'thrill', 'hurry', 'star', 'parcel', 'heavy', 'drop', 'rescue', 'show', 'busy']) for (const [from, to] of [[0, 1], [1, 0], [1, 2], [2, 3], [3, 2], [3, 4], [4, 3], [0, 2], [4, 2]]) for (const wx of ['breezy', 'ice', 'storm']) {
+      const plane = type === 'drop' ? 5 : type === 'rescue' ? 6 : type === 'show' ? 7 : 0, busy = type === 'busy' ? 3 : 0;
       G.state = { exam: 3, flights: 0, level: 5, plane, world: w, at: from, fuel: 90, cash: 3000 }; G.world(w);
       G.begin({ from, to, wx: G.weather(wx, from, to), job: { who: 'Ada Reed', type: busy ? 'boss' : type, to, wx, con: null, party: 0, pay: 200, limit: 999, busy } });
       const f = G.flight, a = G.STRIPS[from], z = G.STRIPS[to], d = Math.sign(z.x - a.x), h = f.hoops, id = `${w} ${type} ${from}-${to} ${wx}`;

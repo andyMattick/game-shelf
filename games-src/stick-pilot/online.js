@@ -27,10 +27,13 @@
     // how a bot's flight goes: the same times its plane is drawn at, a chance of missing rings, a chance of a crash
     botFly(g, p) {
       return inWorld(g.today.world, () => {
-        const T = g.today, k = B.SKILLS[p.skill] || B.SKILLS.normal, to = g.kind === 'race' ? T.to : T.jobs[p.ready.job].to, f = { to, v: k.v + K.rand(-2, 2), delay: K.rand(1.5, 4), level: g.kind === 'race' ? 0 : K.level(T.field, to, p.lane).y, crash: 0 };
-        if (g.kind === 'race') f.errs = T.rings.map(() => (Math.random() < k.miss ? (Math.random() < .5 ? -1 : 1) * K.rand(20, 30) : K.rand(-9, 9)));
+        const T = g.today, k = B.SKILLS[p.skill] || B.SKILLS.normal, to = g.kind === 'race' ? T.to : T.jobs[p.ready.job].to;
+        if (g.kind === 'race') {
+          const f = p.fly = Object.assign(B.racer(p.skill, T.rings, T.wind * T.rings[0].d), { to, level: 0, back: 10 * (p.lane % 3 + 1) }), r = botRoute(g, p), m = B.marks(r, f, T.rings), end = r.rings[r.rings.length - 1].t; if (Math.random() < k.rc) f.crash = Math.round(r.T * K.rand(.4, .97));
+          const race = f.crash && f.crash < end ? 0 : m[m.length - 1].t; return { kind: f.crash ? 'crash' : 'landed', home: f.crash ? 0 : Math.round(r.T * 100) / 100, sum: 0, race, hit: f.errs.filter((e, i) => Math.abs(e) < T.rings[i].r).length, loops: f.turns.filter(Boolean).length, want: T.rings.filter(h => h.loop).length };
+        }
+        const f = { to, v: k.v + K.rand(-2, 2), delay: K.rand(1.5, 4), level: K.level(T.field, to, p.lane).y, crash: 0 };
         p.fly = f; const r = botRoute(g, p); if (Math.random() < k.crash) f.crash = Math.round(r.T * K.rand(.55, .97));
-        if (g.kind === 'race') return { kind: f.crash ? 'crash' : 'landed', home: f.crash ? 0 : Math.round(r.T * 100) / 100, sum: 0, rings: r.rings.map((h, i) => (Math.abs(f.errs[i]) < 17 && !(f.crash && h.t > f.crash) ? h.t : 0)) };
         const j = T.jobs[p.ready.job], pay = Math.round(j.base * (1 + Math.min(1, p.won) * .1) / 5) * 5, air = Math.round(r.air * 10) / 10;
         if (f.crash) return { kind: 'crash', sum: -450, paid: false, air, to };
         return { kind: 'landed', sum: Math.round(pay * (1 + (Math.random() < k.tip ? .4 : 0)) - K.rand(30, 80)), paid: true, pay, air, to };
@@ -45,19 +48,16 @@
       return { field, wx, wind: K.weather(wx, field, routes[0]).wind, jobs, alien: day > 1 && Math.random() < (wx === 'night' || w === 3 ? .5 : .25) ? K.rand(.25, .5) : 0 };
     },
     course() {
-      const field = K.pick(FIELDS), far = FIELDS.filter(j => Math.abs(j - field) === 2), to = K.pick(far), a = STRIPS[field], b = STRIPS[to], d = Math.sign(b.x - a.x), wx = K.pick(['breezy', 'windy', 'night']), rings = [];
-      let x = a.x + d * (a.len / 2 + 420), lift = 60; const gap = 350, k = Math.floor((Math.abs(b.x - x) - 1400) / gap) + 1;
-      for (let i = 0; i < k; i++, x += d * gap) { lift = Math.max(34, Math.min(110, lift + K.rand(-42, 42))); rings.push({ x: Math.round(x), d, r: 17, ok: 0, y: Math.round(K.high(x, -160, 160) + lift) }); }
-      for (let i = k - 2; i >= 0; i--) rings[i].y = Math.max(rings[i].y, rings[i + 1].y - gap * .12);
-      return { field, to, wx, wind: K.weather(wx, field, to).wind, rings: rings.filter(h => { h.y = Math.min(h.y, Math.round(a.e + 40 + Math.abs(h.x - a.x) * .1)); return h.y > K.high(h.x, -160, 160) + 28; }) };
+      const field = K.pick(FIELDS), to = K.pick(FIELDS.filter(j => Math.abs(j - field) === 2)), wx = K.pick(['breezy', 'windy', 'night']), w = K.weather(wx, field, to);
+      return { field, to, wx, wind: w.wind, rings: K.raceRings(field, to, w) };
     }
   };
   // where a bot is, worked out from the room alone, so everybody sees it in the same place
   const routes = new Map();
-  function botRoute(g, p) { const T = g.today, f = p.fly; return B.route({ a: STRIPS[T.field], z: STRIPS[f.to], level: f.level, v: f.v, delay: f.delay, rings: f.errs && T.rings, errs: f.errs }); }
+  function botRoute(g, p) { const T = g.today, f = p.fly; return B.route({ a: STRIPS[T.field], z: STRIPS[f.to], level: f.level, v: f.v, delay: f.delay, rings: f.errs && T.rings, errs: f.errs, turns: f.turns, back: f.back }); }
   function botNow(p, t) {
-    const k = p.cid + g().day; let r = routes.get(k); if (!r) routes.set(k, r = { p, day: g().day, bot: true, k: g().kind === 'race' ? 0 : [0, 1, 2, 5][p.cid.length % 4], route: botRoute(g(), p) });
-    const o = B.at(r.route, t, K.ground), c = p.fly.crash; r.gone = c && t > c; Object.assign(r, { p, px: o.x, py: o.y + ((near.get(p.cid + g().day) || {}).lift || 0), th: o.th, dir: o.dir, left: o.left, still: !o.up, up: !r.gone, h: r.route.rings ? r.route.rings.filter((h, i) => h.t < t && p.res.rings[i]).length : 0, w: 'up' }); return r;
+    const k = p.cid + g().day; let r = routes.get(k); if (!r) routes.set(k, r = { p, day: g().day, bot: true, k: g().kind === 'race' ? 7 : [0, 1, 2, 5][p.cid.length % 4], route: botRoute(g(), p) }); if (r.route.race && !r.marks) r.marks = B.marks(r.route, p.fly, g().today.rings);
+    const o = B.at(r.route, t, K.ground), c = p.fly.crash; r.gone = c && t > c; Object.assign(r, { p, px: o.x, py: o.y + ((near.get(p.cid + g().day) || {}).lift || 0), th: o.th, dir: o.dir, left: o.left, still: !o.up, up: !r.gone, sp: (r.marks || []).filter(m => m.at <= t).map(m => m.t), w: 'up' }); return r;
   }
   // the same customer pays each pilot by their own plane and name
   const mult = () => (.75 + K.S.rep * .1) * (1 + K.comfy() * .05) * (K.S.cert ? 1.1 : 1);
@@ -74,10 +74,12 @@
     bar() { const p = $('panel').firstElementChild; if (p) p.insertAdjacentHTML('afterbegin', '<div class="netbar" id="netbar"></div>'); bar(); },
     landed(r) { reading = true; const w = worth(); NET.save(); track('down'); push(d => N.landed(d.game, ME, r, w)); },
     raced(f, o) {
-      const home = o.kind === 'landed' && o.strip === f.to ? Math.round(f.t * 100) / 100 : 0, r = { kind: o.kind, home, rings: f.hoops.map(h => (h.ok > 0 ? h.t : 0)), sum: 0 }, w = worth();
-      if (o.dead) { K.bury(K.S.pilot, o.cause, 'Ring race'); K.S.pilot = K.name(); K.S.pflights = 0; } NET.save(); track('down');
-      push(d => N.landed(d.game, ME, r, w)); shown = 'wait'; waitScreen(home ? `<p>${f.hit} of ${f.hoops.length} rings, and down in ${home.toFixed(1)} seconds.</p>` : `<p>${f.hit} of ${f.hoops.length} rings. ${o.kind === 'crash' ? 'You did not land it, but the rings still count.' : 'Not the right runway, but the rings still count.'}</p>`);
+      const done = f.sp.length === f.stage.length, r = { kind: o.kind, race: done ? f.sp[f.sp.length - 1] : 0, home: o.kind === 'landed' ? Math.round(f.t * 100) / 100 : 0, hit: f.hit, loops: f.loopsOk, want: f.stage.filter(h => h.loop).length, sum: 0 }, w = worth();
+      if (o.dead) { K.bury(K.S.pilot, o.cause, 'Air race'); K.S.pilot = K.name(); K.S.pflights = 0; } K.keepSplits(f); NET.save(); track('down');
+      push(d => N.landed(d.game, ME, r, w)); shown = 'wait'; waitScreen(`<p>${done ? `Over the line in ${r.race.toFixed(1)} seconds. ` : 'You never crossed the line. '}${f.hit} of ${f.stage.length} checkpoints, ${r.loops} of ${r.want} loops.${f.pen ? ` <span class="neg">${f.pen} seconds were added for what you missed.</span>` : ''}</p>${o.kind === 'crash' ? `<p>${esc(K.S.pilot)} ${o.dead ? 'has taken over: the last pilot ' : ''}${esc(o.cause)}. No landing, no prize.</p>` : done && !r.home ? '<p>That was a field, not a runway. No prize.</p>' : ''}${K.legText(f)}`);
     },
+    // the clocks of everybody still in the race, up to the last checkpoint they have passed
+    racers: () => rivals().filter(r => r.sp && !r.gone && !(r.p.res && !r.p.bot && !r.p.res.race)).map(r => ({ n: r.p.name, sp: r.sp })),
     view() { reading = false; shown = ''; K.F = null; sync(); },
     draw(f, k, t) {
       const c = K.cx(), dt = Math.min(.1, t - (NET.t0 || t)), edge = { l: [], r: [] }; NET.t0 = t; let n = 0;
@@ -89,8 +91,6 @@
           if (r.u) K.drawUfo({ x: r.u[0], y: r.u[1], v: 0, g: 0, bye: 0 }, t);
         } else { const L = a < 0; c.textAlign = L ? 'left' : 'right'; const col = L ? edge.l : edge.r; let y = Math.max(262, Math.min(b, 350)); while (col.some(q => Math.abs(q - y) < 21)) y += 7; col.push(y); K.dot(L ? 12 : W - 12, y - 6, 6, r.p.color, 2); c.fillText(`${r.p.name} ${Math.round(Math.abs(r.px - f.x) * 3.281 / 50) * 50} ft`, L ? 24 : W - 24, y); }
       }
-      if (f.hold > 0) { c.font = '90px "Gochi Hand",cursive'; c.textAlign = 'center'; c.lineWidth = 10; c.strokeStyle = '#fff'; c.fillStyle = '#e2382c'; const s = f.hold > 3 ? 'Ready' : String(Math.ceil(f.hold)); c.strokeText(s, K.W() / 2, 300); c.fillText(s, K.W() / 2, 300); }
-      else if (f.slip && f.t - f.slip < .4) { c.font = '18px "Patrick Hand",cursive'; c.textAlign = 'center'; c.fillStyle = '#17703a'; c.fillText('Slipstream', K.X(f.x), K.Y(f.y) + 24); }
     },
     // the others are really there: fly into one and you both know it
     meet(dt) {
@@ -111,8 +111,8 @@
   function sample() { // four times a second while in the air
     const f = K.F; if (!f || !f.job || !room || f.over) return; const n = Math.floor(f.t * 4); if (n === lastSample || f.hold > 0) return; lastSample = n;
     const r = v => Math.round(v * 10) / 10; if (!out || out.day !== g().day) out = { day: g().day, s: [] };
-    out.k = f.kind; out.s.push([Math.round(f.t * 100) / 100, r(f.x), r(f.y), Math.round(f.th * 100) / 100, f.dir, r(f.vf * f.dc || 0)]); if (out.s.length > 9) out.s.shift();
-    out.u = f.ufo && !f.ufo.bye ? [r(f.ufo.x), r(f.ufo.y)] : 0; out.h = f.hit; out.left = Math.round(Math.abs(STRIPS[f.target].x - f.x)); out.w = f.jumped ? 'alone' : 'up';
+    out.k = f.kind; out.s.push([Math.round(f.t * 100) / 100, r(f.x), r(f.y), Math.round(f.th * 100) / 100, f.dir, r(f.vf * f.dc || 0), Math.round(f.om * 100) / 100, r(f.vy)]); if (out.s.length > 9) out.s.shift();
+    out.u = f.ufo && !f.ufo.bye ? [r(f.ufo.x), r(f.ufo.y)] : 0; out.h = f.hit; out.sp = f.sp; out.left = Math.round(Math.abs(STRIPS[f.target].x - f.x)); out.w = f.jumped ? 'alone' : 'up';
   }
   async function track(w) {
     if (!out || !room || doc.code === 'BOTS' || out.day !== g().day) return; if (w) out.w = w; const k = tkey(idx(ME)), code = room.code;
@@ -121,8 +121,9 @@
   }
   function place(r, T, dt) { // where they are now: between two samples, or carried on for up to 2.5 seconds past the last
     const s = r.s, n = s.length; let a = s[n - 1], x, y, th = a[3]; const b = s[Math.max(0, n - 3)], vy = a[0] > b[0] ? (a[2] - b[2]) / (a[0] - b[0]) : 0;
-    if (T >= a[0]) { const q = Math.min(2.5, T - a[0]); x = a[1] + a[5] * q; y = a[2] + vy * q * .7; }
-    else { let i = n - 1; while (i > 0 && s[i - 1][0] > T) i--; const c = s[Math.max(0, i - 1)], d = s[i], q = d[0] > c[0] ? Math.max(0, Math.min(1, (T - c[0]) / (d[0] - c[0]))) : 0; x = c[1] + (d[1] - c[1]) * q; y = c[2] + (d[2] - c[2]) * q; th = c[3] + (d[3] - c[3]) * q; }
+    if (T >= a[0]) { const q = Math.min(2.5, T - a[0]); x = a[1] + a[5] * q; y = a[2] + vy * q * .7;
+      const w = a[6] || 0; if (Math.abs(w) > .5) { const V = Math.hypot(a[5], a[7]), h = Math.atan2(a[7], a[5] * a[4]), u = Math.min(q, 4.5 / Math.abs(w)); x = a[1] + a[4] * V / w * (Math.sin(h + w * u) - Math.sin(h)); y = Math.max(K.ground(x) + 8, a[2] - V / w * (Math.cos(h + w * u) - Math.cos(h))); th = a[3] + w * u; } } // halfway round a loop: carry on round
+    else { let i = n - 1; while (i > 0 && s[i - 1][0] > T) i--; const c = s[Math.max(0, i - 1)], d = s[i], q = d[0] > c[0] ? Math.max(0, Math.min(1, (T - c[0]) / (d[0] - c[0]))) : 0; x = c[1] + (d[1] - c[1]) * q; y = c[2] + (d[2] - c[2]) * q; th = c[3] + (Math.abs(d[3] - c[3]) > 3 ? 0 : d[3] - c[3]) * q; }
     if (r.fresh && r.px != null) { r.ox = r.px - x; r.oy = r.py - y; if (Math.abs(r.ox) > 400) r.ox = r.oy = 0; } r.fresh = false; const e = Math.exp(-2.5 * dt); r.ox = (r.ox || 0) * e; r.oy = (r.oy || 0) * e; r.px = x + r.ox; r.py = y + r.oy; r.th = th; r.dir = a[4];
   }
   async function readTracks() {
@@ -130,7 +131,7 @@
     await Promise.all(g().players.map(async (p, i) => {
       if (p.cid === ME || p.bot || p.gone || p.res) { const t = tracks.get(p.cid); if (t) t.up = false; return; } let d = null; try { d = await adapter.get(tkey(i)); } catch (e) { return; }
       if (room !== me || !d || d.day !== day || !d.s || !d.s.length) return; const o = tracks.get(p.cid), r = o && o.day === day ? o : { day }; if (r.rev === d.rev) return;
-      Object.assign(r, { rev: d.rev, p, s: d.s, k: d.k || 0, u: d.u, w: d.w, h: d.h, left: d.left, up: d.w !== 'down', fresh: true }); tracks.set(p.cid, r);
+      Object.assign(r, { rev: d.rev, p, s: d.s, k: d.k || 0, u: d.u, w: d.w, h: d.h, sp: d.sp, left: d.left, up: d.w !== 'down', fresh: true }); tracks.set(p.cid, r);
     }));
     if (shown === 'wait') status();
   }
@@ -142,7 +143,7 @@
   const swatch = p => `<i class="swatch" style="background:${p.color}"></i>`;
   function bar() {
     const b = $('netbar'), G = g(); if (!b || !G) return; const l = N.standings(G), rdy = G.players.filter(p => p.ready && !p.gone && !p.bot), solo = G.players.filter(p => !p.bot && !p.gone).length < 2;
-    b.innerHTML = `<b>Day ${G.day} of ${G.days}, ${esc(WORLDS[G.today.world || 0].n)}. Everybody is at ${esc(STRIPS[G.today.field].n)}. ${esc(K.WX[G.today.wx].t)}.</b><br>${l.map((p, i) => `<span class="nw">${swatch(p)}${esc(p.name)} ${money(p.cid === ME ? worth() : p.worth)}</span>`).join(' ')}<br>${solo ? '' : rdy.length ? `Ready: ${esc(list(rdy.map(p => p.name)))}.` : 'Nobody is ready yet.'} If two pilots take the same customer, only the first to land keeps the fare.${N.isRace(G, G.day + 1) && G.day < G.days ? ' Tomorrow is a ring race.' : ''}`;
+    b.innerHTML = `<b>Day ${G.day} of ${G.days}, ${esc(WORLDS[G.today.world || 0].n)}. Everybody is at ${esc(STRIPS[G.today.field].n)}. ${esc(K.WX[G.today.wx].t)}.</b><br>${l.map((p, i) => `<span class="nw">${swatch(p)}${esc(p.name)} ${money(p.cid === ME ? worth() : p.worth)}</span>`).join(' ')}<br>${solo ? '' : rdy.length ? `Ready: ${esc(list(rdy.map(p => p.name)))}.` : 'Nobody is ready yet.'} If two pilots take the same customer, only the first to land keeps the fare.${N.isRace(G, G.day + 1) && G.day < G.days ? ' Tomorrow is an air race.' : ''}`;
   }
   const late = () => Date.now() - (seen[g().v] || Date.now()) > PATIENCE;
   function waitScreen(top) {
@@ -152,7 +153,7 @@
   }
   function status() {
     const b = $('nstat'), G = g(); if (!b || !G) return; const wait = N.waitingOn(G);
-    b.innerHTML = G.players.filter(p => !p.gone).map(p => { const r = p.bot && G.phase === 'fly' && !p.ready.sit ? botNow(p, (Date.now() - (seen[G.v] || Date.now())) / 1000 - 4) : tracks.get(p.cid), w = !wait.includes(p.cid) && !(r && r.bot && r.up && !r.still); let s = G.phase === 'fly' ? (w ? 'Down' : r && r.day === G.day && r.up ? `In the air, ${(r.left / 1609).toFixed(1)} miles to go${r.w === 'alone' ? '. Their passenger jumped' : G.kind === 'race' ? `, ${r.h} rings` : ''}` : 'In the air') : w ? 'Ready' : G.phase === 'hangar' ? 'Still choosing' : 'Reading the results'; return `<div class="line"><span>${swatch(p)}${esc(p.name)}</span><b>${s}</b></div>`; }).join('');
+    b.innerHTML = G.players.filter(p => !p.gone).map(p => { const r = p.bot && G.phase === 'fly' && !p.ready.sit ? botNow(p, (Date.now() - (seen[G.v] || Date.now())) / 1000 - 4) : tracks.get(p.cid), w = !wait.includes(p.cid) && !(r && r.bot && r.up && !r.still); let s = G.phase === 'fly' ? (w ? 'Down' : r && r.day === G.day && r.up ? `In the air, ${(r.left / 1609).toFixed(1)} miles to go${r.w === 'alone' ? '. Their passenger jumped' : G.kind === 'race' ? `, ${(r.sp || []).length} checkpoints` : ''}` : 'In the air') : w ? 'Ready' : G.phase === 'hangar' ? 'Still choosing' : 'Reading the results'; return `<div class="line"><span>${swatch(p)}${esc(p.name)}</span><b>${s}</b></div>`; }).join('');
     const o = $('non'); if (o) o.hidden = !(late() && wait.length && !wait.includes(ME));
   }
   function clocks() { if (shown === 'wait' || shown === 'results') { const o = $('non'); if (o) { const w = N.waitingOn(g()); o.hidden = !(late() && w.length && !w.includes(ME)); } } }
@@ -163,7 +164,8 @@
   }
   function raceCard() {
     const G = g(), T = G.today; K.world(T.world || 0); K.backdrop(T.field, T.wx);
-    K.show(`<div class="netbar" id="netbar"></div><h2>Ring race: ${esc(STRIPS[T.field].n)} to ${esc(STRIPS[T.to].n)}</h2><p>${T.rings.length} rings. ${T.world ? esc(WORLDS[T.world].n) + '. ' : ''}Everybody flies the same plane, so your own stays in the hangar and nothing you break costs you.</p><div class="line"><span>First through a ring</span><b class="pos">${money(N.RING)} each</b></div><div class="line"><span>First to stop on the runway</span><b class="pos">${money(N.HOME[0])}</b></div>${G.players.filter(p => !p.gone).length > 2 ? `<div class="line"><span>Second</span><b class="pos">${money(N.HOME[1])}</b></div>` : ''}<p><b>Slipstream:</b> tuck in right behind another plane and you go faster. The rings count even if you crash later.</p><p class="row"><button class="go" id="b1">Ready to race</button><button id="b2">Sit out</button></p>`, 'mid');
+    const n = G.players.filter(p => !p.gone).length, loops = T.rings.filter(h => h.loop).length;
+    K.show(`<div class="netbar" id="netbar"></div><h2>Air race: ${esc(STRIPS[T.field].n)} to ${esc(STRIPS[T.to].n)}</h2><p>${T.rings.length} checkpoints and ${loops} loop${loops > 1 ? 's' : ''}, everybody at once. ${T.world ? esc(WORLDS[T.world].n) + '. ' : ''}You all fly the same trick plane, so your own stays in the hangar and nothing you break costs you.</p>${N.PRIZE.slice(0, Math.max(1, n - 1)).map((v, i) => `<div class="line"><span>${['Fastest over the line', 'Second', 'Third', 'Fourth', 'Fifth'][i]}</span><b class="pos">${money(v)}</b></div>`).join('')}<p><b>Land it, or you get nothing.</b> Missed checkpoint: ${B.MISS} seconds added. Skipped loop: ${B.SKIP}.</p><p><b>To loop:</b> full power, then hold Nose up until you are all the way round.</p><p><b>Slipstream:</b> tuck in right behind another plane and you go faster. Touch it and you crash.</p><p class="row"><button class="go" id="b1">Ready to race</button><button id="b2">Sit out</button></p>`, 'mid');
     K.on('b1', () => NET.pick(0)); K.on('b2', () => NET.pick(-1)); const b = $('netbar'); b.innerHTML = `<b>${G.mode === 'race' ? 'Race' : 'Day'} ${G.day} of ${G.days}. ${esc(K.WX[T.wx].t)}.</b> ${N.standings(G).map(p => `<span class="nw">${swatch(p)}${esc(p.name)} ${money(p.worth)}</span>`).join(' ')}`;
   }
   const HOW = { sat: 'Stayed on the ground.', late: 'Did not come back in time.', abducted: 'Abducted. The plane is still up there.', crash: 'Crashed.', field: 'Landed in a field.', landed: 'Landed.' };
@@ -171,7 +173,7 @@
     const v = p => (p.res.sum || 0) + p.adj;
     return G.players.filter(p => !p.gone || p.res.kind !== 'sat').sort((a, b) => v(b) - v(a)).map(p => {
       const r = p.res, j = G.kind === 'taxi' && p.ready && p.ready.job >= 0 ? G.today.jobs[p.ready.job] : null;
-      const what = G.kind === 'race' && r.rings ? `${r.rings.filter(t => t > 0).length} of ${G.today.rings.length} rings. ${r.home ? `Landed in ${r.home.toFixed(1)} seconds.` : r.kind === 'crash' ? 'Crashed.' : 'Did not land at the finish.'}` : (j ? `${esc(j.who)} to ${esc(STRIPS[j.to].n)}. ` : '') + (r.jumped ? 'The passenger jumped out. ' : '') + (HOW[r.kind] || '');
+      const what = G.kind === 'race' && r.want != null ? `${r.hit} of ${G.today.rings.length} checkpoints, ${r.loops} of ${r.want} loops. ${r.kind === 'crash' ? 'Crashed.' : r.home ? 'Landed.' : 'Never found a runway.'}` : (j ? `${esc(j.who)} to ${esc(STRIPS[j.to].n)}. ` : '') + (r.jumped ? 'The passenger jumped out. ' : '') + (HOW[r.kind] || '');
       return `<div class="fix"><div><b>${swatch(p)}${esc(p.name)}${G.dayWinner === p.cid ? ' won the ' + (G.kind === 'race' ? 'race' : 'day') : ''}</b><br>${what}${(G.lines[p.cid] || []).map(l => `<br>${esc(l[0])}${l[1] ? `: <b class="${l[1] < 0 ? 'neg' : 'pos'}">${money(l[1])}</b>` : ''}`).join('')}</div><h3 class="${v(p) < 0 ? 'neg' : 'pos'}">${money(v(p))}</h3></div>`;
     }).join('');
   }
@@ -198,7 +200,7 @@
     if (st.adj !== (me.adjAll || 0)) { K.S.cash += (me.adjAll || 0) - st.adj; st.adj = me.adjAll || 0; NET.save(); }
     if (st.day !== G.day && G.phase !== 'over') { st.day = G.day; K.S.world = G.today.world || 0; K.S.at = G.today.field; NET.save(); shown = ''; }
     if (G.phase === 'over') { if (shown !== 'over') { shown = 'over'; K.F = null; over(); } return; }
-    if (doc.code !== 'BOTS') GS.rememberRoom(doc.code, { label: G.mode === 'race' ? 'Ring races' : 'Air taxi, ' + G.players.length + ' pilots', detail: `${G.mode === 'race' ? 'race' : 'day'} ${G.day} of ${G.days}` });
+    if (doc.code !== 'BOTS') GS.rememberRoom(doc.code, { label: G.mode === 'race' ? 'Air races' : 'Air taxi, ' + G.players.length + ' pilots', detail: `${G.mode === 'race' ? 'race' : 'day'} ${G.day} of ${G.days}` });
     if (G.phase === 'hangar') { if (me.ready) { if (shown !== 'wait') { shown = 'wait'; waitScreen(); } else status(); } else if (shown !== 'pick') { shown = 'pick'; K.F = null; G.kind === 'race' ? raceCard() : K.hangar(); } else if (G.kind === 'taxi') bar(); return; }
     if (G.phase === 'fly') { if (reading) return; if (!me.res) { if (shown !== 'fly') fly(); } else if (shown !== 'fly' && shown !== 'wait') { shown = 'wait'; waitScreen(); } else if (shown === 'wait') status(); return; }
     // results: somebody still reading their own bill keeps it until they press on. Too slow to land? The day is over anyway
@@ -221,7 +223,7 @@
   const profile = () => get('arcade:profile', {}) || {}, myName = () => { const n = $('netName').value.trim().slice(0, 14) || 'Pilot'; if (n !== profile().name) set('arcade:profile', Object.assign(profile(), { name: n })); return n; };
   const btns = (id, l, on, pick) => { $(id).innerHTML = l.map(([v, t]) => `<button data-v="${v}" class="${String(v) === String(on) ? 'on' : ''}" aria-pressed="${String(v) === String(on)}">${t}</button>`).join(''); $(id).querySelectorAll('button').forEach(b => { b.onclick = () => pick(b.dataset.v); }); };
   const PLACES = WORLDS.map((w, i) => [i, w.n]).concat([['mix', 'A new one every day']]);
-  function choose() { btns('netWorld', PLACES, opts.world, w => { opts.world = w === 'mix' ? w : +w; choose(); }); btns('netMode', [['taxi', 'Air taxi, with a ring race every third day'], ['race', 'Ring races only']], opts.mode, m => { opts = { mode: m, days: DAYS[m][1][0], world: opts.world }; choose(); }); btns('netDays', DAYS[opts.mode].map(([d, t]) => [d, opts.mode === 'race' ? t : `${t}, ${d} days`]), opts.days, d => { opts.days = +d; choose(); }); }
+  function choose() { btns('netWorld', PLACES, opts.world, w => { opts.world = w === 'mix' ? w : +w; choose(); }); btns('netMode', [['taxi', 'Air taxi, with an air race every third day'], ['race', 'Air races only']], opts.mode, m => { opts = { mode: m, days: DAYS[m][1][0], world: opts.world }; choose(); }); btns('netDays', DAYS[opts.mode].map(([d, t]) => [d, opts.mode === 'race' ? t : `${t}, ${d} days`]), opts.days, d => { opts.days = +d; choose(); }); }
   function open() { $('panel').hidden = true; $('online').hidden = false; $('onlineStart').hidden = false; $('lobby').hidden = true; $('netName').value = profile().name || ''; $('netFirst').hidden = K.licensed() > 2; const o = old(); $('botOn').hidden = !o; if (o) $('botOn').textContent = `Carry on, ${o.game.mode === 'race' ? 'race' : 'day'} ${o.game.day} of ${o.game.days}`; choose(); }
   async function enter(r, look) { if (look) await r.refresh(); if (room && room !== r) room.stop(); room = r; doc = null; st = null; outRev = 0; out = null; tracks.clear(); if ($('online').hidden) open(); r.start(TICK); onDoc(r.doc); }
   // against bots only: the same game, but the room is kept on this device, so it needs no server and no friends
@@ -254,7 +256,7 @@
   function lobby() {
     if ($('online').hidden) open(); $('onlineStart').hidden = true; const b = $('lobby'), host = doc.host === ME, o = doc.opts || opts; b.hidden = false;
     const alone = doc.code === 'BOTS';
-    b.innerHTML = `<h2>${alone ? 'You against the bots' : 'Room ' + esc(doc.code)}</h2><p>${esc((PLACES.find(p => String(p[0]) === String(o.world || 0)) || PLACES[0])[1])}. ${o.mode === 'race' ? `${o.days} ring races.` : `${o.days} days of air taxi, with a ring race every third day.`}${alone ? '' : ' Send the others this code, or the link.'}</p>${doc.seats.map((s, i) => `<div class="line"><span><i class="swatch" style="background:${N.COLORS[i]}"></i>${esc(s.name)}${s.cid === ME ? ' (you)' : ''}</span><b>${s.bot ? (host ? `<button data-skill="${s.cid}" title="Change how good this bot is">${B.SKILLS[s.skill].t}</button> <button data-out="${s.cid}">Remove</button>` : `Bot, ${B.SKILLS[s.skill].t.toLowerCase()}`) : s.cid === doc.host ? 'Host' : ''}</b></div>`).join('')}<p class="row">${host && doc.seats.length < 6 ? '<button id="lbot">Add a bot</button>' : ''}${alone ? '' : '<button id="lcopy">Copy link</button>'}${host ? `<button class="go" id="lgo" ${doc.seats.length < 2 ? 'disabled' : ''}>${doc.seats.length < 2 ? 'Waiting for a second pilot' : `Start with ${doc.seats.length} pilots`}</button>` : ''}</p>${host ? '' : '<p>The host starts the game.</p>'}`;
+    b.innerHTML = `<h2>${alone ? 'You against the bots' : 'Room ' + esc(doc.code)}</h2><p>${esc((PLACES.find(p => String(p[0]) === String(o.world || 0)) || PLACES[0])[1])}. ${o.mode === 'race' ? `${o.days} air races.` : `${o.days} days of air taxi, with an air race every third day.`}${alone ? '' : ' Send the others this code, or the link.'}</p>${doc.seats.map((s, i) => `<div class="line"><span><i class="swatch" style="background:${N.COLORS[i]}"></i>${esc(s.name)}${s.cid === ME ? ' (you)' : ''}</span><b>${s.bot ? (host ? `<button data-skill="${s.cid}" title="Change how good this bot is">${B.SKILLS[s.skill].t}</button> <button data-out="${s.cid}">Remove</button>` : `Bot, ${B.SKILLS[s.skill].t.toLowerCase()}`) : s.cid === doc.host ? 'Host' : ''}</b></div>`).join('')}<p class="row">${host && doc.seats.length < 6 ? '<button id="lbot">Add a bot</button>' : ''}${alone ? '' : '<button id="lcopy">Copy link</button>'}${host ? `<button class="go" id="lgo" ${doc.seats.length < 2 ? 'disabled' : ''}>${doc.seats.length < 2 ? 'Waiting for a second pilot' : `Start with ${doc.seats.length} pilots`}</button>` : ''}</p>${host ? '' : '<p>The host starts the game.</p>'}`;
     b.querySelectorAll('[data-out]').forEach(e => { e.onclick = () => room.edit(d => { d.seats = d.seats.filter(s => s.cid !== e.dataset.out); }); });
     b.querySelectorAll('[data-skill]').forEach(e => { e.onclick = () => room.edit(d => { const s = d.seats.find(q => q.cid === e.dataset.skill), k = Object.keys(B.SKILLS); if (s) s.skill = k[(k.indexOf(s.skill) + 1) % k.length]; }); });
     if ($('lbot')) $('lbot').onclick = () => room.edit(d => (d.status === 'lobby' ? addBot(d) : false));

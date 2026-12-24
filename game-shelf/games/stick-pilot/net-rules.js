@@ -4,13 +4,13 @@
  *   fly      everybody is ready: all take off together and share the sky
  *   results  everybody is down: who earned what, and who beat whom
  *   over     after the last day: the company worth the most wins
- * Every third day of a taxi game is a ring race; a race game is all ring races.
+ * Every third day of a taxi game is an air race; a race game is all air races.
  * make = { taxi(day, n, g), race(day, g) } builds a day's fares or course (ui.js knows the map; this file does not).
  * Bots are players with bot: true. make.botPick(g, p) chooses for them, make.botFly(g, p) says how the flight goes. They
  * are always ready at once, so nobody ever waits for one. g.world = 0 to 3, or 'mix' for a different world every day. */
 (function (root) {
   'use strict';
-  const RING = 40, HOME = [200, 100, 50], LATE = 0.75; // prize per ring, for landing first / second / third, and what the slower of two pilots on one fare hands back
+  const PRIZE = [500, 300, 150, 75, 40], LATE = 0.75; // an air race pays the first five who land it, and never the last one; and what the slower of two pilots on one fare hands back
   const COLORS = ['#e2382c', '#2f6fd0', '#2ea05a', '#ff8a1f', '#8e4ec6', '#1fa3a3'];
   const who = (g, cid) => g.players.find(p => p.cid === cid);
   const inDay = g => g.players.filter(p => !p.gone);
@@ -44,7 +44,7 @@
     for (const p of g.players) if (p.bot && !p.res) { p.res = make.botFly(g, p); p.worth += p.res.sum || 0; }
     settle(g);
   }
-  // res: taxi { kind, head, sum, paid, pay, air, to } or race { kind, home: seconds or null, rings: [seconds or 0] }; worth after the flight
+  // res: taxi { kind, head, sum, paid, pay, air, to } or race { kind, race: seconds to the line, 0 = never crossed it, home: seconds when landed or 0, hit, loops, want }; worth after the flight
   function landed(g, cid, res, worth) {
     const p = who(g, cid); if (!p || g.phase !== 'fly' || p.res) return false;
     p.res = res; if (worth != null) p.worth = worth; settle(g); return true;
@@ -53,15 +53,11 @@
     if (g.phase !== 'fly' || !g.players.every(p => p.res)) return;
     g.phase = 'results'; g.v++; const line = (p, t, v) => { (g.lines[p.cid] = g.lines[p.cid] || []).push([t, v]); p.adj += v; p.adjAll = (p.adjAll || 0) + v; p.worth += v; };
     if (g.kind === 'race') {
-      const n = g.today.rings.length, got = new Map();
-      for (let i = 0; i < n; i++) {
-        const best = g.players.filter(p => p.res.rings && p.res.rings[i] > 0).sort((a, b) => a.res.rings[i] - b.res.rings[i])[0];
-        if (best) got.set(best, (got.get(best) || 0) + 1);
-      }
-      for (const [p, k] of got) line(p, `First through ${k} of ${n} rings`, k * RING);
-      const home = g.players.filter(p => p.res.home > 0).sort((a, b) => a.res.home - b.res.home);
-      home.slice(0, Math.max(1, inDay(g).length - 1)).forEach((p, i) => { if (HOME[i]) line(p, ['First', 'Second', 'Third'][i] + ' to land', HOME[i]); });
-      const top = g.players.slice().sort((a, b) => b.adj - a.adj)[0]; if (top.adj > 0) { top.won++; g.dayWinner = top.cid; } else g.dayWinner = null;
+      // the quickest over the line, out of those who then landed. race: their time, with the seconds for what they missed already in it
+      const over = g.players.filter(p => p.res.race > 0).sort((a, b) => a.res.race - b.res.race), l = over.filter(p => p.res.home > 0), paid = Math.max(1, inDay(g).length - 1);
+      l.forEach((p, i) => line(p, `${['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth'][i]}, in ${p.res.race.toFixed(1)} seconds`, i < paid ? PRIZE[i] || 0 : 0));
+      for (const p of over) if (!l.includes(p)) line(p, `Over the line in ${p.res.race.toFixed(1)} seconds, but never landed it. No prize`, 0);
+      if (l.length) { l[0].won++; g.dayWinner = l[0].cid; } else g.dayWinner = null;
       return;
     }
     // two pilots on one fare: the customers go with whoever lands them first
@@ -89,6 +85,6 @@
   }
   function quit(g, cid, make) { const p = who(g, cid); if (!p || p.gone) return false; p.gone = true; if (g.phase === 'hangar') { p.ready = { sit: true }; takeOff(g, make); } else if (g.phase === 'fly') { if (!p.res) p.res = { kind: 'late', sum: 0 }; settle(g); } else if (g.phase === 'results') { p.next = true; if (g.players.every(q => q.next)) startDay(g, make); } return true; }
 
-  const api = { newGame, ready, unready, landed, next, goOn, quit, waitingOn, standings, isRace, who, RING, HOME, LATE, COLORS };
+  const api = { newGame, ready, unready, landed, next, goOn, quit, waitingOn, standings, isRace, who, PRIZE, LATE, COLORS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StickNet = api;
 })(typeof window !== 'undefined' ? window : globalThis);
