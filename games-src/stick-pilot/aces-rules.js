@@ -15,12 +15,13 @@
     { n: 'The Hornet', turn: 1.45, v: 41, hp: 85, need: 3, why: 'Turns inside anybody. Slow, and made of paper.' },
     { n: 'The Plough', turn: 1.08, v: 49, hp: 125, need: 6, why: 'Fast and hard to hurt. Turns like a barn.' }];
   const LOADS = { bomb: { n: 4, t: 'Bombs' }, cam: { n: 3, t: 'Camera' }, gun: { n: 0, t: 'Guns only' } };
-  const PTS = { bomb: 2, photo: 3, balloon: 3, down: 2, bomber: 2, bomberDown: 2 };
+  const PTS = { bomb: 2, photo: 3, balloon: 3, down: 2, bomber: 2, bomberDown: 2, car: 1, carIn: 1 };
   const GUN = { every: .125, hot: 3, cool: 2.2, jam: 4, v: 170, life: 1.1, dmg: 5, twin: 7, r: 6.5, ammo: 90 };
   const FLAK = { every: 3, range: 330, low: 25, r: 13, dmg: 18 };
   const ZONE = 720, TARGETS = [[-115, -42], [0, 38], [115, -8]], TR = 15, LOOK = 400, AFTER = 190, QUIET = 60, SHARP = 230; // targets: metres along, metres across
   const FLAKS = [[1110, 0], [960, 0], [ZONE + 70, 74], [ZONE - 70, -78]], BALLOON = 1010, BUP = 165, BHP = 60, BR = 13;
   const BOMBER = { first: 30, every: 100, v: 31, y: 185, hp: 85, r: 8 }, STALL = 23, WALL = 420, CEIL = 430;
+  const CAR = { every: 36, early: 35, v: 13, hp: 15, r: 7, from: LEN / 2 + 20, to: LEN - FIELD - 50 }; // cars from the front to the other side's field: something to shoot on the way out and the way home
   const SKILL = [ // rookies to Major Mustache: how wide they aim, how early they shoot, how often they think, how well they dodge
     { t: 'Rookie', aim: .24, far: 90, think: .5, dodge: .25, scatter: 13, runs: .7 }, { t: 'Pilot', aim: .15, far: 115, think: .3, dodge: .55, scatter: 9, runs: .85 },
     { t: 'Old hand', aim: .09, far: 140, think: .2, dodge: .75, scatter: 6, runs: 1 }, { t: 'Ace', aim: .05, far: 165, think: .12, dodge: .9, scatter: 4, runs: 1 }];
@@ -36,8 +37,8 @@
   function battle(o) {
     const B = { t: 0, rng: (o.seed >>> 0) || 1, own: o.own ? new Set(o.own) : null, me: o.me || 'x', n: 0, seen: {}, out: [], news: [], score: [0, 0], planes: [], shots: [], shells: [], bombs: [], over: false, secs: o.secs || SECS,
       targets: [0, 1].map(s => TARGETS.map(([d, z]) => ({ x: at(s, ZONE + d), z, gone: -1 }))), flaks: [0, 1].map(s => FLAKS.map(([d, z], i) => ({ x: at(s, d), z, quiet: -1, ph: (i * .43 + s * .2) % 1 }))),
-      balloon: [0, 1].map(s => ({ x: at(s, BALLOON), y: ground(at(s, BALLOON)) + BUP, hp: BHP, gen: 0, back: 0 })), bomber: [null, null], tally: {} };
-    for (const s of o.seats) { const p = { id: s.id, name: s.name, side: s.side, kind: s.kind || 0, bot: !!s.bot, skill: s.skill == null ? 1 : s.skill, ace: !!s.ace, slot: B.planes.filter(q => q.side === s.side).length, load: s.load || 'bomb', lives: 0 }; B.planes.push(p); B.tally[p.id] = { down: 0, bomb: 0, photo: 0, balloon: 0, lost: 0, shots: 0, hits: 0 }; fresh(B, p); }
+      balloon: [0, 1].map(s => ({ x: at(s, BALLOON), y: ground(at(s, BALLOON)) + BUP, hp: BHP, gen: 0, back: 0 })), bomber: [null, null], cars: [[], []], tally: {} };
+    for (const s of o.seats) { const p = { id: s.id, name: s.name, side: s.side, kind: s.kind || 0, bot: !!s.bot, skill: s.skill == null ? 1 : s.skill, ace: !!s.ace, slot: B.planes.filter(q => q.side === s.side).length, load: s.load || 'bomb', lives: 0 }; B.planes.push(p); B.tally[p.id] = { down: 0, bomb: 0, photo: 0, balloon: 0, car: 0, lost: 0, shots: 0, hits: 0 }; fresh(B, p); }
     return B;
   }
   const spec = p => PLANES[p.kind] || PLANES[0], owns = (B, p) => !B.own || B.own.has(p.id), by = (B, id) => B.planes.find(p => p.id === id);
@@ -52,6 +53,7 @@
     if (e.k === 'hit') { const p = by(B, e.to); if (p && owns(B, p)) hurt(B, p, e.d, e.by); if (T.hits != null) T.hits++; }
     else if (e.k === 'balloon') { const b = B.balloon[e.s]; if (b.gen !== e.g || b.hp <= 0) return; b.hp -= e.d; if (b.hp <= 0) { b.back = e.t + 105; b.burst = e.t; if (T.balloon != null) T.balloon++; sc(1 - e.s, PTS.balloon, 'balloon'); } }
     else if (e.k === 'bomber') { const b = B.bomber[e.s]; if (!b || b.n !== e.g || b.hp <= 0) return; b.hp -= e.d; if (b.hp <= 0) { b.fall = B.t; b.fx = b.x; if (T.down != null) T.down++; sc(1 - e.s, PTS.bomberDown, 'bomberDown'); } }
+    else if (e.k === 'car') { const b = B.cars[e.s].find(q => q.n === e.g); if (!b || b.home || b.hp <= 0) return; b.hp -= e.d; if (b.hp <= 0) { b.gone = B.t; if (T.car != null) T.car++; sc(1 - e.s, PTS.car, 'car'); } }
     else if (e.k === 'bomb') { if (e.i < 0) return; if (e.f) { B.flaks[e.s][e.i].quiet = e.t + QUIET; B.news.push({ k: 'quiet', side: 1 - e.s, n: 0, by: e.by, t: B.t }); } else { const g = B.targets[e.s][e.i]; if (g.gone > e.t) return; g.gone = e.t + QUIET; if (T.bomb != null) T.bomb++; sc(1 - e.s, PTS.bomb, 'bomb'); } }
     else if (e.k === 'photo') { if (T.photo != null) T.photo += e.c; sc(e.s, PTS.photo * e.c, 'photo'); }
     else if (e.k === 'down') { const p = by(B, e.who); if (B.tally[e.who]) B.tally[e.who].lost++; if (e.by) { if (T.down != null) T.down++; sc(1 - p.side, PTS.down, e.by === 'flak' ? 'flak' : 'down'); } else B.news.push({ k: 'crash', side: 1 - p.side, n: 0, who: e.who, t: B.t }); }
@@ -117,8 +119,9 @@
   // ---------- everything else in the sky ----------
   function bullets(B) {
     for (const b of B.shots) {
-      b.t += DT; const x0 = b.x, y0 = b.y; b.x += b.vx * DT; b.y += b.vy * DT; if (b.y < ground(b.x)) { b.t = 9; continue; } if (!b.live) continue; const o = 1 - b.side;
+      b.t += DT; const x0 = b.x, y0 = b.y; b.x += b.vx * DT; b.y += b.vy * DT; if (!b.live) { if (b.y < ground(b.x)) b.t = 9; continue; } const o = 1 - b.side;
       const near = (x, y, r) => { const dx = b.x - x0, dy = b.y - y0, k = cl(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(x0 + dx * k - x, y0 + dy * k - y) < r; };
+      const v = b.y < ground(b.x) + 14 && B.cars[o].find(q => q.hp > 0 && !q.home && near(q.x, ground(q.x) + 3, CAR.r)); if (v) { b.t = 9; v.spark = B.t; emit(B, { k: 'car', s: o, g: v.n, d: b.d, by: b.by }); continue; } if (b.y < ground(b.x)) { b.t = 9; continue; }
       for (const p of B.planes) if (p.side === o && flying(p) && near(p.x, p.y + 1.6, GUN.r)) { b.t = 9; p.spark = B.t; emit(B, { k: 'hit', to: p.id, d: b.d, by: b.by }); break; }
       if (b.t > 8) continue; const l = B.balloon[o]; if (l.hp > 0 && near(l.x, l.y, BR)) { b.t = 9; l.spark = B.t; emit(B, { k: 'balloon', s: o, g: l.gen, d: b.d, by: b.by }); continue; }
       const m = B.bomber[o]; if (m && m.hp > 0 && near(m.x, m.y + 2, BOMBER.r)) { b.t = 9; m.spark = B.t; emit(B, { k: 'bomber', s: o, g: m.n, d: b.d, by: b.by }); } }
@@ -136,9 +139,13 @@
     for (const b of B.bombs) { b.t += DT; if (b.t < b.T || b.done) continue; b.done = 1; b.hit = 0; if (!b.live) continue; const o = 1 - b.side, i = B.targets[o].findIndex(q => q.gone <= B.t && Math.abs(q.x - b.x1) < TR && Math.abs(q.z - b.z1) < TR);
       const f = i < 0 ? B.flaks[o].findIndex(q => q.z && q.quiet <= B.t && Math.hypot(q.x - b.x1, q.z - b.z1) < TR) : -1; b.hit = i >= 0 ? 1 : f >= 0 ? 2 : 0; const me = by(B, b.by); if (me) me.boom = { t: B.t, hit: b.hit }; emit(B, i >= 0 ? { k: 'bomb', s: o, i, by: b.by } : f >= 0 ? { k: 'bomb', s: o, i: f, f: 1, by: b.by } : { k: 'bomb', i: -1, by: b.by }); }
     B.bombs = B.bombs.filter(b => b.t < b.T + 3); }
+  function cars(B, s) { // by the clock too: which ones are on the road now, and how far
+    const now = B.t + CAR.early, L = B.cars[s], last = Math.floor(now / CAR.every); for (let n = Math.max(0, last - 2); n <= last; n++) if (!L.some(c => c.n === n) && (now - n * CAR.every) * CAR.v < CAR.to - CAR.from) L.push({ n, hp: CAR.hp, x: 0 });
+    for (const c of L) { if (c.hp <= 0) continue; const d = CAR.from + (now - c.n * CAR.every) * CAR.v; c.x = at(s, Math.min(d, CAR.to)); if (d >= CAR.to && !c.home) { c.home = B.t; B.score[s] += PTS.carIn; B.news.push({ k: 'carIn', side: s, n: PTS.carIn, t: B.t }); } }
+    if (L.length > 4 || L.length && L[0].home && B.t - L[0].home > 6) L.shift(); }
   function friends(B) { // the slow bombers and the balloons run on the clock, so every device has them in the same place
     for (const s of [0, 1]) {
-      const l = B.balloon[s]; if (l.hp <= 0 && B.t > l.back) { l.hp = BHP; l.gen++; l.back = B.t; }
+      cars(B, s); const l = B.balloon[s]; if (l.hp <= 0 && B.t > l.back) { l.hp = BHP; l.gen++; l.back = B.t; }
       const n = Math.floor((B.t - BOMBER.first) / BOMBER.every); if (n < 0) continue; const age = B.t - BOMBER.first - n * BOMBER.every; let m = B.bomber[s]; if (!m || m.n !== n) { if (m && !m.fall && !m.home && m.hp > 0) arrive(B, s, m); m = B.bomber[s] = { n, hp: BOMBER.hp, x: 0, y: BOMBER.y }; }
       if (m.home) { m.x += way(s) * BOMBER.v * DT; m.y += 4 * DT; continue; } if (m.hp <= 0) { m.y = Math.max(ground(m.x), m.y - 26 * DT); m.x += way(s) * 24 * DT * (m.y > ground(m.x) ? 1 : 0); continue; }
       m.x = at(s, age * BOMBER.v); m.y = BOMBER.y + 5 * Math.sin(age / 3); if ((m.x - zone(1 - s)) * way(s) >= 0) arrive(B, s, m); } }
@@ -158,7 +165,8 @@
     I.p = steer(B, p, A, k, I); // the air
     if (B.t < A.next) I.p = A.hold; else { A.next = B.t + k.think * .35; A.hold = I.p; }
     if (B.t - (p.left || -99) < 9) return I;
-    if (alt(p) < 24 && !A.landing || p.y + Math.sin(p.a) * p.v * 1.6 < ground(p.x + Math.cos(p.a) * p.v * 1.6) + (A.landing ? 0 : 22)) { if (!A.landing) { I.p = upright(p) ? 1 : -1; if (!upright(p) && !p.turn) I.turn = true; } }
+    const safe = B.t - (A.dive || -9) < .5 ? 1.05 : 1.6; // diving at a car they pull up later
+    if (alt(p) < 24 && !A.landing || p.y + Math.sin(p.a) * p.v * safe < ground(p.x + Math.cos(p.a) * p.v * safe) + (A.landing ? 0 : 22)) { if (!A.landing) { I.p = upright(p) ? 1 : -1; if (!upright(p) && !p.turn) I.turn = true; } }
     return I; }
   const h0 = h => h.z;
   function steer(B, p, A, k, I) {
@@ -178,6 +186,8 @@
     if (mark) {
       const d = Math.hypot(mark.x - p.x, mark.y - p.y), T = d / (GUN.v + p.v * .6); if (B.t > (A.et || 0)) { A.et = B.t + .7; A.err = gauss(B) * k.aim; } tx = mark.x + (mark.vx - Math.cos(p.a) * 0) * T; ty = mark.y + mark.vy * T; const want = Math.atan2(ty - p.y, tx - p.x) + A.err * (mark.r > 2 ? .4 : 1), df = wrap(want - p.a);
       if (mark.r === 1 && d < 38) A.away = B.t + .8; I.fire = Math.abs(df) < Math.max(.05, 5 * mark.r / d) && d < k.far * (mark.r > 1 ? 1.1 : 1) && p.heat < .82; if (mark.r > 1 && d < 40) { A.away = B.t + 2.2; } if (A.away > B.t) { const up = mark.y < p.y || alt(p) < 60 ? .5 : -.4; return aim(B, p, I, f < 0 ? Math.PI - up : up); } return aim(B, p, I, want); }
+    const cr = hp > .45 && p.ammo > 8 && p.v > 27 && alt(p) > 45 && alt(p) < 260 && B.cars[1 - p.side].find(q => q.hp > 0 && !q.home && (q.x - p.x) * f > 60 && (q.x - p.x) * f < 420); // one of their cars on the road
+    if (cr) { if (A.car !== cr.n) { A.car = cr.n; A.want = rnd(B) < k.runs; } if (A.want) { const y = ground(cr.x) + 3, d = Math.hypot(cr.x - p.x, y - p.y), T = d / (GUN.v + p.v), a = Math.atan2(y - p.y, cr.x - w * CAR.v * T - p.x); if (B.t > (A.et || 0)) { A.et = B.t + .7; A.err = gauss(B) * k.aim * .5; } if (Math.abs(Math.sin(a)) < .62) { A.dive = B.t; I.fire = Math.abs(wrap(a + A.err - p.a)) < Math.max(.05, 6 / d) && d < k.far * 1.5 && p.heat < .82; return aim(B, p, I, a + A.err); } } }
     if (mustHome) return land(B, p, A, I);
     // over there: to the start of the run, at the height this pilot likes
     if (p.load === 'gun') { tx = at(p.side, 1500); ty = 170; } else { // straight over the targets, out the other side, round and over them again
@@ -199,6 +209,7 @@
   function step(B, inputs) {
     if (B.over) return; B.t += DT; friends(B); for (const p of B.planes) if (owns(B, p)) fly(B, p, p.bot || (inputs && inputs[p.id] === 'bot') ? think(B, p) : (inputs && inputs[p.id]) || NONE);
     bullets(B); flak(B); drops(B); if (B.t >= B.secs) B.over = true; }
+  const carAhead = (B, p) => { const f = Math.cos(p.a) >= 0 ? 1 : -1; return Math.abs(p.x - home(p.side)) > 420 && alt(p) < 260 && B.cars[1 - p.side].find(c => c.hp > 0 && !c.home && (c.x - p.x) * f > 40 && (c.x - p.x) * f < 300); };
   // what the pilot should do next, in one line. Used on screen and by nobody else
   function next(B, p) {
     const w = way(p.side), dirOK = Math.cos(p.a) * w > 0, away = Math.round(Math.abs(p.x - home(p.side)) * 3.281 / 100) * 100, e = zone(1 - p.side), far = Math.round(Math.abs(e - p.x) * 3.281 / 100) * 100, home1 = p.film.length ? `${p.film.length} photo${p.film.length > 1 ? 's' : ''}. Land at home and each is worth ${PTS.photo}` : null;
@@ -206,6 +217,8 @@
     if (p.st === 'field') { if (p.landed && !p.full && p.lives >= 0 && p.v < 1) return 'Mending and loading. Three seconds'; if (p.landed && !p.full && p.v >= 1) return p.thr > .05 ? 'Engine off to stop' : 'Rolling to a stop'; return !dirOK ? 'Turn round: the front is the other way' : p.v < 1 ? 'Start the engine' : p.v > 28 ? 'Nose up' : 'Wait for 55 knots'; }
     if (p.top) return p.load === 'bomb' ? (p.n ? 'Ring on a target, then drop' : 'No bombs left') : p.load === 'cam' ? (alt(p) > SHARP ? 'Too high for a sharp picture. Look up and get under 750 feet' : p.n ? 'Target in the frame, then take the picture' : 'No film left') : 'Nothing to drop. Look up again';
     if (p.v < STALL) return 'Too slow: nose down'; if (!upright(p) && Math.abs(p.w) < .3) return 'You are upside down. Turn round rolls you upright'; if (p.jam > 0) return `Gun jammed, ${Math.ceil(p.jam)}`;
+    const car = p.ammo > 0 && p.hp > spec(p).hp * .35 && carAhead(B, p); if (car && alt(p) < 45 && Math.sin(p.a) < -.12) return 'Pull up now!';
+    if (car && !B.shells.some(h => h.to === p.id && h.t < h.T)) return 'Their car on the road! Nose down, shoot, pull up';
     const here = Math.abs(p.x - home(p.side)) < FIELD + 60, need = p.film.length && (!p.n || p.film.length > 1) || p.hp < spec(p).hp * .35;
     if ((p.landing || need) && dirOK === false) { const y = path(p.side, p.x); if (y) return p.y > y + 55 ? 'Too high: engine off, nose down to the white dots' : p.y > y + 14 ? 'Above the white dots: engine off, nose down a little' : p.y < y - 12 ? 'Below the white dots: engine on' : p.v > 40 ? 'On the white dots. Engine off to slow down' : 'On the white dots. Keep it there'; if (alt(p) < 40) return p.v > 42 ? 'Too fast to land: engine off' : 'Engine off, nose level, let it sink'; }
     if (need && (here || (p.x - home(p.side)) * w < 0)) return 'Your field is below. Turn round when you are past it, and come down along the white dots';
@@ -221,6 +234,6 @@
     if (p.load !== 'gun') return Math.abs(e - p.x) < LOOK && !upright(p) ? 'Level out to look down' : `Their targets: ${far} feet ${e > p.x ? 'right' : 'left'}`;
     const bl = B.balloon[1 - p.side], bm = B.bomber[1 - p.side]; if (bm && bm.hp > 0 && !bm.home && !(bl.hp > 0 && Math.abs(bl.x - p.x) < Math.abs(bm.x - p.x))) return `Their bomber: ${Math.round(Math.abs(bm.x - p.x) * 3.281 / 100) * 100} feet ${bm.x > p.x ? 'right' : 'left'}`; return bl.hp > 0 ? `Their balloon: ${Math.round(Math.abs(bl.x - p.x) * 3.281 / 100) * 100} feet ${bl.x > p.x ? 'right' : 'left'}` : 'Look for somebody to shoot'; }
   const path = (s, x) => { const d = (x - home(s)) * way(s) - 150; return d < 0 || d > 850 ? null : E + 2 + d * GLIDE; }; // the way down to a side's own field
-  const api = { path, DT, LEN, FRONT, SECS, FIELD, E, SIDES, PLANES, LOADS, PTS, GUN, FLAK, SKILL, TR, ZONE, LOOK, BOMBER, BR, BHP, STALL, home, way, at, zone, ground, alt, flying, upright, over, lead, scatter, fallT, spec, by, battle, step, emit, apply, ghostShot, fresh, next, owns, wrap, face };
+  const api = { path, DT, LEN, FRONT, SECS, FIELD, E, SIDES, PLANES, LOADS, PTS, GUN, FLAK, SKILL, TR, ZONE, LOOK, BOMBER, CAR, carAhead, BR, BHP, STALL, home, way, at, zone, ground, alt, flying, upright, over, lead, scatter, fallT, spec, by, battle, step, emit, apply, ghostShot, fresh, next, owns, wrap, face };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StickAces = api;
 })(typeof window !== 'undefined' ? window : globalThis);
