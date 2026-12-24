@@ -15,7 +15,7 @@ const { ok, done } = checker(), bad = {}, n = {}, hit = k => { n[k] = (n[k] || 0
 const say = (k, min, m) => ok((n[k] || 0) >= min && !bad[k], `${m} (${n[k] || 0} seen${bad[k] ? '; ' + bad[k].length + ' wrong: ' + bad[k].slice(0, 3).join(' | ') : ''})`);
 let cur = {};
 const J = JSON.stringify;
-for (let g = 1; g <= 12; g++) { cur = {}; let cubes = 0, plays = {}; play(g * 4447 + 9, { opts: g % 2 ? {} : { noPlayer: true },
+for (let g = 1; g <= 30; g++) { /* v20: 30 games, was 12: trips draw bigger crowds, so going alone is rarer */ cur = {}; let cubes = 0, plays = {}; play(g * 4447 + 9, { opts: g % 2 ? {} : { noPlayer: true },
   before(st, who, a) {
     const sp = st.step, id = `g${g} r${st.round} ${sp.mid}`;
     if (sp.k === 'give') {

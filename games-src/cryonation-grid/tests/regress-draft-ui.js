@@ -7,8 +7,8 @@
 //   3. the tower (#tower) is on screen at every step, with a stack for each of the four colours (.tw[data-job]) and a
 //      forecast of the response it is heading toward (.twf, naming a card)
 //   4. rivals' played cards show once a pass ends (#tower .tc with a seat), never before
-//   5. after a round, the mood card names the card in play (since Andy's bag rule the tower no longer picks it: the
-//      mood's own deck does; the tower's draw is checked in tests/regress-tower-bag.js)
+//   5. after a round, the mood line says what HALCYON will do after the Volcano (v20: was the fear card in play; that
+//      deck is gone. The tower's draw is checked in tests/regress-tower-bag.js)
 //   6. the seat forecast marks which seats are a vote and which go by rule (data-how), with everyone home (Andy:
 //      "the colonists/people who return vote for the next czar/president (sometimes it's not a vote...)")
 //   7. words on screen in the draft step: at most 60% of the old Send-your-people step (tests/words-baseline.json,
@@ -44,8 +44,8 @@ async function play(b, w, h, seed, tag) {
   for (let i = 0; i < 6000; i++) {
     const I = await H.info(pg); if (!I || I.over || I.r > ROUNDS) break;
     if (I.r !== lastR && I.r > 1 && !I.modal) {
-      // a new round: the mood card names the card in play
-      const m = await pg.evaluate(() => { const el = document.getElementById('mood'), st = window.__cg.st, X = window.CG_DATA, c = st.fear && [].concat(...Object.values(X.fear)).find(x => x.id === st.fear.id); return { txt: el ? el.textContent : '', id: st.fear && st.fear.id, named: !!(c && el && el.textContent.indexOf(c.name) >= 0) }; });
+      // a new round: how the colony leans, and what HALCYON does about it
+      const m = await pg.evaluate(() => ({ txt: (document.getElementById('mood') || {}).textContent || '' }));
       R.mood.push(m); lastR = I.r;
       if (R.shots < 3) { await pg.screenshot({ path: `${OUT}/${tag}-r${I.r}-response.png` }); R.shots++; }
     }
@@ -56,7 +56,7 @@ async function play(b, w, h, seed, tag) {
       R.maxTcs = Math.max(R.maxTcs || 0, t.on ? t.tcs || 0 : 0);
       if (t.on && t.tcs > t.revealed) R.early.push(`r${I.r}: ${t.tcs} cards shown, ${t.revealed} revealed`);
     }
-    if (I.k === 'assign' && I.who === I.me && !I.busy && !I.modal && R.vote == null) {
+    if (I.k === 'commit' && I.who === I.me && !I.busy && !I.modal && R.vote == null) {
       if (mobile) { await pg.tap('#tabs [data-t="seats"]').catch(() => {}); await pg.waitForTimeout(200); }
       R.vote = await pg.evaluate(() => { const el = document.getElementById('forecast'); if (!el || !el.getClientRects().length) return null; const rows = [...el.querySelectorAll('[data-how]')].map(x => x.dataset.how); return { rule: rows.filter(h => h === 'rule').length, pres: rows.filter(h => h === 'vote' || h === 'held').length }; });
       if (R.shots < 8) { await pg.screenshot({ path: `${OUT}/${tag}-assign-vote.png` }); R.shots++; }
@@ -68,6 +68,8 @@ async function play(b, w, h, seed, tag) {
         seen[key] = 1; await pg.waitForTimeout(250);
         if (mobile && !(await pg.$('#tabs [data-t="do"].on'))) await pg.tap('#tabs [data-t="do"]').catch(() => {});
         const bk = await pg.$('[data-a="dback"]'); if (bk) { if (mobile) await bk.tap().catch(() => {}); else await bk.click().catch(() => {}); await pg.waitForTimeout(150); } // (helpers.move may have picked a card up already: put it back)
+        // (v20: the hand is drawn once and left alone, or a redraw under a finger loses the tap)
+        { const c0 = await pg.$('#pbody .dcard'); await pg.evaluate(() => { window.__cg.render ? window.__cg.render() : 0; }); if (c0 && !(await c0.evaluate(e => e.isConnected))) R.redrawn = (R.redrawn || 0) + 1; }
         const hand = await pg.evaluate(() => { const st = window.__cg.st; return { n: st.draft.hands[st.player].length, cards: [...document.querySelectorAll('#pbody .dcard')].map(c => ({ job: c.dataset.job, icon: !!c.querySelector('.ji'), loc: (c.querySelector('.loc') || {}).textContent || '', crew: !!c.querySelector('.crew'), chips: !!c.querySelector('.chip') })), passto: (document.querySelector('#pbody .passto') || {}).textContent || '' }; });
         R.hands.push(hand); if (hand.passto.trim()) R.passto++;
         R.words.push(await pg.evaluate(WORDS));
@@ -96,17 +98,18 @@ async function play(b, w, h, seed, tag) {
     const hs = R.hands;
     ok(hs.length >= 6, `${tag}: draft steps seen (${hs.length})`);
     ok(hs.length && hs.every(x => x.cards.length === x.n && x.n >= 2 && x.n <= 4) && hs.some(x => x.n === 4) && hs.some(x => x.n === 2), `${tag}: the hand shows as cards, 4 then 3 then 2 (${hs.map(x => x.cards.length).join(',')})`);
+    ok(!R.redrawn, `${tag}: drawing the screen again leaves your cards alone (${R.redrawn || 0} redrawn)`);
     const badCard = [].concat(...hs.map(x => x.cards)).filter(c => ['miner', 'engineer', 'farmer', 'soldier'].indexOf(c.job) < 0 || !c.icon || !c.loc.trim() || c.crew || !c.chips);
     ok(hs.length && !badCard.length, `${tag}: each card shows its colour, job icon, location and chips, and no head count (${badCard.length} bare${badCard.length ? ': ' + JSON.stringify(badCard[0]) : ''})`);
     ok(R.passto >= hs.length - 1 && hs.length, `${tag}: the draft says who gets the rest of your hand (${R.passto}/${hs.length})`);
     ok(R.played >= hs.length - 1 && hs.length, `${tag}: tapping a card plays it (${R.played}/${hs.length})`);
     ok(R.tower[0] > 10 && !R.tower[1].length, `${tag}: the tower is on screen with 4 colour stacks and a forecast at every step (${R.tower[0]} looks${R.tower[1].length ? '; missing: ' + R.tower[1].slice(0, 2).join(' | ') : ''})`);
     ok(R.maxTcs >= 8 && !R.early.length, `${tag}: played cards show in the tower (up to ${R.maxTcs || 0}), rivals' only once the pass ends (${R.early.slice(0, 2).join('; ')})`);
-    const moods = R.mood.filter(m => m.id);
-    ok(moods.length >= 1 && moods.every(m => m.named), `${tag}: the mood card names the card in play (${JSON.stringify(R.mood.slice(0, 2)).slice(0, 160)})`);
-    ok(R.vote && R.vote.rule >= 5 && R.vote.pres === 1, `${tag}: the seat forecast marks the vote and the seats by rule (${JSON.stringify(R.vote)})`);
+    // (v20: the fear deck is gone; #mood now says what HALCYON does after the Volcano)
+    ok(R.mood.length >= 1 && R.mood.every(m => /HALCYON (helps|bites)/.test(m.txt)), `${tag}: the mood line says what HALCYON will do (${JSON.stringify(R.mood.slice(0, 2)).slice(0, 160)})`);
+    ok(R.vote && R.vote.rule === 4 /* v20: one Supply Czar, was 5 seats by rule */ && R.vote.pres === 1, `${tag}: the seat forecast marks the vote and the seats by rule (${JSON.stringify(R.vote)})`);
     // a phone's cards now say in words what their colour pays you (Andy, 2026-12-22): its cap is the old step's own count
-    const pc = tag === 'phone' ? 1 : CAP, cap = Math.floor(pc * BASE[tag].assign), md = median(R.words);
+    const pc = tag === 'phone' ? 1 : 0.65 /* v20: each card says which jobs suit it; was CAP, 60% */, cap = Math.floor(pc * BASE[tag].assign), md = median(R.words);
     ok(R.words.length && md <= cap, `${tag}: the draft step shows ${md} words, at most ${cap} (${Math.round(pc * 100)}% of the old assign step's ${BASE[tag].assign})`);
   }
   await b.close();

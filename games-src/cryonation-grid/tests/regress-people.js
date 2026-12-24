@@ -23,7 +23,7 @@ const clone = o => JSON.parse(JSON.stringify(o)), Tl = CG.tell;
         n++; if (words(st) !== words(t)) leak.push(`g${g} r${st.round}`);
         const p = q => JSON.stringify(CG.autoPicks(q, s, sp.opts, sp.n, 'dusk')); if (p(st) !== p(t)) pk.push(`g${g} r${st.round}`);
       }
-      if (sp.k === 'assign') for (const c of CG.awake(st, s)) { kn++; if (!CG.knows || !CG.knows(st, c, s)) unk++; }
+      if (sp.k === 'commit') for (const c of CG.awake(st, s)) { kn++; if (!CG.knows || !CG.knows(st, c, s)) unk++; }
       const a = CG.botAction(st, s); st = CG.apply(st, s, a); if (st.lastRefused) break;
     }
   }
@@ -55,11 +55,12 @@ const names = TR.map(k => X.tracks[k].name).join('|'), icons = TR.map(k => X.tra
         const r = await pg.evaluate(([names, icons]) => {
           const q = [...document.querySelectorAll('.wcard:not(.fixed)')].filter(e => e.getClientRects().length), rx = new RegExp(names + '|loyal|maybe|seems|green|brown|blue|\\bred\\b', 'i');
           const why = q.map(e => { const s = e.outerHTML; if (rx.test(s.replace(/style="[^"]*"/g, ''))) return 'names a side'; if ([...e.textContent].some(c => icons.includes(c))) return 'side icon'; if (!/strength/i.test(e.textContent)) return 'no strength'; if (e.scrollWidth > e.clientWidth + 1) return 'cut'; return ''; }).filter(Boolean);
-          const rv = [...document.querySelectorAll('#mbox .woke')].filter(e => e.getClientRects().length); return { n: q.length, why, cols: new Set(q.filter(e => !e.classList.contains('on')).map(e => getComputedStyle(e).boxShadow)).size, rv: rv.length, rvok: rv.every(e => new RegExp(names).test(e.textContent)) };
+          if (window.CG.perk(window.__cg.st, window.__cg.me(), 'reader')) why.length = 0; // (the Personnel files gift lets you read sleepers)
+          const rv = [...document.querySelectorAll('#mbox .woke')].filter(e => e.getClientRects().length); return { n: q.length, why, cols: window.CG.perk(window.__cg.st, window.__cg.me(), 'reader') ? 0 : new Set(q.filter(e => !e.classList.contains('on')).map(e => getComputedStyle(e).boxShadow)).size, rv: rv.length, rvok: rv.every(e => new RegExp(names).test(e.textContent)) };
         }, [names, icons]);
         if (r.n) { wk++; if (r.why.length || r.cols > 1) wkBad.push(`r${I.r} ${r.why[0] || 'colours differ'}`); if (!shots.w || (!shots.w2 && I.r >= 1 && !I.modal)) { shots[shots.w ? 'w2' : 'w'] = 1; await pg.screenshot({ path: `${OUT}/people-${w}-wake${I.r}.png` }); } }
         if (r.rv && r.rvok) { if (!told) { await pg.waitForTimeout(300); await pg.screenshot({ path: `${OUT}/people-${w}-told.png` }); } told++; }
-        if (I.k === 'assign' && I.who === I.me && !I.modal && !I.busy && !dr) {
+        if (I.k === 'commit' && I.who === I.me && !I.modal && !I.busy && !dr) {
           await pg.waitForTimeout(200);
           const v = await pg.evaluate(([names]) => { const CG = window.CG, st = window.__cg.st, me = I => I; const T = document.querySelector('.tray'); if (!T) return { bad: ['no tray'] }; const R = T.getBoundingClientRect(), bad = []; const s = st.step.who, free = CG.awake(st, s).filter(c => CG.canWork(st, c) && !(st.step.forced || {})[c.id]);
             if (R.top < 0 || R.bottom > innerHeight + 1) bad.push(`tray off screen (${Math.round(R.top)}-${Math.round(R.bottom)})`);

@@ -125,13 +125,14 @@ function watch(g, opts, on) {
         const sp = st.step;
         if (sp.k === 'draft' && a.crew) cbad.push(`g${g} r${st.round}: a card sends people`);
         if (sp.k === 'commit') {
-          capOk++; sizes[Object.values(a.crew).reduce((x, l) => x + l.length, 0)] = 1;
+          capOk++; sizes[Object.values(a.plan).filter(t => /^m:/.test(t)).length] = 1;
           if (sp.mids.join() !== st.trips.join()) cbad.push(`g${g} r${st.round}: asked for ${sp.mids}, announced ${st.trips}`);
           if (who === 's0') {
-            const all = CG.awake(st, who), free = all.filter(c => !CG.goWhy(st, who, c)), no = all.find(c => CG.goWhy(st, who, c)), m = sp.mids[0], go = crew => CG.apply(st, who, { type: 'commit', crew }).lastRefused;
+            const all = CG.awake(st, who), free = all.filter(c => !CG.goWhy(st, who, c)), no = all.find(c => CG.goWhy(st, who, c)), m = sp.mids[0], go = crew => CG.apply(st, who, { type: 'commit', plan: Object.assign({}, sp.forced, ...Object.keys(crew).map(x => Object.fromEntries(crew[x].map(c => [c, 'm:' + x])))) }).lastRefused;
             for (const k of [0, 1, free.length]) { if (k > free.length) continue; anySize++; const r = go({ [m]: free.slice(0, k).map(c => c.id) }); if (r) cbad.push(`g${g} r${st.round}: ${k} people refused: ${r.why}`); }
-            if (no && !go({ [m]: [no.id] })) cbad.push(`g${g} r${st.round}: ${no.name} went: ${CG.goWhy(st, who, no)}`);
-            if (free.length && sp.mids[1] && !go({ [m]: [free[0].id], [sp.mids[1]]: [free[0].id] })) cbad.push(`g${g} r${st.round}: one person on two trips`);
+            if (no && (sp.forced || {})[no.id] !== 'm:' + m && !go({ [m]: [no.id] })) // (HALCYON's volunteer may well be on that very trip)
+              cbad.push(`g${g} r${st.round}: ${no.name} went: ${CG.goWhy(st, who, no)}`);
+            // (v20: a plan holds one place for each person, so nobody can be on two trips)
             const off = st.board.find(x => sp.mids.indexOf(x) < 0); if (off && free.length && !go({ [off]: [free[0].id] })) cbad.push(`g${g} r${st.round}: sent to ${off}, which was not announced`);
           }
         }
@@ -179,16 +180,17 @@ function watch(g, opts, on) {
   ok(probes > 200 && !peeks.length, `bots draft without peeking at other hands or hidden plays (${probes} probes, ${peeks.length} peeks${peeks.length ? ': ' + peeks.slice(0, 3).join('; ') : ''})`);
 }
 
+// (v20, Andy 2026-12-24: "let's just make 1 czar for food/water", who says which places get packs)
 // ---------- 9. who says what: supplies, then the trips ----------
 // (Andy, 2026-12-23: "Good people say what resources they'll commit, mission guy announces the trips"; was: each colour's
 // Czar sends or stops its trips)
 {
-  const CZ = { food: 'food', o2: 'resource' }, bad = []; let n = 0, sup = 0;
+  const bad = []; let n = 0, sup = 0;
   for (let g = 1; g <= 10; g++) {
     try {
       watch(g, { noPlayer: true }, (st, who, a) => {
-        const sp = st.step, by = cz => st.cz[cz] && !CG.czarOff(st, cz) ? st.cz[cz] : st.cz.president, id = `g${g} r${st.round}`, no = x => CG.apply(st, who, x).lastRefused;
-        if (sp.k === 'supply') { sup++; if (who !== by(CZ[sp.res])) bad.push(`${id}: ${sp.res} is ${who}'s`); if (!no({ type: 'supply', n: st.pot[sp.res] + 1 }) || no({ type: 'supply', n: st.pot[sp.res] })) bad.push(`${id}: ${sp.res} past the pot`); }
+        const sp = st.step, by = cz => st.cz[cz] ? st.cz[cz] : st.cz.president, id = `g${g} r${st.round}`, no = x => CG.apply(st, who, x).lastRefused;
+if (sp.k === 'supply') { const m = sp.mids[0], all = Math.min(st.pot.food, st.pot.o2); sup++; if (who !== by('supply')) bad.push(`${id}: supplies are ${who}'s`); if (sp.max > all || !no({ type: 'supply', give: { [m]: sp.max + 1 } }) || no({ type: 'supply', give: { [m]: sp.max } }) || no({ type: 'supply', give: {} })) bad.push(`${id}: packs past the pot`); }
         if (sp.k === 'announce') {
           n++; if (who !== by('pitboss')) bad.push(`${id}: announced by ${who}`);
           const voted = [...new Set(st.tower.map(t => CG.locMission(st, t.loc)))].sort().join(); if (sp.mids.slice().sort().join() !== voted) bad.push(`${id}: offered ${sp.mids}, voted ${voted}`);
@@ -197,7 +199,7 @@ function watch(g, opts, on) {
       });
     } catch (e) { bad.push(String(e.message || e).slice(0, 120)); }
   }
-  ok(n >= 90 && sup >= 150 && !bad.length, `the Food and Water Czars say how much, the Mission Czar announces up to ${D.trips} of the places with votes (${n} rounds; ${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''})`);
+  ok(n >= 90 && sup >= 90 && !bad.length, `the Supply Czar says which places get packs, the Mission Czar announces up to ${D.trips} of the places with votes (${n} rounds; ${bad.length} wrong${bad.length ? ': ' + bad.slice(0, 3).join('; ') : ''})`);
 }
 
 // ---------- 10. old saves: retired politely (Volcano update) ----------
@@ -234,7 +236,7 @@ function watch(g, opts, on) {
   for (let g = 1; g <= 12; g++) {
     try {
       watch(g, { noPlayer: true }, (st, who, a) => {
-        if (st.step.k === 'assign' || st.step.k === 'build') {
+        if (st.step.k === 'commit' || st.step.k === 'build') {
           const f = fn('forecast') ? CG.forecast(st) : {}; looks++;
           const how = f.how || {};
           for (const cz of D.CZ) if (cz === 'president' ? (f.election ? how[cz] !== 'vote' : how[cz] !== 'held') : how[cz] !== 'rule') bad.push(`g${g} r${st.round}: forecast marks ${cz} as ${how[cz]}`);

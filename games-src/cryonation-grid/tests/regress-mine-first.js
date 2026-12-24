@@ -66,7 +66,7 @@ for (let g = 1; g <= 40; g++) {
           for (const s of Object.keys(e.crew)) {
             const c = e.crew[s];
             for (const k of Object.keys(m.rew)) if (m.rew[k] > 0) {
-              const w = Math.ceil(e.str[s] / per) * (st.law && st.law.id === 'sealed' ? 2 : 1); owed[k] = (owed[k] || 0) + w;
+              const w = Math.max(1, Math.ceil(e.str[s] / per) + (k === 'metal' ? CG.seam(st) : 0)) * /* v20: rich first seams, thin last ones */ (st.law && st.law.id === 'sealed' ? 2 : 1); owed[k] = (owed[k] || 0) + w;
               const got = (e.own[s] || {})[k] || 0;
               if (got !== w) bad1.push(`g${g} ${e.mid} ${s} (${c} sent): ${got} ${k}, owed ${w}`);
               const paid = evs.filter(x => x.t === 'stash' && x.s === s && x.k === k && /crew's share of/.test(x.why || '')).reduce((a2, x) => a2 + x.n, 0);
@@ -79,7 +79,7 @@ for (let g = 1; g <= 40; g++) {
               if (tr !== want) bad3.push(`g${g} ${e.mid} ${s} (${c} sent): ${fac} ${tr}, expected ${want}`);
             }
           }
-          for (const k of Object.keys(m.rew)) if (m.rew[k] > 0 && k !== 'goods' && k !== 'rare') { potChecked++; const wp = Math.max(0, m.rew[k] - (owed[k] || 0)); const got = (e.pot || {})[k] || 0; if (got !== wp) bad4.push(`g${g} ${e.mid}: pot ${k} ${got}, expected at least ${wp} and the bonus ${(e.bonus || {})[k] || 0}`); }
+          for (const k of Object.keys(m.rew)) if (m.rew[k] > 0 && k !== 'goods' && k !== 'rare') { potChecked++; const wp = Math.max(k === 'metal' ? 1 : 0, /* v20 */ m.rew[k] - (owed[k] || 0)); const got = (e.pot || {})[k] || 0; if (got !== wp) bad4.push(`g${g} ${e.mid}: pot ${k} ${got}, expected at least ${wp} and the bonus ${(e.bonus || {})[k] || 0}`); }
         }
       }
       st = n1;
@@ -115,7 +115,7 @@ async function browser() {
             out.cards++;
             // a mixed card (Dec 22) has two ends: each reads as a card of its own after the shared words
             for (const part of c.querySelector('.end') ? [...c.querySelectorAll('.end')] : [c]) {
-            const ch = (part === c ? [] : [...c.querySelectorAll('.does .chip')]).concat([...part.querySelectorAll('.chip')]), cls = ch.map(x => x.classList.contains('fx') || x.classList.contains('push') ? -1 : x.classList.contains('tw') ? 3 : x.classList.contains('pot') ? 1 : x.classList.contains('mine') ? 0 : 2);
+            const ch = (part === c ? [] : [...c.querySelectorAll('.does .chip')]).concat([...part.querySelectorAll('.chip')]), cls = ch.map(x => x.closest('.does') ? -1 /* the shared part is the card's own words, research too */ : x.classList.contains('tw') ? 3 : x.classList.contains('pot') ? 1 : x.classList.contains('mine') ? 0 : 2);
             for (let i = 1; i < cls.length; i++) if (cls[i] < cls[i - 1]) { out.bad.push(cls.join('')); break; }
             if (cls[0] !== -1 || cls.indexOf(0) < 0) out.bad.push('the card\'s words, then yours: ' + cls.join(''));
             if (!c.querySelector('.takes')) out.bad.push('does not say which jobs it takes');

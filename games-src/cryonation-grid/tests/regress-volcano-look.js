@@ -12,7 +12,7 @@ const H = require('./helpers.js'), OUT = process.env.SHOTS || '/tmp';
       while (Date.now() - t0 < 60000) {
         const I = await H.info(pg); if (!I || I.over || I.r > 4) break;
         if (!I.modal && !I.busy) {
-          const v = await pg.evaluate(() => { const t = document.getElementById('tower'), s = t && t.querySelector('svg.volc'), n = (window.__cg.st.bag || []).length; if (!t || !t.getClientRects().length) return { why: 'hidden' }; if (!s) return { why: 'no mountain', txt: t.textContent }; const r = s.getBoundingClientRect(), f = t.querySelector('.vtx'), d = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const p = [];
+          const v = await pg.evaluate(() => { const t = document.getElementById('tower'), s = t && t.querySelector('svg.volc'), n = (window.__cg.st.bag || []).length; if (!t || !t.getClientRects().length) return innerWidth < 700 && innerHeight < 760 && document.body.classList.contains('sending') ? { ok: 1 } : { why: 'hidden' }; /* v20: a short phone gives the room to your people while you send them */ if (!s) return { why: 'no mountain', txt: t.textContent }; const r = s.getBoundingClientRect(), f = t.querySelector('.vtx'), d = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); const p = [];
             if (r.width < 60 || r.height < 36) p.push('small'); if (!/Volcano/.test(t.textContent)) p.push('no name'); if (s.querySelectorAll('.tc').length !== n) p.push('cubes ' + s.querySelectorAll('.tc').length + '/' + n); if (!t.contains(d)) p.push('covered');
             for (const e of [f, t.querySelector('.twf')]) if (e.scrollWidth > e.clientWidth + 1) p.push('cut off'); return { why: p.join(','), n }; });
           looks++; if (v.why) miss.push(`r${I.r} ${I.k} ${v.why}`);

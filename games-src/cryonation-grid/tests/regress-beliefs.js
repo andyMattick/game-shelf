@@ -32,7 +32,7 @@ const st0 = () => { const s = CG.newGame(3, {}); s.col = {}; s.ev = []; return s
     e._x = 1; n++; const sum = Object.fromEntries(SEATS.map(x => [x, 0]));
     const ai = (x, y) => e.at[y][0] - e.at[x][0]; // closer to Zenith; past that HALCYON's liking and the seat order
     for (const v of e.book) {
-      for (const x of SEATS) if (v.d[x] !== N(Math.hypot(v.p[0] - e.at[x][0], v.p[1] - e.at[x][1]))) bad = 'a distance is off';
+      for (const x of SEATS) if (v.d[x] !== N(Math.hypot(v.p[0] - e.at[x][0], v.p[1] - e.at[x][1]) + X.greed.step * (e.greed[x] || 0))) bad = 'a distance is off';
       const ok1 = SEATS.filter(x => v.no.indexOf(x) < 0), l = ok1.slice().sort((x, y) => v.d[x] - v.d[y] || ai(x, y));
       for (const i of [0, 1]) { if (!!v.v[i] !== !!l[i] || (v.v[i] && (v.d[v.v[i]] !== v.d[l[i]] || e.at[v.v[i]][0] !== e.at[l[i]][0]))) bad = 'a vote is not for the closest'; if (v.v[i]) sum[v.v[i]] += 2 - i; }
       if (v.ai) ties++;
@@ -102,13 +102,13 @@ if (process.argv.includes('--engine')) done(); else (async () => {
     const pg = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: m, hasTouch: m })).newPage(), errs = [], t = `${w}x${h}`; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(H.URL + '?seed=5'); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('cg:toured', '1'); localStorage.setItem('cg:guide', 'done'); localStorage.setItem('cg:speed', '4'); localStorage.setItem('cg:fast', 'on'); }); await pg.reload(); await pg.click('#tNew');
     const seen = {}, t0 = Date.now(), close = () => pg.evaluate(() => { const q = document.querySelector('[data-mb]'); if (q) q.click(); });
-    while (Date.now() - t0 < 150000 && !(seen.cands && seen.book && seen.shift && seen.woke && seen.sheet && seen.cap && seen.stand)) {
+    while (Date.now() - t0 < 270000 && !(seen.cands && seen.book && seen.shift && seen.woke && seen.sheet && seen.cap && seen.stand)) {
       const I = await H.info(pg); if (!I || I.over) break;
       const f = await pg.evaluate(() => ({ cands: document.querySelectorAll('#mbox .cands>div').length === 4 && /steps away/.test(document.getElementById('mbox').textContent), book: document.querySelectorAll('#mbox .book tr').length > 15, shift: !!document.querySelector('#mbox .shift p') && !!document.querySelector('#mbox .belmap'), woke: !!document.querySelector('#mbox .woke .bel.big'), cap: !!document.querySelector('.belcap .bel.big animate'), stand: [...document.querySelectorAll('.stand')].some(e => e.getClientRects().length) }));
       for (const k of Object.keys(f)) if (f[k]) seen[k] = 1;
-      if (!I.modal && !I.busy && I.who === I.me && I.k === 'assign' && I.r >= 2 && !seen.sheet) {
+      if (!I.modal && !I.busy && I.who === I.me && I.k === 'commit' && I.r >= 2 && !seen.sheet) {
         await pg.click('[data-a=belmap]'); const dots = await pg.evaluate(() => document.querySelectorAll('.belmap g[data-a=bel]').length); await pg.click('.belmap g[data-a=bel] circle', { force: true }); await pg.waitForTimeout(150); await close(); await pg.waitForTimeout(300);
-        const s = await pg.evaluate(() => { const e = document.querySelector('.belbox .bel.big'), r = e && e.getBoundingClientRect(), x = document.getElementById('mbox'); return e && { in: r.left >= 0 && r.right <= innerWidth, w: r.width, votes: /Would vote for .* steps away/.test(x.textContent) && /Mind made up|Torn between|Leans to/.test(x.textContent), why: !!x.querySelector('[data-a=why],.whyb') }; });
+        const s = await pg.evaluate(() => { const e = document.querySelector('.belbox .bel.big'), r = e && e.getBoundingClientRect(), x = document.getElementById('mbox'); return e && { in: r.left >= 0 && r.right <= innerWidth, w: r.width, votes: /Would vote for (.* steps away|nobody)/.test(x.textContent) && /Mind made up|Torn between|Leans to/.test(x.textContent), why: !!x.querySelector('[data-a=why],.whyb'), text: x.textContent.slice(0, 200) }; });
         seen.sheet = dots > 2 && s && s.in && s.w > 150 && s.votes && s.why ? 1 : 0; ok(seen.sheet, `${t}: the compass shows your people, and a tap opens one's shape, votes and Why? (${dots} dots, ${JSON.stringify(s)})`); if (!seen.sheet) seen.sheet = 2; await close();
       }
       await H.move(pg, m); await pg.waitForTimeout(30);

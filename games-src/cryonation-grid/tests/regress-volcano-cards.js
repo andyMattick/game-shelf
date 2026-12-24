@@ -90,7 +90,7 @@ for (let g = 1; g <= 6; g++) {
             if (ids.indexOf('melt') >= 0) { R.melt++; if (st.ev.some(x => (x.t === 'hurt' || x.t === 'dead') && x.mid === e.mid)) R.meltBad.push(`r${st.round}: hurt at ${loc} under Melt It Slowly`); if (!P.safe) R.meltBad.push('pool.safe not set'); }
             if (!e.ok && st.todo.some(t => /^give:/.test(t) && t.indexOf(e.mid) >= 0)) R.noGiveFail.push(`r${st.round} ${loc}: extras on a failure`);
             const rw = st.ev.find(x => x.t === 'reward' && x.mid === e.mid);
-            if (rw) { R.share++; for (const s of Object.keys(rw.crew)) for (const k of Object.keys(m.rew).filter(k => m.rew[k] > 0)) { const w = Math.ceil(rw.str[s] / D.haul.per) * (CG.lawIs(prev, 'sealed') ? 2 : 1), got = (rw.own[s] || {})[k] || 0; if (got !== w) R.shareBad.push(`r${st.round} ${m.name}: ${s} strength ${rw.str[s]} got ${got} ${k}, want ${w}`); } }
+            if (rw) { R.share++; for (const s of Object.keys(rw.crew)) for (const k of Object.keys(m.rew).filter(k => m.rew[k] > 0)) { const w = Math.max(1, Math.ceil(rw.str[s] / D.haul.per) + (k === 'metal' ? CG.seam(prev) : 0)) * /* v20: rich first seams, thin last ones */ (CG.lawIs(prev, 'sealed') ? 2 : 1), got = (rw.own[s] || {})[k] || 0; if (got !== w) R.shareBad.push(`r${st.round} ${m.name}: ${s} strength ${rw.str[s]} got ${got} ${k}, want ${w}`); } }
             st.lastMission = { seats: e.seats };
           }
         }

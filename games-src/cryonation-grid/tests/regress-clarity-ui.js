@@ -23,7 +23,11 @@ const BASE = path.join(__dirname, 'words-baseline.json'), MK = process.argv.incl
 // Andy, 2026-12-22: "let me tell you what's happening", "explaining the game to a 5 year old". The steps where you pick
 // between people or outcomes now say what each choice does in sentences instead of icon codes, so they may use about as
 // many words as the first screens did (110%); every other step keeps the 60% cap.
-const TOLD = ['order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = k => TOLD.indexOf(k) >= 0 ? 1.1 : k === 'opening' ? 0.67 : k === 'build' || k === 'assign' ? 0.65 : CAP;
+// v20 (Andy, 2026-12-24: say which people suit a trip, one line on what each round step is, an advisor's line at the big
+// choices, trips and buildings and lessons in one step): the merged commit step may use as many words as the old jobs-at-home
+// step did (100%), a phone's waiting 95% (it watches the results on the map, place names and dice), building 70%, the first landing 76% (more of the left column fits on the screen now), the gift 67%; recommend joins the told steps.
+const V20 = { commit: 1, build: 0.7, place: 0.76, perk: 0.67 };
+const TOLD = ['recommend', 'order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = (k, t) => t === 'phone' && k === 'wait' ? 0.95 : TOLD.indexOf(k) >= 0 ? 1.1 : k === 'opening' ? 0.67 : V20[k] || CAP;
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 
 // words in the viewport: text nodes with a letter or digit, visible, not scrolled out of a panel, not under the modal
@@ -72,17 +76,17 @@ async function play(b, w, h, seed, tag) {
           if (k === 'opening') ui.open = await pg.evaluate(() => { const cs = [...document.querySelectorAll('#mbox .wcard')]; return { n: cs.length, loy: cs.filter(c => !c.classList.contains('fixed') && c.querySelector('.side, .loy')).length, pips: cs.filter(c => c.querySelector('.pips')).length, chips: cs.filter(c => c.querySelector('.chip')).length }; });
           if (k !== 'opening' && k !== 'election') {
             const mv = await pg.evaluate(() => { const el = document.getElementById('mood'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 20 && r.height > 10 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== 'hidden'; });
-            ui.mood[0]++; if (!mv) ui.mood[1].push(key);
+            if (!(mobile && k === 'commit')) { ui.mood[0]++; if (!mv) ui.mood[1].push(key); } // (v20: a phone gives that room to the trips, your buildings and your people)
             if (!mobile) { const fv = await pg.evaluate(() => { const el = document.getElementById('forecast'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 20 && r.height > 10 && r.top < innerHeight; }); ui.fcSeen += fv ? 1 : 0; if (!fv) ui.fcMiss = (ui.fcMiss || []).concat([key]); }
             if (!mobile) { const ln = await pg.evaluate(() => [...document.querySelectorAll('.notes .nl')].map(x => x.textContent.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length)); ui.latest.push(...ln); }
           }
-          if (k === 'assign' || k === 'build' || k === 'wake' || k === 'order' || k === 'law' || k === 'find' || k === 'award' || k === 'punish' || k === 'meet' || k === 'grant' || k === 'approve' || k === 'foodcut' || k === 'energycut' || k === 'aim' || k === 'rep' || k === 'recommend' || k === 'hurt') {
+          if (k === 'commit' || k === 'build' || k === 'wake' || k === 'order' || k === 'law' || k === 'find' || k === 'award' || k === 'punish' || k === 'meet' || k === 'grant' || k === 'approve' || k === 'foodcut' || k === 'energycut' || k === 'aim' || k === 'rep' || k === 'recommend' || k === 'hurt') {
             const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#pbody .opt, #pbody .mcard, #pbody .wcard')]; return { n: els.length, bare: els.filter(e => !e.querySelector('.chip, .tl')).map(e => e.textContent.trim().slice(0, 30)) }; });
             ui.chips[0] += r.n; ui.chips[1].push(...r.bare.map(x => k + ': ' + x));
           }
           if (k === 'build') { const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#tree .tb')]; return { n: els.length, bare: els.filter(e => !(e.querySelector('.o') && e.querySelector('.u') && e.querySelector('.cost') && e.querySelectorAll('.fl i').length === 4)).map(e => e.textContent.trim().slice(0, 20)) }; }); ui.build[0] += r.n; ui.build[1].push(...r.bare); }
           if (k === 'wake') { const r = await pg.evaluate(() => { const els = [...document.querySelectorAll('#pbody .wcard')], files = window.CG.perk(window.__cg.st, window.__cg.st.step.who, 'reader'); return { n: els.length, bare: els.filter(e => !((files || !e.querySelector('.side, .loy')) && e.querySelector('.pips') && e.querySelector('.cubet'))).length }; }); ui.wake[0] += r.n; if (r.bare) ui.wake[1].push(key); } // (with the Personnel files gift you may read sleepers)
-          if (k === 'assign' && !ui.fc) {
+          if (k === 'commit' && !ui.fc) {
             if (mobile) { await pg.tap('#tabs [data-t="seats"]').catch(() => {}); await pg.waitForTimeout(200); }
             const txt = async () => pg.evaluate(() => { const el = document.getElementById('forecast'); return el && el.getClientRects().length ? el.textContent.replace(/\s+/g, ' ').trim() : null; });
             const t0 = await txt();
@@ -106,10 +110,12 @@ async function play(b, w, h, seed, tag) {
               st.B[iid] = { iid, id: bid, owner: st.player, x: pl.x, y: pl.y, w: bw, h: bh, crew: [c.id], dark: 0, half: 0, built: st.round }; c.job = 'b:' + iid;
               U.render();
               const el = document.querySelector(`.bt[data-iid="${iid}"]`); if (!el) return { err: 'tile not drawn' };
-              const out = el.querySelector('.out'), upk = el.querySelector('.upk');
-              return { bid, out: out ? out.textContent : null, upk: upk ? upk.textContent : null };
+              const out = el.querySelector('.out'), upk = el.querySelector('.upk'), said = { out: out ? out.textContent : null, upk: upk ? upk.textContent : null };
+              // (tapped in the same breath: the others build at the same time now, and their move would take the test's tile away)
+              for (const t of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: el.getBoundingClientRect().x + 5, clientY: el.getBoundingClientRect().y + 5 })); el.click();
+              const ch = document.querySelector('#mbox .chart'); return Object.assign({ bid, chart: ch ? ch.querySelectorAll('.fr').length : 0 }, said);
             });
-            if (ui.tile && !ui.tile.err) { await pg.click('.bt[data-iid="btest"]').catch(() => {}); await pg.waitForTimeout(300); ui.tile.chart = await pg.evaluate(() => { const c = document.querySelector('#mbox .chart'); return c ? c.querySelectorAll('.fr').length : 0; }); await pg.click('#mbox [data-mb]').catch(() => {}); await pg.waitForTimeout(200); await pg.evaluate(() => { const U = window.__cg; delete U.st.B.btest; for (const c of Object.values(U.st.col)) if (c.job === 'b:btest') c.job = null; U.render(); }); }
+            if (ui.tile && !ui.tile.err) { await pg.click('#mbox [data-mb]').catch(() => {}); await pg.waitForTimeout(200); await pg.evaluate(() => { const U = window.__cg; delete U.st.B.btest; for (const c of Object.values(U.st.col)) if (c.job === 'b:btest') c.job = null; U.render(); }); }
           }
         }
       }
@@ -137,11 +143,13 @@ async function play(b, w, h, seed, tag) {
   const med = {}; for (const t of Object.keys(W)) { med[t] = {}; for (const k of Object.keys(W[t])) med[t][k] = median(W[t][k]); }
   if (MK) { fs.writeFileSync(BASE, JSON.stringify(med, null, 1) + '\n'); console.log('baseline written:', JSON.stringify(med)); process.exit(0); }
   const base = JSON.parse(fs.readFileSync(BASE, 'utf8'));
+  // v20: people go on trips, to buildings and to lessons in one step (commit), measured against the old jobs-at-home step (assign) alone
+  for (const t of Object.keys(base)) { base[t].commit = base[t].assign; delete base[t].assign; }
   console.log('words on screen per step (median): before -> after');
   for (const t of Object.keys(base)) for (const k of Object.keys(Object.assign({}, base[t], med[t]))) console.log(`  ${t} ${k}: ${base[t][k] == null ? '-' : base[t][k]} -> ${med[t][k] == null ? '-' : med[t][k]}${base[t][k] && med[t][k] != null ? ` (${Math.round(100 * med[t][k] / base[t][k])}%)` : ''}`);
   for (const t of Object.keys(base)) {
-    for (const k of ['opening', 'place', 'assign', 'build', 'wait']) ok(med[t][k] != null, `${t}: the ${k} step was measured`);
-    for (const k of Object.keys(base[t])) if (med[t][k] != null) ok(med[t][k] <= capOf(k) * base[t][k], `${t} ${k}: ${med[t][k]} words, at most ${Math.floor(capOf(k) * base[t][k])} (${Math.round(100 * capOf(k))}% of ${base[t][k]})`);
+    for (const k of ['opening', 'place', 'commit', 'build', 'wait']) ok(med[t][k] != null, `${t}: the ${k} step was measured`);
+    for (const k of Object.keys(base[t])) if (med[t][k] != null) ok(med[t][k] <= capOf(k, t) * base[t][k], `${t} ${k}: ${med[t][k]} words, at most ${Math.floor(capOf(k, t) * base[t][k])} (${Math.round(100 * capOf(k, t))}% of ${base[t][k]})`);
   }
   for (const key of Object.keys(UI)) {
     const u = UI[key], phone = /phone/.test(key);

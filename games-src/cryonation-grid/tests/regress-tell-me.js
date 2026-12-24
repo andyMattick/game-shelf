@@ -25,7 +25,7 @@ function engine() {
     let st = CG.newGame(seed, {}), was = null, r = 0;
     for (let i = 0; i < 4000 && !st.over; i++) {
       const sp = st.step; if (!sp) break; const me = sp.who;
-      if (i % 40 === 0) for (const t of T.topics) for (const a of t === 'control' || t === 'cube' ? X.JOBS : t === 'standing' ? Object.keys(X.tracks) : t === 'extra' ? X.CZ : [undefined]) chk(st, me, [t, a], 'topic');
+      if (i % 40 === 0) for (const t of T.topics) for (const a of t === 'control' || t === 'cube' ? X.JOBS : t === 'standing' || t === 'parts' ? Object.keys(X.tracks) : t === 'novote' ? CG.awake(st, me).slice(0, 3).map(c => c.id) : t === 'extra' ? X.CZ : [undefined]) chk(st, me, [t, a], 'topic');
       const sy = T.story(st, me); if (sy) { chk(st, me, sy.why, 'story ' + sp.k); if (JUNK.test(sy.t)) put('junk', sy.t); } else if (sp.k !== 'pitboss') put('end', 'no story for ' + sp.k);
       if (/^(please|hit|give|draft|law|order|find|meet|hurt|punish|aim|rep|grant|approve)$/.test(sp.k)) for (const o of CG.chips(st, me)) for (const c of o.chips) { const l = T.chip(st, me, c); if (l) { chk(st, me, l.why, 'chip ' + c.t, l.t); if (JUNK.test(l.t)) put('junk', l.t); } }
       if (sp.k === 'draft') for (const c of st.draft.hands[me]) for (const l of T.cardLines(st, me, c.id, [])) { chk(st, me, l.why, 'card', l.t); if (JUNK.test(l.t)) put('junk', l.t); }
@@ -79,7 +79,7 @@ async function play(b, w, h, seed) {
     if (L.recap && !seen['r' + I.r]) { seen['r' + I.r] = 1; if (/points/.test(L.recap.t) && L.recap.why >= 1) n.recap++; }
     if (L.k) {
       n.story++; if (L.story.trim().split(/\s+/).length < 4 || !L.why) put('story', L.k);
-      if (!/^(build|place|assign|wake|sabotage|recommend|pitboss)$/.test(L.k)) for (const o of L.opts) { n.opt++; if (!o.says) put('opt', `${L.k}: ${o.t.slice(0, 40)}`); }
+      if (!/^(build|place|commit|supply|announce|market|answer|wake|sabotage|recommend|pitboss)$/.test(L.k)) for (const o of L.opts) { n.opt++; if (!o.says) put('opt', `${L.k}: ${o.t.slice(0, 40)}`); }
       if (L.k === 'draft') { n.opt += L.cards.length; if (L.cards.some(c => c.split(/\s+/).length < 3)) put('opt', 'a card says nothing about your points'); }
       if (L.k === 'hit') for (const o of L.opts) { n.hit++; if (!/loses|gets|has|keeps|must|pays/.test(o.t) || !/\d+ (to|each)/.test(o.t)) put('hit', o.t.slice(0, 80)); }
       if (!seen[L.k]) {   // ask why, why, why

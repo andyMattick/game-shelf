@@ -41,11 +41,11 @@
   const P = (st, s) => st.P[s];
   const fname = (st, s) => st.P[s].name;
   CG.fname = fname;
-  const blds = (st, s) => Object.values(st.B).filter(b => b.owner === s);
+  const blds = (st, s) => { const l = [], M = st.B; for (const i in M) if (M[i].owner === s) l.push(M[i]); return l; }; // (asked for many times a turn, so plain loops)
   CG.blds = blds;
   const has = (st, s, bid) => blds(st, s).some(b => b.id === bid);
   CG.has = has;
-  const awake = (st, s) => Object.values(st.col).filter(c => c.owner === s && c.state === 'awake');
+  const awake = (st, s) => { const l = [], M = st.col; for (const i in M) { const c = M[i]; if (c.owner === s && c.state === 'awake') l.push(c); } return l; };
   CG.awake = awake;
   CG.living = st => Object.values(st.col).filter(c => c.state === 'awake');
   const total = (st, s) => TR.reduce((a, k) => a + st.P[s].tr[k], 0);
@@ -69,10 +69,13 @@
 
   function log(st, text, o) { st.log.push(Object.assign({ r: st.round, text }, o || {})); if (st.log.length > 400) st.log.shift(); }
   function ev(st, e) { st.ev.push(e); }
+  // where a leader's standing comes from: free (everybody starts with it), people (your first crew), trips, build, run,
+  // zeal, finds, other. The parts of a track always add up to it
+  function trBy(st, s, k, g, n) { const p = st.P[s], b = p.trBy = p.trBy || {}, x = b[k] = b[k] || {}; x[g] = (x[g] || 0) + n; }
   // standing (Czars, votes and tie-breaks only; never points). o: extra fields for the event (iid, mid)
   function track(st, s, k, n, why, o) {
     if (!n || st.over) return;
-    st.P[s].tr[k] += n; ev(st, Object.assign({ t: 'track', s, k, n, why }, typeof o === 'string' ? { iid: o } : o || {}));
+    st.P[s].tr[k] += n; trBy(st, s, k, (GRP.find(x => x[0].test(why)) || [0, 'other'])[1], n); ev(st, Object.assign({ t: 'track', s, k, n, why }, typeof o === 'string' ? { iid: o } : o || {}));
   }
   // every change to a leader's own stash (and blueprints) goes through here, with the reason, for the screen
   function stash(st, s, k, n, why) {
@@ -82,6 +85,19 @@
     ev(st, { t: 'stash', s, k, n, why });
   }
   CG.stashAdd = stash;
+  // every change to the shared pot goes through here, with the reason. st.led holds this round's lines per thing:
+  // what the pot had when the round began plus its lines is always what it has now (never below 0: g 'short' says how
+  // much was missing)
+  function potMove(st, k, n, why, g, s) {
+    if (!n) return 0;
+    const was = st.pot[k] || 0, to = Math.max(0, was + n), did = to - was; st.pot[k] = to;
+    const L = st.led = st.led || { r: st.round, at: {}, l: [] }; L.l.push({ k, n: did, want: n, why, g, s: s || null });
+    return did;
+  }
+  CG.potMove = potMove;
+  const GRP = [[/^sent to /, 'trips'], [/^built /, 'build'], [/runs most buildings$/, 'run'], [/^zealots /, 'zeal'], [/find$/, 'finds']];
+  // a leader's people use n of k (taken from the pot at the round's end): eat, wake, power, lines
+  function uses(st, s, k, n, g) { const p = st.P[s]; p.use[k] += n; const u = p.useBy = p.useBy || {}, x = u[k] = u[k] || {}; x[g] = (x[g] || 0) + n; }
   function meter(st, s, n, why) {
     if (!n || st.reckoned) return;
     const p = st.P[s], was = p.meter; p.meter = Math.max(-5, Math.min(5, p.meter + n));
@@ -96,6 +112,9 @@
     const was = st.doubt; st.doubt = Math.max(0, Math.min(X.doubt.max, st.doubt + n));
     if (st.doubt !== was || (o && o.card)) { ev(st, Object.assign({ t: 'doubt', n: st.doubt - was, why, s, to: st.doubt }, o || {})); if (s && n > 0) st.P[s].doubtBy += st.doubt - was; }
   }
+  // a leader in a seat helps themselves: every voter notices, and stands X.greed.step farther from them at the next
+  // election. It is forgotten after that election
+  function greed(st, s, why) { const p = st.P[s]; p.greed = (p.greed || 0) + 1; (p.greedWhy = p.greedWhy || []).push(why); ev(st, { t: 'greed', s, n: 1, why }); }
   // regard: one leader's grudge (−) or favour (+) toward another. It breaks ties when the President fills a seat and
   // when the ruling faction picks its President; it fades by half at every election.
   function relOf(st, a, b) { return (st.rel && st.rel[a] && st.rel[a][b]) || 0; }
@@ -103,6 +122,7 @@
     if (!n || a === b || !a || !b || st.over) return;
     if (!st.rel) st.rel = {};
     const r = st.rel[a] = st.rel[a] || {}; r[b] = (r[b] || 0) + n;
+    const w = st.relWhy = st.relWhy || {}, l = (w[a] = w[a] || {})[b] = (w[a][b] || []); l.push({ n, why, r: st.round }); if (l.length > 6) l.shift(); // for the screen: why they like or dislike each other
     ev(st, { t: 'rel', from: a, to: b, n, why });
   }
   // what everyone else thinks of s, summed (−/+), and kept within the regard bounds
@@ -226,7 +246,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     for (const c of Object.values(st.col)) if (c.state === 'awake') {
       const b = viewer && !CG.knows(st, c, viewer) ? Object.assign(Object.fromEntries(TR.map(k => [k, 0])), { [c.guess || c.loyal]: 4 }) : bel(st, c), p = spot(b);
       const never = s => BL.axes.some(([x, y], i) => (b[x] >= BL.hard && at[s][i] < 0) || (b[y] >= BL.hard && at[s][i] > 0));
-      const d = Object.fromEntries(SEATS.map(s => [s, tenth(Math.hypot(p[0] - at[s][0], p[1] - at[s][1]))])), no = SEATS.filter(never);
+      const d = Object.fromEntries(SEATS.map(s => [s, tenth(Math.hypot(p[0] - at[s][0], p[1] - at[s][1]) + X.greed.step * (st.P[s].greed || 0))])), no = SEATS.filter(never);
       const l = SEATS.filter(s => no.indexOf(s) < 0).sort((x, y) => d[x] - d[y] || ai(x, y));
       if (l[0]) { votes[l[0]] += BL.votes[0]; who[c.id] = l[0]; } if (l[1]) votes[l[1]] += BL.votes[1];
       book.push({ id: c.id, s: c.owner, p, d, no, v: l.slice(0, 2), ai: [l[0] && l[1] && d[l[0]] === d[l[1]], l[1] && l[2] && d[l[1]] === d[l[2]]].some(Boolean) ? 1 : 0 });
@@ -234,7 +254,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const mx = Math.max(...SEATS.map(s => votes[s])), top = SEATS.filter(s => votes[s] === mx).sort(ai), pres = top[0];
     const fac = sidesOf(leaderBel(st, pres, viewer), tribeOf(st, pres)).first;
     const tie = top.length > 1 ? { among: top, rule: 'ai', text: `${top.map(s => st.P[s].name).join(' and ')} tied at ${mx}, and HALCYON breaks ties: ${at[top[0]][0] !== at[top[1]][0] ? 'it picked the one closer to Zenith' : st.P[top[0]].meter !== st.P[top[1]].meter ? 'it picked the one it likes more' : 'it picked the one first in the seat order'}` } : null;
-    return { votes, who, fac, pres, tie, at, book };
+    return { votes, who, fac, pres, tie, at, book, greed: Object.fromEntries(SEATS.map(s => [s, st.P[s].greed || 0])) };
   }
   // what a vote does to people. A side new to power carries its winner's voters with it, and its opposite digs in. A side
   // that wins again has had its turn: everybody who voted against it is pulled away from it instead
@@ -286,6 +306,17 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return null;
   }
   CG.notEligibleWhy = notEligibleWhy;
+  // how close each leader is to a seat: ok (they qualify), and what is missing, in standing: { k, n: how much, dir }
+  CG.seatRace = function (st, cz) {
+    const d = X.czars[cz]; if (cz === 'president') return null;
+    return SEATS.map(s => {
+      const v = k => st.P[s].tr[k], ot = k => SEATS.filter(o => o !== s).map(o => st.P[o].tr[k]), need = [], bar = !!(st.noHold[s] && st.noHold[s][cz] >= st.round);
+      const gapTo = (w, k, be) => { const l = ot(k), lo = Math.min(...l), hi = Math.max(...l); return be ? (w === 'high' ? { k, dir: 'up', n: hi - v(k) + 1 } : { k, dir: 'down', n: v(k) - lo + 1 }) : (w === 'high' ? { k, dir: 'down', n: v(k) - hi } : { k, dir: 'up', n: lo - v(k) }); };
+      if (d.not) for (const [w, k] of d.not) if (extreme(st, k, w === 'high') === s) { const g = gapTo(w, k, 0); need.push(Object.assign(g, { n: Math.max(1, g.n) })); }
+      if (d.only && !d.only.some(([w, k]) => extreme(st, k, w === 'high') === s)) need.push(d.only.map(([w, k]) => { const g = gapTo(w, k, 1); return Object.assign(g, { n: Math.max(1, g.n) }); }).sort((a, b) => a.n - b.n)[0]);
+      return { s, holds: st.cz[cz] === s ? 1 : 0, ok: !need.length && !bar, bar, need, seats: X.CZ.filter(c => st.cz[c] === s).length };
+    }).sort((a, b) => b.holds - a.holds || b.ok - a.ok || a.seats - b.seats || a.need.reduce((x, y) => x + y.n, 0) - b.need.reduce((x, y) => x + y.n, 0));
+  };
   function czWhy(st, cz, s, why, how) { (st.czWhy = st.czWhy || {})[cz] = { s, r: st.round, why, how }; }
   function fillSeats(st) {
     for (const cz of X.CZ) {
@@ -334,16 +365,16 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   };
 
   // ---------- a new game ----------
-  // the rules' version: a save from before (the Volcano update had 2; scientists and named crews are 3) is retired, not loaded
-  const VV = 4;
+  // the rules' version: a save from before (5: one Supply Czar, trading, no fear deck) is retired, not loaded
+  const VV = 5;
   CG.VV = VV;
   CG.retired = st => !!st && st.game === 'cryonation-grid' && st.vv !== VV;
   CG.newGame = function (seed, opts) {
     opts = opts || {};
     const st = { game: 'cryonation-grid', v: 1, vv: VV, seed: seed >>> 0, rng: (seed >>> 0) ^ 0x9e3779b9, round: 0, step: null, over: false, cands: {}, spare: [], sleep: [], rel: {},
       player: opts.noPlayer ? null : opts.humans && opts.humans.length ? opts.humans[0] : 's0', P: {}, zA: {}, B: {}, nB: 0, col: {}, nC: 0, pods: X.game.pods,
-      pot: { o2: 22, food: 22, energy: 14, metal: 8, rare: 0, art: 0 }, cz: {}, czWhy: {}, noHold: {}, crisis: {}, law: null, ruling: null,
-      board: [], run: [], draft: null, tower: [], bag: [], hits: [], hit: null, recAI: null, recPres: null, plan: {}, mods: {}, order: null, doubt: X.doubt.start, fear: null, miss: {}, train: [],
+      pot: Object.assign({}, X.start.pot), cz: {}, czWhy: {}, noHold: {}, crisis: {}, law: null, ruling: null,
+      board: [], run: [], draft: null, tower: [], bag: [], hits: [], hit: null, recAI: null, recPres: null, plan: {}, mods: {}, order: null, doubt: X.doubt.start, miss: {}, train: [],
       secret: null, reckoned: null, core: null, drunk: 0, hole: 1, lock: null, cubesOut: { miner: 0, engineer: 0, farmer: 0, soldier: 0 },
       todo: [], log: [], ev: [], flags: {}, met: [], stats: { built: 0, lost: 0, trained: 0, techs: 0, stopped: 0, dry: 0, killed: 0, hurt: 0, ok: 0, great: 0, fail: 0, short: { o2: 0, food: 0, energy: 0 }, finds: 0, shared: 0, harvests: 0, exposed: 0, laws: [] } };
     st.botSeed = Math.imul((seed >>> 0) ^ 0x2545f491, 0x9e3779b1) >>> 0; // the bots' own coin stream, apart from the game's dice
@@ -356,15 +387,16 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     SEATS.forEach((s, i) => {
       const bot = st.humans.indexOf(s) >= 0 ? null : (opts.leaders && opts.leaders[i]) || leaders.pop();
       const L = bot ? X.leaders[bot] : null;
-      st.P[s] = { name: L ? L.name : ((opts.names && opts.names[s]) || opts.name || 'You'), lead: bot, open: Array(N * N).fill(0), plots: 0, stash: { metal: 4, rare: 0, art: 0, goods: 0, o2: 0, food: 0, energy: 0 }, bps: 0, bpFor: {},
+      st.P[s] = { name: L ? L.name : ((opts.names && opts.names[s]) || opts.name || 'You'), lead: bot, open: Array(N * N).fill(0), plots: 0, stash: { metal: X.start.metal, rare: 0, art: 0, goods: 0, o2: 0, food: 0, energy: 0 }, bps: 0, bpFor: {},
         tr: { zenith: X.start.base, dusk: X.start.base, verdant: X.start.base, forge: X.start.base }, meter: 0, aethMade: 0, doubtBy: 0, perks: [], perkDone: {}, made: { o2: 0, food: 0, energy: 0 }, use: { o2: 0, food: 0, energy: 0 }, paid: { o2: 0, food: 0, energy: 0 }, research: { ai: 0, planet: 0, old: 0 }, techs: [],
         cover: 1, freeBp: 0, truths: [], goal: goals[i], side: null, peek: [], g: { fed: 0, scrub: 0, food: 0, okFood: 0, aiSent: 0, buried: 0, shown: 0 }, rec: { obey: 0, change: 0, defy: 0, expose: 0, shared: 0, sold: 0, kept: 0, home: 0 }, builtR: 0, cleanAcc: 0, collab: 0, podsShut: 0, cut: {} };
       const [a, b] = X.game.startOpen;
       for (let y = a; y <= b; y++) for (let x = a; x <= b; x++) st.P[s].open[idx(x, y)] = 1;
-      st.zA[s] = [0, 0, 0, 0];
+      st.zA[s] = [0, 0, 0, 0]; for (const k of TR) trBy(st, s, k, 'free', X.start.base);
       startCrew(st, s, L ? L.lean : null);
     });
     st.prio = shuffle(st, SEATS.slice());
+    st.led = { r: 0, at: clone(st.pot), l: [] };
     for (const a of SEATS) { st.rel[a] = {}; for (const b of SEATS) if (a !== b) st.rel[a][b] = 0; }
     st.todo = st.humans.map(s => 'open:' + s).concat(byBotsFirst(st).map(s => 'place:' + s)).concat(['round']);
     log(st, 'The pods open. Five of you wake on the ice, and a voice says good morning.');
@@ -392,11 +424,11 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       specs.push(wpick(st, w));
     }
     shuffle(st, specs);
-    const sure = newColonist(st, s, S.first, true, wpick(st, lw)); sure.lk = true; sure.guess = sure.loyal; st.P[s].tr[sure.loyal]++;
+    const sure = newColonist(st, s, S.first, true, wpick(st, lw)); sure.lk = true; sure.guess = sure.loyal; st.P[s].tr[sure.loyal]++; trBy(st, s, sure.loyal, 'people', 1);
     const ids = specs.map(sp => { const c = newColonist(st, s, sp, true, wpick(st, lw), true); c.guess = c.loyal; return c.id; }); // asleep: nobody knows whose side they are on yet
     const mid = aiFirstMission(st), m = mdef(mid), aspec = m.specs[Math.floor(rand(st) * m.specs.length)];
-    const ac = newColonist(st, s, aspec, true, rand(st) < S.aiZenith ? 'zenith' : pick(st, TR.filter(k => k !== 'zenith'))); ac.lk = true; ac.guess = ac.loyal; ac.aiPick = 1; st.P[s].tr[ac.loyal]++;
-    for (let i = 0; i < S.civilians; i++) { const c = newColonist(st, s, 'civilian', true, wpick(st, lw)); c.lk = true; c.guess = c.loyal; st.P[s].tr[c.loyal]++; }
+    const ac = newColonist(st, s, aspec, true, rand(st) < S.aiZenith ? 'zenith' : pick(st, TR.filter(k => k !== 'zenith'))); ac.lk = true; ac.guess = ac.loyal; ac.aiPick = 1; st.P[s].tr[ac.loyal]++; trBy(st, s, ac.loyal, 'people', 1);
+    for (let i = 0; i < S.civilians; i++) { const c = newColonist(st, s, 'civilian', true, wpick(st, lw)); c.lk = true; c.guess = c.loyal; st.P[s].tr[c.loyal]++; trBy(st, s, c.loyal, 'people', 1); }
     const ai = { cid: ac.id, mid, why: `wants ${/^[AEIOU]/.test(X.specs[aspec].name) ? 'an' : 'a'} ${X.specs[aspec].name} for ${m.name}` };
     st.P[s].lineup = { open: 1, n: S.pick, ids, ai, cur: [] };
     setPicks(st, s, autoPicks(st, s, ids, S.pick, lean));
@@ -415,9 +447,9 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   // the opening picks: swap the crew's line-up members for these, standing following their loyalty
   function setPicks(st, s, ids) {
     const L = st.P[s].lineup;
-    for (const id of L.cur) { const c = st.col[id]; if (c) { st.P[s].tr[c.loyal]--; delete st.col[id]; } }
+    for (const id of L.cur) { const c = st.col[id]; if (c) { st.P[s].tr[c.loyal]--; trBy(st, s, c.loyal, 'people', -1); delete st.col[id]; } }
     L.cur = ids.slice();
-    for (const id of ids) { const c = JSON.parse(JSON.stringify(st.cands[id])); st.col[id] = c; st.P[s].tr[c.loyal]++; }
+    for (const id of ids) { const c = JSON.parse(JSON.stringify(st.cands[id])); st.col[id] = c; st.P[s].tr[c.loyal]++; trBy(st, s, c.loyal, 'people', 1); }
   }
   function dropLineup(st, s) {
     const L = st.P[s].lineup; if (!L) return;
@@ -492,31 +524,32 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (st.round >= X.game.rounds) { finish(st); return null; }
     st.round++;
     const r = st.round;
-    st.flags = {}; st.recAI = null; st.recPres = null; st.order = null; st.run = []; st.plan = {}; st.fear = null; st.tower = []; st.draft = null; st.lock = null; st.miss = {}; st.sup = null; st.train = [];
+    st.flags = {}; st.recAI = null; st.recPres = null; st.order = null; st.run = []; st.plan = {}; st.report = null; st.lastTally = st.led ? tally(st) : null; st.led = { r, at: clone(st.pot), l: [] }; st.tower = []; st.draft = null; st.lock = null; st.miss = {}; st.sup = null; st.train = [];
     st.hits = (st.hits || []).filter(h => h.r >= r);
-    for (const s of SEATS) { const p = st.P[s]; p.made = { o2: 0, food: 0, energy: 0 }; p.use = { o2: 0, food: 0, energy: 0 }; p.paid = { o2: 0, food: 0, energy: 0 }; p.cut = {}; p.builtR = 0; p.req = 0; p.stashFill = 0; }
+    for (const s of SEATS) { const p = st.P[s]; p.made = { o2: 0, food: 0, energy: 0 }; p.use = { o2: 0, food: 0, energy: 0 }; p.paid = { o2: 0, food: 0, energy: 0 }; p.useBy = {}; p.cut = {}; p.builtR = 0; p.req = 0; p.stashFill = 0; }
     st.crisis = {};
     ev(st, { t: 'round', r });
     log(st, `Round ${r}.`, { big: 1 });
     const seq = [];
     // after round 3 each leader secretly picks their goal's side (HALCYON's or the free colony's)
     if (r === X.goalSideAt) for (const s of byBotsFirst(st)) seq.push('side:' + s);
-    seq.push('fear', 'wake'); // the fear card first: Pods open faster and Pods jam change this round's wake-ups
+    if (r === X.seam.rich + 1) log(st, 'The rich seams are used up. Metal comes a little slower now.', { big: 1 });
+    if (r === X.seam.thin) { ev(st, { t: 'seam' }); log(st, 'The old seams run thin: every mine and every metal trip brings 1 metal less from now on.', { big: 1 }); }
+    seq.push('wake');
     if (X.game.elections.indexOf(r) >= 0) seq.push('election');
     seq.push('seats');
     if (!st.reckoned) seq.push('order');
     seq.push('board', 'recommend', 'deal');
     const order = byBotsFirst(st);
     // the draft: each pass every leader plays one card, a vote for a place (hidden until all have), then the hands pass on.
-    // The Food and Water Czars each say how much the trips get, the Mission Czar announces the trips, and every leader
-    // secretly sends people. Then all is shown and fed, and everyone still at home gets a job
+    // The Supply Czar says which places get supplies, the Mission Czar announces the trips (and may move the supplies),
+    // and every leader secretly gives all their people a job, on a trip or at home. Then all is shown and fed
     for (let p = 1; p <= X.draft.plays; p++) { for (const s of order) seq.push('draft:' + p + ',' + s); seq.push('pass:' + p); }
-    seq.push('votes', 'supply:food', 'supply:o2', 'pledged', 'announce');
+    seq.push('votes', 'supply', 'pledged', 'announce');
     for (const s of order) seq.push('commit:' + s);
-    seq.push('muster');
-    for (const s of order) seq.push('assign:' + s);
-    seq.push('resolve', 'grant', 'produce');
+    seq.push('muster', 'resolve', 'report', 'grant', 'produce');
     if (r === 7) for (const s of order) seq.push('perkOffer:' + s + '-r7');
+    for (const s of order) seq.push('market:' + s); // trading, before anybody builds
     const pres = st.cz.president, border = pres ? [pres].concat(SEATS.filter(s => s !== pres)) : SEATS.slice();
     for (const s of border) seq.push('build:' + s);
     seq.push('burn', 'lock', 'tower', 'roundEnd', 'round');
@@ -532,9 +565,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const z = aiZone(st, s);
     let n = { rebel: 0, doubted: 1, neutral: 1 + st.round % 2, favoured: 2, devoted: 2 }[z];
     if (tech(st, s, 'podcodes')) n = 2;
-    if (st.fear && st.fear.id === 'podsfast') n++;
     if (p.truths.indexOf('manifest') >= 0) n++;
-    if (st.fear && st.fear.id === 'podsjam') n = 0; // a jam stops every pod, the manifest's too
     return Math.min(n, room(st, s));
   }
   CG.wakeCount = wakeCount;
@@ -546,9 +577,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const z = aiZone(st, s), r = st.round;
     out.push(tech(st, s, 'podcodes') ? 'Our own pod codes: two every round, whatever HALCYON thinks' : { rebel: 'Rebel: HALCYON keeps your pods shut', doubted: 'Doubted: one a round',
       neutral: r % 2 ? 'Neutral: two in odd rounds' : 'Neutral: one in even rounds', favoured: 'Favoured: two a round', devoted: 'Devoted: two a round' }[z]);
-    if (st.fear && st.fear.id === 'podsfast') out.push('+1: pods open faster (fear card)');
-    if (st.fear && st.fear.id === 'podsjam') out.push('pods jam (fear card): nobody wakes');
-    if (p.truths.indexOf('manifest') >= 0 && !(st.fear && st.fear.id === 'podsjam')) out.push('+1: Pod bay manifests');
+    if (p.truths.indexOf('manifest') >= 0) out.push('+1: Pod bay manifests');
     if (!room(st, s)) out.push(`no more beds: ${X.game.cap} people is the most a colony can hold`);
     return out.join('; ');
   }
@@ -569,7 +598,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       if (ws.length) st.aiPick = { s: ws[0], mid: la.mid };
     }
     const order = byBotsFirst(st);
-    push(st, ...order.map(s => 'pick:' + s));
+    push(st, 'lineups', ...order.map(s => 'pick:' + s));
     if (!st.reckoned) {
       // rebels: the AI switches off one building; planet-loyal people may come over
       for (const s of SEATS) if (aiZone(st, s) === 'rebel' && st.round % 2 === 0 && !tech(st, s, 'lockout')) {
@@ -583,27 +612,26 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     }
     return null;
   };
-  // each leader's wake-up: pick n from a line-up of n + 2 (loyalty shown as a guess); with nobody to wake, say why
-  PH.pick = (st, s) => {
-    const p = st.P[s];
-    if (!p.lineup) {
-      if (st.flags['picked' + s]) return null;
-      st.flags['picked' + s] = 1;
-      const want = wakeCount(st, s), n = Math.min(want, st.pods);
-      if (!n) { ev(st, { t: 'wakes', s, n: 0, cids: [], why: wakeWhy(st, s) + (want ? '; the pods are empty' : '') }); if (!st.reckoned && aiZone(st, s) === 'rebel') log(st, `${p.name}'s pods stay shut. The AI is punishing them.`, { s }); return null; }
-      const extra = Math.min(X.wakeLine.extra, st.pods - n), ids = [];
+  // each leader's wake-up: pick n from a line-up of n + 2 (loyalty shown as a guess); with nobody to wake, say why.
+  // All line-ups are made at once, so everybody can pick at the same time
+  PH.lineups = st => {
+    let pods = st.pods;
+    for (const s of byBotsFirst(st)) {
+      const p = st.P[s], want = wakeCount(st, s), n = Math.min(want, pods);
+      if (!n) { ev(st, { t: 'wakes', s, n: 0, cids: [], why: wakeWhy(st, s) + (want ? '; the pods are empty' : '') }); if (!st.reckoned && aiZone(st, s) === 'rebel') log(st, `${p.name}'s pods stay shut. The AI is punishing them.`, { s }); continue; }
+      const extra = Math.min(X.wakeLine.extra, pods - n), ids = []; pods -= n;
       for (let i = 0; i < n + extra; i++) ids.push((sleeper(st, s) || newColonist(st, s, null, false, null, true)).id);
       let ai = null;
-      if (st.aiPick && st.aiPick.s === s && st.pods - n >= 1) {
-        const m = mdef(st.aiPick.mid), sp = m.specs[Math.floor(rand(st) * m.specs.length)];
+      if (st.aiPick && st.aiPick.s === s && pods >= 1) {
+        const m = mdef(st.aiPick.mid), sp = m.specs[Math.floor(rand(st) * m.specs.length)]; pods--;
         const c = newColonist(st, s, sp, false, rand(st) < X.start.aiZenith ? 'zenith' : pick(st, TR.filter(k => k !== 'zenith')), true);
         ai = { cid: c.id, mid: m.id, why: `wants ${/^[AEIOU]/.test(X.specs[sp].name) ? 'an' : 'a'} ${X.specs[sp].name}: ${m.name} went out short-handed` };
       }
       p.lineup = { n, want, ids, ai, r: st.round };
     }
-    const L = p.lineup;
-    return { k: 'wake', who: s, n: L.n, opts: L.ids.slice(), ai: L.ai };
+    return null;
   };
+  PH.pick = (st, s) => { const L = st.P[s].lineup; return L ? { k: 'wake', who: s, n: L.n, opts: L.ids.slice(), ai: L.ai } : null; };
   // one passed over in an earlier line-up goes back to sleep and turns up in a later one: the same person, the same
   // job and loyalty (shown again as a guess to whoever sees them next)
   function sleeper(st, s) {
@@ -619,7 +647,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const p = st.P[s], L = p.lineup, w = wakeCost(st, s), cids = [];
     const join = (id, why) => {
       const c = st.cands[id]; delete st.cands[id]; c.woke = st.round; c.owner = s; st.col[id] = c; st.pods--;
-      for (const k of RES3) p.use[k] += w[k] || 0;
+      for (const k of RES3) if (w[k]) uses(st, s, k, w[k], 'wake');
       ev(st, why ? { t: 'wake', s, cid: id, why } : { t: 'wake', s, cid: id }); return c;
     };
     for (const id of ids) { const c = join(id), as = jobs && jobs[id]; if (as) { setSpec(st, c, as); if (c.skill < 1) c.skill = 1; stash(st, s, 'metal', -X.wakeAs, `woke ${c.name} as a ${X.specs[as].name}`); } cids.push(id); }
@@ -631,38 +659,10 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   }
   function wakeCost(st, s) {
     const w = Object.assign({}, X.burn.wake), m = st.mods[s];
-    if (st.fear && st.fear.id === 'eager') w.food = 0;
     if (m && m.wake) for (const k of Object.keys(m.wake)) w[k] = Math.max(0, (w[k] || 0) + m.wake[k]);
     return w;
   }
   const outBase = bid => { const m = B[bid].make; const k = Object.keys(m)[0]; return k ? m[k] : (B[bid].clean || 0); };
-
-  // the fear deck: the band the seesaw stands in deals the card for the round
-  PH.fear = st => {
-    if (st.reckoned) return null;
-    const bd = band(st), pool = X.fear[bd.side];
-    const card = pick(st, pool);
-    st.fear = { id: card.id, side: bd.side };
-    const id = card.id;
-    if (id === 'czarno') { const cs = ['food', 'energy', 'resource', 'pitboss'].filter(c => st.cz[c]); st.fear.cz = cs.length ? pick(st, cs) : null; }
-    ev(st, { t: 'fear', id, side: bd.side, cz: st.fear.cz || null });
-    log(st, `Fear deck (${bd.name}): ${card.name}. ${card.text}${st.fear.cz ? ' (The ' + X.czars[st.fear.cz].name + '.)' : ''}`, { big: 1 });
-    if (id === 'gift') for (const s of SEATS) if (st.P[s].meter >= 2) stash(st, s, 'energy', 2, 'the AI\'s gift (fear card)');
-    if (id === 'aether') for (const s of SEATS) for (let z = 0; z < 4; z++) addAeth(st, s, z, 1, 'fear');
-    if (id === 'volunteers') for (const s of SEATS) {
-      const c = awake(st, s).filter(c => c.health === 2 && !(c.quar >= st.round)).sort((a, b) => b.skill - a.skill || (a.id < b.id ? -1 : 1))[0];
-      if (c && awake(st, s).length > 2) { unassign(st, c); c.state = 'away'; c.away = st.round + 1; c.volunteered = 1; ev(st, { t: 'volunteer', s, cid: c.id }); log(st, `${c.name} of ${fname(st, s)} goes below on the AI's errand.`, { s }); }
-    }
-    if (id === 'rumour') for (const s of SEATS) { const hid = awake(st, s).filter(c => !c.lk); if (hid.length) { const c = pick(st, hid); c.lk = true; ev(st, { t: 'loyal', s, cid: c.id, all: 1 }); } }
-    if (id === 'thaw') st.pot.o2 += 2;
-    if (id === 'thanks') st.pot.food += 2;
-    if (id === 'queue') st.pot.food = Math.max(0, st.pot.food - 2);
-    if (id === 'whispers') for (const s of SEATS) { const m = st.P[s].meter; if (m) meter(st, s, m > 0 ? -1 : 1, 'whispers (fear card)'); }
-    if (id === 'informers') for (const s of SEATS) if (st.P[s].meter <= -2 && st.P[s].stash.metal > 0) { stash(st, s, 'metal', -1, 'informers (fear card): the AI distrusts you'); st.pot.metal++; }
-    if (id === 'meetings') for (const s of SEATS) if (st.P[s].meter <= -2) { const c = awake(st, s).find(c => !c.lk); if (c) { c.lk = true; ev(st, { t: 'loyal', s, cid: c.id }); } }
-    if (id === 'sabotage') for (const s of SEATS) { const b = blds(st, s).sort((a, b) => b.w * b.h - a.w * a.h || outBase(b.id) - outBase(a.id))[0]; if (b) { b.dark = Math.max(b.dark, st.round); ev(st, { t: 'dark', s, iid: b.iid, why: 'fear' }); } }
-    return null;
-  };
 
   // ---------- the World Tower: a bag of coloured cubes; 2 drawn at each round's end pick an event ----------
   // this round's plays per colour (st.tower), or any list of plays
@@ -780,7 +780,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const by = who ? fname(st, who) + ' hands it to ' : '', names = tos.map(x => fname(st, x)).join(' and ');
     if (str === 'gift') {
       ev(st, { t: 'answer2', gift: 'metal', n: X.lean.reward, str, why, to: tos.slice(), chooser: who }); log(st, `HALCYON rewards those who trust it with ${X.lean.reward} metal. ${by}${names}.`, { big: 1 });
-      stash(st, tos[0], 'metal', X.lean.reward, 'HALCYON\'s reward'); if (who && who !== tos[0]) rel(st, tos[0], who, 1, 'gave them HALCYON\'s reward'); return;
+      stash(st, tos[0], 'metal', X.lean.reward, 'HALCYON\'s reward'); if (who && who !== tos[0]) rel(st, tos[0], who, 1, 'gave them HALCYON\'s reward'); if (who === tos[0]) greed(st, who, 'kept HALCYON\'s reward'); return;
     }
     H.cols.ai = str; H.aiTo = tos.slice();
     ev(st, { t: 'answer2', id: H.id, key: H.key, name: E.ai.name, str, why, to: tos.slice(), chooser: who });
@@ -794,7 +794,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const m = X.bag.mult[str] || 1, sc = n => Math.max(1, Math.round(n * m)), R = st.round + 1, name = X.events[evKey(...st.hit.cubes)][col].name;
     const hits = st.hits = st.hits || [];
     const fx = (s, what, o) => ev(st, Object.assign({ t: 'hitfx', s, what, id, col }, o || {}));
-    const potLoss = (k, n) => { const was = st.pot[k] || 0; st.pot[k] = Math.max(0, was - n); return was - st.pot[k]; };
+    const potLoss = (k, n) => -potMove(st, k, -n, name + ' (the Volcano)', 'volcano');
     const take = (s, k, n) => { const got = Math.min(n, st.P[s].stash[k] || 0); if (got) stash(st, s, k, -got, name + ' (the tower)'); fx(s, k, { n: got }); return got; };
     const darkB = (s, f, n) => {
       const bs = blds(st, s).filter(b => col !== 'planet' || !shielded(st, s, b)).filter(f || (() => true)).sort((a, b) => outBase(b.id) - outBase(a.id) || (a.iid < b.iid ? -1 : 1)).slice(0, n);
@@ -819,7 +819,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       else { hits.push({ r: R, k: 'holeShut', n: 1 }); for (const s of tos) aeth(s, sc(2)); }
     }
     if (id === 'requisition') {
-      if (col === 'ai') for (const s of tos) { st.pot.food += take(s, 'food', sc(2)); st.pot.metal += take(s, 'metal', sc(1)); }
+      if (col === 'ai') for (const s of tos) { potMove(st, 'food', take(s, 'food', sc(2)), name + ' (the Volcano)', 'volcano', s); potMove(st, 'metal', take(s, 'metal', sc(1)), name + ' (the Volcano)', 'volcano', s); }
       else for (const s of tos) { darkB(s, line('food'), 1); take(s, 'food', sc(3)); }
     }
     if (id === 'lockdown') {
@@ -852,8 +852,6 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       else { for (const x of SEATS) aeth(x, sc(1)); for (const s of tos) darkB(s, line('energy'), 1); }
     }
   }
-  const czarOff = (st, cz) => !!(st.fear && st.fear.id === 'czarno' && st.fear.cz === cz);
-  CG.czarOff = czarOff;
 
   function leanOf(st, s) { const v = st.P[s].tr, m = Math.max(...TR.map(k => v[k])), t = TR.filter(k => v[k] === m); return t.length === 1 ? t[0] : null; } // the side that trusts a leader most
   CG.leanOf = leanOf;
@@ -870,8 +868,8 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       ev(st, { t: 'czar', cz: 'president', s: pres, from: was, how: 'elected', why }); czWhy(st, 'president', pres, why, 'elected'); }
     // three of that side's laws: the ones passed least so far, in the book's order
     { const n = id => st.stats.laws.filter(x => x === id).length, l = X.laws[fac].map(x => x.id); st.flags.lawOpts = l.slice().sort((a, b) => n(a) - n(b) || l.indexOf(a) - l.indexOf(b)).slice(0, 3); }
-    const moved = aftermath(st, B, old);
-    ev(st, Object.assign({ t: 'election', fac, s: pres, votes: vt, who, at: B.at, book: B.book, cand, moved }, tie ? { tie } : {}));
+    const moved = aftermath(st, B, old); for (const s of SEATS) { st.P[s].greed = 0; st.P[s].greedWhy = []; }
+    ev(st, Object.assign({ t: 'election', fac, s: pres, votes: vt, who, at: B.at, book: B.book, greed: B.greed, cand, moved }, tie ? { tie } : {}));
     log(st, `Election: ${st.P[pres].name} gets the most votes (${vt[pres]}${tie ? '; ' + tie.text : ''}) and becomes President. ${X.tracks[fac].name} rules.`, { big: 1, s: pres });
     return { k: 'law', who: pres, opts: st.flags.lawOpts };
   };
@@ -895,7 +893,6 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       if (id === 'quarantine') o.target = guests[0].owner;
       st.order = o;
       ev(st, { t: 'order', s: adm });
-      if (st.fear && st.fear.id === 'refuse') { o.answer = 'refused'; log(st, 'The Admin refuses the AI\'s order this round (fear deck).'); return null; }
     }
     if (st.order.answer) return null;
     return { k: 'order', who: adm };
@@ -909,9 +906,9 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     o.answer = a.choice;
     const soft = a.choice === 'change';
     if (a.choice === 'obey' || soft) {
-      if (o.id === 'core') { o.n = Math.min(st.pot.metal, soft ? 1 : 3); st.pot.metal -= o.n; st.coreFed = (st.coreFed || 0) + o.n; }
-      if (o.id === 'divert') { o.n = Math.min(st.pot.energy, soft ? 1 : 3); st.pot.energy -= o.n; st.drunk += o.n; }
-      if (o.id === 'ration') { const t = st.P[o.target]; o.n = soft ? 1 : 2; const take = lawIs(st, 'sealed') ? 0 : Math.min(t.stash.food, o.n); stash(st, o.target, 'food', -take, 'the Admin cut your rations on the AI\'s order'); t.use.food += o.n - take; }
+      if (o.id === 'core') { o.n = Math.min(st.pot.metal, soft ? 1 : 3); potMove(st, 'metal', -o.n, 'sent to HALCYON\'s core on its order', 'order', s); st.coreFed = (st.coreFed || 0) + o.n; }
+      if (o.id === 'divert') { o.n = Math.min(st.pot.energy, soft ? 1 : 3); potMove(st, 'energy', -o.n, 'power sent below on HALCYON\'s order', 'order', s); st.drunk += o.n; }
+      if (o.id === 'ration') { const t = st.P[o.target]; o.n = soft ? 1 : 2; const take = lawIs(st, 'sealed') ? 0 : Math.min(t.stash.food, o.n); stash(st, o.target, 'food', -take, 'the Admin cut your rations on the AI\'s order'); uses(st, o.target, 'food', o.n - take, 'cut'); }
       if (o.id === 'bait') { st.flags.bait = soft ? 1 : 2; }
       if (o.id === 'switch') { const b = st.B[o.iid]; if (b) { if (soft) b.half = st.round; else b.dark = Math.max(b.dark, st.round); ev(st, { t: 'dark', s: b.owner, iid: b.iid, why: 'order' }); } }
       if (o.id === 'quarantine') for (const c of Object.values(st.col)) if (c.guest && c.owner === o.target && c.state === 'awake') { c.quar = st.round + (soft ? 0 : 1); unassign(st, c); }
@@ -949,7 +946,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   PH.board = st => {
     const r = st.round, shut = hitOn(st, 'holeShut'), out = X.LOCS.filter(l => !(shut && l === 'hole')).map(l => locMission(st, l)); // a Cave-in shuts the Hole
     st.board = out; st.run = out.slice(); st.trips = []; st.voted = []; st.miss = {};
-    if (!st.reckoned && !(st.fear && st.fear.id === 'static')) {
+    if (!st.reckoned) {
       const ws = { hunger: ['zenith', 'forge'], loop: ['zenith', 'hole'], bait: ['hole', 'zenith'], seed: ['forge', 'zenith'] }[st.secret];
       st.recAI = aiLoc(st, ws[0] === 'hole' && shut ? ws[1] : ws[0], r + st.seed);
       st.lastAI = { r, mid: st.recAI, n: 0 };
@@ -1014,18 +1011,13 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return { k: 'recommend', who: pr, opts: st.board.filter(m => m !== st.recAI) };
   };
   // ---------- after the draft: what each mission needs, who gets it, and which missions go ----------
-  // food and water for a crew of n: the place's own, plus 1 of each for every full X.need.per who go
-  function missionNeed(st, mid, n) {
-    const m = mdef(mid), out = {};
-    for (const k of ['food', 'o2']) out[k] = ((m.need || {})[k] || 0) + Math.floor(n / X.need.per);
-    if (lawIs(st, 'ration')) out.food++;
-    if (st.fear && st.fear.id === 'slowdown') out.o2++;
-    return out;
-  }
-  CG.missionNeed = missionNeed;
+  // supplies go out in packs: one pack is 1 food and 1 water, and feeds X.need.per people (one less under Rationing)
+  const packFeeds = st => X.need.per - (lawIs(st, 'ration') ? 1 : 0);
+  const missionNeed = (st, mid, n) => Math.ceil(n / packFeeds(st));
+  CG.packFeeds = packFeeds; CG.missionNeed = missionNeed;
   // the places with votes (cards played there), most votes first: { mid, by: [seat, ...] }
   CG.votes2 = st => { const v = {}; for (const t of st.tower || []) { const m = locMission(st, t.loc); (v[m] = v[m] || []).push(t.s); } return st.run.filter(m => v[m]).map(m => ({ mid: m, by: v[m] })).sort((a, b) => b.by.length - a.by.length); };
-  PH.votes = st => { st.miss = {}; st.sup = {}; st.commit = {}; st.trips = []; st.voted = CG.votes2(st); ev(st, { t: 'votes', list: clone(st.voted) }); return null; };
+  PH.votes = st => { st.miss = {}; st.sup = null; st.commit = {}; st.trips = []; st.voted = CG.votes2(st); ev(st, { t: 'votes', list: clone(st.voted) }); return null; };
   // what one person adds to their leader's group on a trip
   CG.strength = (st, c, mid) => { const m = mdef(mid), S2 = X.strength; return c.spec === 'civilian' ? S2.regular : c.spec === m.job || (c.spec === 'scientist' && (m.research || (st.recAI === mid && !st.reckoned))) ? S2.right : S2.job; };
   // null, or why this person can't go on a trip
@@ -1037,61 +1029,108 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return null;
   }
   CG.goWhy = goWhy;
-  // the Czar who does a job, or the President when the seat is empty or sits the round out
-  function doer(st, cz) { if (st.cz[cz] && !czarOff(st, cz)) return { s: st.cz[cz], cz }; return st.cz.president ? { s: st.cz.president, cz: 'president' } : null; }
+  // the Czar who does a job, or the President when the seat is empty
+  function doer(st, cz) { if (st.cz[cz]) return { s: st.cz[cz], cz }; return st.cz.president ? { s: st.cz.president, cz: 'president' } : null; }
   CG.doer = doer;
-  // the Food and the Water Czar each say how much the trips get, without seeing the other's number
-  PH.supply = (st, k) => {
-    if (st.sup[k] != null) return null;
-    const d = doer(st, k === 'food' ? 'food' : 'resource'); if (!st.pot[k]) { st.sup[k] = 0; return null; }
-    if (!d) { st.sup[k] = Math.floor(st.pot[k] / 2); return null; }
-    return { k: 'supply', who: d.s, cz: d.cz, job: k === 'food' ? 'food' : 'resource', res: k, pot: st.pot[k] };
+  // HALCYON's own trip goes whether it has votes or not, if it took somebody for it
+  const forcedTrip = st => SEATS.some(s => Object.keys(st.draft.forced[s] || {}).length) ? st.recAI : null;
+  // the Supply Czar says which places get supplies, and how many packs. Always asked, even with an empty pot
+  PH.supply = st => {
+    if (st.sup) return null;
+    const mids = st.voted.map(v => v.mid), f = forcedTrip(st), d = doer(st, 'supply'), max = Math.min(st.pot.food, st.pot.o2); if (f && mids.indexOf(f) < 0) mids.push(f);
+    if (!d) { setSupply(st, null, null, Object.fromEntries(mids.slice(0, X.trips).map(m => [m, Math.floor(max / 2 / Math.min(X.trips, mids.length))]))); return null; }
+    return { k: 'supply', who: d.s, cz: d.cz, mids, max, food: st.pot.food, o2: st.pot.o2 };
   };
-  PH.pledged = st => { ev(st, { t: 'pledged', food: st.sup.food, o2: st.sup.o2 }); log(st, `The trips get ${st.sup.food} food and ${st.sup.o2} water.`); return null; };
-  // the Mission Czar announces the trips: up to X.trips of the places with votes. Whoever HALCYON took goes on its own trip anyway
+  function setSupply(st, who, cz, give) { const g = {}; for (const m of Object.keys(give)) if (give[m] > 0) g[m] = give[m]; st.sup = { by: who, cz, was: g, give: clone(g), all: Object.values(g).reduce((a, b) => a + b, 0), max: Math.min(st.pot.food, st.pot.o2) }; }
+  PH.pledged = st => {
+    const S = st.sup, N = m => X.locs[mdef(m).loc].name; ev(st, { t: 'pledged', s: S.by, cz: S.cz, give: clone(S.was), all: S.all, max: S.max });
+    // leaders whose places got nothing hold it against the Supply Czar, but not for an empty pot
+    if (S.by && S.all < S.max) for (const s of SEATS) if (s !== S.by) { const mine = st.voted.filter(v => v.by.indexOf(s) >= 0); if (mine.length && !mine.some(v => S.was[v.mid])) rel(st, s, S.by, -1, 'sent supplies to none of the places they voted for'); }
+    log(st, S.all ? `Supplies: ${Object.keys(S.was).map(m => `${N(m)} ${S.was[m]}`).join(', ')}.` : 'The trips get no supplies.', { s: S.by });
+    return null;
+  };
+  // the Mission Czar announces the trips: up to X.trips of the places with votes, and may move the supplies between them.
+  // Whoever HALCYON took goes on its own trip anyway
   PH.announce = st => {
     if (st.trips.length) return null;
     const d = doer(st, 'pitboss'), l = st.voted.map(v => v.mid);
     if (!d) { announce(st, null, null, l.slice(0, X.trips)); return null; }
-    return { k: 'announce', who: d.s, cz: d.cz, mids: l, max: Math.min(X.trips, l.length) };
+    return { k: 'announce', who: d.s, cz: d.cz, mids: l, max: Math.min(X.trips, l.length), give: clone(st.sup.was), all: st.sup.all };
   };
-  function announce(st, who, cz, mids) {
-    const pick = st.voted.filter(v => mids.indexOf(v.mid) >= 0), out = st.voted.filter(v => mids.indexOf(v.mid) < 0), n = v => X.locs[mdef(v.mid).loc].name;
-    st.trips = pick.map(v => v.mid);
-    if (SEATS.some(s => Object.keys(st.draft.forced[s] || {}).length) && st.trips.indexOf(st.recAI) < 0) st.trips.push(st.recAI);
+  function announce(st, who, cz, mids, give) {
+    const pick = st.voted.filter(v => mids.indexOf(v.mid) >= 0), out = st.voted.filter(v => mids.indexOf(v.mid) < 0), n = v => X.locs[mdef(v.mid).loc].name, S = st.sup;
+    st.trips = pick.map(v => v.mid); st.ann = { by: who, cz, list: st.trips.slice() };
+    const f = forcedTrip(st); if (f && st.trips.indexOf(f) < 0) st.trips.push(f);
+    S.give = {}; for (const m of st.trips) { const g = give ? give[m] || 0 : S.was[m] || 0; if (g > 0) S.give[m] = g; }
+    // an override: supplies moved, or a trip sent that the Supply Czar gave nothing to while others had some
+    S.moved = who ? st.trips.filter(m => (S.give[m] || 0) !== (S.was[m] || 0)) : [];
+    S.dry = who && S.all ? pick.map(v => v.mid).filter(m => !S.was[m] && !S.give[m]) : [];
     st.stats.stopped += out.length;
     if (who) for (const s of SEATS) if (s !== who && !pick.some(v => v.by.indexOf(s) >= 0)) rel(st, s, who, -1, 'announced none of the places they voted for');
-    ev(st, { t: 'announced', s: who, cz, trips: st.trips.slice(), out: out.map(v => v.mid) });
-    log(st, `The trips: ${st.trips.map(m => X.locs[mdef(m).loc].name).join(', ')}.${out.length ? ` Not going: ${out.map(n).join(', ')}.` : ''}`, { big: 1 });
+    ev(st, { t: 'announced', s: who, cz, trips: st.trips.slice(), out: out.map(v => v.mid), give: clone(S.give), was: clone(S.was), moved: S.moved.slice(), dry: S.dry.slice() });
+    log(st, `The trips: ${st.trips.map(m => X.locs[mdef(m).loc].name).join(', ')}.${out.length ? ` Not going: ${out.map(n).join(', ')}.` : ''}${S.moved.length ? ` ${fname(st, who)} moved the supplies: ${st.trips.map(m => `${X.locs[mdef(m).loc].name} ${S.give[m] || 0}`).join(', ')}.` : ''}`, { big: 1 });
   }
-  PH.commit = (st, s) => st.commit[s] ? null : { k: 'commit', who: s, mids: st.trips.slice(), food: st.sup.food, o2: st.sup.o2 };
-  // everybody's people are shown, and fed from what the Czars gave: the trip with the most votes eats first
+  // everybody gives all their people a job in one go: on a trip, at a building, learning, or resting
+  const forcedOf = (st, s) => { const o = {}, f = (st.draft.forced || {})[s] || {}; for (const c of Object.keys(f)) if (st.col[c] && canWork(st, st.col[c])) o[c] = 'm:' + f[c]; return o; };
+  CG.forcedOf = forcedOf;
+  PH.commit = (st, s) => st.commit[s] ? null : { k: 'commit', who: s, mids: st.trips.slice(), give: clone(st.sup.give), forced: forcedOf(st, s) };
+  // everybody's people are shown, and each trip eats from its own packs (only those it needs leave the pot). A pack
+  // feeds packFeeds people, the strongest first; whoever is left goes hungry
   PH.muster = st => {
     if (st.flags.muster) return null; st.flags.muster = 1;
+    const per = packFeeds(st);
     for (const mid of st.trips) {
-      const crew = []; for (const s of SEATS) { for (const c of Object.keys(st.draft.forced[s] || {})) if (st.draft.forced[s][c] === mid && st.col[c] && canWork(st, st.col[c])) crew.push(c); crew.push(...((st.commit[s] || {})[mid] || [])); }
-      if (crew.length) st.miss[mid] = { mid, crew, need: missionNeed(st, mid, crew.length), got: { food: 0, o2: 0 }, go: 1 };
+      const crew = []; for (const s of SEATS) for (const c of Object.keys(st.plan[s] || {})) if (st.plan[s][c] === 'm:' + mid) crew.push(c);
+      if (!crew.length) continue;
+      const need = missionNeed(st, mid, crew.length), had = (st.sup.give || {})[mid] || 0, got = Math.min(need, had, st.pot.food, st.pot.o2), m = mdef(mid);
+      const eat = crew.slice().sort((a, b) => fit(st, st.col[b], m) - fit(st, st.col[a], m)), hungry = eat.slice(got * per);
+      for (const k of ['food', 'o2']) if (got) { potMove(st, k, -got, `sent with the trip to ${X.locs[m.loc].name}`, 'trips'); for (let i = 0; i < got; i++) { const p = st.P[st.col[crew[i % crew.length]].owner]; p.use[k]++; p.paid[k]++; } } // whose crew ate it
+      st.miss[mid] = { mid, crew, need, had, got, hungry, go: 1 };
     }
     const l = st.trips.filter(mid => st.miss[mid]);
-    for (const k of ['food', 'o2']) {
-      let left = Math.min(st.sup[k], st.pot[k]);
-      for (const mid of l) {
-        const M = st.miss[mid], n = M.need[k]; if (n > left) continue; left -= n; M.got[k] = n; st.pot[k] -= n;
-        for (let i = 0; i < n; i++) { const p = st.P[st.col[M.crew[i % M.crew.length]].owner]; p.use[k]++; p.paid[k]++; } // whose crew ate it
-      }
-    }
-    ev(st, { t: 'muster', list: l.map(mid => ({ mid, crew: st.miss[mid].crew.slice(), need: Object.assign({}, st.miss[mid].need), got: Object.assign({}, st.miss[mid].got) })) });
-    log(st, `Sent: ${l.map(mid => `${X.locs[mdef(mid).loc].name} ${st.miss[mid].crew.length}`).join(', ') || 'nobody'}.`);
+    ev(st, { t: 'muster', list: l.map(mid => { const M = st.miss[mid]; return { mid, crew: M.crew.slice(), need: M.need, had: M.had, got: M.got, hungry: M.hungry.slice() }; }) });
+    log(st, `Sent: ${l.map(mid => `${X.locs[mdef(mid).loc].name} ${st.miss[mid].crew.length}${st.miss[mid].hungry.length ? ` (${st.miss[mid].hungry.length} hungry)` : ''}`).join(', ') || 'nobody'}.`);
     return null;
   };
-  const lacks = M => ['food', 'o2'].filter(k => M.got[k] < M.need[k]);
-  CG.lacks = lacks;
+  // the danger hungry people add: X.lack.some, or X.lack.all when nobody on the trip ate
+  const hungerDanger = (hungry, n) => !hungry ? 0 : hungry >= n ? X.lack.all : X.lack.some;
+  CG.hungerDanger = hungerDanger;
+  // why a failed trip failed, and whose fault it is. Would it have worked with everybody fed? Then hunger did it: the
+  // Mission Czar's fault if they moved its supplies away or announced it with none while others had some; the Supply
+  // Czar's if they kept back supplies the pot had; nobody's if the pot was empty; the crowd's if more came than were fed.
+  // If not: a bad throw, or too few or too weak
+  function faultOf(st, M, E) {
+    const S = st.sup, mid = M.mid; if (E.ok) return {};
+    if (M.hungry.length && E.sum + X.lack.dice * M.hungry.length >= E.tg) {
+      const was = S.was[mid] || 0, per = packFeeds(st);
+      if (st.ann.by && ((S.give[mid] || 0) < Math.min(was, M.need) || S.dry.indexOf(mid) >= 0)) return { fault: 'mission', who: st.ann.by, dry: was ? 0 : 1 };
+      if (M.had && M.had * per < M.crew.length) return { fault: 'crowd' };
+      if (S.by && S.max > S.all) return { fault: 'supply', who: S.by };
+      return { fault: 'empty' };
+    }
+    const avg = E.sum - E.rolls.reduce((a, r) => a + r.d, 0) - E.extra.reduce((a, r) => a + r.d, 0) + 3.5 * (E.rolls.length + E.extra.length);
+    return { fault: avg >= E.tg ? 'dice' : M.crew.length <= 3 ? 'few' : 'weak' };
+  }
+  // after the results: one report for everybody. When more than half of the trips failed, the Mission Czar loses the seat
+  PH.report = st => {
+    if (st.report) return null;
+    const rows = (st.tripRows || []).filter(r => r.r === st.round), fail = rows.filter(r => !r.ok).length; if (!rows.length) { st.report = { rows: [] }; return null; }
+    // HALCYON's own trip, when nobody announced it, is not the Mission Czar's doing
+    const his = rows.filter(r => !r.halcyon), hf = his.filter(r => !r.ok).length, lost = hf * 2 > his.length && st.cz.pitboss ? st.cz.pitboss : null;
+    if (lost) st.crisis.pitboss = `${hf} of the ${his.length} trips failed`;
+    st.report = { rows: rows.map(({ r, ...x }) => x), went: rows.length, fail, lost };
+    ev(st, Object.assign({ t: 'tripreport' }, clone(st.report)));
+    // those sent out hungry hold it against whoever's fault it was
+    const cross = {}; for (const r of rows) if (r.who) for (const s of r.seats) if (s !== r.who && !cross[s + r.who]) { cross[s + r.who] = 1; rel(st, s, r.who, -1, r.fault === 'mission' ? 'moved their trip\'s supplies, and it failed' : 'kept back supplies, and their trip failed'); }
+    log(st, `${rows.length - fail} of ${rows.length} trips worked.${lost ? ` ${fname(st, lost)} loses the Mission Czar's seat: most trips failed.` : ''}`, { big: 1 });
+    return null;
+  };
   const uniq = a => a.filter((x, i) => a.indexOf(x) === i);
 
   // who may do what this round
   function canWork(st, c) { return c.state === 'awake' && c.health === 2 && c.rest < st.round && !(c.quar >= st.round); }
   CG.canWork = canWork;
-  // the people of s who are out: { person: 'm:mission' } for every mission that was sent
+  // the people of s who are out on a trip: { person: 'm:mission' }
   function outOf(st, s) { const o = {}; for (const mid of Object.keys(st.miss || {})) if (st.miss[mid].go) for (const cid of st.miss[mid].crew) if (st.col[cid] && st.col[cid].owner === s) o[cid] = 'm:' + mid; return o; }
   CG.outOf = outOf;
   // a building teaches one person a round (two with Training manuals) one of the jobs it uses; they don't work meanwhile
@@ -1105,13 +1144,12 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return null;
   }
   CG.trainWhy = trainWhy;
-  PH.assign = (st, s) => st.plan[s] ? null : { k: 'assign', who: s, forced: outOf(st, s) };
   function validPlan(st, s, plan, forced) {
     const used = {};
     for (const cid of Object.keys(plan)) {
       const c = st.col[cid], t = plan[cid];
       if (!c || c.owner !== s) return 'not your colonist';
-      if (t === 'rest') continue;
+      if (t === 'rest') continue; if (typeof t !== 'string') return 'bad job';
       if (!canWork(st, c)) return `${c.name} cannot work this round`;
       if (/^b:/.test(t)) {
         const b = st.B[t.slice(2)];
@@ -1124,10 +1162,12 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         used['t' + iid] = (used['t' + iid] || 0) + 1;
         if (used['t' + iid] > teaches(st, s)) return `the ${B[b.id].short} can teach ${teaches(st, s) > 1 ? 'two people' : 'one person'} a round`;
       } else if (/^m:/.test(t)) {
-        if (!(forced && forced[cid] === t)) return 'trips leave before the jobs at home';
+        if (forced && forced[cid]) { if (forced[cid] !== t) return `HALCYON has taken ${c.name} for its own trip`; continue; }
+        if (st.trips.indexOf(t.slice(2)) < 0) return 'only the trips that were announced';
+        const w = goWhy(st, s, c); if (w) return w;
       } else return 'bad job';
     }
-    for (const cid of Object.keys(forced || {})) if (plan[cid] !== forced[cid]) return `${st.col[cid].name} is out on a mission`;
+    for (const cid of Object.keys(forced || {})) if (plan[cid] !== forced[cid]) return `HALCYON has taken ${st.col[cid].name} for its own trip`;
     if (modsFor(st, s, plan).noWaste) for (const t of Object.values(plan)) if (/^m:/.test(t) && mdef(t.slice(2)).tags.indexOf('waste') >= 0) return 'your Verdant people at the Incinerator will not work while your crew is out on a waste mission';
     return null;
   }
@@ -1211,39 +1251,40 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (!cr.length) { ev(st, { t: 'mission', mid, empty: 1 }); if (st.recAI === mid && !st.reckoned) { doubt(st, 1, null, 'nobody went on the AI\'s mission'); } return null; }
     const PL = m.loc ? pool(st, m.loc) : null; // the cards played here: their danger and protection apply before the roll
     const seats = uniq(cr.map(cid => st.col[cid].owner));
-    const M = st.miss[mid] || { need: {}, got: {} }, lack = st.miss[mid] ? lacks(M) : [];
+    const M = st.miss[mid] || { mid, crew: cr, hungry: [] }, hungry = M.hungry.filter(c => cr.indexOf(c) >= 0), hd = hungerDanger(hungry.length, cr.length);
     // the food and water were paid from the pot already; each leader's chart lines may add to it or save some
     for (const s of seats) {
       const cost = lineCost(st, s, mid), p = st.P[s];
-      for (const k of RES3) { const n = cost[k] || 0; if (n > 0) p.use[k] += n; else if (n < 0) st.pot[k] -= n; }
+      for (const k of RES3) { const n = cost[k] || 0; if (n > 0) uses(st, s, k, n, 'lines'); else if (n < 0) potMove(st, k, -n, `saved by ${fname(st, s)}'s people on ${m.name}`, 'saved', s); }
       if (cost.metal > 0) { const own = Math.min(p.stash.metal, cost.metal); stash(st, s, 'metal', -own, 'paid for ' + m.name); }
       if (cost.metal < 0) stash(st, s, 'metal', -cost.metal, 'chart line: metal saved on ' + m.name);
       if (st.mods[s].mfood && m.tags.indexOf('energy') >= 0) stash(st, s, 'food', st.mods[s].mfood, 'chart line: food back on ' + m.name);
     }
     if (m.fac === 'hole') st.holeVein = Object.keys(X.veins)[(st.round + st.seed) % 3];
     // dice
-    const rolls = cr.map(cid => { const c = st.col[cid], d = d6(st), b = rollBonus(st, c, m, c.owner) - X.lack.dice * lack.length; return { cid, s: c.owner, d, b }; });
+    const rolls = cr.map(cid => { const c = st.col[cid], d = d6(st), fed = rollBonus(st, c, m, c.owner), lack = hungry.indexOf(cid) >= 0 ? X.lack.dice : 0; return lack ? { cid, s: c.owner, d, b: fed - lack, fed, lack } : { cid, s: c.owner, d, b: fed }; });
     // Lucky Lantern: reroll the lowest die (the better of the two stands)
     for (let i = 0; i < (PL ? PL.reroll : 0); i++) { const lo = rolls.reduce((a, r) => r.d < a.d ? r : a, rolls[0]), nd = d6(st); lo.re = nd; if (nd > lo.d) lo.d = nd; }
     const extra = []; for (const s of seats) if (st.mods[s].act > 0 && !st.flags['act' + s]) { st.flags['act' + s] = 1; extra.push({ s, d: d6(st) }); }
     let md; const sum = rolls.reduce((a, r) => a + r.d + r.b, 0) + extra.reduce((a, r) => a + r.d, 0) + (md = mood(st, cr, null, m)).n;
-    const hard = aiHard(st, mid);
+    const hard = aiHard(st, mid) + colder(st);
     const ok = sum >= m.tg + hard, great = sum >= m.gr + hard;
     // hazard: the place's own, plus the cards' danger (Blast the Seam +1, Shore It Up −1)
     const dgBase = m.dg + (PL ? PL.danger : 0), safe = !!(PL && PL.safe);
     let dg = dgBase + (ok ? 0 : 1);
-    if (m.fac === 'hole' && (lawIs(st, 'overtime') || (st.fear && st.fear.id === 'overtime'))) dg++;
+    if (m.fac === 'hole' && lawIs(st, 'overtime')) dg++;
     if (m.fac === 'hole' && st.flags.bait === 2) dg++;
-    dg += X.lack.danger * lack.length;
+    dg += hd;
     if (seats.some(s => tech(st, s, 'footing'))) dg--;
     for (const cid of cr) { const c = st.col[cid]; if (c.spec === 'soldier') dg -= has(st, c.owner, 'barracks') ? 2 : 1; }
     const devoted = !safe && !st.reckoned && st.recAI === mid ? cr.filter(cid => aiZone(st, st.col[cid].owner) === 'devoted' && (st.draft.forced[st.col[cid].owner] || {})[cid]) : [];
     const hz = d6(st), accident = !safe && hz <= dg;
-    const E = { t: 'mission', mid, rolls, extra, sum, tg: m.tg + hard, gr: m.gr + hard, ok, great, hz, dg, dgBase, safe: safe ? 1 : 0, cards: PL ? PL.cards.map(c => c.id) : [], accident, seats, mood: md, lack };
-    if (lack.length) st.stats.dry++;
-    ev(st, E);
+    const E = { t: 'mission', mid, rolls, extra, sum, tg: m.tg + hard, gr: m.gr + hard, ok, great, hz, dg, dgBase, safe: safe ? 1 : 0, cards: PL ? PL.cards.map(c => c.id) : [], accident, seats, mood: md, hungry: hungry.length, need: M.need, got: M.got };
+    if (hungry.length) st.stats.dry++;
+    const F = faultOf(st, M, E); Object.assign(E, F); ev(st, E);
+    (st.tripRows = (st.tripRows || []).filter(x => x.r === st.round)).push(Object.assign({ r: st.round, mid, ok, great, sum, tg: E.tg, n: cr.length, hungry: hungry.length, seats }, st.trips.indexOf(mid) >= 0 && st.voted.some(v => v.mid === mid) && st.ann && st.ann.list.indexOf(mid) >= 0 ? {} : { halcyon: 1 }, F));
     st.stats[ok ? (great ? 'great' : 'ok') : 'fail']++;
-    log(st, `${m.name}: ${sum} against ${m.tg + hard}. ${great ? 'A full success!' : ok ? 'Success.' : 'Failed.'}${lack.length ? ` They went without ${lack.map(k => X.res[k].name.toLowerCase()).join(' or ')}.` : ''}${md.clash ? ` ${md.clash.map(x => st.col[x].name.split(' ')[0]).join(' and ')} would not work together (${md.crew}).` : md.crew < 0 ? ` The crew argued (${md.crew}).` : md.crew ? ` They got along (+${md.crew}).` : ''}${md.zeal ? ` Zealots ${md.zeal > 0 ? 'gave it everything (+' : 'dragged their feet ('}${md.zeal}).` : ''}`, { mid });
+    log(st, `${m.name}: ${sum} against ${m.tg + hard}. ${great ? 'A full success!' : ok ? 'Success.' : 'Failed.'}${hungry.length ? ` ${hungry.length === cr.length ? 'All of them' : hungry.length} went hungry.` : ''}${md.clash ? ` ${md.clash.map(x => st.col[x].name.split(' ')[0]).join(' and ')} would not work together (${md.crew}).` : md.crew < 0 ? ` The crew argued (${md.crew}).` : md.crew ? ` They got along (+${md.crew}).` : ''}${md.zeal ? ` Zealots ${md.zeal > 0 ? 'gave it everything (+' : 'dragged their feet ('}${md.zeal}).` : ''}`, { mid });
     // what the crew learns about each other
     for (const cid of cr) { const c = st.col[cid]; if (!c.lk) { c.lk = true; ev(st, { t: 'loyal', s: c.owner, cid }); } }
     // miners in the Hole rest next round
@@ -1265,19 +1306,22 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     for (const cid of devoted) if (d6(st) <= m.dg + 1) { hurt(st, cid, mid); E.devHurt = (E.devHurt || []).concat([cid]); }
     if (accident) {
       const pool = cr.filter(cid => st.col[cid].trait !== 'coward' || cr.every(x => st.col[x].trait === 'coward'));
-      for (let i = 0; i < 1 + (lack.length ? X.lack.hurt : 0); i++) push(st, 'hurt:' + mid + ',' + pool.join('.') + ',' + (st.nTok = (st.nTok || 0) + 1));
+      for (let i = 0; i < 1 + (hungry.length === cr.length ? X.lack.hurt : 0); i++) push(st, 'hurt:' + mid + ',' + pool.join('.') + ',' + (st.nTok = (st.nTok || 0) + 1));
       for (const cid of cr) { const c = st.col[cid]; if (c.trait === 'coward' && !c.tk && pool.indexOf(cid) < 0) { c.tk = true; ev(st, { t: 'trait', s: c.owner, cid }); } }
     }
     return null;
   };
-  // the AI's mission is harder (X.aiHarder); the fear deck can move that by one
+  // the AI's mission is harder (X.aiHarder)
   // (and Deep Rumble's Quota Hike makes the Mining places harder for a round)
   function aiHard(st, mid) {
     const q = (mdef(mid) || {}).job === 'miner' ? hitOn(st, 'quota') : 0;
     if (st.recAI !== mid || st.reckoned) return q;
-    return q + X.aiHarder + (st.fear && st.fear.id === 'graffiti' ? 1 : 0) - (st.fear && st.fear.id === 'faith' ? 1 : 0);
+    return q + X.aiHarder;
   }
   CG.aiHard = aiHard;
+  // the planet gets colder: every trip needs X.colder more each round after the first. Bigger colonies send bigger trips
+  const colder = st => X.colder * Math.max(0, st.round - 1);
+  CG.colder = colder; CG.targetOf = (st, mid) => mdef(mid).tg + colder(st) + aiHard(st, mid);
   function reward(st, m, mid, cr, seats, great) {
     // your people first: each leader who sent a crew gets a guaranteed share into their own stash, ceil(their strength / X.haul.per)
     // of each thing the mission brings (twice under Sealed stashes). The colony gets the rest of the haul in the pot.
@@ -1288,7 +1332,6 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const bonus = {}, rest = {}, add = (k, n) => { if (n > 0) bonus[k] = (bonus[k] || 0) + n; };
     if (great) for (const k of Object.keys(m.grew)) add(k, m.grew[k]);
     if (m.fac === 'hole' && (lawIs(st, 'overtime'))) add('metal', seats.length);
-    if (m.fac === 'hole' && st.fear && st.fear.id === 'overtime') add('metal', 2);
     for (const s of seats) {
       if (perk(st, s, 'salvager')) stash(st, s, 'metal', 1, 'Salvage crews (blueprint) on ' + m.name);
       for (const w of st.mods[s].mrew) if (!w.tag || m.tags.indexOf(w.tag) >= 0) stash(st, s, w.res, w.n, 'chart line: ' + m.name);
@@ -1296,14 +1339,15 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     }
     const own = {}, taken = {};
     for (const s of order) for (const k of Object.keys(haul)) {
-      const w = Math.ceil(str[s] / X.haul.per) * (lawIs(st, 'sealed') ? 2 : 1); if (!w) continue;
+      const w = Math.max(1, Math.ceil(str[s] / X.haul.per) + (k === 'metal' ? seam(st) : 0)) * (lawIs(st, 'sealed') ? 2 : 1); if (!str[s]) continue;
       (own[s] = own[s] || {})[k] = w; taken[k] = (taken[k] || 0) + w;
       stash(st, s, k, w, `crew's share of ${m.name}`);
     }
-    for (const k of Object.keys(haul)) { const n = Math.max(0, haul[k] - (taken[k] || 0)); if (n) rest[k] = n; }
+    // (a metal trip that works always leaves the pot at least 1 metal, rich seams or thin)
+    for (const k of Object.keys(haul)) { const n = Math.max(k === 'metal' ? 1 : 0, haul[k] - (taken[k] || 0)); if (n) rest[k] = n; }
     const pot = {};
     // the rest to the pot (goods and rare metal, which the pot does not hold, to the strongest group)
-    for (const k of Object.keys(rest)) { if (k === 'goods' || k === 'rare') stash(st, order[0], k, rest[k], `the rest of ${m.name}`); else { pot[k] = rest[k]; st.pot[k] = (st.pot[k] || 0) + rest[k]; } }
+    for (const k of Object.keys(rest)) { if (k === 'goods' || k === 'rare') stash(st, order[0], k, rest[k], `the rest of ${m.name}`); else { pot[k] = rest[k]; potMove(st, k, rest[k], `brought home from ${m.loc ? X.locs[m.loc].name : m.name}`, 'haul'); } }
     ev(st, { t: 'reward', mid, crew, str, own, pot, bonus });
     // each Scientist brings research home (2 from level 2): the place's kind, and AI research from HALCYON's own mission
     for (const s of seats) {
@@ -1387,7 +1431,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   // the President settles a tie: who picks next
   function doGive(st, who, sp, to) {
     const G = st.gives[sp.mid], place = X.locs[sp.loc].name;
-    if (to !== who) rel(st, to, who, 1, `gave them first pick at ${place}`); for (const o of sp.opts) if (o !== to && o !== who) rel(st, o, who, -1, `gave first pick at ${place} to ${fname(st, to)}`);
+    if (to !== who) rel(st, to, who, 1, `gave them first pick at ${place}`); else greed(st, who, `took first pick at ${place}`); for (const o of sp.opts) if (o !== to && o !== who) rel(st, o, who, -1, `gave first pick at ${place} to ${fname(st, to)}`);
     ev(st, { t: 'give', s: who, to, mid: sp.mid, tie: sp.opts.slice(), place: sp.place, n: sp.n }); log(st, `A tie at ${place}: ${fname(st, who)} lets ${fname(st, to)} pick first.`, { s: to });
     inLine(G, to); again(st, sp.mid);
   }
@@ -1432,7 +1476,6 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (c.health <= 1) {
       c.state = 'dead'; unassign(st, c); st.stats.killed++; ev(st, { t: 'dead', s: c.owner, cid, mid }); log(st, `${c.name} of ${fname(st, c.owner)} is killed.`, { s: c.owner, big: 1 });
       sorry(st, c.loyal, `${c.name.split(' ')[0]} died`);
-      if (st.cz.pitboss) st.crisis.pitboss = `${c.name} died on a mission`;
       if (mid && st.recAI === mid) doubt(st, 1, null, 'a death on the AI\'s mission');
     } else {
       c.health = 1; c.healAt = st.round + (perk(st, c.owner, 'medbay') || has(st, c.owner, 'hospital') ? 1 : 2); st.stats.hurt++; ev(st, { t: 'hurt', s: c.owner, cid, mid }); log(st, `${c.name} of ${fname(st, c.owner)} is wounded.`, { s: c.owner });
@@ -1454,9 +1497,9 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const item = f.item, extra = !st.reckoned && aiZone(st, s) === 'doubted' ? 1 : 0;
     const give = () => { if (item === 'bp') stash(st, s, 'bps', 1, 'kept a find quiet'); else stash(st, s, item, 1, 'kept a find quiet'); if (extra) stash(st, s, 'rare', 1, 'Doubted: you kept a rare metal too'); };
     if (choice === 'keep') { give(); p.rec.kept++; p.g.buried++; meter(st, s, 1, 'buried the evidence'); doubt(st, -1, s, 'a find buried'); if (item !== 'bp') track(st, s, 'dusk', 1, 'kept a find'); log(st, `${p.name} keeps a find quiet.`, { s }); ev(st, { t: 'buried', s }); }
-    if (choice === 'sell') { if (extra) stash(st, s, 'rare', 1, 'Doubted: you kept a rare metal too'); p.rec.sold++; track(st, s, 'dusk', 1, 'sold a find'); const take = Math.min(3, st.pot.metal); st.pot.metal -= take; stash(st, s, 'metal', take, 'sold a find on the black market'); stash(st, s, 'goods', 1, 'sold a find on the black market'); log(st, `${p.name} sells a find on the black market.`, { s }); }
+    if (choice === 'sell') { if (extra) stash(st, s, 'rare', 1, 'Doubted: you kept a rare metal too'); p.rec.sold++; track(st, s, 'dusk', 1, 'sold a find'); const take = Math.min(3, st.pot.metal); potMove(st, 'metal', -take, `${p.name} sold a find`, 'taken', s); stash(st, s, 'metal', take, 'sold a find on the black market'); stash(st, s, 'goods', 1, 'sold a find on the black market'); log(st, `${p.name} sells a find on the black market.`, { s }); }
     if (choice === 'share') {
-      if (item === 'bp') { for (const o of SEATS) stash(st, o, 'bps', 1, o === s ? 'shared a blueprint find with everyone' : fname(st, s) + ' shared a blueprint find'); } else { st.pot[item] = (st.pot[item] || 0) + 1; if (extra) stash(st, s, 'rare', 1, 'Doubted: you kept a rare metal too'); }
+      if (item === 'bp') { for (const o of SEATS) stash(st, o, 'bps', 1, o === s ? 'shared a blueprint find with everyone' : fname(st, s) + ' shared a blueprint find'); } else { potMove(st, item, 1, `${p.name} shared a find`, 'other', s); if (extra) stash(st, s, 'rare', 1, 'Doubted: you kept a rare metal too'); }
       p.rec.shared++; p.g.shown++; st.stats.shared++; track(st, s, 'verdant', 1, 'shared a find'); meter(st, s, -1, 'shared a find');
       doubt(st, step.tier === 'deep' ? 2 : 1, s, 'a find shared');
       log(st, `${p.name} shows the colony what they found: ${f.name}. ${f.text}`, { s, big: 1 });
@@ -1489,6 +1532,10 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   // clearing Aether pushes the seesaw toward On our own: 1 for every X.cleanPer a leader clears
   function cleaned(st, s, n) { const p = st.P[s]; p.cleanAcc += n; while (p.cleanAcc >= X.cleanPer) { p.cleanAcc -= X.cleanPer; doubt(st, 1, s, `${fname(st, s)} cleared waste`); } }
   // what one building makes this round (also used by the preview)
+  // metal is easy at first and hard to find later: +1 for every metal building and every leader's share of a metal trip
+  // in the first rounds, 1 less in the last ones (X.seam)
+  const seam = st => st.round <= X.seam.rich ? 1 : st.round >= X.seam.thin ? -1 : 0;
+  CG.seam = seam;
   function yieldOf(st, b, crew, opt) {
     opt = opt || {};
     const d = B[b.id], s = b.owner, out = { make: {}, aeth: 0, clean: 0, notes: [] };
@@ -1505,8 +1552,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (d.kind === 'clean' && ((!st.reckoned && aiZone(st, s) === 'rebel') || st.ledger)) { main += (!st.reckoned && aiZone(st, s) === 'rebel' ? 1 : 0) + (st.ledger ? 1 : 0); out.notes.push('clean bonus'); }
     if (lawIs(st, 'automate')) main += d.kind === 'heavy' ? 1 : d.kind === 'clean' ? -1 : 0;
     if (lawIs(st, 'iquota') && d.mine) main += 1;
-    if (st.fear && st.fear.id === 'mineot' && d.mine) main += 1;
-    if (st.fear && st.fear.id === 'walkout' && d.tier === 1) main -= 1;
+    if (d.make.metal && seam(st)) { main += seam(st); out.notes.push(seam(st) > 0 ? 'rich first seams +1' : 'thin old seams −1'); }
     // the tower's lingering events: Blight, Magnetic Storm, Frost (each −1), and a Blight's chosen leader's farms make 0
     if (d.line === 'food' && hitOn(st, 'farm')) { main -= 1; out.notes.push('blight −1'); }
     if (d.line === 'energy' && hitOn(st, 'power')) { main -= 1; out.notes.push('magnetic storm −1'); }
@@ -1529,7 +1575,6 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (b.id === 'solar' && perk(st, s, 'mirrors')) ae = 0;
     if ((b.id === 'fusion' || b.id === 'fcore') && perk(st, s, 'heatsink')) ae -= 1;
     if (lawIs(st, 'shifts') && d.mine) ae += 1;
-    if (st.fear && st.fear.id === 'mineot' && d.mine) ae += 1;
     if (b.id === 'cryoair' && !crew.length) ae = 0;
     out.aeth = Math.max(0, ae);
     return out;
@@ -1547,7 +1592,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     }
     st.train = [];
     for (const s of SEATS) {
-      if (tech(st, s, 'stores')) { st.pot.food += 3; st.P[s].made.food += 3; ev(st, { t: 'techpay', s, id: 'stores', n: 3 }); }
+      if (tech(st, s, 'stores')) { potMove(st, 'food', 3, `${fname(st, s)}'s stores`, 'made', s); st.P[s].made.food += 3; ev(st, { t: 'techpay', s, id: 'stores', n: 3 }); }
       if (tech(st, s, 'moss')) { const z = dirtiest(st, s), took = Math.min(2, st.zA[s][z]); if (took) { st.zA[s][z] -= took; cleaned(st, s, took); ev(st, { t: 'clear', s, z, n: took }); } }
     }
     for (const s of SEATS) {
@@ -1559,7 +1604,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         if (isDark(st, b)) { ev(st, { t: 'pay', s, iid: b.iid, dark: 1 }); continue; }
         if (!b.crew.length) { idle++; ev(st, { t: 'pay', s, iid: b.iid, idle: 1 }); continue; }
         const y = yieldOf(st, b, b.crew), z = bZone(b), pay = {};
-        for (const k of Object.keys(y.make)) { const n = y.make[k]; if (!n) continue; if (k === 'metal') { const tithe = n >= 2 ? 1 : 0; st.pot.metal += tithe; stash(st, s, 'metal', n - tithe, `your ${d.short}${tithe ? ' (1 more went to the pot)' : ''}`); metalMade += n; if (tithe) pay.tithe = tithe; } else { st.pot[k] += n; p.made[k] += n; } pay[k] = n; }
+        for (const k of Object.keys(y.make)) { const n = y.make[k]; if (!n) continue; if (k === 'metal') { const tithe = Math.floor(n / X.tithe); potMove(st, 'metal', tithe, `the pot's share of ${fname(st, s)}'s ${d.short}`, 'made', s); stash(st, s, 'metal', n - tithe, `your ${d.short}${tithe ? ' (1 more went to the pot)' : ''}`); metalMade += n; if (tithe) pay.tithe = tithe; } else { potMove(st, k, n, `${fname(st, s)}'s ${d.short}`, 'made', s); p.made[k] += n; } pay[k] = n; }
         if (d.mine) mines++;
         if (y.aeth) addAeth(st, s, z, y.aeth, 'building');
         // cleaning
@@ -1567,7 +1612,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
           let took = Math.min(y.clean, st.zA[s][z]); st.zA[s][z] -= took;
           if (d.filt) for (const oz of bZones(b)) if (oz !== z) { const t2 = Math.min(1, st.zA[s][oz]); st.zA[s][oz] -= t2; took += t2; }
           if (d.recyc && took) { const m = Math.max(1, Math.floor(took / 2)); stash(st, s, 'metal', m, `your ${d.short} recycles waste`); metalMade += m; pay.metal = (pay.metal || 0) + m; }
-          if (d.synth) { const f = 1 + took; st.pot.food += f; p.made.food += f; pay.food = f; }
+          if (d.synth) { const f = 1 + took; potMove(st, 'food', f, `${fname(st, s)}'s ${d.short}`, 'made', s); p.made.food += f; pay.food = f; }
           if (took) { cleaned(st, s, took); pay.clean = took; }
         }
         if (d.bio) { const was = st.zA[s][z]; st.zA[s][z] = 0; if (was) { cleaned(st, s, was); pay.clean = (pay.clean || 0) + was; }
@@ -1576,9 +1621,9 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         const seenF = {};
         for (const cid of b.crew) {
           const c = st.col[cid], ln = d.lines[c.loyal]; if (!ln) continue; const f = ln[1];
-          if (f.conv && R % f.conv.every === 0) { if (f.conv.from) { if (f.conv.from === 'energy') p.use.energy++; else if (f.conv.from === 'food') p.use.food++; } stash(st, s, f.conv.to, 1, `${c.name}'s line at the ${d.short}`); if (f.conv.to === 'metal') metalMade++; pay[f.conv.to] = (pay[f.conv.to] || 0) + 1; }
-          if (f.adjFood) { const n = blds(st, s).filter(o => o !== b && adjacent(o, b)).length; if (n) { st.pot.food += n; p.made.food += n; pay.food = (pay.food || 0) + n; pay.adj = (pay.adj || 0) + n; } }
-          if (f.upk) for (const k of Object.keys(f.upk)) p.use[k] += f.upk[k];
+          if (f.conv && R % f.conv.every === 0) { if (f.conv.from) { uses(st, s, f.conv.from, 1, 'lines'); } stash(st, s, f.conv.to, 1, `${c.name}'s line at the ${d.short}`); if (f.conv.to === 'metal') metalMade++; pay[f.conv.to] = (pay[f.conv.to] || 0) + 1; }
+          if (f.adjFood) { const n = blds(st, s).filter(o => o !== b && adjacent(o, b)).length; if (n) { potMove(st, 'food', n, `${fname(st, s)}'s ${d.short}`, 'made', s); p.made.food += n; pay.food = (pay.food || 0) + n; pay.adj = (pay.adj || 0) + n; } }
+          if (f.upk) for (const k of Object.keys(f.upk)) uses(st, s, k, f.upk[k], 'lines');
           seenF[c.loyal] = 1;
           if (!c.lk) { c.lk = true; ev(st, { t: 'loyal', s, cid }); }
           if (d.mine && c.spec === 'miner' && !perk(st, s, 'deepdrill') && !lawIs(st, 'shifts')) c.rest = R + 1;
@@ -1592,10 +1637,10 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         const mx = Math.max(0, ...Object.values(runs)); if (mx) for (const k of TR) if (runs[k] === mx) track(st, s, k, 1, `${X.tracks[k].name} runs most buildings`); }
       p.g.food += p.made.food;
       // hoarders skim
-      for (const c of awake(st, s)) if (c.trait === 'hoarder' && st.pot.metal > 0 && rand(st) < 0.3) { st.pot.metal--; stash(st, s, 'metal', 1, `${c.name} skims the pot (a Hoarder)`); if (!c.tk) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); log(st, `${c.name} is a Hoarder: a little metal goes missing from the pot.`, { s }); } }
+      for (const c of awake(st, s)) if (c.trait === 'hoarder' && st.pot.metal > 0 && rand(st) < 0.3) { potMove(st, 'metal', -1, 'some goes missing', 'taken'); stash(st, s, 'metal', 1, `${c.name} skims the pot (a Hoarder)`); if (!c.tk) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); log(st, `${c.name} is a Hoarder: a little metal goes missing from the pot.`, { s }); } }
       // doubters and old memories show themselves now and then
       for (const c of awake(st, s)) if (!c.tk && (c.trait === 'doubter' || c.trait === 'memory') && rand(st) < 0.2) { c.tk = true; ev(st, { t: 'trait', s, cid: c.id }); log(st, c.trait === 'memory' ? `${c.name} stops in the pod bay: "I've stood here before."` : `${c.name} asks out loud why the AI never answers questions.`, { s }); }
-      if (st.core && st.core.ai === s) { st.pot.energy += 3; p.made.energy += 3; }
+      if (st.core && st.core.ai === s) { potMove(st, 'energy', 3, 'the core', 'made', s); p.made.energy += 3; }
       if (st.core && st.core.land === s) stash(st, s, 'metal', 1, 'the landing site you took at the Reckoning');
     }
     return null;
@@ -1605,17 +1650,77 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   PH.perkOffer = (st, arg) => {
     const [s, why] = arg.split('-'), p = st.P[s];
     if (p.perkDone[why]) return null;
-    if (!p.perkOpts || p.perkOpts.why !== why) {
-      const pool = Object.keys(X.perks).filter(k => p.perks.indexOf(k) < 0);
-      p.perkOpts = { why, opts: shuffle(st, pool).slice(0, 3) };
-    }
-    return { k: 'perk', who: s, opts: p.perkOpts.opts, why };
+    // three this leader doesn't have, the same three however often it is asked
+    const h = k => hash(`${st.seed}|${s}|${why}|${k}`), opts = Object.keys(X.perks).filter(k => p.perks.indexOf(k) < 0).sort((a, b) => h(a) - h(b)).slice(0, 3);
+    return { k: 'perk', who: s, opts, why };
   };
+
+  // ---------- trading, and a quiet word ----------
+  // Before anybody builds, each leader may make X.market.offers offers to the others: things from their own stash for
+  // things from the other's. A bot answers at once, a person is asked. And once a round, a private deal with HALCYON or
+  // with the rebels: 1 in X.market.found is found out
+  const TRADE = X.market.things, have = (st, s, k) => k === 'bps' ? st.P[s].bps : st.P[s].stash[k] || 0;
+  CG.have = have;
+  // what one more of something is worth to a leader, about: the more they have, the less
+  function worth(st, s, k) {
+    const n = have(st, s, k), t3 = st.P[s].stash.rare + st.P[s].stash.art;
+    if (k === 'metal') return n < 4 ? 1.5 : n < 9 ? 1.1 : n < 16 ? 0.8 : 0.6;
+    if (k === 'rare' || k === 'art') return t3 < 1 ? 3.6 : t3 < 2 ? 2.4 : 1.5;
+    if (k === 'bps') return n < 1 ? 2.4 : 1.3;
+    if (k === 'goods') return n < 2 ? 1.4 : n < 5 ? 1.1 : 0.8;
+    return n < 2 ? 0.7 : 0.4;
+  }
+  CG.worth = worth;
+  // would a leader take it? v above 0 is yes. hint: 2 likely, 1 could go either way, 0 unlikely, with the reason in words
+  // (who leads is judged by what everybody can see, so neither side learns anything from the answer)
+  // memo (optional, one per look at the same state): what things are worth to whom, and who leads, worked out once
+  CG.wouldTake = function (st, to, from, give, want, memo) {
+    const M = memo || {}, val = b => Object.keys(b).reduce((a, k) => a + (M[to + k] != null ? M[to + k] : (M[to + k] = worth(st, to, k))) * b[k], 0), g = val(give), w = val(want), lead = (M.lead || (M.lead = CG.standings(st, 'public')[0].s)) === from ? 0.4 : 0, r = relOf(st, to, from) * 0.25, v = g - w + r - lead - 0.1, coin = (hash(`${st.seed}|${st.round}|${to}|${from}|${JSON.stringify(give)}`) % 100 / 100 - 0.5) * 0.5;
+    const why = g < w ? 'what they get is worth less to them than what they give' : r < 0 && v < 0.25 ? 'they hold a grudge against you' : lead && v < 0.25 ? 'you are in the lead, so they want a better price' : 'it is worth it to them';
+    return { ok: v + coin > 0, v, hint: v > 0.25 ? 2 : v > -0.25 ? 1 : 0, why };
+  };
+  const mk = (st, s) => { const m = st.mk && st.mk.r === st.round ? st.mk : (st.mk = { r: st.round }); return m[s] = m[s] || { left: X.market.offers, done: 0, deal: null }; };
+  CG.dealsFor = (st, s) => Object.fromEntries(['halcyon', 'rebel'].map(w => [w, X.deals[w][hash(`${st.seed}|${st.round}|${s}|${w}`) % X.deals[w].length].id]));
+  const dealDef = id => X.deals.halcyon.concat(X.deals.rebel).find(d => d.id === id);
+  CG.dealDef = dealDef;
+  PH.market = (st, s) => { const m = (st.mk && st.mk.r === st.round && st.mk[s]) || { left: X.market.offers, deal: null }; return m.done ? null : { k: 'market', who: s, left: m.left, dealt: m.deal, deals: CG.dealsFor(st, s) }; };
+  PH.answer = (st, arg) => { const [s, id] = arg.split(','), o = (st.offers || {})[id]; return o ? { k: 'answer', who: s, id, from: o.from, give: clone(o.give), want: clone(o.want) } : null; };
+  function badBag(st, s, bag) { const ks = Object.keys(bag || {}); if (!ks.length) return 'nothing in it'; for (const k of ks) { if (TRADE.indexOf(k) < 0 || !Number.isInteger(bag[k]) || bag[k] < 1) return 'no such thing to trade'; if (have(st, s, k) < bag[k]) return `${st.P[s].name} has only ${have(st, s, k)} ${X.res[k] ? X.res[k].name.toLowerCase() : k === 'bps' ? 'blueprints' : k}`; } return null; }
+  CG.badBag = badBag;
+  function swap(st, from, to, give, want) {
+    for (const k of Object.keys(give)) { stash(st, from, k, -give[k], `traded to ${fname(st, to)}`); stash(st, to, k, give[k], `traded with ${fname(st, from)}`); }
+    for (const k of Object.keys(want)) { stash(st, to, k, -want[k], `traded to ${fname(st, from)}`); stash(st, from, k, want[k], `traded with ${fname(st, to)}`); }
+    const key = 'swap' + [from, to].sort().join(''); if (!st.flags[key]) { st.flags[key] = 1; rel(st, to, from, 1, 'a fair trade'); rel(st, from, to, 1, 'a fair trade'); }
+    st.stats.trades = (st.stats.trades || 0) + 1;
+    ev(st, { t: 'swap', from, to, give: clone(give), want: clone(want) }); log(st, `${fname(st, from)} and ${fname(st, to)} trade.`, { s: from });
+  }
+  function doOffer(st, s, a) {
+    const m = mk(st, s); if (m.left < 1) return 'no offers left this round'; if (SEATS.indexOf(a.to) < 0 || a.to === s) return 'pick another leader';
+    const why = badBag(st, s, a.give) || badBag(st, a.to, a.want); if (why) return why;
+    m.left--;
+    if (isHuman(st, a.to)) { const id = 'o' + (st.nTok = (st.nTok || 0) + 1); (st.offers = st.offers || {})[id] = { from: s, to: a.to, give: clone(a.give), want: clone(a.want) }; ev(st, { t: 'offer', from: s, to: a.to, give: a.give, want: a.want }); st.todo.unshift('answer:' + a.to + ',' + id); return null; }
+    const y = CG.wouldTake(st, a.to, s, a.give, a.want); ev(st, { t: 'offered', from: s, to: a.to, ok: y.ok ? 1 : 0, why: y.why });
+    if (y.ok) swap(st, s, a.to, a.give, a.want);
+    return null;
+  }
+  function doDeal(st, s, w) {
+    const m = mk(st, s); if (m.deal) return 'one private deal a round'; const id = CG.dealsFor(st, s)[w], d = id && dealDef(id); if (!d) return 'HALCYON or the rebels';
+    m.deal = id; const side = w === 'halcyon' ? -1 : 1, why = w === 'halcyon' ? 'a private deal with HALCYON' : 'a private deal with the rebels'; ev(st, { t: 'dealt', s, w, id });
+    for (const k of Object.keys(d.get || {})) stash(st, s, k, d.get[k], why);
+    for (const k of Object.keys(d.research || {})) study(st, s, k, d.research[k], why);
+    if (d.clear) { const z = dirtiest(st, s), took = Math.min(d.clear, st.zA[s][z]); st.zA[s][z] -= took; ev(st, { t: 'clear', s, z, n: took }); }
+    if (d.wake && st.pods > 0 && room(st, s)) { const c = newColonist(st, s); st.pods--; ev(st, { t: 'wake', s, cid: c.id, why }); }
+    meter(st, s, -side, why); doubt(st, side, null, 'somebody made a private deal');
+    if (!(hash(`${st.seed}|${st.round}|${s}|${w}|found`) % X.market.found)) { ev(st, { t: 'caught', s, w }); log(st, `People find out: ${fname(st, s)} made a private deal with ${w === 'halcyon' ? 'HALCYON' : 'the rebels'}.`, { s, big: 1 }); greed(st, s, why); for (const o of SEATS) if (o !== s) rel(st, o, s, -1, 'made a private deal'); }
+    return null;
+  }
 
   // ---------- 4. build and burn ----------
   // a building's colour: energy blue (Zenith), food and water green (Verdant), metal brown (Forge), everything else red (Dusk)
   const lineFac = l => ({ energy: 'zenith', food: 'verdant', o2: 'verdant', metal: 'forge' })[l] || 'dusk';
   CG.lineFac = lineFac;
+  // the more you own, the dearer the next one: +1 metal for every X.crowd buildings on your grid
+  CG.crowd = (st, s) => Math.floor(blds(st, s).length / X.crowd);
   function costOf(st, s, bid) {
     const d = B[bid]; let c = d.cost;
     if (perk(st, s, 'prefab')) c--;
@@ -1623,7 +1728,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (lawIs(st, 'openland') && d.tier === 1) c--;
     if (lawIs(st, 'drive')) c--;
     if (lawIs(st, 'cleanq')) c += d.kind === 'heavy' ? 1 : d.kind === 'clean' ? -1 : 0;
-    if (st.fear && st.fear.id === 'barricade') c++;
+    c += CG.crowd(st, s);
     return Math.max(1, c);
   }
   CG.costOf = costOf;
@@ -1646,7 +1751,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return null;
   }
   CG.fits = fits;
-  function occupant(st, s, x, y) { for (const b of Object.values(st.B)) if (b.owner === s && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b; return null; }
+  function occupant(st, s, x, y) { const M = st.B; for (const i in M) { const b = M[i]; if (b.owner === s && x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b; } return null; }
   CG.occupant = occupant;
   function placeB(st, s, bid, x, y, rot) {
     const [w, h] = dims(bid, rot), iid = 'b' + (st.nB++);
@@ -1747,14 +1852,14 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   }
 
   PH.approve = (st, arg) => {
-    const [s, n] = arg.split(','); const rc = st.cz.resource;
-    if (!rc || rc === s || lawIs(st, 'freetrade') || czarOff(st, 'resource')) { grantMetal(st, s, +n, true); return null; }
+    const [s, n] = arg.split(','); const rc = st.cz.supply;
+    if (!rc || rc === s || lawIs(st, 'freetrade')) { if (rc === s && !lawIs(st, 'freetrade')) greed(st, s, 'gave themselves metal from the pot'); grantMetal(st, s, +n, true); return null; }
     return { k: 'approve', who: rc, for: s, n: +n };
   };
   function grantMetal(st, s, n, ok) {
     st.flags['req' + s] = 1;
-    if (!ok) { ev(st, { t: 'req', s, ok: 0 }); log(st, `The Water Czar refuses ${fname(st, s)} metal from the pot.`, { s }); return; }
-    const take = Math.min(n, st.pot.metal); st.pot.metal -= take; stash(st, s, 'metal', take, 'drawn from the shared pot');
+    if (!ok) { ev(st, { t: 'req', s, ok: 0 }); log(st, `The Supply Czar refuses ${fname(st, s)} metal from the pot.`, { s }); return; }
+    const take = Math.min(n, st.pot.metal); potMove(st, 'metal', -take, `given to ${fname(st, s)}`, 'taken', s); stash(st, s, 'metal', take, 'drawn from the shared pot');
     ev(st, { t: 'req', s, ok: 1, n: take }); log(st, `${fname(st, s)} draws ${take} metal from the pot.`, { s });
   }
 
@@ -1770,8 +1875,8 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   }
   CG.upkeepOf = upkeepOf;
   function needs(st, s) {
-    const p = st.P[s], n = awake(st, s).length, per = lawIs(st, 'ration') ? X.burn.per + 2 : X.burn.per, m = st.mods[s] || { eat: {}, bupk: 0 };
-    const out = { o2: Math.ceil(n / per), food: Math.ceil(n / per), energy: 0 };
+    const p = st.P[s], n = awake(st, s).length, more = lawIs(st, 'ration') ? 2 : 0, m = st.mods[s] || { eat: {}, bupk: 0 };
+    const out = { o2: Math.ceil(n / (X.burn.water + more)), food: Math.ceil(n / (X.burn.per + more)), energy: 0 };
     for (const b of blds(st, s)) if (b.crew.length && !isDark(st, b)) out.energy += upkeepOf(st, s, b);
     out.energy = Math.max(0, out.energy + (m.bupk || 0));
     for (const k of RES3) out[k] = Math.max(0, out[k] + ((m.eat && m.eat[k]) || 0));
@@ -1781,17 +1886,19 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   PH.burn = st => {
     if (st.flags.burnt) return null;
     st.flags.burnt = 1;
-    for (const s of SEATS) { const n = needs(st, s), p = st.P[s]; for (const k of RES3) p.use[k] += n[k]; }
+    for (const s of SEATS) { const n = needs(st, s); for (const k of RES3) if (n[k]) uses(st, s, k, n[k], k === 'energy' ? 'power' : 'eat'); }
     const pods = Math.ceil(st.pods / X.burn.podsPerEnergy);
     const short = {};
     for (const k of RES3) {
-      const want = SEATS.reduce((a, s) => a + st.P[s].use[k] - st.P[s].paid[k], 0) + // the missions' food and water left the pot already
-        (k === 'energy' ? pods : 0);
-      st.pot[k] -= want;
-      if (st.pot[k] < 0) { short[k] = -st.pot[k]; st.pot[k] = 0; }
+      // the trips' supplies left the pot already; the rest leaves now, one line for each reason
+      const by = {}; for (const s of SEATS) for (const g of Object.keys((st.P[s].useBy || {})[k] || {})) by[g] = (by[g] || 0) + st.P[s].useBy[k][g];
+      if (k === 'energy' && pods) by.pods = pods;
+      let miss = 0;
+      for (const g of ['wake', 'eat', 'power', 'pods', 'lines', 'cut']) if (by[g]) miss += by[g] + potMove(st, k, -by[g], X.useWhy[g][k === 'o2' ? 'o2' : 'all'] || X.useWhy[g].all, g);
+      if (miss > 0) short[k] = miss;
     }
     ev(st, { t: 'burn', pods, paid: Object.fromEntries(SEATS.map(s => [s, Object.assign({}, st.P[s].paid)])), use: Object.fromEntries(SEATS.map(s => [s, Object.assign({}, st.P[s].use)])), made: Object.fromEntries(SEATS.map(s => [s, Object.assign({}, st.P[s].made)])), short });
-    st.short = short; st.lastMade = Object.fromEntries(RES3.map(k => [k, SEATS.reduce((a, s) => a + st.P[s].made[k], 0)]));
+    st.short = short; st.tally = tally(st); st.lastMade = Object.fromEntries(RES3.map(k => [k, SEATS.reduce((a, s) => a + st.P[s].made[k], 0)]));
     for (const s of SEATS) if (st.P[s].made.food >= Math.ceil(awake(st, s).length / X.burn.per)) st.P[s].g.okFood++; // your farms fed your people
     const ks = Object.keys(short);
     if (!ks.length) { log(st, 'Everyone has enough: no shortage this round.'); }
@@ -1801,12 +1908,28 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     for (const s of SEATS) {
       if (!has(st, s, 'hospital')) { const n = Math.floor(awake(st, s).length / X.burn.settlers) + ((st.mods[s] && st.mods[s].settA) || 0); if (n > 0) addAeth(st, s, busiestZone(st, s), n, 'settlers'); }
       if (!st.reckoned) for (let z = 0; z < 4; z++) if (st.zA[s][z] >= 1) { st.zA[s][z]--; st.drunk++; }
-      if (lawIs(st, 'due') && gridAeth(st, s) >= 10) { const p = st.P[s]; if (p.stash.metal) { stash(st, s, 'metal', -1, 'Dirty air tax (law): 10+ Aether on your grid'); st.pot.metal++; } }
+      if (lawIs(st, 'due') && gridAeth(st, s) >= 10) { const p = st.P[s]; if (p.stash.metal) { stash(st, s, 'metal', -1, 'Dirty air tax (law): 10+ Aether on your grid'); potMove(st, 'metal', 1, `${fname(st, s)}'s dirty air tax`, 'other', s); } }
     }
     return null;
   };
+  // the round's sums, for the screen: per thing, what the pot had, every reason it moved, and what is left
+  function tally(st) {
+    const out = {}; for (const k of ['food', 'o2', 'energy', 'metal']) { const g = {}; for (const x of st.led.l) if (x.k === k) { const y = g[x.g] = g[x.g] || { g: x.g, n: 0, miss: 0 }; y.n += x.n; y.miss += Math.max(0, x.n - x.want); } out[k] = { at: st.led.at[k] || 0, rows: Object.values(g), left: st.pot[k] || 0 }; }
+    return out;
+  }
+  CG.tally = tally;
+  // what tonight will take, before it happens: eating, waking (this round's so far), power, the sleeping pods. All of it,
+  // not only the meals: it is what the pot must hold when the round ends
+  CG.tonight = function (st) {
+    const out = {}; for (const k of RES3) out[k] = { by: {}, all: 0 };
+    const add = (k, g, n) => { if (n) { out[k].by[g] = (out[k].by[g] || 0) + n; out[k].all += n; } };
+    for (const s of SEATS) { const n = needs(st, s); for (const k of RES3) { add(k, k === 'energy' ? 'power' : 'eat', n[k]); for (const g of Object.keys((st.P[s].useBy || {})[k] || {})) add(k, g, st.P[s].useBy[k][g]); } }
+    add('energy', 'pods', Math.ceil(st.pods / X.burn.podsPerEnergy));
+    if (st.flags.burnt) for (const k of RES3) out[k] = { by: {}, all: 0 };
+    return out;
+  };
   function busiestZone(st, s) { const n = [0, 0, 0, 0]; for (const b of blds(st, s)) n[bZone(b)] += b.crew.length; let z = 0; for (let i = 1; i < 4; i++) if (n[i] > n[z]) z = i; return z; }
-  const CZ_OF = { o2: 'resource', food: 'food', energy: 'energy' };
+  const CZ_OF = { o2: 'supply', food: 'supply', energy: 'energy' };
   CG.CZ_OF = CZ_OF;
   function blameOf(st, k) {
     const low = SEATS.slice().sort((a, b) => st.P[a].made[k] - st.P[b].made[k] || st.prio.indexOf(a) - st.prio.indexOf(b))[0];
@@ -1818,13 +1941,13 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (st.flags['pun' + k]) return null;
     const cz = st.cz[CZ_OF[k]];
     const bl = blameOf(st, k);
-    if (!cz || czarOff(st, CZ_OF[k])) { punish(st, k, bl.low); return null; }
+    if (!cz) { punish(st, k, bl.low); return null; }
     return { k: 'punish', who: cz, res: k, low: bl.low, high: bl.high, n: st.short[k] };
   };
   function punish(st, k, s) {
     st.flags['pun' + k] = 1;
     const p = st.P[s]; let n = st.short[k];
-    const czs = CZ_OF[k]; if (st.cz[czs]) st.crisis[czs] = `the colony ran short of ${X.res[k].name.toLowerCase()}`;
+    const czs = CZ_OF[k]; if (st.cz[czs]) st.crisis[czs] = `the colony ran short of ${st.crisis[czs] && czs === 'supply' ? 'food and water' : X.res[k].name.toLowerCase()}`;
     st.crisis.president = 1;
     if (!st.reckoned && aiZone(st, s) === 'devoted') { ev(st, { t: 'punish', s, k, n, covered: 'ai' }); log(st, `${p.name} is blamed for the ${X.res[k].name.toLowerCase()} shortage, but the AI covers for them.`, { s }); return; }
     if (!st.reckoned && aiZone(st, s) === 'favoured' && p.cover > 0) { p.cover--; ev(st, { t: 'punish', s, k, n, covered: 'ai' }); log(st, `${p.name} is blamed for the shortage; the AI covers it, once.`, { s }); return; }
@@ -1891,13 +2014,13 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     let noPay = tied, rule = 'fewest';
     if (tied.length > 1) { const mo = Math.max(...tied.map(j => out[j])), t2 = tied.filter(j => out[j] === mo); noPay = t2.length === 1 ? t2 : tied; rule = t2.length === 1 ? 'drawn' : 'tied'; }
     const loy = (c, s) => !viewer || s === viewer || c.lk ? c.loyal : c.guess;
-    const ctl = {}, pay = {}, rank = {};
-    for (const s of SEATS) pay[s] = {};
+    const ctl = {}, pay = {}, rank = {}, AW = {}, BL = {};
+    for (const s of SEATS) { pay[s] = {}; AW[s] = awake(st, s); BL[s] = blds(st, s); }
     for (const j of J) {
       const k = X.jobs[j].fac; ctl[j] = {};
       for (const s of SEATS) {
-        const people = awake(st, s).filter(c => loy(c, s) === k).length;
-        const runs = blds(st, s).filter(b => b.crew.some(i => st.col[i] && st.col[i].state === 'awake' && loy(st.col[i], s) === k)).length;
+        const people = AW[s].filter(c => loy(c, s) === k).length;
+        const runs = BL[s].filter(b => b.crew.some(i => st.col[i] && st.col[i].state === 'awake' && loy(st.col[i], s) === k)).length;
         ctl[j][s] = { n: people + runs, people, runs };
       }
       const l = SEATS.filter(s => ctl[j][s].n > 0).sort((a, b) => ctl[j][b].n - ctl[j][a].n || st.P[b].tr[k] - st.P[a].tr[k] || SEATS.indexOf(a) - SEATS.indexOf(b));
@@ -1965,14 +2088,31 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     log(st, `The Volcano settles. ${C.noPay.map(j => X.jobs[j].name).join(' and ')} pay${C.noPay.length > 1 ? '' : 's'} nothing. ${fname(st, st.winner)} leads the colony.`, { big: 1 });
   }
 
+  // ---------- everybody chooses at the same time ----------
+  // Where the order doesn't matter (who wakes, the cards of a pass, who is sent where, trading, building, the secret goal
+  // and the blueprints), whoever is ready first may go first: their turn is moved to the front. Nothing is shown early:
+  // cards and people wait for everybody anyway
+  const TOGETHER = { open: 'open', place: 'open', pick: 'pick', side: 'side', draft: 'draft', commit: 'commit', perkOffer: 'build', build: 'build', approve: 'build', market: 'market', answer: 'market' };
+  const groupOf = t => { const [k, arg] = t.split(':'); return TOGETHER[k] ? TOGETHER[k] + (k === 'draft' ? arg.split(',')[0] : '') : null; };
+  function early(st, who) {
+    const g = st.todo.length && groupOf(st.todo[0]); if (!g || st.over) return -1;
+    for (let i = 0; i < st.todo.length && groupOf(st.todo[i]) === g; i++) { if (st.flags['done:' + st.todo[i]]) continue; const [k, arg] = st.todo[i].split(':'), x = PH[k](st, arg); if (x && x.who === who) return i; }
+    return -1;
+  }
+  // the choice a leader could make now: the current one if it is theirs, or theirs in the same group. Or null
+  CG.stepFor = function (st, who) {
+    if (!st || !st.step) return null; if (st.step.who === who) return st.step;
+    const i = early(st, who); if (i < 0) return null; const [k, arg] = st.todo[i].split(':'); return PH[k](st, arg);
+  };
+
   // ---------- actions ----------
   CG.applyInPlace = function (st, who, a) {
     st.lastRefused = null; st.ev = [];
     const refuse = why => { st.lastRefused = { why, a }; return st; };
     if (st.over) return refuse('the game is over');
+    if (!st.step) return refuse('nothing to do');
+    if (who !== st.step.who) { const i = early(st, who); if (i < 0) return refuse('not your turn'); const t = st.todo.splice(i, 1)[0], [k, arg] = t.split(':'); st.todo.unshift(t); st.step = PH[k](st, arg); }
     const s = st.step;
-    if (!s) return refuse('nothing to do');
-    if (who !== s.who) return refuse('not your turn');
     if (!a || typeof a !== 'object') return refuse('no action');
     const t = a.type;
     let why = null;
@@ -1994,7 +2134,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         if (a.id === 'oath') for (const o of SEATS) meter(st, o, 1, 'the loyalty oath');
         ev(st, { t: 'law', id: a.id, s: who }); log(st, `${fname(st, who)} passes a law: ${X.laws[st.ruling].find(l => l.id === a.id).name}.`, { big: 1, s: who }); break;
       case 'order': if (t !== 'order' || ['obey', 'change', 'defy', 'expose'].indexOf(a.choice) < 0) return refuse('obey, change, defy or expose');
-        if (a.choice === 'expose' && st.fear && st.fear.id === 'quiet') return refuse('Quiet channel: nobody can expose an order this round'); doOrder(st, a); break;
+        doOrder(st, a); break;
       case 'draft': {
         if (t !== 'draft') return refuse('play one of your cards');
         const d = st.draft, c = d && (d.hands[who] || []).find(x => x.id === a.card);
@@ -2005,30 +2145,24 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         d.pend[who] = { id: c.id, loc, job: X.locs[loc].job }; ev(st, { t: 'drafted', s: who }); break;
       }
       case 'recommend': if (t !== 'recommend' || s.opts.indexOf(a.mid) < 0) return refuse('recommend one of the missions'); st.recPres = a.mid; log(st, `The President recommends ${mdef(a.mid).name}.`, { s: who }); break;
-      case 'supply':
-        if (t !== 'supply' || !Number.isInteger(a.n) || a.n < 0 || a.n > st.pot[s.res]) return refuse(`say how much, from 0 to ${st.pot[s.res]}`);
-        st.sup[s.res] = a.n; ev(st, { t: 'supplies', s: who, res: s.res }); break;
+      case 'supply': {
+        const g = t === 'supply' && a.give && typeof a.give === 'object' ? a.give : null; if (!g) return refuse('say which places get supplies');
+        let sum = 0; for (const m of Object.keys(g)) { if (s.mids.indexOf(m) < 0) return refuse('only the places with votes'); if (!Number.isInteger(g[m]) || g[m] < 0) return refuse('whole packs only'); sum += g[m]; }
+        if (sum > s.max) return refuse(`the pot holds ${s.max} packs`);
+        setSupply(st, who, s.cz, g); ev(st, { t: 'supplies', s: who }); break;
+      }
       case 'announce': {
         const ms = t === 'announce' && Array.isArray(a.mids) ? uniq(a.mids) : [];
         if (!ms.length || ms.length > s.max || ms.some(m => s.mids.indexOf(m) < 0)) return refuse(`announce 1 to ${s.max} of the places with votes`);
-        announce(st, who, s.cz, ms); break;
+        if (a.give) { let sum = 0; for (const m of Object.keys(a.give)) { if (ms.indexOf(m) < 0 && m !== forcedTrip(st)) return refuse('supplies go to trips you announce'); if (!Number.isInteger(a.give[m]) || a.give[m] < 0) return refuse('whole packs only'); sum += a.give[m]; } if (sum > s.all) return refuse(`the Supply Czar sent ${s.all} packs`); }
+        announce(st, who, s.cz, ms, a.give); break;
       }
       case 'commit': {
-        if (t !== 'commit' || !a.crew || typeof a.crew !== 'object') return refuse('say who goes');
-        const out = {}, seen = {};
-        for (const mid of Object.keys(a.crew)) {
-          if (s.mids.indexOf(mid) < 0 || !Array.isArray(a.crew[mid])) return refuse('only the trips that were announced');
-          for (const x of a.crew[mid]) { const w = seen[x] ? 'one trip each' : goWhy(st, who, st.col[x]); if (w) return refuse(w); seen[x] = 1; }
-          if (a.crew[mid].length) out[mid] = a.crew[mid].slice();
-        }
-        st.commit[who] = out; ev(st, { t: 'committed', s: who }); break;
-      }
-      case 'assign': {
-        if (t !== 'assign' || !a.plan || typeof a.plan !== 'object') return refuse('send your people');
+        if (t !== 'commit' || !a.plan || typeof a.plan !== 'object') return refuse('send your people');
         why = validPlan(st, who, a.plan, s.forced); if (why) break;
         const plan = {}; for (const c of awake(st, who)) plan[c.id] = a.plan[c.id] && canWork(st, c) ? a.plan[c.id] : 'rest';
         for (const k of Object.keys(s.forced)) plan[k] = s.forced[k];
-        st.plan[who] = plan; break;
+        st.plan[who] = plan; st.commit[who] = 1; ev(st, { t: 'committed', s: who }); break;
       }
       case 'hit': {
         if (t !== 'hit' || s.opts.indexOf(a.to) < 0) return refuse(s.n > 1 ? 'pick two leaders to take it' : 'pick a leader to take it');
@@ -2048,21 +2182,30 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       case 'find': if (t !== 'find' || ['keep', 'sell', 'share'].indexOf(a.choice) < 0) return refuse('keep, sell or share'); doFind(st, who, s, a.choice); break;
       case 'meet': if (t !== 'meet' || ['home', 'leave'].indexOf(a.choice) < 0) return refuse('bring them home or leave them'); doMeet(st, who, s, a.choice); break;
       case 'grant': if (t !== 'grant' || SEATS.indexOf(a.to) < 0) return refuse('give the land to a leader');
-        st.P[a.to].plots += s.n; st.flags.granted = 1; rel(st, a.to, who, 1, 'granted them land'); ev(st, { t: 'land', s: a.to, n: s.n, by: who }); log(st, `The President grants ${fname(st, a.to)} ${s.n} plots of land.`, { s: a.to }); break;
+        st.P[a.to].plots += s.n; st.flags.granted = 1; if (a.to === who) greed(st, who, 'kept the land for themselves'); rel(st, a.to, who, 1, 'granted them land'); ev(st, { t: 'land', s: a.to, n: s.n, by: who }); log(st, `The President grants ${fname(st, a.to)} ${s.n} plots of land.`, { s: a.to }); break;
       case 'perk': {
         if (t !== 'perk' || s.opts.indexOf(a.id) < 0) return refuse('pick one of the three blueprints');
-        const p = st.P[who]; p.perks.push(a.id); p.perkDone[s.why] = 1; p.perkOpts = null;
+        const p = st.P[who]; p.perks.push(a.id); p.perkDone[s.why] = 1;
         if (a.id === 'surveyor') p.plots += 4;
         if (a.id === 'skip') stash(st, who, 'bps', 1, 'the ' + X.perks.skip.name + ' blueprint');
         if (a.id === 'reader') for (const c of awake(st, who)) c.lk = true;
         ev(st, { t: 'perk', s: who, id: a.id }); log(st, `${p.name} takes a blueprint: ${X.perks[a.id].name}.`, { s: who }); break;
       }
+      case 'market': {
+        if (t === 'offer') why = doOffer(st, who, a); else if (t === 'deal') why = doDeal(st, who, a.with); else if (t === 'done') mk(st, who).done = 1; else why = 'make an offer, a private deal, or done';
+        break;
+      }
+      case 'answer': {
+        if (t !== 'answer') return refuse('yes or no'); const o = st.offers[s.id]; delete st.offers[s.id];
+        const gone = a.ok && (badBag(st, o.from, o.give) || badBag(st, who, o.want));
+        ev(st, { t: 'offered', from: o.from, to: who, ok: a.ok && !gone ? 1 : 0, why: gone ? 'it is not there any more' : a.ok ? 'they said yes' : 'they said no' }); if (a.ok && !gone) swap(st, o.from, who, o.give, o.want); break;
+      }
       case 'build': {
         const p = st.P[who];
         if (t === 'build') why = doBuild(st, who, a);
         else if (t === 'open') why = doOpen(st, who, a.cell);
-        else if (t === 'withdraw') { if (st.flags['req' + who]) why = 'you asked already this round'; else if (st.pot.metal <= 0) why = 'the pot has no metal'; else if (st.fear && st.fear.id === 'hoarding') why = 'Hoarding: no withdrawals this round'; else { st.todo.unshift('approve:' + who + ',' + (lawIs(st, 'freetrade') ? 3 : 2) + ',' + (st.nTok = (st.nTok || 0) + 1)); } }
-        else if (t === 'trade') { if (p.stash.goods <= 0) why = 'no trade goods'; else if (['o2', 'food', 'energy', 'metal'].indexOf(a.res) < 0) why = 'trade for water, food, energy or metal'; else { const n = lawIs(st, 'amnesty') ? 2 : 1; if (a.res === 'metal') { const tk = Math.min(n, st.pot.metal); if (!tk) { why = 'the pot has no metal'; break; } st.pot.metal -= tk; stash(st, who, 'metal', tk, 'traded goods for metal from the pot'); } else stash(st, who, a.res, n, 'traded goods'); stash(st, who, 'goods', -1, 'traded for ' + X.res[a.res].name.toLowerCase()); ev(st, { t: 'trade', s: who, res: a.res }); } }
+        else if (t === 'withdraw') { if (st.flags['req' + who]) why = 'you asked already this round'; else if (st.pot.metal <= 0) why = 'the pot has no metal'; else { st.flags['req' + who] = 1; st.todo.unshift('approve:' + who + ',' + (lawIs(st, 'freetrade') ? 3 : 2) + ',' + (st.nTok = (st.nTok || 0) + 1)); } }
+        else if (t === 'trade') { if (p.stash.goods <= 0) why = 'no trade goods'; else if (['o2', 'food', 'energy', 'metal'].indexOf(a.res) < 0) why = 'trade for water, food, energy or metal'; else { const n = lawIs(st, 'amnesty') ? 2 : 1; if (a.res === 'metal') { const tk = Math.min(n, st.pot.metal); if (!tk) { why = 'the pot has no metal'; break; } potMove(st, 'metal', -tk, `${fname(st, who)} traded goods for it`, 'taken', who); stash(st, who, 'metal', tk, 'traded goods for metal from the pot'); } else stash(st, who, a.res, n, 'traded goods'); stash(st, who, 'goods', -1, 'traded for ' + X.res[a.res].name.toLowerCase()); ev(st, { t: 'trade', s: who, res: a.res }); } }
         else if (t === 'feed') { if (p.stash.metal <= 0) why = 'no metal to give'; else { stash(st, who, 'metal', -1, 'delivered to the AI'); p.g.fed++; st.coreFed = (st.coreFed || 0) + 1; ev(st, { t: 'fed', s: who }); if (p.g.fed % 2 === 0) doubt(st, -1, who, `${p.name} delivered metal to the AI`); } }
         else if (t === 'scrub') { const z = dirtiest(st, who); if (p.stash.metal <= 0) why = 'no metal to spend'; else if (!st.zA[who][z]) why = 'no Aether on your grid'; else { stash(st, who, 'metal', -1, 'spent cleaning Aether'); st.zA[who][z]--; p.g.scrub++; cleaned(st, who, 1); ev(st, { t: 'clear', s: who, z, n: 1 }); } }
         else if (t === 'tech') why = doTech(st, who, a.id);
@@ -2084,7 +2227,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     advance(st);
     return st;
   };
-  const ONE = { reply: 1, draft: 1, give: 1, claim: 1, order: 1, recommend: 1, go: 1, assign: 1, hurt: 1, sabotage: 1, find: 1, meet: 1, grant: 1, perk: 1, approve: 1, punish: 1 };
+  const ONE = { reply: 1, answer: 1, draft: 1, give: 1, claim: 1, order: 1, recommend: 1, go: 1, hurt: 1, sabotage: 1, find: 1, meet: 1, grant: 1, perk: 1, approve: 1, punish: 1 };
   CG.apply = function (st, who, a) { return CG.applyInPlace(clone(st), who, a); };
   // ---------- the forecast: who holds which seat next, and who wins the next election ----------
   // Runs the same rules on a light copy: a crisis so far costs its seat at the round's end; the election (if one is
@@ -2136,6 +2279,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       if (e.t === 'rel') add('rel|' + e.from + '|' + e.to, { t: 'rel', from: e.from, to: e.to }, e.n);
       if (e.t === 'hurt' || e.t === 'dead') add('hurt|' + e.s, { t: 'hurt', s: e.s }, 1);
       if (e.t === 'dark') add('dark|' + e.s, { t: 'dark', s: e.s }, 1);
+      if (e.t === 'greed') add('greed|' + e.s, { t: 'greed', s: e.s }, 1);
       if (e.t === 'land') add('land|' + e.s, { t: 'land', s: e.s }, e.n);
       if (e.t === 'guest') add('crew|' + e.s, { t: 'crew', s: e.s }, 1);
       if (e.t === 'belief') add('bel|' + e.cid, { t: 'bel', s: e.s, cid: e.cid, k: e.k, from: e.from, to: e.to, set: e.set }, e.n);
@@ -2158,18 +2302,19 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   // rolls a d6 plus their bonus; extra dice from chart lines; the target is the mission's, plus HALCYON's if it is the
   // AI's mission. Traits nobody knows yet are left out.
   function dist(n) { let d = [1]; for (let i = 0; i < n; i++) { const e = Array(d.length + 6).fill(0); d.forEach((p, j) => { for (let f = 1; f <= 6; f++) e[j + f] += p / 6; }); d = e; } return d; }
-  // crew: who goes. o.lack: how many of food and water they go without. s: who is asking (a rival's unread traits stay hidden)
+  // crew: who goes. o.packs: the packs the trip has (left out: everybody eats). s: who is asking (a rival's unread traits
+  // stay hidden, and so does what the others plan at home until all is shown)
   function oddsFor(st, s, mid, crew, o) {
-    const mods = {}; for (const x of SEATS) mods[x] = modsFor(st, x, st.plan[x] || {});
+    const mods = {}; for (const x of SEATS) mods[x] = modsFor(st, x, x === s ? (o && o.plan) || st.plan[x] || {} : st.flags.muster ? st.plan[x] || {} : {});
     const t = Object.assign({}, st, { mods, holeVein: Object.keys(X.veins)[(st.round + st.seed) % 3] }), m = mdef(mid), cr = crew.filter(id => st.col[id]);
     if (!cr.length) return null;
-    const lack = (o && o.lack) || 0, md = mood(st, cr, s, m), PL = m.loc ? pool(st, m.loc) : { danger: 0, safe: 0 }; let bonus = md.n - lack * X.lack.dice * cr.length;
+    const hungry = o && o.packs != null ? Math.max(0, cr.length - o.packs * packFeeds(st)) : 0, md = mood(st, cr, s, m), PL = m.loc ? pool(st, m.loc) : { danger: 0, safe: 0 }; let bonus = md.n - hungry * X.lack.dice;
     for (const cid of cr) { const c = st.col[cid], cc = c.tk ? c : Object.assign({}, c, { trait: 'none' }); bonus += rollBonus(t, cc, m, c.owner); }
-    const need = m.tg + aiHard(st, mid) - bonus, d = dist(cr.length);
+    const need = CG.targetOf(st, mid) - bonus, d = dist(cr.length);
     let p = 0; for (let v = 0; v < d.length; v++) if (v >= need) p += d[v];
-    let dg = m.dg + PL.danger + lack * X.lack.danger - (uniq(cr.map(c => st.col[c].owner)).some(x => tech(st, x, 'footing')) ? 1 : 0); for (const cid of cr) if (st.col[cid].spec === 'soldier') dg--;
+    let dg = m.dg + PL.danger + hungerDanger(hungry, cr.length) - (uniq(cr.map(c => st.col[c].owner)).some(x => tech(st, x, 'footing')) ? 1 : 0); for (const cid of cr) if (st.col[cid].spec === 'soldier') dg--;
     const cl = x => Math.max(0, Math.min(6, x)) / 6, risk = PL.safe ? 0 : p * cl(dg) + (1 - p) * cl(dg + 1);
-    return { p: Math.round(p * 100) / 100, risk: Math.round(risk * 100) / 100, need: m.tg + aiHard(st, mid), bonus, n: cr.length, mood: md };
+    return { p: Math.round(p * 100) / 100, risk: Math.round(risk * 100) / 100, need: CG.targetOf(st, mid), bonus, n: cr.length, mood: md, hungry };
   }
   CG.oddsFor = oddsFor;
   const KIND_ACTS = {
@@ -2227,7 +2372,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       }
       return out;
     }
-    if (sp.k === 'assign') {
+    if (sp.k === 'commit') {
       const plan = o.plan || st.plan[s] || {};
       for (const b of blds(st, s)) {
         if (isDark(st, b)) continue;

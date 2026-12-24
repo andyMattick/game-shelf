@@ -14,7 +14,7 @@ async function move(pg, mobile) {
   if (await click('#pbody .guide .btn')) return I;
   if (I.k === 'build') {
     if (await click('.cell.landable')) return I;
-    if (!(await pg.$('.tb.sel'))) { const cans = await pg.$$('.tb.can'); if (cans.length) { await cans[Math.floor(Math.random() * cans.length)].click(); return I; } }
+    if (!(await pg.$('.tb.sel'))) { const cans = await pg.$$('.tb.can'); if (cans.length) { await cans[Math.floor(Math.random() * cans.length)].click({ timeout: 1500 }).catch(() => {}); return I; } }
   }
   if (I.k === 'build' || I.k === 'place') {
     const cell = await pg.$('.cell.can');
@@ -23,10 +23,11 @@ async function move(pg, mobile) {
     if (I.k === 'build') { await click('[data-a="unpick"]'); await click('[data-a="donebuild"]'); return I; }
   }
   if (I.k === 'wake') { if (await click('[data-a="wakego"]')) return I; }
-  if (I.k === 'assign') { await click('[data-a="autoplan"]'); await click('[data-a="sendplan"]'); await click('[data-a="sendplan"]'); return I; }
+  if (I.k === 'market') { if (Math.random() < .5 && await click('[data-a="mkfill"]')) { await click('[data-a="offer"]'); return I; } if (Math.random() < .15 && await click('[data-a="deal"]:not([disabled])')) return I; await click('[data-a="mkdone"]'); return I; }
+  if (I.k === 'answer') { if (!(Math.random() < .5 && await click('[data-a="ans"][data-v="1"]:not([disabled])'))) await click('[data-a="ans"][data-v="0"]'); return I; }
   if (I.k === 'supply') { await click('[data-a="supgo"]'); return I; }
   if (I.k === 'announce') { await click('[data-a="annauto"]'); await click('[data-a="anngo"]'); return I; }
-  if (I.k === 'commit') { await click('[data-a="comauto"]'); await click('[data-a="comgo"]'); return I; }
+  if (I.k === 'commit') { await click('[data-a="autoplan"]'); await click('[data-a="sendplan"]'); if ((await info(pg)).k === 'commit') await click('[data-a="sendplan"]'); return I; }
   if (await click('#pbody [data-a="perk"]')) return I;
   const opts = await pg.$$('#pbody .opt:not([disabled]), #pbody .mcard');
   if (opts.length) { const el = opts[Math.floor(Math.random() * opts.length)]; try { if (mobile) await el.tap(); else await el.click(); } catch (e) { /* moved */ } }

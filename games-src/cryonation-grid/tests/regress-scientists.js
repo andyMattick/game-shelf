@@ -38,17 +38,17 @@ for (let g = 1; g <= 14; g++) play(g * 6151 + 3, { opts: g % 2 ? {} : { noPlayer
         const f = CG.apply(t, who, { type: 'wake', ids }); if (f.lastRefused || f.col[c.id].spec !== 'civilian') put('wake', `${id}: not a Civilian for free`);
       }
     }
-    if (k === 'commit') for (const c of CG.awake(st, who).filter(c => c.spec === 'civilian' && CG.canWork(st, c))) { hit('civ'); const m = sp.mids[0]; if (CG.apply(st, who, { type: 'commit', crew: { [m]: [c.id] } }).lastRefused && !CG.goWhy(st, who, c)) put('civ', `${id}: ${c.name} may not go`); }
-    if (k === 'assign' && n.train !== 400) {
+    if (k === 'commit') for (const c of CG.awake(st, who).filter(c => c.spec === 'civilian' && CG.canWork(st, c))) { hit('civ'); const m = sp.mids[0]; if (CG.apply(st, who, { type: 'commit', plan: Object.assign({}, sp.forced, { [c.id]: 'm:' + m }) }).lastRefused && !CG.goWhy(st, who, c)) put('civ', `${id}: ${c.name} may not go`); }
+    if (k === 'commit' && n.train !== 400) {
       const free = CG.awake(st, who).filter(c => CG.canWork(st, c) && !sp.forced[c.id]), b = CG.blds(st, who).find(b => !CG.isDark(st, b));
       if (b && free.length > 2) {
-        const job = X.buildings[b.id].slots[0], no = X.SPECS.find(j => X.buildings[b.id].slots.indexOf(j) < 0), P = (c, j) => Object.assign({}, sp.forced, { [c.id]: `t:${b.iid}:${j}` }), go = p => CG.apply(st, who, { type: 'assign', plan: p });
+        const job = X.buildings[b.id].slots[0], no = X.SPECS.find(j => X.buildings[b.id].slots.indexOf(j) < 0), P = (c, j) => Object.assign({}, sp.forced, { [c.id]: `t:${b.iid}:${j}` }), go = p => CG.apply(st, who, { type: 'commit', plan: p });
         const r = go(P(free[0], job)); hit('train'); if ((free[0].spec !== job || free[0].skill < 3) && r.lastRefused) put('train', `${id}: ${r.lastRefused.why}`);
         if (!go(P(free[0], no)).lastRefused) put('train', `${id}: ${b.id} teaches ${no}`);
         const lim = CG.teaches(st, who), many = Object.assign({}, sp.forced); free.slice(0, lim + 1).forEach(c => { many[c.id] = `t:${b.iid}:${job}`; }); if (free.length > lim && !go(many).lastRefused) put('train', `${id}: ${lim + 1} pupils in one building`);
       }
     }
-    if (k === 'supply' && sp.res === 'o2') { const t = clone(st); t.sup.food = 0; hit('blind'); if (JSON.stringify([CG.botAction(t, who), CG.tell.story(t, who)]) !== JSON.stringify([a, CG.tell.story(st, who)])) put('blind', id); }
+    // (v20: one Supply Czar for food and water, so there is no second Czar to keep a number from)
     // nobody can tell who the others sent before everybody has picked
     if (k === 'commit') { const t = clone(st); t.commit = {}; hit('secret'); if (JSON.stringify([CG.botAction(t, who), CG.tell.story(t, who)]) !== JSON.stringify([a, CG.tell.story(st, who)])) put('secret', id); }
     if (k === 'build') for (const t of X.TECHS) {
@@ -58,21 +58,22 @@ for (let g = 1; g <= 14; g++) play(g * 6151 + 3, { opts: g % 2 ? {} : { noPlayer
       if (can) { const r = CG.apply(st, who, { type: 'tech', id: t }); hit('buy'); if (r.lastRefused || !CG.tech(r, who, t) || r.P[who].research[T.kind] !== p.research[T.kind] - cost) put('buy', `${id} ${t}`); }
     }
     if (k === 'hit') for (const s of SEATS) if (CG.tech(st, s, 'quiet') && SEATS.some(o => o !== s && o !== who && !CG.tech(st, o, 'quiet'))) { hit('quiet'); if (sp.opts.some(o => o.split('.').indexOf(s) >= 0)) put('quiet', `${id} ${s}`); }
-    for (const s of SEATS) if (CG.tech(st, s, 'podcodes') && !(st.fear && st.fear.id === 'podsjam') && st.P[s].podsShut < st.round) { hit('codes'); if (CG.wakeCount(st, s) < Math.min(2, CG.room(st, s))) put('codes', `${id} ${s}`); }
+    for (const s of SEATS) if (CG.tech(st, s, 'podcodes') && st.P[s].podsShut < st.round) { hit('codes'); if (CG.wakeCount(st, s) < Math.min(2, CG.room(st, s))) put('codes', `${id} ${s}`); }
   },
   after(st, prev) {
     const id = `g${g} r${prev.round}`;
     for (const e of st.ev) {
       if (e.t === 'muster') {
-        for (const f of ['food', 'o2']) { const used = e.list.reduce((a, m) => a + m.got[f], 0); hit('pot'); if (used > prev.sup[f] || used > prev.pot[f] || st.pot[f] < 0 || e.list.some(m => m.got[f] && m.got[f] !== m.need[f])) put('pot', `${id}: ${used} ${f} of ${prev.sup[f]}`);
-          let left = prev.sup[f]; for (const m of e.list) { const n1 = m.need[f]; if ((n1 <= left) !== (m.got[f] === n1)) put('pot', `${id}: ${m.mid} fed out of turn`); left -= m.got[f]; } } // the most votes eats first
+        // v20: packs are sent to a place by the Czars, 1 food and 1 water each; what a crew can't eat stays in the pot; the rest go hungry
+        { const per = CG.packFeeds(prev), used = e.list.reduce((a, m) => a + m.got, 0); hit('pot'); if (used > prev.sup.all || used > prev.pot.food || used > prev.pot.o2 || st.pot.food < 0 || st.pot.o2 < 0) put('pot', `${id}: ${used} packs of ${prev.sup.all}`);
+          for (const m of e.list) if (m.got !== Math.min(m.need, m.had) || m.hungry.length !== Math.max(0, m.crew.length - m.got * per)) put('pot', `${id}: ${m.mid} ${JSON.stringify([m.need, m.had, m.got, m.crew.length, m.hungry.length])}`); }
         for (const x of e.list) {
-          const M = st.miss[x.mid], w = CG.missionNeed(prev, x.mid, x.crew.length), more = CG.missionNeed(prev, x.mid, x.crew.length + X.need.per); hit('need'); if (JSON.stringify(w) !== JSON.stringify(x.need) || more.food + more.o2 <= w.food + w.o2) put('need', `${id} ${x.mid}: ${JSON.stringify(x.need)}`);
-          const o = l => CG.oddsFor(st, 's0', x.mid, M.crew, { lack: l }), [A, B, C] = [o(0), o(1), o(2)]; hit('lack'); if (!(A.p >= B.p && B.p >= C.p && A.risk <= B.risk && B.risk <= C.risk && A.p + C.risk > C.p + A.risk - 1e-9)) put('lack', `${id} ${x.mid}: ${A.p} ${B.p} ${C.p}`);
+          const M = st.miss[x.mid], w = CG.missionNeed(prev, x.mid, x.crew.length), more = CG.missionNeed(prev, x.mid, x.crew.length + X.need.per); hit('need'); if (w !== x.need || more <= w) put('need', `${id} ${x.mid}: ${JSON.stringify(x.need)}`);
+          const o = l => CG.oddsFor(st, 's0', x.mid, M.crew, { packs: l }), [A, B, C] = [o(x.need), o(x.need >> 1), o(0)]; hit('lack'); if (M.crew.length && !(A.p >= B.p && B.p >= C.p && A.risk <= B.risk && B.risk <= C.risk && A.p + C.risk > C.p + A.risk - 1e-9)) put('lack', `${id} ${x.mid}: ${A.p} ${B.p} ${C.p}`);
         }
       }
       if (e.t === 'trained') { hit('taught'); const c = st.col[e.cid]; if (e.was === e.spec ? e.to < e.from || e.to > 3 : e.was === 'civilian' && e.to < 1) put('taught', `${id}: ${JSON.stringify(e)}`); if (c && c.spec !== e.spec) put('taught', `${id}: ${c.name} is ${c.spec}`); }
-      if (e.t === 'mission' && (e.lack || []).length) { hit('dry'); if (e.dgBase == null || e.rolls.some(r => r.b > 6 - X.lack.dice * e.lack.length)) put('dry', `${id} ${e.mid}`); }
+      if (e.t === 'mission' && e.hungry) { hit('dry'); const M = st.miss[e.mid]; if (e.dgBase == null || !M.hungry.length || !e.rolls.every(r => !r.lack === (M.hungry.indexOf(r.cid) < 0) && (!r.lack || r.lack === X.lack.dice)) || e.rolls.some(r => r.lack && r.fed - r.b !== r.lack)) put('dry', `${id} ${e.mid}`); }
       if (e.t === 'research') { hit('res'); const place = /^Scientists at (.*)$/.exec(e.why), ai = /HALCYON's mission/.test(e.why); if (place && !((e.k === 'planet' && /Hole/.test(place[1])) || (e.k === 'old' && /Wreck/.test(place[1])))) put('res', `${id}: ${e.k} ${e.why}`); if (ai && e.k !== 'ai') put('res', `${id}: ${e.k} ${e.why}`); if (place || ai) hit('sci'); }
       if (e.t === 'answer2' && !e.gift) for (const s of e.to || []) { hit('lock'); if (CG.tech(prev, s, 'lockout')) put('lock', `${id} ${s}`); }
       if (e.t === 'techpay') hit('stores');
@@ -83,8 +84,8 @@ for (let g = 1; g <= 14; g++) play(g * 6151 + 3, { opts: g % 2 ? {} : { noPlayer
 ok(!bad.people && maxCrew >= 20, `and never has more than ${X.game.cap} (up to ${maxCrew})${bad.people ? ': ' + bad.people[0] : ''}`);
 say('wake', 40, `a Civilian can wake with a job for ${X.wakeAs} metal, or free without one`); say('civ', 100, 'a Civilian may go on a trip (Andy: "specialists have different values then regular")'); say('secret', 100, 'what the others sent stays secret until everybody has picked');
 say('train', 40, 'a building teaches the jobs it uses, to as many as it can'); say('taught', 40, 'a lesson gives the job, or a level');
-say('need', 100, 'a trip\'s need grows with its crew'); say('blind', 60, 'the Water Czar is not told the food number'); say('pot', 100, 'supplies come out of what the Czars gave, whole or not at all, most votes first');
-say('lack', 200, 'going without is less likely to work and hurts more'); say('dry', 20, 'and every die is lower');
+say('need', 100, 'a trip\'s need grows with its crew'); say('pot', 100, 'supplies are what the Czars sent to each place, and whoever they do not feed goes hungry');
+say('lack', 200, 'going without is less likely to work and hurts more'); say('dry', 20, 'and every hungry die is lower');
 say('res', 60, 'research comes from the Hole (planet), the Wreck (old colonies) and HALCYON\'s trip (AI)'); ok(n.sci > 40, `brought by Scientists (${n.sci})`);
 say('tech', 300, 'each tech has its price and its place on the tree'); say('buy', 60, 'and can be bought');
 say('codes', 20, 'Our own pod codes: wake 2 whatever HALCYON thinks'); say('lock', 60, 'Lock it out: a HALCYON bite never lands on them'); say('quiet', 3, 'Walk softly: nobody can hand them the Aether'); ok(n.stores > 10, `Our own stores: food every round (${n.stores})`);
