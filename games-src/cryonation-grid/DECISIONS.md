@@ -858,4 +858,7 @@ allowed to be mean to people if they are the farthest away from us".
   word on why your own people lost (each is listed: how far, how many votes short, who stood closest); and a poor first pick (it is the one
   with the most voters near now).
 - **Tests changed:** checks of leaders standing for election and of "who the President likes" now check people running and nearness.
-- **Balance:** @@BAL@@
+- **Balance:** 2,000 games by bots. Wins: green leader 554 (28%), loyal 496 (25%), baron 484 (24%), smug 466 (23%), so green leans a
+  little ahead (255 of 1,000 before the own-side rule). Sides that ruled after 10,000 votes: Zenith 31%, Dusk 25%, Forge 23%, Verdant 20%.
+  Zealots are 37% of those who run and 47% of those who win; both finalists come from one colony in 25% of votes; the same leader has the
+  President twice running in 4%; whoever has the President most often wins the game 25% of the time, so it is no shortcut.

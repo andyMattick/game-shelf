@@ -1383,7 +1383,7 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
     }
     if (k === 'draft') return draftHtml(step);
     if (k === 'hurt') {
-      h += `<div class="sec"><h3>⚠ Accident: who is hurt?</h3>${step.pool.slice().sort((a, b) => ownH(a) - ownH(b)).map(cid => { const c = st.col[cid]; return optT('hurt', `<span style="color:${seatCol(c.owner)}">${esc(c.name.split(' ')[0])} (${esc(nm(c.owner))})</span> ${sideH(c)}<span class="c"> ${esc(X.specs[c.spec].name)}, skill ${c.skill}</span>${c.health < 2 ? ' <span class="w">dies</span>' : ''}`, ownH(cid) ? [{ c: '⇄', bad: 1, t: `You are ${X.tracks[c.loyal].name} too. They would turn to ${X.tracks[CG.OPP[c.loyal]].name}${CG.hard(st, c) ? ', zealot or not' : ''}`, why: ['safe'] }] : [], `data-cid="${cid}"`); }).join('')}</div>`;
+      h += `<div class="sec"><h3>⚠ Accident: who is hurt?</h3>${step.pool.slice().sort((a, b) => ownH(a) - ownH(b)).map(cid => { const c = st.col[cid]; return optT('hurt', `<span style="color:${seatCol(c.owner)}">${esc(c.name.split(' ')[0])} (${esc(nm(c.owner))})</span> ${sideH(c)}<span class="c"> ${esc(X.specs[c.spec].name)}, skill ${c.skill}</span>${c.health < 2 ? ' <span class="w">dies</span>' : ''}`, ownH(cid) ? [{ c: '⇄', bad: 1, t: `You are ${X.tracks[c.loyal].name} too. They would turn to ${X.tracks[CG.OPP[c.loyal]].name}${CG.hard(st, c) ? ', zealot or not' : ''}`, why: ['safe'] }] : [c.owner === me() ? { c: '✚', bad: 1, t: 'One of yours. They stay on your side', why: ['hurt'] } : { c: '✚', bad: 1, t: `${shortNm(c.owner)} likes you less`, why: ['regard'] }], `data-cid="${cid}"`); }).join('')}</div>`;
       return h;
     }
     if (k === 'sabotage') {
