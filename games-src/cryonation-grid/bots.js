@@ -310,7 +310,7 @@
       return { type: 'nominate', run };
     }
     if (k === 'draft') return draftPick(st, s);
-    if (k === 'hurt') { const top = leader(st, s); const pool = step.pool.slice().sort((a, b) => ((st.col[b].owner === top) - (st.col[a].owner === top)) || ((st.col[a].owner === s) - (st.col[b].owner === s)) || (a < b ? -1 : 1)); return { type: 'hurt', cid: pool[0] }; }
+    if (k === 'hurt') { const top = leader(st, s); const sd = CG.sideOf(st, s), own = id => (CG.knows(st, st.col[id], s) && st.col[id].loyal === sd ? 1 : 0), pool = step.pool.slice().sort((a, b) => own(a) - own(b) || ((st.col[b].owner === top) - (st.col[a].owner === top)) || ((st.col[a].owner === s) - (st.col[b].owner === s)) || (a < b ? -1 : 1)); return { type: 'hurt', cid: pool[0] }; }
     if (k === 'sabotage') { const top = leader(st, s); const bs = step.opts.map(i => st.B[i]); bs.sort((a, b) => (b.owner === top) - (a.owner === top) || B[b.id].tier - B[a.id].tier || (a.iid < b.iid ? -1 : 1)); return { type: 'sabotage', iid: bs[0].iid }; }
     if (k === 'find') {
       const p = st.P[s], r = coin(st, s, 'find');

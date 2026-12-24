@@ -10,6 +10,9 @@
 //   2. everybody votes by steps to the people running, not to leaders; the lower half goes out each time: 16, 8, 4, 2, 1; the winner's side rules; the leader they live with is President
 //   3. if the President dies, the next in the vote takes over
 //   4. whoever hurts, blames or sabotages picks from the two leaders farthest away; the closest is safe
+//   And (same day): "I also can't make negative effects on people who have the same faction as I do... I've got to have other option first, and
+//   ultimately I guess I can hurt them, but it's going to push them away, even if they were zealots. That would flip someone":
+//   hurting somebody of your own side turns them to the opposite side, zealot or not; others are offered, and hit, first
 //   5. on screen: you pick from all your people, the map shows them, the sheets name the people
 //   node tests/regress-election.js   (rules only: --rules)
 const { CG, D: X, SEATS } = require('./volcano-lib'), Tl = CG.tell || require('../tell.js'), fails = [];
@@ -58,6 +61,18 @@ const N = x => Math.round(x * 10) / 10, cl = o => JSON.parse(JSON.stringify(o));
   const r = st.round; while (!st.over && st.round < r + 1 && i++ < 2700) st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who));
   if (two && st.cz.president !== two.s) { while (!st.over && st.todo.indexOf('seats') >= 0 && i++ < 2800) st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who)); }
   ok(two && (st.pres.cid === two.cid || X.game.elections.includes(st.round)), 'the President dies: whoever came second in the vote takes over');
+}
+{ // you hurt one of your own side
+  const st = CG.newGame(8, {}), me = SEATS[0], o = SEATS[1], mk = (id, owner, loyal, n) => { st.col[id] = Object.assign(cl(Object.values(st.col)[0]), { id, name: id + ' X', owner, loyal, state: 'awake', health: 2, bel: Object.assign({ zenith: 0, dusk: 0, verdant: 0, forge: 0 }, { [loyal]: n, dusk: 1 }), hist: [] }); };
+  st.col = Object.fromEntries([Object.entries(st.col)[0]]); mk('m1', me, 'verdant', 6); mk('m2', me, 'verdant', 6); mk('z', o, 'verdant', 8); mk('w', o, 'zenith', 4); mk('q', SEATS[2], 'forge', 4); mk('q2', SEATS[3], 'dusk', 4); delete st.col[Object.keys(st.col)[0]];
+  st.cz.pitboss = me; st.step = { k: 'hurt', who: me, mid: null, pool: ['w', 'z'] }; const a = CG.apply(cl(st), me, { type: 'hurt', cid: 'z' }), b = CG.apply(cl(st), me, { type: 'hurt', cid: 'w' });
+  ok(CG.sideOf && CG.sideOf(st, me) === 'verdant' && a.col.z.loyal === 'zenith' && a.col.z.bel.zenith >= 8 && a.ev.some(e => e.t === 'belief' && e.cid === 'z' && e.away), 'a zealot of your own side you pick to be hurt flips to the opposite side');
+  ok(b.col.w.loyal === 'zenith' && !b.ev.some(e => e.away), 'somebody from another side does not');
+  ok(CG.botAction(st, me).cid === 'w', 'a bot picks somebody from another side first');
+}
+{ // the Volcano's hurt lands on the other sides first
+  let own = 0, free = 0, n = 0; for (let g = 0; g < 12; g++) { let st = CG.newGame(300 + g, {}), i = 0; while (!st.over && i++ < 9000) { const p = st, sp = st.step; st = CG.apply(st, sp.who, CG.botAction(st, sp.who)); if ((sp.k === 'hit' || sp.k === 'reply') && CG.sideOf) { const k = CG.sideOf(p, sp.who), H = (st.ev || []).filter(e => e.t === 'hitfx' && (e.what === 'hurt' || e.what === 'confined')); for (const e of H) { n++; const c = p.col[e.cid]; if (c.loyal === k) { own++; const hit = H.map(x => x.cid); if (CG.awake(p, c.owner).some(x => x.health === 2 && x.loyal !== k && !hit.includes(x.id))) free++; } } } } }
+  ok(n > 10 && !free, `the Volcano and HALCYON hurt the President's leader's own side only when nobody else is left (${n} people, ${own} of them)`);
 }
 { // found by the first-time-player check: a guess at a vote is never told as if it were known, and the default pick has the most voters near
   const src = require('fs').readFileSync(__dirname + '/../tell.js', 'utf8') + require('fs').readFileSync(__dirname + '/../ui.js', 'utf8'); ok(!/same people ran again|If we voted now/.test(src), 'no guess at who would win the next vote');

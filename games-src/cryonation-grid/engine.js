@@ -210,6 +210,15 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       if (c) { st.sorry[s] = c.id; pull(st, c, k, BL.pull, `felt sorry for ${X.tracks[k].name}: ${what}`, { sorry: 1 }); }
     }
   }
+  // the side a leader is on: where the middle of all their people falls
+  const sideOf = (st, s) => sidesOf(leaderBel(st, s), tribeOf(st, s)).first;
+  // a leader hurt somebody of their own side: that person turns to the opposite side, however sure they were (nothing else moves a zealot)
+  function turnAway(st, who, c) {
+    const k = c.loyal, o = OPP[k]; if (!who || c.state !== 'awake' || k !== sideOf(st, who)) return;
+    const was = bel(st, c), why = `${fname(st, who)} is ${X.tracks[k].name} too, and hurt them`; c.bel = Object.assign({}, was, { [k]: was[o], [o]: was[k] }); c.loyal = o;
+    c.hist = (c.hist || []).concat([{ r: st.round, k: o, n: was[k] - was[o], why, from: k, to: o }]).slice(-4); if (c.guess === k) c.guess = o;
+    ev(st, { t: 'belief', s: c.owner, cid: c.id, k: o, n: was[k] - was[o], why, from: k, to: o, was, away: 1, by: who });
+  }
   // the side a leader's people mostly follow
   function tribeOf(st, s) { const n = {}; for (const c of awake(st, s)) n[c.loyal] = (n[c.loyal] || 0) + 1; return TR.slice().sort((a, b) => (n[b] || 0) - (n[a] || 0))[0]; }
   // zealots judge every choice their leader makes. Whatever helps a side (or hurts its opposite) pleases those set for it:
@@ -297,7 +306,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   const nearPres = (st, s, viewer) => { if (st._near) return st._near[s] || 0; const c = st.pres && st.col[st.pres.cid]; return c ? tenth(steps(leaderBel(st, s, viewer), seenBel(st, c, viewer))) : 0; };
   // the President died: whoever came next in the vote and is still alive. Null: nobody died, or nobody is left
   const heir = st => { const p = st.pres, dead = x => !st.col[x.cid] || st.col[x.cid].state === 'dead'; return p && dead(p) ? (p.line || []).find(x => !dead(x)) || null : null; };
-  Object.assign(CG, { nearVoters, bestRun, ballotFor: choices, runDist, foes, safeFrom, guessRun, nearPres, heir, seenBel, spot, steps, gap, leaderBel, apart, mood, bel, pulled, centroid, sidesOf, set, hard, judge, votes, friends, pull, company, sorry, tribeOf, ballot, OPP });
+  Object.assign(CG, { sideOf, nearVoters, bestRun, ballotFor: choices, runDist, foes, safeFrom, guessRun, nearPres, heir, seenBel, spot, steps, gap, leaderBel, apart, mood, bel, pulled, centroid, sidesOf, set, hard, judge, votes, friends, pull, company, sorry, tribeOf, ballot, OPP });
 
   // ---------- seats and standings ----------
   // lowest/highest on a track is one player; ties go by the seat order drawn at the start
@@ -784,7 +793,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   function hitOrTake(st) { const p = hitStep(st); if (p.opts.length > 1) return p; doHit(st, null, p.opts[0].split('.'), p.who); return replyStep(st); }
   // the chosen take the Aether effect, at the strength the colony's Aether gives it
   function doHit(st, who, tos, far) {
-    const H = st.hit, E = X.events[H.key]; H.done = 1; H.to = tos.slice();
+    const H = st.hit, E = X.events[H.key]; H.done = 1; H.to = tos.slice(); H.by = who;
     ev(st, { t: 'tevent', id: H.id, key: H.key, name: E.planet.name, cubes: H.cubes.slice(), col: 'planet', str: H.cols.planet, why: H.why.planet, chooser: who, far, cz: H.cz, to: tos.slice() });
     log(st, `${E.planet.name}: ${who ? st.P[who].name + ' hands it to ' : ''}${tos.map(x => st.P[x].name).join(' and ')}.`, { big: 1 });
     for (const x of tos) if (who) rel(st, x, who, -1, `handed them ${E.planet.name}`);
@@ -808,7 +817,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return { k: 'reply', who: H.who, cz: H.cz, key: H.key, id: H.id, cubes: H.cubes.slice(), gift, n, str, why: evCols(st).why.ai, opts };
   }
   function doReply(st, who, str, tos, far) {
-    const H = st.hit, E = X.events[H.key], why = evCols(st).why.ai; H.answered = 1;
+    const H = st.hit, E = X.events[H.key], why = evCols(st).why.ai; H.answered = 1; H.by = who;
     if (!tos.length) { ev(st, { t: 'answer2', none: 1, str, why }); return; }
     const by = who ? fname(st, who) + ' hands it to ' : '', names = tos.map(x => fname(st, x)).join(' and ');
     if (str === 'gift') {
@@ -834,8 +843,10 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       for (const b of bs) { b.dark = Math.max(b.dark, R); ev(st, { t: 'dark', s, iid: b.iid, why: 'tower' }); fx(s, 'dark', { iid: b.iid }); }
       if (!bs.length) fx(s, 'spared', { n: 0 });
     };
-    const hurtN = (s, n) => { const cs = awake(st, s).filter(c => c.health === 2).sort((a, b) => a.skill - b.skill || (a.id < b.id ? -1 : 1)).slice(0, n); for (const c of cs) { hurt(st, c.id); fx(s, 'hurt', { cid: c.id }); } if (!cs.length) fx(s, 'spared', { n: 0 }); };
-    const confine = (s, n) => { const cs = awake(st, s).filter(c => c.health === 2).sort((a, b) => b.skill - a.skill || (a.id < b.id ? -1 : 1)).slice(0, n); for (const c of cs) { c.rest = Math.max(c.rest || 0, R); fx(s, 'confined', { cid: c.id }); } if (!cs.length) fx(s, 'spared', { n: 0 }); };
+    // the President's leader's own side is spared while there is anybody else to take it; if not, they are hurt and turn away
+    const by = st.hit.by, chose = by || st.hit.who, mine = chose && sideOf(st, chose), own = c => (c.loyal === mine ? 1 : 0);
+    const hurtN = (s, n) => { const cs = awake(st, s).filter(c => c.health === 2).sort((a, b) => own(a) - own(b) || a.skill - b.skill || (a.id < b.id ? -1 : 1)).slice(0, n); for (const c of cs) { hurt(st, c.id); fx(s, 'hurt', { cid: c.id }); if (c.loyal === mine) turnAway(st, by, c); } if (!cs.length) fx(s, 'spared', { n: 0 }); };
+    const confine = (s, n) => { const cs = awake(st, s).filter(c => c.health === 2).sort((a, b) => own(a) - own(b) || b.skill - a.skill || (a.id < b.id ? -1 : 1)).slice(0, n); for (const c of cs) { c.rest = Math.max(c.rest || 0, R); fx(s, 'confined', { cid: c.id }); if (c.loyal === mine) turnAway(st, by, c); } if (!cs.length) fx(s, 'spared', { n: 0 }); };
     const aeth = (s, n) => { addAeth(st, s, dirtiest(st, s), n, 'planet'); fx(s, 'aether', { n }); };
     const line = l => b => B[b.id].line === l;
     if (id === 'curfew') for (const s of tos) col === 'ai' ? confine(s, sc(1)) : hurtN(s, sc(1));
@@ -2218,7 +2229,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       case 'side': if (t !== 'side' || s.opts.indexOf(a.side) < 0) return refuse('HALCYON\'s side or the free colony\'s'); st.P[who].side = a.side; ev(st, { t: 'side', s: who }); break;
       case 'give': if (t !== 'give' || s.opts.indexOf(a.to) < 0) return refuse('pick one of the leaders who tied'); doGive(st, who, s, a.to); break;
       case 'claim': if (t !== 'claim' || s.opts.indexOf(a.i) < 0) return refuse('pick one of the prizes left'); doClaim(st, who, s, a.i); break;
-      case 'hurt': if (t !== 'hurt' || s.pool.indexOf(a.cid) < 0) return refuse('pick who is hurt'); hurt(st, a.cid, s.mid); rel(st, st.col[a.cid].owner, who, -1, 'picked their colonist to be hurt'); break;
+      case 'hurt': if (t !== 'hurt' || s.pool.indexOf(a.cid) < 0) return refuse('pick who is hurt'); hurt(st, a.cid, s.mid); turnAway(st, who, st.col[a.cid]); rel(st, st.col[a.cid].owner, who, -1, 'picked their colonist to be hurt'); break;
       case 'sabotage': {
         if (t !== 'sabotage') return refuse('pick a building to switch off');
         const b = st.B[a.iid]; if (!b || b.owner === who) return refuse('a rival\'s building'); if (foes(st, who).indexOf(b.owner) < 0) return refuse('the closest leader is safe from you');

@@ -134,7 +134,8 @@ everyone who voted against it is pulled 2 away. Checks: `tests/regress-election.
 
 **Where a leader stands** (the average of their people) decides two things. Whoever hands out harm (the Volcano, HALCYON, an accident),
 blame or a dark building may only pick from the two leaders farthest from them; the closest is safe. When only one pick is possible it
-just happens. And a tied Czar seat goes to the leader whose colony stands closest to the President.
+just happens. A leader is also on a side, the one their average falls in. If they pick somebody of their own side to be hurt, that person
+turns to the opposite side, zealot or not; the Volcano and HALCYON hurt that side only when nobody else is left. And a tied Czar seat goes to the leader whose colony stands closest to the President.
 Why? on a person tells what moved them and when. Numbers: `X.beliefs` in data.js; checks: `tests/regress-beliefs.js`.
 
 Everything that happens to you is told on screen as it happens, with its reason: standing gained or lost, metal and
