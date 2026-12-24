@@ -1,0 +1,8 @@
+name: T without checkout
+on: {push: {branches: [own-games-startup-test]}}
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: node --version

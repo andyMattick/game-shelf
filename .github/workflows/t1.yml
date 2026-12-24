@@ -1,0 +1,10 @@
+name: T with checkout
+on: {push: {branches: [own-games-startup-test]}}
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: node .github/own-games.test.mjs
