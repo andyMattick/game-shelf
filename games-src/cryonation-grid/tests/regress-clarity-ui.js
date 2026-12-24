@@ -106,8 +106,10 @@ async function play(b, w, h, seed, tag) {
           if (k === 'build' && I.r >= 2 && !ui.tile) {
             ui.tile = await pg.evaluate(() => {
               const U = window.__cg, st = U.st, CG = window.CG, X = window.CG_DATA;
-              const bid = X.BIDS.find(b => X.buildings[b].up > 0 && CG.upkeepOf(st, st.player, { id: b, iid: 'btest', owner: st.player, crew: [], built: st.round }) > 0 && CG.placements(st, st.player, b).some(p => true)); if (!bid) return { err: 'no spot for a building with upkeep' };
-              const pl = CG.placements(st, st.player, bid)[0], [bw, bh] = CG.dims(bid, pl.rot), iid = 'btest';
+              // what it costs to run on that spot: next to a battery it can be free, and then the tile rightly shows no upkeep
+              const ups = (b, p) => { const [w, h] = CG.dims(b, p.rot); return CG.upkeepOf(st, st.player, { id: b, iid: 'btest', owner: st.player, x: p.x, y: p.y, w, h, crew: [], built: st.round }); };
+              const bid = X.BIDS.find(b => X.buildings[b].up > 0 && CG.placements(st, st.player, b).some(p => ups(b, p) > 0)); if (!bid) return { err: 'no spot for a building with upkeep' };
+              const pl = CG.placements(st, st.player, bid).find(p => ups(bid, p) > 0), [bw, bh] = CG.dims(bid, pl.rot), iid = 'btest';
               const c = CG.awake(st, st.player)[0];
               st.B[iid] = { iid, id: bid, owner: st.player, x: pl.x, y: pl.y, w: bw, h: bh, crew: [c.id], dark: 0, half: 0, built: st.round }; c.job = 'b:' + iid;
               U.render();
