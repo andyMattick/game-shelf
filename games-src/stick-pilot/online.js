@@ -248,6 +248,7 @@
     code = String(code || '').trim().toUpperCase(); if ($('online').hidden) open(); if (!/^[A-Z0-9]{4,5}$/.test(code) || code === 'BOTS') return toast('Type the 5-letter room code.');
     const r = Net.Room(adapter, code, onDoc), d = await r.refresh(); if (!d) { r.stop(); return toast(r.offline ? 'Couldn\'t reach the server.' : 'There\'s no room with code ' + code + '.'); }
     if (d.status === 'closed') { r.stop(); GS.forgetRoom(code); return toast('That room is closed.'); }
+    if (d.front) { r.stop(); $('online').hidden = true; $('panel').hidden = false; return window.StickFrontNet && StickFrontNet.join(code); } // a biplane battle
     if (d.status === 'play') { const p = d.game && N.who(d.game, ME); if (p && !p.gone) return enter(r); r.stop(); return toast('That game has already started.'); }
     if (!d.seats.some(s => s.cid === ME)) { const ok = await r.edit(x => { if (x.status !== 'lobby' || x.seats.length >= 6) return false; if (!x.seats.some(s => s.cid === ME)) x.seats.push({ cid: ME, name: myName(), bot: false }); }); if (!ok) { r.stop(); return toast('That room is full or already playing.'); } }
     enter(r);
