@@ -1,6 +1,7 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
  "stick-pilot": [
+  {"date": "2026-12-24", "text": "New: The Front. Biplanes, two squadrons, six minutes. Bomb their targets from a view straight down, bring photos home, burst the balloon, shoot planes down, and keep turning, because stick men on the ground guns aim at where you will be. Eight days on your own against the bots, or up to six friends on either side. And anybody with a room code can now watch, even in the middle."},
   {"date": "2026-12-24", "text": "The planes you buy are yours for good: crash one and it is a wreck you can earn back. A plane jar the bank cannot touch. When the bank closes your company, you see everything you lost. Flying left, the controls trade sides."},
   {"date": "2026-12-24", "text": "The Corkscrew, a trick plane that flies loops. Buy it and enter air races: everybody at once, checkpoint to checkpoint, loops on the way, and do not hit each other. Online, air races take the place of ring races."},
   {"date": "2026-12-24", "text": "Rings on every flight now, from takeoff to the runway. They show the ideal way there. Fly through one and your passenger calms down. Miss one and they get more nervous. The meter over the plane shows how they feel."},
@@ -565,4 +566,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":15,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":16,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
