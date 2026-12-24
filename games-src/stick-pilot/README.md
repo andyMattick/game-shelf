@@ -13,6 +13,15 @@ the controls and a tower that diverts you. After playing it: "really tough to fi
 unless Andy asks. (Dec 23, 2026, Andy asked for: a test passed once is never repeated, money for each skill passed,
 and a replacement plane that needs no repairs.)
 
+## The Front: biplanes
+Andy, 2026-12-24, asked for biplanes that shoot at each other, some bots and some people, while they take photos and drop bombs, with a view from
+above and AA guns. Rules, numbers and reasons are in `BIPLANES.md`. `aces-rules.js` has the rules and the bots and no screens (node, Unity),
+`aces.js` the screen and the eight days alone, `aces-net.js` the rooms (`front: true`). Tests: `tests/aces-rules.js`, `tests/aces.js`, `tests/aces-net.js`.
+
+## Watching
+Anybody with the room code can press Watch, even in the middle: an air taxi day, a race or a biplane battle. The camera goes along with one
+plane and a button goes to the next. A watcher writes nothing to the room (`tests/watch.js`).
+
 ## How it plays
 - **License:** three tests (take off, hold it steady, land) that pay $100, $150 and $250. Each skill passed is kept for good
   (`sp:license` in storage): a new company skips the tests already passed and starts with $600 plus their pay. Storm and night ratings cost money to try, are kept for good (`sp:ratings`), and open better jobs,
