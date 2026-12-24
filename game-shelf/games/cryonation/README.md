@@ -103,7 +103,8 @@ Forge). The shape's centroid is where they fall. The nearest arm is their side, 
 the other axis is where they lean next. A good trip pulls each of the crew 1 toward the side of who they went with;
 after 2 good trips together they are friends, and a friend pulls 2. A pull also takes 1 from the opposite belief. When a
 side is hurt, or its leader is cut, blamed or bitten, one person on each grid who leans that way feels sorry and is
-pulled 1, once a round.
+pulled 1, once a round. After an accident that is somebody who was on the trip, if one of them leans that way. The accident screen lists
+the top 3 reactions to each choice.
 
 **Zealots.** At 5 in a direction a mind is made up for good: that belief never falls and the opposite one stays at 0. A
 person can be set in none, one or two directions, and some wake that way (about 70%, 24% and 7%). The screen warns when
@@ -111,8 +112,8 @@ someone is one push away. Zealots taint every choice: on a trip each adds 1 at t
 the opposite side's; two from opposite sides on one trip always cost 3; they never vote for a leader across the middle;
 and whenever their leader helps their side or hurts its opposite they cheer (+1 standing), or the other way round boo (-1).
 
-**Greed.** Each time a Czar or the President uses the seat to help themselves, every voter stands half a step farther from
-them at the next vote. The election lists it beside each leader.
+**Greed.** Each time a Czar or the President uses the seat to help themselves, everybody they put up at the next
+vote counts as half a step farther from every voter.
 
 **Advisors.** Tap 💬 for three advisors: how close you are to each seat, why people like or dislike you and what would help, and
 what to trade. One of them says a line at the big choices. Tap a number, a standing bar or a Czar's seat for its full sum.
@@ -122,12 +123,20 @@ trip's roll changes with the average over every pair who goes, friends counting 
 under 6 -1, under 8 -2, then -3. A leader stands at the average of their people. Every choice of who gets hurt shows how
 far each leader stands from you, and bots lean toward the far ones.
 
-**Elections**, in rounds 1, 3, 5, 7 and 9. First you see who leads each side (the leader deepest in its quarter: steps out along its line, less steps off it) and how far
-each stands from you. Then everyone awake gives 2 votes to the leader closest to them and 1 to the next closest, by steps to a tenth. There is
-no luck in it, and "Check every vote" lists every ballot. HALCYON breaks every tie: closer to Zenith, then the leader it
-likes more, then the seat order. The winner is President and passes a law of the side they stand on. Then the country
-shifts: if the side is new to power, the winner's voters are pulled 1 toward it and its opposite digs in by 1; if it won
-the last vote too, everyone who voted against it is pulled 2 away.
+**Elections**, in rounds 1, 3, 5, 7 and 9. Leaders do not run; their people do. First every leader, all at the same time and unseen, picks
+one of their own people for each side they have somebody on: up to 16 in all. The screen shows how strong each one's beliefs are, how many
+voters stand near them, and how they did last time. Then everyone awake gives 2 votes to the person running who stands closest to them and 1
+to the next closest, by steps to a tenth. The lower half goes out and everyone votes again: 16, 8, 4, 2, 1. A zealot never votes across the
+middle. No luck in it: HALCYON breaks every tie (closer to Zenith, then the leader it likes more, then the seat order), and "Check every
+vote" lists every count. The winner is President: their side rules, and the leader of the colony they live in passes a law of that side and
+does the President's jobs. If the President dies, whoever came next in the vote takes over. Then the country shifts: if the side is new to
+power, those who voted for the winner in the final are pulled 1 toward it and its opposite digs in by 1; if it won the last vote too,
+everyone who voted against it is pulled 2 away. Checks: `tests/regress-election.js`.
+
+**Where a leader stands** (the average of their people) decides two things. Whoever hands out harm (the Volcano, HALCYON, an accident),
+blame or a dark building may only pick from the two leaders farthest from them; the closest is safe. When only one pick is possible it
+just happens. A leader is also on a side, the one their average falls in. If they pick somebody of their own side to be hurt, that person
+turns to the opposite side, zealot or not; the Volcano and HALCYON hurt that side only when nobody else is left. And a tied Czar seat goes to the leader whose colony stands closest to the President.
 Why? on a person tells what moved them and when. Numbers: `X.beliefs` in data.js; checks: `tests/regress-beliefs.js`.
 
 Everything that happens to you is told on screen as it happens, with its reason: standing gained or lost, metal and
@@ -179,5 +188,8 @@ answer, who gets hurt, and gifts. The test fails if less than 3 in 4 are made at
   HALCYON's answer), `tests/regress-mixed-cards.js` (the 24 mixed cards, and what a card looks like), `tests/regress-volcano-cards.js` (the 24 of one colour, pools, the prize, base share), `tests/regress-volcano-win.js`
   (control, payout, last colour, goals, scoring, retired saves), `tests/regress-volcano-standing.js` (where standing
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
-  `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots). `tests/regress-supply-czar.js` (one Supply Czar, packs,
+  `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots). `tests/regress-seats.js` (the seat tables, what you need, who leads a side). `tests/regress-supply-czar.js` (one Supply Czar, packs,
   trips with no packs and whose fault), `tests/regress-blame.js` (HALCYON's own trips blame nobody, the seat line gives its reason, packs set out follow the adviser) and `tests/regress-v20.js` (shares, metal, trades, private deals, greed, choosing at once).
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch on the Online page, or the link in the game's menu
+(`?room=CODE&watch=1`). A watcher takes no seat, makes no moves and picks whose colony to look at; secrets show at the end.

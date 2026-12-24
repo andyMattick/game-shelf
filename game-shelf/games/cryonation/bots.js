@@ -300,9 +300,18 @@
       return { type: 'order', choice: c };
     }
     if (k === 'recommend') { const own = step.opts.find(m => CG.mdef(m).fac === LEAN_TR[L]); return { type: 'recommend', mid: own || step.opts.slice().sort((a, b) => missionValue(st, s, b, 1) - missionValue(st, s, a, 1))[0] }; }
+    if (k === 'nominate') {
+      // for each side: somebody its own believers stand close to, or somebody everybody stands close to. How much of each differs by leader and vote
+      const all = Object.values(st.col).filter(c => c.state === 'awake').map(c => ({ k: CG.knows(st, c, s) ? c.loyal : c.guess || c.loyal, p: CG.spot(CG.seenBel(st, c, s)) })), run = {};
+      for (const side of Object.keys(step.opts)) {
+        const w = coin(st, s, 'run' + side), own = all.filter(x => x.k === side), far = (l, p) => l.reduce((a, x) => a + Math.hypot(x.p[0] - p[0], x.p[1] - p[1]), 0) / Math.max(1, l.length);
+        run[side] = step.opts[side].map(id => { const p = CG.spot(CG.bel(st, st.col[id])); return { id, v: w * far(own, p) + (1 - w) * far(all, p) }; }).sort((a, b) => a.v - b.v || (a.id < b.id ? -1 : 1))[0].id;
+      }
+      return { type: 'nominate', run };
+    }
     if (k === 'draft') return draftPick(st, s);
-    if (k === 'hurt') { const top = leader(st, s); const pool = step.pool.slice().sort((a, b) => ((st.col[b].owner === top) - (st.col[a].owner === top)) || ((st.col[a].owner === s) - (st.col[b].owner === s)) || (a < b ? -1 : 1)); return { type: 'hurt', cid: pool[0] }; }
-    if (k === 'sabotage') { const top = leader(st, s); const bs = CG.blds(st, top).concat(Object.values(st.B).filter(b => b.owner !== s)); bs.sort((a, b) => B[b.id].tier - B[a.id].tier || (a.iid < b.iid ? -1 : 1)); return { type: 'sabotage', iid: bs[0].iid }; }
+    if (k === 'hurt') { const top = leader(st, s); const sd = CG.sideOf(st, s), own = id => (CG.knows(st, st.col[id], s) && st.col[id].loyal === sd ? 1 : 0), pool = step.pool.slice().sort((a, b) => own(a) - own(b) || ((st.col[b].owner === top) - (st.col[a].owner === top)) || ((st.col[a].owner === s) - (st.col[b].owner === s)) || (a < b ? -1 : 1)); return { type: 'hurt', cid: pool[0] }; }
+    if (k === 'sabotage') { const top = leader(st, s); const bs = step.opts.map(i => st.B[i]); bs.sort((a, b) => (b.owner === top) - (a.owner === top) || B[b.id].tier - B[a.id].tier || (a.iid < b.iid ? -1 : 1)); return { type: 'sabotage', iid: bs[0].iid }; }
     if (k === 'find') {
       const p = st.P[s], r = coin(st, s, 'find');
       if (p.goal === 'secrets' && p.side) return { type: 'find', choice: p.side === 'ai' ? 'keep' : 'share' }; // the secret goal first
@@ -316,6 +325,7 @@
     if (k === 'answer') return { type: 'answer', ok: CG.wouldTake(st, s, step.from, step.give, step.want).ok };
     if (k === 'build') return buildTurn(st, s);
     if (k === 'approve') { const top = CG.standings(st, s)[0].s; return { type: 'approve', ok: !(step.for === top && st.pot.metal < 8) && st.pot.metal >= 2 + keep(st, s) }; }
+    if (k === 'punish' && step.opts && step.opts.length === 1) return { type: 'punish', pick: step.opts[0] };
     if (k === 'punish') { const pk = step.low === s ? 'high' : step.high === s ? 'low' : CG.total(st, step.high) + 2 * CG.apart(st, s, step.high, s) > CG.total(st, step.low) + 2 * CG.apart(st, s, step.low, s) ? 'high' : 'low'; return { type: 'punish', pick: pk }; }
     return null;
   };
