@@ -1262,7 +1262,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     }
     if (m.fac === 'hole') st.holeVein = Object.keys(X.veins)[(st.round + st.seed) % 3];
     // dice
-    const rolls = cr.map(cid => { const c = st.col[cid], d = d6(st), b = rollBonus(st, c, m, c.owner) - (hungry.indexOf(cid) >= 0 ? X.lack.dice : 0); return { cid, s: c.owner, d, b }; });
+    const rolls = cr.map(cid => { const c = st.col[cid], d = d6(st), fed = rollBonus(st, c, m, c.owner), lack = hungry.indexOf(cid) >= 0 ? X.lack.dice : 0; return lack ? { cid, s: c.owner, d, b: fed - lack, fed, lack } : { cid, s: c.owner, d, b: fed }; });
     // Lucky Lantern: reroll the lowest die (the better of the two stands)
     for (let i = 0; i < (PL ? PL.reroll : 0); i++) { const lo = rolls.reduce((a, r) => r.d < a.d ? r : a, rolls[0]), nd = d6(st); lo.re = nd; if (nd > lo.d) lo.d = nd; }
     const extra = []; for (const s of seats) if (st.mods[s].act > 0 && !st.flags['act' + s]) { st.flags['act' + s] = 1; extra.push({ s, d: d6(st) }); }
@@ -1672,9 +1672,10 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   }
   CG.worth = worth;
   // would a leader take it? v above 0 is yes. hint: 2 likely, 1 could go either way, 0 unlikely, with the reason in words
+  // (who leads is judged by what everybody can see, so neither side learns anything from the answer)
   // memo (optional, one per look at the same state): what things are worth to whom, and who leads, worked out once
   CG.wouldTake = function (st, to, from, give, want, memo) {
-    const M = memo || {}, val = b => Object.keys(b).reduce((a, k) => a + (M[to + k] != null ? M[to + k] : (M[to + k] = worth(st, to, k))) * b[k], 0), g = val(give), w = val(want), lead = (M[to] || (M[to] = CG.standings(st, to)[0].s)) === from ? 0.4 : 0, r = relOf(st, to, from) * 0.25, v = g - w + r - lead - 0.1, coin = (hash(`${st.seed}|${st.round}|${to}|${from}|${JSON.stringify(give)}`) % 100 / 100 - 0.5) * 0.5;
+    const M = memo || {}, val = b => Object.keys(b).reduce((a, k) => a + (M[to + k] != null ? M[to + k] : (M[to + k] = worth(st, to, k))) * b[k], 0), g = val(give), w = val(want), lead = (M.lead || (M.lead = CG.standings(st, 'public')[0].s)) === from ? 0.4 : 0, r = relOf(st, to, from) * 0.25, v = g - w + r - lead - 0.1, coin = (hash(`${st.seed}|${st.round}|${to}|${from}|${JSON.stringify(give)}`) % 100 / 100 - 0.5) * 0.5;
     const why = g < w ? 'what they get is worth less to them than what they give' : r < 0 && v < 0.25 ? 'they hold a grudge against you' : lead && v < 0.25 ? 'you are in the lead, so they want a better price' : 'it is worth it to them';
     return { ok: v + coin > 0, v, hint: v > 0.25 ? 2 : v > -0.25 ? 1 : 0, why };
   };

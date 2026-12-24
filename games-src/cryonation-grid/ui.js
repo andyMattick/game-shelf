@@ -389,18 +389,23 @@
   const phaseKey = st => (st.todo[0] || 'round').split(':')[0];
 
   // ---------- render ----------
+  // (called again before the choices are drawn: the last animation can end after the rest of the screen was drawn)
+  function makeRoom() {
+    const st = U.st; if (!st) return;
+    // a phone has no room for the board and your choices at full size. Landing, building and sending share the screen with
+    // the board; on any other choice of yours, and on the other tabs, the board steps aside. Set before the grid is drawn.
+    const myMove = !!st.step && st.step.who === me() && (!busy() || (OPENLY.test(st.step.k) && U.shown === shownKey(st.step))) && !st.over, onBoard = ['place', 'build', 'commit'].indexOf((st.step || {}).k) >= 0;
+    document.body.classList.toggle('handup', phone() && (U.tab !== 'do' || (myMove && !onBoard)));
+    document.body.classList.toggle('dealt', phone() && U.tab === 'do' && !U.st.over && !!U.st.step && U.st.step.k === 'draft' && U.st.step.who === me());
+    document.body.classList.toggle('sending', phone() && U.tab === 'do' && assigningNow());
+    document.body.classList.toggle('boardup', phone() && U.tab === 'do' && myMove && onBoard);
+  }
   function render() {
     const st = U.st; if (!st) return;
     // when it becomes your turn to build or place, come back from the planet map to your grid
     const sk = st.step && st.step.who === me() && !busy() ? st.round + ':' + st.step.k : null;
     if (sk && sk !== U.lastSk) { U.lastSk = sk; if (U.map && (st.step.k === 'build' || st.step.k === 'place')) setMap(false); }
-    // a phone has no room for the board and your choices at full size. Landing, building and sending share the screen with
-    // the board; on any other choice of yours, and on the other tabs, the board steps aside. Set before the grid is drawn.
-    const myMove = !!st.step && st.step.who === me() && !busy() && !st.over, onBoard = ['place', 'build', 'commit'].indexOf((st.step || {}).k) >= 0;
-    document.body.classList.toggle('handup', phone() && (U.tab !== 'do' || (myMove && !onBoard)));
-    document.body.classList.toggle('dealt', phone() && U.tab === 'do' && !U.st.over && !!U.st.step && U.st.step.k === 'draft' && U.st.step.who === me());
-    document.body.classList.toggle('sending', phone() && U.tab === 'do' && assigningNow());
-    document.body.classList.toggle('boardup', phone() && U.tab === 'do' && myMove && onBoard);
+    makeRoom();
     renderTop(); renderLeft(); renderGrid(); renderCrew(); renderRivals(); renderPanel();
     document.body.classList.toggle('reck', !!st.reckoned);
     $('ai').classList.toggle('cracked', !!st.reckoned);
@@ -1164,6 +1169,7 @@
   const OPENLY = /^(draft|commit|market|build|place|side|perk)$/, shownKey = s => `${U.st.round}.${s.k}.${s.pass || ''}`;
   const waiters = () => SEATS.filter(s => s !== me() && CG.stepFor(RAW, s));
   function renderPanel() {
+    makeRoom();
     const st = U.st, step = st.step, mine = step && step.who === me();
     const ph = phaseKey(st);
     // a phone's draft: "Play 1/3", your move shown by the cards themselves
@@ -1200,7 +1206,8 @@
       if (!long) setTimeout(() => { if (U.waitKey === k && !busy()) renderPanel(); }, 61e3);
     } else if (U.net && step && step.who !== me()) h += `<div class="sec small muted" id="waitOn">${esc(P(step.who).name)} (a bot) ${esc(waitWhat(step))}</div>`;
     if (step && st.round) { const r = Tl.ROUND[Tl.phase(step.k)]; if (r) h += `<div class="sec small"><b>${esc(r[1])}.</b> ${esc(r[2])}</div>`; }
-    h += `<div class="row" style="margin:0 0 10px"><button class="btn sm" data-a="skip">Skip ▸▸</button><button class="btn sm ghost" data-a="log">Log</button></div>`;
+    const skip = `<div class="row" style="margin:0 0 ${phone() ? 6 : 10}px"><button class="btn sm" data-a="skip">Skip ▸▸</button><button class="btn sm ghost" data-a="log">Log</button></div>`;
+    h = phone() ? skip + h : h + skip; // (a phone shows only the top of this box beside the board)
     if (/^(supply|announce)$/.test((step || {}).k) && (st.voted || []).length) h += `<div class="sec"><h3>The votes</h3><div class="trips">${st.voted.map(v => tripRow(v.mid, step.k === 'announce' && st.sup ? { right: packsH(st.sup.was[v.mid] || 0) } : null)).join('')}</div></div>`;
     else if ((step || {}).k === 'commit') h += `<div class="sec"><h3>The trips</h3><div class="trips">${st.trips.map(m => tripRow(m, { right: packsH(st.sup.give[m] || 0) })).join('')}</div></div>`;
     const lines = phone() ? [] : st.log.filter(l => l.r === st.round && l.big).slice(-4).reverse(); // a phone has Log for these

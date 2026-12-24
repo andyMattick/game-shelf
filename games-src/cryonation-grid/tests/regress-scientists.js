@@ -73,7 +73,7 @@ for (let g = 1; g <= 14; g++) play(g * 6151 + 3, { opts: g % 2 ? {} : { noPlayer
         }
       }
       if (e.t === 'trained') { hit('taught'); const c = st.col[e.cid]; if (e.was === e.spec ? e.to < e.from || e.to > 3 : e.was === 'civilian' && e.to < 1) put('taught', `${id}: ${JSON.stringify(e)}`); if (c && c.spec !== e.spec) put('taught', `${id}: ${c.name} is ${c.spec}`); }
-      if (e.t === 'mission' && e.hungry) { hit('dry'); const M = st.miss[e.mid]; if (e.dgBase == null || e.rolls.some(r => M.hungry.indexOf(r.cid) >= 0 && r.b > 6 - X.lack.dice)) put('dry', `${id} ${e.mid}`); }
+      if (e.t === 'mission' && e.hungry) { hit('dry'); const M = st.miss[e.mid]; if (e.dgBase == null || !M.hungry.length || !e.rolls.every(r => !r.lack === (M.hungry.indexOf(r.cid) < 0) && (!r.lack || r.lack === X.lack.dice)) || e.rolls.some(r => r.lack && r.fed - r.b !== r.lack)) put('dry', `${id} ${e.mid}`); }
       if (e.t === 'research') { hit('res'); const place = /^Scientists at (.*)$/.exec(e.why), ai = /HALCYON's mission/.test(e.why); if (place && !((e.k === 'planet' && /Hole/.test(place[1])) || (e.k === 'old' && /Wreck/.test(place[1])))) put('res', `${id}: ${e.k} ${e.why}`); if (ai && e.k !== 'ai') put('res', `${id}: ${e.k} ${e.why}`); if (place || ai) hit('sci'); }
       if (e.t === 'answer2' && !e.gift) for (const s of e.to || []) { hit('lock'); if (CG.tech(prev, s, 'lockout')) put('lock', `${id} ${s}`); }
       if (e.t === 'techpay') hit('stores');

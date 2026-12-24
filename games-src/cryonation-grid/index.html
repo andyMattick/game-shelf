@@ -469,9 +469,9 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
   body.handup #mid{display:none}
   body.dealt #bottom,body.dealt #nowGoal{display:none}body.dealt #now{padding:1px 9px}body.dealt #pbody{padding:2px 6px}body.dealt{--ch:0px;--art:clamp(38px,calc((100vh - 672px)/2 + 38px),104px);--artm:calc(var(--art) - 14px)}body.dealt .dhand{gap:6px;padding:2px 0}body.dealt .passto{margin:2px 0 0}
   body.boardup #bottom{display:none}
-  #now{padding:3px 9px}#nowPh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#nowGoal .whyb{padding:5px 8px;min-height:28px}
+  #now{padding:3px 9px}#nowPh .stepn{padding:3px 6px;margin-right:0}#nowPh .btn{min-height:24px;min-width:30px;padding:1px 6px}#nowPh{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#nowGoal .whyb{padding:5px 8px;min-height:28px}
 }
-@media (max-width:760px) and (min-height:760px){:root{--room:500px}body.sending{--cell:clamp(30px,calc((100vh - 512px)/6),calc((100vw - 16px)/6))}}
+@media (max-width:760px) and (min-height:760px){:root{--room:512px}body.sending{--cell:clamp(30px,calc((100vh - 512px)/6),calc((100vw - 16px)/6))}}
 @media (max-width:760px) and (min-height:601px) and (max-height:759px){body.dealt{--art:26px;--artm:22px;--ch:0px}body.dealt #mood{display:none}}
 @media (max-width:760px) and (max-height:600px){:root{--room:357px}#tower .volc{width:58px;height:35px}#tower .vtx{line-height:16px}body:not(.handup) :is(#tower,#mood,#bottom){display:none}#now .goal .adv{font-size:12.5px;line-height:1.2}#now{padding:2px 9px}body.dealt #mood{display:none}body.dealt{--art:14px;--artm:14px}body.dealt #now{padding:0 9px}body.dealt #tabs{padding:2px 6px}body.dealt #tabs .btn{min-height:34px}body.dealt .dhand{gap:4px}body.dealt .dcard{gap:1px;border-width:4px;padding-bottom:2px}body.sending{--cell:30px}body.sending #gridHead{display:none}body.sending #mid{padding-top:6px;height:calc(var(--cell)*6 + 14px)}body.sending #seesaw{display:none}body.sending .mdrop{min-height:38px;padding:1px 6px}body.sending #tabs{padding:2px 6px}body.sending .sendrow .btn{min-height:38px}body.boardup #now .whyb{min-height:22px;padding:4px 8px}}
 @media (max-width:760px) and (max-height:759px){.bt{padding:1px 2px;gap:0}.bt .gl{position:absolute;left:2px;top:0;font-size:10px;line-height:12px}.bt .crew{margin-top:9px;gap:1px;flex-wrap:nowrap}.bt .crew i{width:12px;height:12px;font-size:7px;border-width:1.5px;flex:none}.bt .out{font-size:9px;line-height:11px}.bt .out *{padding:0 1px;margin:0}.bt{container-type:size}.bt .upk{top:1px;bottom:auto;right:1px;font-size:8.5px;line-height:11px;padding:0 2px}.bt .out .upk{background:rgba(0,0,0,.6)}.zwarn em{font-size:10px;padding:0 4px}.zlab{font-size:9px;padding:0 3px;transform:translate(-3px,-9px)}#gridHead{padding-right:0;font-size:12px;white-space:nowrap}}
@@ -532,11 +532,13 @@ i.str{font-style:normal;font-weight:800;min-width:22px;height:22px;line-height:2
 .trk[data-a]{cursor:pointer}.aeb{cursor:pointer}
 .volcbig .volc{width:min(440px,86vw);height:auto;display:block;margin:0 auto}
 .volcbig .volc.erupt,.evmodal.volcbig .volc{width:min(460px,86vw)!important;height:min(400px,44vh)!important;max-width:none;margin:0 auto}
+@media (max-width:760px) and (max-height:759px){:root{--room:522px}#tower .odds .aix{display:none!important}body.sending #tower{display:none}}
+@media (max-width:760px) and (max-height:600px){:root{--room:363px}#tabs{padding:2px 6px}#mood{display:none!important}#nowPh .btn{min-height:21px}#now{padding:1px 9px}#nowGoal .whyb{min-height:24px;padding:3px 8px}}
 @media (max-width:760px){
 #tower .twf{flex-direction:column;align-items:stretch;gap:0}#tower .odds .aix{display:inline;margin-left:4px;white-space:nowrap}
-body.sending :is(#tower,#mood,#seesaw){display:none}body.sending{--cell:clamp(30px,calc((100vh - 560px)/6),calc((100vw - 16px)/6))!important}
+body.sending :is(#mood,#seesaw){display:none}body.sending{--cell:clamp(30px,calc((100vh - 622px)/6),calc((100vw - 16px)/6))!important}
 .mdrops.m4 .mdrop{flex:1 1 46%}.dcard .suits{display:inline;font-size:11px;line-height:1.1}
-body.dealt{--art:clamp(26px,calc((100vh - 744px)/2 + 38px),104px)}
+body.dealt{--art:clamp(26px,calc((100vh - 768px)/2 + 38px),104px)}
 body.sending .learn{flex-wrap:nowrap;overflow-x:auto}body.sending .ldrop{flex:0 0 auto}body.sending .tray{margin-top:3px}
 .tword{font-size:12px;margin-top:3px}
 }
