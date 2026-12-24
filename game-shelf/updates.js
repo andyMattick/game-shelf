@@ -1,6 +1,7 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
  "stick-pilot": [
+  {"date": "2026-12-24", "text": "New: Eternal flight. No runways. Fill up from tankers, grab passengers with a giant hook so they can fix the plane, and get through storms, night, geese and planes coming at you. One record for the farthest anybody has flown. Land or crash and you start over."},
   {"date": "2026-12-24", "text": "Better brakes! With the power at zero, every plane now stops on the runway in about two thirds of the time it used to take."},
   {"date": "2026-12-23", "text": "The bottom line now tells you what to do and when: start down, how much power, what speed, too high, too low, and a countdown to each crate. Follow the dotted line to the runway. And nobody hits another plane on takeoff."},
   {"date": "2026-12-23", "text": "Other planes are solid now, online too. Fly into the back of one or meet one head on and you crash. A faster plane behind you goes over or under. You get a warning first, so look at the map."},
@@ -558,4 +559,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":11,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":19,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":12,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":19,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
