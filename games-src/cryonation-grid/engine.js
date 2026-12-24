@@ -260,6 +260,9 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   const never = (v, c) => BL.axes.some(([x, y], i) => (v.h.indexOf(x) >= 0 && c.at[i] < 0) || (v.h.indexOf(y) >= 0 && c.at[i] > 0));
   // everybody running a voter could vote for, closest first
   const choices = (e, v) => e.run.filter(c => !never(v, c)).map(c => ({ c, d: runDist(e, v, c) })).sort((a, b) => a.d - b.d || a.c.r - b.c.r);
+  // how many voters stand near somebody, and which of a leader's people on a side has the most: the one marked first when they choose
+  const nearVoters = (st, id, viewer) => { const p = spot(seenBel(st, st.col[id], viewer)); return Object.values(st.col).filter(c => c.id !== id && c.state === 'awake').filter(c => { const q = spot(seenBel(st, c, viewer)); return Math.hypot(q[0] - p[0], q[1] - p[1]) <= BL.nearby; }).length; };
+  const bestRun = (st, s, k) => awake(st, s).filter(c => c.loyal === k).map(c => ({ id: c.id, n: nearVoters(st, c.id, s) })).sort((a, b) => b.n - a.n || (a.id < b.id ? -1 : 1))[0].id;
   function ballot(st, viewer, put) {
     const run = [], greed = Object.fromEntries(SEATS.map(s => [s, st.P[s].greed || 0])), votes = Object.fromEntries(SEATS.map(s => [s, 0]));
     for (const s of SEATS) { const up = (put || {})[s] || guessRun(st, s, viewer); for (const k of TR) { const c = upFor(st, s, up[k]); if (c) run.push({ cid: c.id, s, k, name: c.name.split(' ')[0], at: spot(seenBel(st, c, viewer)).map(tenth) }); } }
@@ -294,7 +297,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   const nearPres = (st, s, viewer) => { if (st._near) return st._near[s] || 0; const c = st.pres && st.col[st.pres.cid]; return c ? tenth(steps(leaderBel(st, s, viewer), seenBel(st, c, viewer))) : 0; };
   // the President died: whoever came next in the vote and is still alive. Null: nobody died, or nobody is left
   const heir = st => { const p = st.pres, dead = x => !st.col[x.cid] || st.col[x.cid].state === 'dead'; return p && dead(p) ? (p.line || []).find(x => !dead(x)) || null : null; };
-  Object.assign(CG, { ballotFor: choices, runDist, foes, safeFrom, guessRun, nearPres, heir, seenBel, spot, steps, gap, leaderBel, apart, mood, bel, pulled, centroid, sidesOf, set, hard, judge, votes, friends, pull, company, sorry, tribeOf, ballot, OPP });
+  Object.assign(CG, { nearVoters, bestRun, ballotFor: choices, runDist, foes, safeFrom, guessRun, nearPres, heir, seenBel, spot, steps, gap, leaderBel, apart, mood, bel, pulled, centroid, sidesOf, set, hard, judge, votes, friends, pull, company, sorry, tribeOf, ballot, OPP });
 
   // ---------- seats and standings ----------
   // lowest/highest on a track is one player; ties go by the seat order drawn at the start
@@ -897,6 +900,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     st.ruling = fac; st.cz.president = pres; st.flags.elected = 1;
     st.ran = {}; for (const c of run) (st.ran[c.s] = st.ran[c.s] || {})[c.k] = c.cid;
     st.pres = B.win ? { cid: B.win, s: pres, name: jim, r: st.round, line: B.rank.map(id => { const c = run.find(x => x.cid === id); return { s: c.s, cid: id, name: c.name }; }) } : null;
+    st.vote = B.win ? { r: st.round, run, stages: B.stages, rank: B.rank, win: B.win, name: jim, s: pres } : null; // the last vote, to look back at
     if (st.rel) for (const a of Object.keys(st.rel)) for (const b of Object.keys(st.rel[a])) st.rel[a][b] = Math.trunc(st.rel[a][b] / 2); // old grudges fade
     { const why = `${jim} won the election, with ${vt} votes in the final${tie ? '. ' + tie.text : ''}`;
       ev(st, { t: 'czar', cz: 'president', s: pres, from: was, how: 'elected', why }); czWhy(st, 'president', pres, why, 'elected'); }
@@ -2298,7 +2302,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       election = b;
     }
     if (!f.cz.president) f.cz.president = st.prio[0];
-    f._near = Object.fromEntries(SEATS.map(s => [s, pc ? tenth(steps(leaderBel(st, s, proj.viewer), seenBel(st, pc, proj.viewer))) : 0]));
+    f._near = proj.near || Object.fromEntries(SEATS.map(s => [s, pc ? tenth(steps(leaderBel(st, s, proj.viewer), seenBel(st, pc, proj.viewer))) : 0]));
     fillSeats(f);
     const how = {}; for (const cz of X.CZ) how[cz] = cz === 'president' ? (election ? 'vote' : 'held') : 'rule';
     return { round: f.round, seats: Object.fromEntries(X.CZ.map(c => [c, f.cz[c] || null])), election, how, why: f.czWhy };

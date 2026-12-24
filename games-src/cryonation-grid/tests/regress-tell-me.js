@@ -30,7 +30,7 @@ function engine() {
       if (/^(please|hit|give|draft|law|order|find|meet|hurt|punish|aim|rep|grant|approve)$/.test(sp.k)) for (const o of CG.chips(st, me)) for (const c of o.chips) { const l = T.chip(st, me, c); if (l) { chk(st, me, l.why, 'chip ' + c.t, l.t); if (JUNK.test(l.t)) put('junk', l.t); } }
       if (sp.k === 'draft') for (const c of st.draft.hands[me]) for (const l of T.cardLines(st, me, c.id, [])) { chk(st, me, l.why, 'card', l.t); if (JUNK.test(l.t)) put('junk', l.t); }
       if (sp.k === 'please') for (const sd of ['ai', 'planet']) for (const l of T.bite(st, me, sp, sd)) { chk(st, me, l.why, 'bite', l.t); if (JUNK.test(l.t)) put('junk', l.t); }
-      if (sp.k === 'punish') for (const p of ['low', 'high']) { const ls = T.blame(st, me, sp, p); if (!ls.length && !CG.chips(st, me).find(o => o.key === p).chips.some(c => c.t === 'hurt' || c.t === 'dark')) put('end', 'nothing said about the blame'); for (const l of ls) { chk(st, me, l.why, 'blame', l.t); if (JUNK.test(l.t)) put('junk', l.t); } }
+      if (sp.k === 'punish') for (const p of sp.opts) { const ls = T.blame(st, me, sp, p); if (!ls.length && !CG.chips(st, me).find(o => o.key === p).chips.some(c => c.t === 'hurt' || c.t === 'dark')) put('end', 'nothing said about the blame'); for (const l of ls) { chk(st, me, l.why, 'blame', l.t); if (JUNK.test(l.t)) put('junk', l.t); } }
       if (sp.k === 'hit') for (const to of sp.opts) {
         const ls = T.hit(st, me, sp, to), pv = CG.preview(st, me, { type: 'hit', to }), txt = ls.map(l => l.t).join(' | '); bites++;
         for (const l of ls) { chk(st, me, l.why, 'hit', l.t); if (JUNK.test(l.t)) put('junk', l.t); }

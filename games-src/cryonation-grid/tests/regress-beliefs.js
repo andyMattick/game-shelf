@@ -21,7 +21,7 @@ const st0 = () => { const s = CG.newGame(3, {}); s.col = {}; s.ev = []; return s
   ok(Math.abs(CG.steps(s.col.a.bel, s.col.c.bel) - 16) < 1e-9 && Math.abs(CG.steps(s.col.a.bel, s.col.b.bel) - Math.hypot(8, 8)) < 1e-9, 'distance is counted in steps: opposites 16, neighbours 11.3');
   s.col.f = mk('f', 'forge', B(1, 0, 0, 7), P); // P's own person, but somebody of Z's runs closest to them
   const b = CG.ballot(s, null, { [P]: { zenith: 'a' }, [Q]: { dusk: 'b' }, [R]: { verdant: 'c' }, [Z]: { forge: 'd' } }), g = b.stages[0], n = Object.values(g.votes).reduce((x, y) => x + y, 0), f = b.book.find(v => v.id === 'f').f;
-  ok(b.run.length === 4 && f === 'd', 'people vote for the closest person running, even against their own colony'); ok(n === 10 && b.stages.length === 2 && b.pres === b.run.find(c => c.cid === b.win).s, `everyone awake gives 2 votes, and 1 if there is a second they can stand (${JSON.stringify(g.votes)})`);
+  ok(b.run.length === 4 && f === 'd', 'people vote for the closest person running, even against their own colony'); ok(n === 15 && b.stages.length === 2 && b.pres === b.run.find(c => c.cid === b.win).s, `everyone awake gives 2 votes, and 1 if there is a second they can stand (${JSON.stringify(g.votes)})`);
   ok(JSON.stringify(X.game.elections) === '[1,3,5,7,9]', 'an election every 2 rounds');
 }
 { // an audit: redo every ballot of real games by hand from the numbers on the sheet; same game, same result
@@ -75,17 +75,18 @@ const z = mk('z', 'dusk', B(1, 6, 0, 0)); s.col.z = z; z.pals = { b: 2 }; ok(CG.
   ok(CG.apart(s, SEATS[0], SEATS[1]) === 2 && CG.gap(s, SEATS[0], SEATS[2]) < CG.gap(s, SEATS[0], SEATS[1]), 'the opposite side is far, a neighbour is nearer');
 }
 { // over real games: the side always matches the shape, beliefs stay 0-10, sides do change but not wildly, rolls add up
-  let ppl = 0, bad = '', flips = 0, G = 12, hit = 0, far = [0, 0, 0], opt = [0, 0, 0], roll = '';
+  let ppl = 0, bad = '', flips = 0, G = 12, hit = 0, near = 0, out = 0, roll = '';
   for (let g = 1; g <= G; g++) play(g * 71 + 5, { before(st, who, a) {
     for (const c of Object.values(st.col)) { const b = CG.bel(st, c); if (TR.some(k => !(b[k] >= 0 && b[k] <= X.beliefs.max))) bad = 'out of range'; if (CG.sidesOf(b, c.loyal).first !== c.loyal) bad = 'side and shape differ'; }
     for (const e of st.ev || []) if (!e._b) { e._b = 1; if (e.t === 'belief') { if (!e.why) bad = 'no reason'; if (e.from !== e.to) flips++; } if (e.t === 'mission' && e.rolls && e.mood && e.sum !== e.rolls.reduce((x, r) => x + r.d + r.b, 0) + e.extra.reduce((x, r) => x + r.d, 0) + e.mood.n) roll = 'sum off'; }
-    if (st.step.k === 'hit') { for (const o of st.step.opts) for (const x of o.split('.')) opt[CG.apart(st, who, x, who)]++; for (const x of a.to.split('.')) far[CG.apart(st, who, x, who)]++; hit++; }
+    if (st.step.k === 'hit') { const g = x => CG.gap(st, who, x, who), l = [...new Set(st.step.opts.join('.').split('.'))]; near += g(CG.safeFrom(st, who)); out += l.reduce((a, x) => a + g(x), 0) / l.length; hit++; }
   } });
   for (let g = 1; g <= 1; g++) { const st = play(g * 71 + 5); ppl = CG.living(st).length * G; }
   ok(!bad && !roll, `beliefs hold together through ${G} games${bad || roll ? ': ' + bad + roll : ''}`);
   // (Scientists update: per person now. It was 6 to 32 a game among 43 people; a game has about 100 people now)
   ok(flips / ppl >= 6 / 43 && flips / ppl <= 32 / 43, `people change sides, not wildly (${(flips / G).toFixed(1)} a game, ${(flips / ppl).toFixed(2)} a person)`);
-  const r = i => far[i] / Math.max(1, opt[i]); ok(r(2) > r(0), `leaders hurt the far ones more (picked ${far.map((n, i) => Math.round(100 * r(i)) + '%').join(' / ')} near / between / far, ${hit} picks)`);
+  // (version 22: it is a rule now, not a leaning: the closest leader is never on offer, so the ones on offer stand further away; regress-election.js checks every choice)
+  ok(hit > 20 && out && near / out < 1, `leaders can only hurt the two farthest (${hit} picks; the one left out stood ${(near / Math.max(1, out)).toFixed(2)} times as far as those on offer)`);
 }
 { // an older save: people without beliefs
   const s = CG.newGame(9, {}); for (const c of Object.values(s.col)) delete c.bel; let n = 0; while (!s.over && n++ < 400) CG.applyInPlace(s, s.step.who, CG.botAction(s, s.step.who)); ok(!s.lastRefused, 'an older save plays on');
@@ -104,7 +105,7 @@ if (process.argv.includes('--engine')) done(); else (async () => {
       for (const k of Object.keys(f)) if (f[k]) seen[k] = 1;
       if (!I.modal && !I.busy && I.who === I.me && I.k === 'commit' && I.r >= 2 && !seen.sheet) {
         await pg.click('[data-a=belmap]'); const dots = await pg.evaluate(() => document.querySelectorAll('.belmap g[data-a=bel]').length); await pg.click('.belmap g[data-a=bel] circle', { force: true }); await pg.waitForTimeout(150); await close(); await pg.waitForTimeout(300);
-        const s = await pg.evaluate(() => { const e = document.querySelector('.belbox .bel.big'), r = e && e.getBoundingClientRect(), x = document.getElementById('mbox'); return e && { in: r.left >= 0 && r.right <= innerWidth, w: r.width, votes: /Would vote for (\w+ \(2 votes\)|nobody)/.test(x.textContent) && /Mind made up|Torn between|Leans to/.test(x.textContent), why: !!x.querySelector('[data-a=why],.whyb'), text: x.textContent.slice(0, 200) }; });
+        const s = await pg.evaluate(() => { const e = document.querySelector('.belbox .bel.big'), r = e && e.getBoundingClientRect(), x = document.getElementById('mbox'); return e && { in: r.left >= 0 && r.right <= innerWidth, w: r.width, votes: /closest to (\w+|nobody)/.test(x.textContent) && /Mind made up|Torn between|Leans to/.test(x.textContent), why: !!x.querySelector('[data-a=why],.whyb'), text: x.textContent.slice(0, 200) }; });
         seen.sheet = dots > 2 && s && s.in && s.w > 150 && s.votes && s.why ? 1 : 0; ok(seen.sheet, `${t}: the compass shows your people, and a tap opens one's shape, votes and Why? (${dots} dots, ${JSON.stringify(s)})`); if (!seen.sheet) seen.sheet = 2; await close();
       }
       await H.move(pg, m); await pg.waitForTimeout(30);

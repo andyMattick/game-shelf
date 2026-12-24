@@ -59,6 +59,12 @@ const N = x => Math.round(x * 10) / 10, cl = o => JSON.parse(JSON.stringify(o));
   if (two && st.cz.president !== two.s) { while (!st.over && st.todo.indexOf('seats') >= 0 && i++ < 2800) st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who)); }
   ok(two && (st.pres.cid === two.cid || X.game.elections.includes(st.round)), 'the President dies: whoever came second in the vote takes over');
 }
+{ // found by the first-time-player check: a guess at a vote is never told as if it were known, and the default pick has the most voters near
+  const src = require('fs').readFileSync(__dirname + '/../tell.js', 'utf8') + require('fs').readFileSync(__dirname + '/../ui.js', 'utf8'); ok(!/same people ran again|If we voted now/.test(src), 'no guess at who would win the next vote');
+  let st = CG.newGame(5, {}), i = 0, bad = 0, n = 0; while (st.round < 4 && i++ < 3000) { if (st.step.k === 'nominate' && CG.nearVoters) for (const k of Object.keys(st.step.opts)) { n++; const g = CG.bestRun(st, st.step.who, k), m = Math.max(...st.step.opts[k].map(id => CG.nearVoters(st, id, st.step.who))); if (CG.nearVoters(st, g, st.step.who) !== m) bad++; } st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who)); }
+  ok(n > 20 && !bad, `the first person marked has the most voters near (${n})`);
+  ok(st.vote && st.vote.r === 3 && st.vote.run.length > 7 && st.vote.win === st.pres.line[0].cid, 'the last vote is kept, to look back at');
+}
 if (process.argv.includes('--rules')) done();
 (async () => {
   const H = require('./helpers'), b = await H.launch(), shot = process.env.SHOTS;
@@ -70,7 +76,7 @@ if (process.argv.includes('--rules')) done();
       const I = await H.info(pg); if (!I || I.over) break;
       if (I.modal) { const L = await pg.evaluate(() => { const x = document.getElementById('mbox'); return { h: (x.querySelector('h2') || {}).textContent, text: x.innerText, wide: x.scrollWidth > x.clientWidth + 1, names: x.querySelectorAll('.runs .rn').length }; });
         if (/people run/i.test(L.h) && !seen.run) { seen.run = 1; await pic('running'); ok(L.names >= 8 && !L.wide && !/undefined|steps away/.test(L.text), `${t}: everybody running is on the board, with how far they got (${L.names})`); }
-        else if (/^(★ )?President \w+/.test(L.h) && !seen.count) { seen.count = 1; await pic('count'); ok(!L.wide && !/undefined/.test(L.text) && /colony/.test(L.text), `${t}: the count names the person who won, and whose colony they live in (${L.h})`); } }
+        else if (/^The votes are in/.test(L.h) && !seen.count) { seen.count = 1; await pic('count'); ok(!L.wide && !/undefined/.test(L.text) && /colony/.test(L.text), `${t}: the count ends with the person who won, whose colony they live in, and how your own people did`); ok(/President \w+/.test(L.text) && /Your people/.test(L.text) && L.text.indexOf('Out first') < L.text.indexOf('President '), `${t}: the winner comes last, not in the headline`); } }
       if (!I.modal && !I.busy && I.who === I.me && I.k === 'nominate' && !seen.pick) {
         seen.pick = 1; await pg.waitForTimeout(200); await pic('pick0');
         const o = await pg.evaluate(() => { const st = window.__cg.st, n = Object.values(st.col).filter(c => c.owner === st.player && c.state === 'awake').length; return { n, rows: document.querySelectorAll('[data-a=runsel]').length }; });
