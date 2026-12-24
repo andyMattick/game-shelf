@@ -106,7 +106,7 @@ if (process.argv.includes('--engine')) done(); else (async () => {
       const I = await H.info(pg); if (!I || I.over) break;
       // whether the choice of who gets hurt falls to you is luck: hold every seat, so it does
       if (I.k === 'commit' && I.r >= 2 && !seen.stand) await pg.evaluate(() => { const s = window.__cg.st; for (const k of Object.keys(s.cz)) s.cz[k] = s.player; });
-      const f = await pg.evaluate(() => ({ cands: document.querySelectorAll('#mbox .cands>div').length === 4 && /steps away/.test(document.getElementById('mbox').textContent), book: document.querySelectorAll('#mbox .book tr').length > 15, shift: !!document.querySelector('#mbox .shift p') && !!document.querySelector('#mbox .belmap'), woke: !!document.querySelector('#mbox .woke .bel.big'), cap: !!document.querySelector('.belcap .bel.big animate'), stand: [...document.querySelectorAll('.stand')].some(e => e.getClientRects().length) }));
+      const f = await pg.evaluate(() => ({ cands: document.querySelectorAll('#mbox .belmap .lead').length === 4, book: document.querySelectorAll('#mbox .book tr').length > 15, shift: !!document.querySelector('#mbox .shift p') && !!document.querySelector('#mbox .belmap'), woke: !!document.querySelector('#mbox .woke .bel.big'), cap: !!document.querySelector('.belcap .bel.big animate'), stand: [...document.querySelectorAll('.stand')].some(e => e.getClientRects().length) }));
       for (const k of Object.keys(f)) if (f[k]) seen[k] = 1;
       if (!I.modal && !I.busy && I.who === I.me && I.k === 'commit' && I.r >= 2 && !seen.sheet) {
         await pg.click('[data-a=belmap]'); const dots = await pg.evaluate(() => document.querySelectorAll('.belmap g[data-a=bel]').length); await pg.click('.belmap g[data-a=bel] circle', { force: true }); await pg.waitForTimeout(150); await close(); await pg.waitForTimeout(300);
@@ -115,7 +115,7 @@ if (process.argv.includes('--engine')) done(); else (async () => {
       }
       await H.move(pg, m); await pg.waitForTimeout(30);
     }
-    ok(seen.cands, `${t}: before the count you see who leads each side and how far they stand from you`); ok(seen.book, `${t}: every ballot can be checked`); ok(seen.shift, `${t}: you see how the country shifts after a vote`); ok(seen.woke, `${t}: a shape shows when someone wakes`); ok(seen.cap, `${t}: changing sides is shown, the shape moving`); ok(seen.stand, `${t}: who gets hurt shows how far each leader stands`); ok(!errs.length, `${t}: no page errors ${errs.slice(0, 2).join(' | ')}`);
+    ok(seen.cands, `${t}: before the count you see who leads each side, named on the compass`); ok(seen.book, `${t}: every ballot can be checked`); ok(seen.shift, `${t}: you see how the country shifts after a vote`); ok(seen.woke, `${t}: a shape shows when someone wakes`); ok(seen.cap, `${t}: changing sides is shown, the shape moving`); ok(seen.stand, `${t}: who gets hurt shows how far each leader stands`); ok(!errs.length, `${t}: no page errors ${errs.slice(0, 2).join(' | ')}`);
   }));
   await b.close(); done();
 })();

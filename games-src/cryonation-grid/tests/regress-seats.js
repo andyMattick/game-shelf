@@ -9,7 +9,7 @@
 //   5. on screen (desk and phone): the seat's table and your to-do list, the grid of all seats, the seat you gain with its table,
 //      the election sheet as a picture with no "steps away"
 //   node tests/regress-seats.js            (rules only: --rules; needs CG_URL and Playwright for the rest)
-const CG = require('../engine.js'), Tl = require('../tell.js'), X = CG.X || require('../data.js'), fails = [];
+const { CG, D: X } = require('./volcano-lib'), Tl = CG.tell || require('../tell.js'), fails = [];
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 const done = () => { console.log(fails.length ? `FAIL: ${fails.length}` : 'ok: seats'); process.exit(fails.length ? 1 : 0); };
 const S = ['s0', 's1', 's2', 's3'], SE = X.CZ.filter(c => c !== 'president'), cl = o => JSON.parse(JSON.stringify(o));
@@ -17,7 +17,7 @@ const has = ['seatRank', 'seatPlan'].every(k => typeof CG[k] === 'function'); ok
 if (has) {
   let n = 0, bad = [], pn = 0, pbad = [], by = {};
   for (let g = 0; g < 6; g++) {
-    let st = CG.newGame({ seed: 900 + g, player: null }), i = 0, last = 0;
+    let st = CG.newGame(900 + g, {}), i = 0, last = 0;
     while (!st.over && i++ < 4000) {
       if (!st.step) break; st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who));
       for (const e of st.ev || []) if (e.t === 'czar' && e.how === 'appointed' && !e._s) { e._s = 1; n++; by[e.by] = 1 + (by[e.by] || 0);
@@ -37,17 +37,19 @@ if (has) {
   for (const cz of SE) ok(/lowest|highest/.test(Tl.slip ? Tl.slip(cz) : ''), `${X.czars[cz].name}: says that not fitting any more loses the seat`);
 }
 { // the dotted line
-  const st = CG.newGame({ seed: 3, player: 's0' }), col = {}, put = (id, s, z, d) => { col[id] = Object.assign(cl(Object.values(st.col)[0]), { id, owner: s, state: 'awake', loyal: 'zenith', bel: { zenith: z, dusk: d, verdant: 0, forge: 0 } }); };
+  const st = CG.newGame(3, {}), col = {}, put = (id, s, z, d) => { col[id] = Object.assign(cl(Object.values(st.col)[0]), { id, owner: s, state: 'awake', loyal: 'zenith', bel: { zenith: z, dusk: d, verdant: 0, forge: 0 } }); };
   put('a', st.prio[0], 2, 2); put('b', st.prio[1], 4, 4); st.col = col;
   ok(CG.candidates(st).zenith.s === st.prio[1] && CG.candidates(st).dusk.s === st.prio[1], 'two on the dotted line: the one further from the middle leads');
 }
 if (process.argv.includes('--rules')) done();
 (async () => {
   const H = require('./helpers'), b = await H.launch(), shot = process.env.SHOTS;
-  await Promise.all([[390, 664, true], [1280, 800, false], [844, 390, true]].map(async ([w, h, m]) => {
+  await Promise.all([[390, 664, true], [1280, 800, false]].map(async ([w, h, m]) => {
     const pg = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: m, hasTouch: m })).newPage(), errs = [], t = `${w}x${h}`, seen = {}; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(H.URL + '?seed=5'); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('cg:toured', '1'); localStorage.setItem('cg:guide', 'done'); localStorage.setItem('cg:speed', '4'); localStorage.setItem('cg:fast', 'on'); }); await pg.reload(); await pg.click('#tNew');
-    const pic = async n => { if (shot) await pg.screenshot({ path: `${shot}/${n}-${t}.png` }); };
+    const pic = async n => { if (shot) await pg.screenshot({ path: `${shot}/${n}-${t}.png` });
+      // the same sheet on a phone held sideways: it fits across, and the button can be reached
+      if (!m) { await pg.setViewportSize({ width: 844, height: 390 }); await pg.waitForTimeout(60); const q = await pg.evaluate(() => { const x = document.getElementById('mbox'), r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1 && x.scrollWidth <= x.clientWidth + 1; }); if (shot) await pg.screenshot({ path: `${shot}/${n}-844x390.png` }); if (!q) ok(0, `844x390: ${n} does not fit`); await pg.setViewportSize({ width: w, height: h }); await pg.waitForTimeout(60); } };
     const look = () => pg.evaluate(() => { const x = document.getElementById('mbox'), T = x.querySelector('.seatt'), W = document.documentElement.scrollWidth; return { h: (x.querySelector('h2') || {}).textContent, text: x.innerText, rows: T ? T.rows.length : 0, by: x.querySelectorAll('.seatt .by').length, plan: x.querySelectorAll('.plan .pl').length, grid: x.querySelectorAll('.seatg tr').length, cells: x.querySelectorAll('.seatg td').length, tags: x.querySelectorAll('.belmap .lead').length, wide: x.scrollWidth > x.clientWidth + 1 || W > innerWidth }; });
     const t0 = Date.now();
     while (Date.now() - t0 < 200000 && !(seen.el && seen.gain && seen.sheet)) {
@@ -57,13 +59,13 @@ if (process.argv.includes('--rules')) done();
         else if (/You are (?!President)/.test(L.h) && L.rows && !seen.gain) { seen.gain = 1; await pic('gain'); ok(L.rows === 5 && L.by === 1 && !/not lowest|appointed by/i.test(L.text) && !L.wide, `${t}: a seat you gain shows the table, with what decided it marked (${L.h})`); } }
       if (!I.modal && !I.busy && I.who === I.me && I.k === 'commit' && !seen.sheet) {
         seen.sheet = 1;
-        for (const cz of ['energy', 'pitboss', 'admin', 'supply', 'president']) { await pg.evaluate(c => window.__cg.sheet(c), cz); await pg.waitForTimeout(80); const L = await look(); await pic('seat-' + cz);
+        for (const cz of ['energy', 'pitboss', 'admin', 'supply', 'president']) { await pg.evaluate(c => { const x = document.createElement('i'); x.dataset.a = 'czinfo'; x.dataset.cz = c; document.getElementById('app').appendChild(x); x.click(); x.remove(); }, cz); await pg.waitForTimeout(80); const L = await look(); await pic('seat-' + cz);
           ok((cz === 'president' || (L.rows === 5 && L.plan >= 1)) && !/not lowest/i.test(L.text) && !L.wide, `${t}: the ${cz} sheet ranks all four and says what you need (${L.rows} rows, ${L.plan} lines)`);
           if (cz === 'president') { await pg.click('#mbox [data-a=seats]'); await pg.waitForTimeout(200); const G = await look(); await pic('grid'); ok(G.grid === 6 && G.cells === 20 && !G.wide, `${t}: one table has every leader's place for every seat (${G.grid} rows, ${G.cells} places)`); }
           for (let i = 0; i < 4 && (await H.info(pg)).modal; i++) { await pg.evaluate(() => { const q = document.querySelector('[data-mb]'); if (q) q.click(); }); await pg.waitForTimeout(60); } }
         continue;
       }
-      await H.move(pg, m); await pg.waitForTimeout(20);
+      await H.move(pg, m && w <= 760); await pg.waitForTimeout(20);
     }
     ok(seen.el && seen.sheet && seen.gain, `${t}: saw them all ${JSON.stringify(seen)}`); ok(!errs.length, `${t}: no page errors ${errs.slice(0, 2)}`);
   }));

@@ -806,3 +806,24 @@ doesn't match what the score is and I don't know why... have a button that shows
 - The packs set out before you choose never go over what your adviser calls safe.
 - A Civilian can go on a trip at once; the text said they could not.
 - The dice box stays inside the map and goes away when a new round starts.
+
+## Seats as a table, sides on the picture (2026-12-24, version 22)
+Andy: "these could use more clarity. not more words"; "a table that shows the rankings of each person for each seat and make it clear
+what they need to do to get it"; "the NOT phrases are telling me who is disqualified, not why it ultimately went to the person it went
+to"; "not sure what the steps away means... better with a visual"; "if two are on the dotted line, does it go to the one closest or
+farthest from the middle?"
+- **A mistake of mine.** The suggestion box had already asked for "exactly how the czars get promoted, what the standings are, how they
+  lose their seat". It got sentences, not the standings. `tests/regress-seats.js` fails without the table.
+- **Each seat has a table:** all four leaders in line, the two colours that shut people out (or let them in), and the seats they hold.
+  A tie-breaker's column shows only when there is a tie to break. The rule that fills the seat makes the table, so they cannot differ.
+- **What to do** is three lines: fit, be first in line, and when the seat opens. The amounts are tried out on a copy, so they are
+  exactly enough; before, a tie could leave you 1 short.
+- **When you gain a seat** you see the table it was decided by, with the deciding number boxed.
+- **All seats** is one table: every leader's place for every seat, or what they still need.
+- **A second mistake found:** the page said a Czar loses the seat only in a crisis. They also lose it when they stop fitting it. It says so now.
+- **"The lowest score" was wrong.** The last tie-breaker is the least standing in all, not points. It says that, and names the seat order.
+- **Who leads a side** is on the compass: names at its ends, a line to each leader, the part of the quarter only they reach lit up.
+  On the dashed line itself, the one further from the middle now leads (it was whoever came first in the seat order).
+- **Leading a side changes nothing in the vote.** The game never said so; Why? says it now. Whether it should count is Andy's call.
+- **Your own people's votes** show two bars, the shorter one closer, in place of steps.
+Same games as before: only the screen and that one tie changed.

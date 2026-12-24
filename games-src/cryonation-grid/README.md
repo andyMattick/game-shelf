@@ -122,8 +122,8 @@ trip's roll changes with the average over every pair who goes, friends counting 
 under 6 -1, under 8 -2, then -3. A leader stands at the average of their people. Every choice of who gets hurt shows how
 far each leader stands from you, and bots lean toward the far ones.
 
-**Elections**, in rounds 1, 3, 5, 7 and 9. First you see who leads each side (the leader deepest in its quarter: steps out along its line, less steps off it) and how far
-each stands from you. Then everyone awake gives 2 votes to the leader closest to them and 1 to the next closest, by steps to a tenth. There is
+**Elections**, in rounds 1, 3, 5, 7 and 9. First you see who leads each side (the leader deepest in its quarter: steps out along its line, less steps off it; on the dashed line, the one
+further from the middle), named and lit up on the compass. It is only shown: it wins no votes. Then everyone awake gives 2 votes to the leader closest to them and 1 to the next closest, by steps to a tenth. There is
 no luck in it, and "Check every vote" lists every ballot. HALCYON breaks every tie: closer to Zenith, then the leader it
 likes more, then the seat order. The winner is President and passes a law of the side they stand on. Then the country
 shifts: if the side is new to power, the winner's voters are pulled 1 toward it and its opposite digs in by 1; if it won
@@ -179,5 +179,5 @@ answer, who gets hurt, and gifts. The test fails if less than 3 in 4 are made at
   HALCYON's answer), `tests/regress-mixed-cards.js` (the 24 mixed cards, and what a card looks like), `tests/regress-volcano-cards.js` (the 24 of one colour, pools, the prize, base share), `tests/regress-volcano-win.js`
   (control, payout, last colour, goals, scoring, retired saves), `tests/regress-volcano-standing.js` (where standing
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
-  `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots). `tests/regress-supply-czar.js` (one Supply Czar, packs,
+  `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots). `tests/regress-seats.js` (the seat tables, what you need, who leads a side). `tests/regress-supply-czar.js` (one Supply Czar, packs,
   trips with no packs and whose fault), `tests/regress-blame.js` (HALCYON's own trips blame nobody, the seat line gives its reason, packs set out follow the adviser) and `tests/regress-v20.js` (shares, metal, trades, private deals, greed, choosing at once).

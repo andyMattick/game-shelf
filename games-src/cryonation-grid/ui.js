@@ -532,12 +532,12 @@
     if (w.how === 'elected') return `elected in round ${w.r}`;
     if (w.how === 'first') return `first in the seat order, round ${w.r}`;
     if (w.how === 'crisis') return `empty since round ${w.r}: a crisis`;
-    if (w.how === 'none') return `empty: nobody qualifies (round ${w.r})`;
-    return `appointed in round ${w.r}${/only leader/.test(w.why) ? ': the only one who qualifies' : /fewest/.test(w.why) ? ': fewest seats' : ''}`;
+    if (w.how === 'none') return `empty: nobody fits (round ${w.r})`;
+    return `since round ${w.r}: ${w.by ? { only: 'the only one who fits', seats: 'fewest seats', like: 'the President\'s favourite', total: 'least standing', order: 'first in the seat order' }[w.by] : 'appointed'}`;
   }
   function czarsHtml() {
     const st = U.st, nx = X.game.elections.find(r => r > st.round);
-    let h = `<h3>Czars <small>${nx ? 'next election: round ' + nx : 'no more elections'}</small></h3>`;
+    let h = `<h3 data-a="seats" style="cursor:pointer">Czars <button class="btn sm" data-a="seats">Who is next?</button> <small>${nx ? 'next election: round ' + nx : 'no more elections'}</small></h3>`;
     for (const cz of X.CZ) {
       const d = X.czars[cz], s = st.cz[cz], w = (st.czWhy || {})[cz];
       const rc = cz === 'president' ? null : CG.seatRace(st, cz).filter(r => !r.holds).sort((a, b) => b.ok - a.ok || a.bar - b.bar || a.need.reduce((x, y) => x + y.n, 0) - b.need.reduce((x, y) => x + y.n, 0))[0];
@@ -551,12 +551,41 @@
       <div class="score">${row('metal', 'builds your buildings')}${row('rare', 'a Tier 3 building needs one (or an artifact)')}${row('art', 'stands in for rare metal')}${row('goods', 'swap one for water, food, energy or metal')}${row('bps', 'build without one prerequisite')}${['food', 'o2', 'energy'].filter(k => stashNow(k)).map(k => row(k, 'pays for you if you are blamed for a shortage')).join('')}</div>
       <p class="small muted">Metal comes from your mines and refineries, missions, finds, trades, the pot (ask in the Build step), scrapping (half back), and 1 a round for each Czar seat you keep. Every change shows with its reason under Your standing.</p><div class="row"><button class="btn sm" data-a="potinfo">What the pot pays tonight</button></div>`, ok: 'Close' });
   }
+  const NTHS = ['', '1st', '2nd', '3rd', '4th'], trk = k => `<b style="color:${X.tracks[k].color}">${X.tracks[k].icon} ${X.tracks[k].name}</b>`;
+  // the table a seat is decided by: every leader in line, first place on top. by: what decided it, marked on the winner.
+  // A tie-breaker's column only shows when it had to break a tie
+  function seatTable(cz, rows, by) {
+    const d = X.czars[cz], T = d.not || d.only, fit = rows.filter(r => r.ok && !r.holds), same = (L, k) => L.filter(r => r[k] === L[0][k]), splits = (L, k) => L.length > 1 && same(L, k).length < L.length;
+    let tied = fit.length ? same(fit, 'seats') : []; const X2 = [];
+    for (const [k, h, sm] of [['like', '★ likes', 'most, if tied'], ['total', 'Standing', 'least, if tied']]) if (splits(tied, k)) { X2.push([k, h, sm, tied]); tied = same(tied, k); }
+    if (tied.length > 1) X2.push(['order', 'Order', 'if tied: drawn at the start', tied]);
+    const val = (r, k) => k === 'order' ? NTHS[U.st.prio.indexOf(r.s) + 1] : k === 'like' && r.like > 0 ? '+' + r.like : r[k], mark = (r, k) => r === rows[0] && by === k ? 'by' : ''; let n = 0;
+    const trC = (r, [w, k]) => {
+      const hit = d.not ? r.out.some(o => o[1] === k && o[0] === w) : r.ok && rows.every(o => o.tr[k] >= r.tr[k]), tie = hit && rows.some(o => o !== r && o.tr[k] === r.tr[k]);
+      return `<td class="${d.not ? (hit ? 'no' : 'yes') : hit ? 'yes' : ''}">${r.tr[k]}${d.not ? (hit ? ' ✗' : ' ✓') : hit ? ' ✓' : ''}${tie ? '<small>tied</small>' : ''}</td>`;
+    };
+    return `<table class="seatt"><tr><th></th><th></th>${T.map(([w, k]) => `<th>${trk(k)}<small>${w === 'high' ? 'highest' : 'lowest'} ${d.not ? 'is out' : 'gets in'}</small></th>`).join('')}<th>Seats<small>fewest first</small></th>${X2.map(([, h, sm]) => `<th>${h}<small>${sm}</small></th>`).join('')}</tr>${rows.map(r => `<tr class="${r.ok || r.holds ? 'in' : 'out'}${r.s === me() ? ' me' : ''}"><td class="pl1 ${mark(r, 'only')}">${r.holds ? 'has it' : r.bar ? 'must wait' : r.ok ? NTHS[++n] : 'out'}</td><td>${whoS(r.s)}</td>${T.map(q => trC(r, q)).join('')}<td class="${mark(r, 'seats')}">${r.seats}</td>${X2.map(([k, , , L]) => `<td class="${mark(r, k)}">${L.indexOf(r) >= 0 ? val(r, k) : ''}</td>`).join('')}</tr>`).join('')}</table>`;
+  }
+  // what you have to do for a seat, as a list to tick off: fit, be first in line, and the seat has to open
+  function seatTodo(cz) {
+    const st = U.st, d = X.czars[cz], p = CG.seatPlan(st, cz, me()), h = st.cz[cz], ln = (ok, t) => `<div class="pl ${ok ? 'yes' : 'no'}"><i>${ok === 2 ? '⏳' : ok ? '✓' : '✗'}</i><span>${t}</span></div>`;
+    if (p.holds) return ln(2, `It is yours until ${d.lose ? `${esc(d.lose)}, or ` : ''}you lose it by ${esc(Tl.slip(cz))}`);
+    const get = p.need.map(x => `${x.dir === 'up' ? 'Gain' : 'Lose'} <b>${x.n}</b> ${trk(x.k)}`).join(', and '), f = p.first, F = f ? whoS(f.s) : '';
+    const why = f && { seats: `${F} has fewer seats (${f.seats}, you ${p.me.seats})`, like: `the President likes ${F} more`, total: `${F} has less standing in all (${f.total}, you ${p.me.total})`, order: `${F} comes first in the seat order` }[p.by];
+    return (p.bar ? ln(0, 'You just lost it: wait a round') : '') + (p.need.length ? ln(0, `${get} ${whyB(['gain'])}`) : ln(1, 'You fit')) + (f ? ln(0, `${p.need.length ? 'You would be' : 'You are'} ${NTHS[p.place]} in line: ${why}`) : ln(1, `${p.need.length ? 'Then you are' : 'You are'} first in line`))
+      + ln(2, h ? `It opens when ${d.lose ? `${esc(d.lose)}, or when ` : ''}${whoS(h)} loses it by ${esc(Tl.slip(cz))}` : 'It is empty: it goes to the first in line next round');
+  }
   function czarSheet(cz) {
-    const st = U.st, d = X.czars[cz], s = st.cz[cz], w = (st.czWhy || {})[cz], nx = X.game.elections.find(r => r > st.round), V = cz === 'president' ? Tl.voters(st, me()) : null;
-    const race = V ? SEATS.slice().sort((a, b) => V.votes[b] - V.votes[a]).map(x => `<div class="sl"><span>${whoS(x)}</span><b>${V.votes[x]} votes${x === V.pres ? ' ★' : ''}</b></div>`).join('') : CG.seatRace(st, cz).map(r => `<div class="sl${r.holds ? ' ok' : ''}"><span style="color:${seatCol(r.s)}">${esc(Tl.race(st, me(), r, cz))}</span></div>`).join('');
-    modal({ dismiss: 1, html: `<h2>${d.icon} ${esc(d.name)}</h2><p>${s ? whoS(s) : 'Nobody'}${w && (w.s === s || !s) ? ` <span class="small muted">since round ${w.r}: ${esc(w.why)}</span>` : ''}</p>
-      <h3>What it does</h3><p class="small">${esc(d.does)}</p><h3>How you get it ${whyB([cz === 'president' ? 'vote' : 'getseat'])}</h3><p class="small">${esc(d.can)}. ${cz === 'president' ? (nx ? `The next vote is in round ${nx}.` : 'There are no more votes.') : 'When the seat is empty, the President gives it to whoever fits and has the fewest seats.'}</p><h3>How you lose it ${whyB(['loseseat'])}</h3><p class="small">${esc(d.lose)}</p>
-      <h3>${V ? 'If we voted now' : 'Who is close'}</h3><div class="score">${race}</div>`, ok: 'Close' });
+    const st = U.st, d = X.czars[cz], s = st.cz[cz], w = (st.czWhy || {})[cz], nx = X.game.elections.find(r => r > st.round), V = cz === 'president' ? Tl.voters(st, me()) : null, was = w && (w.s === s || !s) ? w : null;
+    const head = `<h2>${d.icon} ${esc(d.name)}</h2><p>${s ? whoS(s) : 'Nobody'}${was ? ` <span class="small muted">since round ${was.r}: ${esc(was.why)}</span>` : ''}</p><p class="small">${esc(d.does)}</p>`, all = '<button class="btn sm" data-a="seats">All seats</button>';
+    if (V) { modal({ dismiss: 1, html: `${head}<h3>If we voted now ${whyB(['vote'])} ${all}</h3><div class="score">${SEATS.slice().sort((a, b) => V.votes[b] - V.votes[a]).map(x => `<div class="sl"><span>${whoS(x)}</span><b>${V.votes[x]} votes${x === V.pres ? ' ★' : ''}</b></div>`).join('')}</div><p class="small">${nx ? `Next vote: round ${nx}.` : 'There are no more votes.'}</p>`, ok: 'Close' }); return; }
+    modal({ dismiss: 1, html: `${head}<h3>Who is in line ${whyB(['getseat'])} ${all}</h3>${seatTable(cz, CG.seatRank(st, cz, 1))}<h3>${s === me() ? 'How you keep it' : 'How you get it'} ${whyB(['loseseat'])}</h3><div class="plan">${seatTodo(cz)}</div>${was && was.tbl && was.r < st.round ? `<details class="book"><summary>How it was picked in round ${was.r}</summary>${seatTable(cz, was.tbl, was.by)}</details>` : ''}`, ok: 'Close' });
+  }
+  // every leader's place in line for every seat, in one table. A cell that is out says what it would take
+  function seatsSheet() {
+    const st = U.st, V = Tl.voters(st, me()), vo = SEATS.slice().sort((a, b) => (b === V.pres) - (a === V.pres) || V.votes[b] - V.votes[a]);
+    const cell = (cz, s, L) => { if (st.cz[cz] === s) return '<td class="yes">★</td>'; if (cz === 'president') return `<td>${NTHS[vo.indexOf(s) + 1]}<small>${V.votes[s]} votes</small></td>`; const p = CG.seatPlan(st, cz, s); return p.bar ? '<td class="no">must wait</td>' : p.need.length ? `<td class="no">${p.need.map(x => `<span style="white-space:nowrap;color:${X.tracks[x.k].color}">${x.dir === 'up' ? '+' : '−'}${x.n} ${X.tracks[x.k].icon}</span>`).join(' ')}</td>` : `<td>${NTHS[L.findIndex(r => r.s === s) + 1]}</td>`; };
+    modal({ dismiss: 1, html: `<h2>Who is next for each seat</h2><table class="seatt seatg"><tr><th></th>${SEATS.map(s => `<th>${whoS(s)}</th>`).join('')}</tr>${X.CZ.map(cz => { const L = cz === 'president' ? [] : CG.seatRank(st, cz).filter(r => r.ok && st.cz[cz] !== r.s); return `<tr data-a="czinfo" data-cz="${cz}"><th>${X.czars[cz].icon} ${esc(X.czars[cz].name.replace('AI Systems ', ''))}</th>${SEATS.map(s => cell(cz, s, L)).join('')}</tr>`; }).join('')}</table><p class="small">★ has it. 1st gets it when it opens. A colour is what they must gain or lose first. Tap a seat to see why.</p>`, ok: 'Close' });
   }
   function renderLeft() {
     if (phone()) return;
@@ -1481,7 +1510,8 @@
       case 'belmap': belMap(); return;
       case 'ldrs': leadersMap(); return;
       case 'bel': beliefSheet(el.dataset.cid); return;
-      case 'czinfo': czarSheet(el.dataset.cz); return;
+      case 'czinfo': if (U.modal) closeModal(); czarSheet(el.dataset.cz); return;
+      case 'seats': if (U.modal) closeModal(); seatsSheet(); return;
       case 'note': { const n = U.notes[+el.dataset.i]; if (n) modal({ dismiss: 1, html: `<h2>Round ${n.r}</h2><p>${n.h}</p>`, ok: 'Close' }); return; }
       case 'moodinfo': modal({ dismiss: 1, html: moodFull(), ok: 'Close' }); return;
       case 'stashinfo': stashSheet(); return;
@@ -1674,7 +1704,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
       if (!mine && evs.some(x => x.t === 'czar' && x.cz === e.cz && x.from === s0)) { beat(0.6, () => { note(curR, h, 0, sh); caption(h); }); return; }
       if (!mine) { note(curR, h, 1, sh); return; }
       // a seat you gain or lose matters: it waits for a tap
-      beat(0, () => { note(curR, h, 0, sh); renderLeft(); Snd.play(e.s === s0 ? 'good' : 'bad'); moment(`<h2>${d.icon} ${e.s === s0 ? 'You are ' + esc(d.name) : 'You lose ' + esc(d.name)}</h2><div class="wrow big"><span>${e.s === s0 ? esc(Tl.job[e.cz]) : 'Somebody else does that job now.'}</span>${whyB(['boss'])}</div><p class="small muted">How it was picked: ${esc(e.why)}.</p>`); });
+      beat(0, () => { note(curR, h, 0, sh); renderLeft(); Snd.play(e.s === s0 ? 'good' : 'bad'); moment(`<h2>${d.icon} ${e.s === s0 ? 'You are ' + esc(d.name) : 'You lose ' + esc(d.name)}</h2><div class="wrow big"><span>${e.s === s0 ? esc(Tl.job[e.cz]) : 'Somebody else does that job now.'}</span>${whyB(['boss'])}</div>${e.tbl && e.s === s0 ? `<h3>Why you? ${esc({ only: 'Only you fit', seats: 'You have the fewest seats', like: 'You tied, and the President likes you best', total: 'You tied, and have the least standing', order: 'You tied, and come first in the order' }[e.by])}</h3>${seatTable(e.cz, e.tbl, e.by)}` : `<p class="small muted">Why: ${esc(e.why)}.</p>`}`); });
     };
     for (const e of evs) {
       switch (e.t) {
@@ -1780,7 +1810,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   // your own people: who voted for you, and why the others did not (from the count itself)
   function whyVotes(e, mine) {
     const st = U.st, s0 = me(), g = (e.greed || {})[s0] || 0, away = mine.filter(v => v.v[0] !== s0), gl = SEATS.filter(s => (e.greed || {})[s]);
-    const row = v => { const n = esc((st.col[v.id] || { name: '?' }).name.split(' ')[0]), to = v.v[0]; return `<div class="wrow bad"><span><b>${n}</b>: ${v.no.indexOf(s0) >= 0 ? 'a zealot, and you stand across from them' : !to ? 'nobody to vote for' : `${esc(shortNm(to))} is ${v.d[to].toFixed(1)} steps away, you are ${v.d[s0].toFixed(1)}${g ? ` (${g} of it for helping yourself)` : ''}`}</span></div>`; };
+    const row = v => { const n = esc((st.col[v.id] || { name: '?' }).name.split(' ')[0]), to = v.v[0]; return `<div class="wrow bad"><span><b>${n}</b>: ${v.no.indexOf(s0) >= 0 ? 'a zealot, and you stand across from them' : !to ? 'nobody to vote for' : `${whoS(to)} is closer`}</span>${to && v.no.indexOf(s0) < 0 ? `<span class="far2">${[to, s0].map(x => `<i style="width:${Math.max(4, 100 * v.d[x] / Math.max(v.d[to], v.d[s0], .1))}%;background:${seatCol(x)}"></i>`).join('')}</span>` : ''}</div>`; };
     return `<h3>Your own people ${whyB(['vote'])}</h3><p class="small">${mine.length - away.length} of ${mine.length} put you first.</p>${away.slice(0, 4).map(row).join('')}${away.length > 4 ? `<p class="tiny muted">and ${away.length - 4} more, in the list below</p>` : ''}${gl.length ? `<div class="wrow"><i class="ti">👀</i><span>Voters saw ${gl.map(s => `${s === s0 ? 'you' : esc(shortNm(s))} (${e.greed[s]} further away)`).join(', ')} help themselves</span>${whyB(['greed'])}</div>` : ''}`;
   }
   function electionModal(e) {
@@ -1790,11 +1820,16 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     // fit the map to who is on it; two leaders on one spot stand side by side
     const fit = pts => { sc = 84 / Math.max(3, ...pts.map(p => Math.hypot(...p))); for (const s of SEATS) delete at[s]; for (const s of SEATS) { const [x0, y0] = xy(e.at[s]); let x = x0, y = y0; for (let i = 1; i < 40 && Object.values(at).some(q => Math.hypot(q[0] - x, q[1] - y) < 19); i++) { x = x0 + i * Math.cos(i * 2.4); y = y0 + i * Math.sin(i * 2.4); } at[s] = [x.toFixed(1), y.toFixed(1)]; } };
     const marks = win => SEATS.map(s => `<circle cx="${at[s][0]}" cy="${at[s][1]}" r="9" fill="${seatCol(s)}" stroke="#fff" stroke-width="${s === win ? 3 : 1}"/><text x="${at[s][0]}" y="${at[s][1]}" font-size="${s === win ? 11 : 8}" font-weight="800" fill="#10161a" text-anchor="middle" dominant-baseline="central">${s === win ? '★' : esc((s === me() ? 'You' : shortNm(s)).slice(0, 2))}</text>`).join('');
-    const gap = s => Tl.steps(Math.hypot(e.at[s][0] - e.at[me()][0], e.at[s][1] - e.at[me()][1]));
     fit(spots); const cand = e.cand;
-    modal({ html: `<h2>Election: who leads each side</h2>${compass(TR.filter(k => cand[k] && cand[k].s !== me()).map(k => { const l = at[cand[k].s], m = at[me()]; return `<line x1="${m[0]}" y1="${m[1]}" x2="${l[0]}" y2="${l[1]}" stroke="${seatCol(cand[k].s)}" stroke-dasharray="3 3"/>`; }).join('') + marks(null))}
-      <div class="cands">${TR.map(k => { const c = cand[k]; return `<div style="--k:${X.tracks[k].color}"><b>${X.tracks[k].icon} ${X.tracks[k].name}</b><span>${c ? whoS(c.s) + (c.in ? '' : ' <span class="muted">leans this way</span>') : '<span class="muted">nobody</span>'}</span><span>${!c ? '' : c.s === me() ? 'that\'s you' : `${gap(c.s)} steps away`}</span></div>`; }).join('')}</div>
-      <div class="wrow"><span>A side is led by whoever stands furthest out on it, away from the dashed lines.</span>${whyB(['leads'])}</div>`, ok: 'Count the votes' });
+    // each side's leader, on the picture: the name at the side's end of the compass, a line to where they stand (dashed: they
+    // only lean that way, from another quarter), and the part of the quarter nobody else reaches lit up
+    const lead1 = k => {
+      const c = cand[k], [dx, dy] = BEL.at[k], tx = dx ? dx * 116 : 9, ty = dx ? 13 : dy * 108; if (!c) return `<text class="lead" x="${tx}" y="${ty}" font-size="8" fill="#8b98a0" text-anchor="${dx > 0 ? 'end' : 'start'}" dominant-baseline="central">nobody</text>`;
+      const z = Math.max(0, c.deep) * sc, A = [dx * z, dy * z], q = [[dx - dy, dy + dx], [dx + dy, dy - dx]].map(([x, y]) => `L${A[0] + x * 150} ${A[1] + y * 150}`).join(''), C = seatCol(c.s);
+      return `${c.in ? `<path d="M${A[0]} ${A[1]}${q}Z" fill="${X.tracks[k].color}" fill-opacity=".34" clip-path="url(#cmpc)"/>` : ''}<line x1="${at[c.s][0]}" y1="${at[c.s][1]}" x2="${dx * 98}" y2="${dy * 98}" stroke="${C}" stroke-width="1.6"${c.in ? '' : ' stroke-dasharray="3 3" stroke-opacity=".7"'}/><text class="lead" x="${tx}" y="${ty}" font-size="10" font-weight="800" fill="${C}" text-anchor="${dx > 0 ? 'end' : 'start'}" dominant-baseline="central">${esc(c.s === me() ? 'You' : shortNm(c.s))}</text>`;
+    };
+    modal({ html: `<h2>Election: who leads each side</h2>${compass(`<clipPath id="cmpc"><circle r="100"/></clipPath>${TR.map(lead1).join('')}${marks(null)}`)}
+      <div class="wrow"><span>Whoever is <b>furthest inside a quarter</b> leads it, measured from its dashed edges.${TR.some(k => cand[k] && !cand[k].in) ? ' A dashed name line: nobody is inside, so the nearest one leads.' : ''}</span>${whyB(['leads'])}</div>`, ok: 'Count the votes' });
     fit(spots.concat(mine.map(v => v.p)));
     const map = compass(mine.map(v => { const p = xy(v.p), l = at[v.v[0]], k = v.v[0] ? seatCol(v.v[0]) : '#7f8b92'; return `${l ? `<line x1="${p[0]}" y1="${p[1]}" x2="${l[0]}" y2="${l[1]}" stroke="${k}" stroke-width="1.6"/>` : ''}<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="${k}" stroke="#fff"/>`; }).join('') + marks(e.s));
     // every ballot: steps to each leader; who got the 2 and the 1; who they would never vote for

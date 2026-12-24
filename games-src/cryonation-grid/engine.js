@@ -269,13 +269,14 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return out;
   }
   // who leads each faction: the leader deepest in its quarter, so far out along its line and far from the diagonals where
-  // the next side begins: steps along the line, less steps off it. in: false when they only lean that way (they stand
+  // the next side begins: steps along the line, less steps off it. On the dashed line itself nobody is
+  // deeper, so the one further from the middle leads. in: false when they only lean that way (they stand
   // past the diagonal, in another side's quarter). Nobody, if no one leans its way at all.
   function candidates(st, viewer) {
     const out = {}; for (const k of TR) out[k] = null;
     BL.axes.forEach((ax, i) => ax.forEach((k, j) => { for (const s of st.prio) {
-      const p = spot(leaderBel(st, s, viewer)), along = p[i] * (j ? -1 : 1), deep = along - Math.abs(p[1 - i]); if (along <= 0) continue;
-      if (!out[k] || deep > out[k].deep) out[k] = { s, along, deep, in: deep > 0 };
+      const p = spot(leaderBel(st, s, viewer)).map(tenth), along = p[i] * (j ? -1 : 1), deep = tenth(along - Math.abs(p[1 - i])); if (along <= 0) continue;
+      if (!out[k] || deep > out[k].deep || (deep === out[k].deep && along > out[k].along)) out[k] = { s, along, deep, in: deep > 0 };
     } }));
     return out;
   }
@@ -299,25 +300,43 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   CG.eligible = eligible;
   // why s may not hold cz now (for the screen), or null
   function notEligibleWhy(st, cz, s) {
-    const d = X.czars[cz], tn = k => X.tracks[k].name, can = d.can[0].toLowerCase() + d.can.slice(1);
+    const d = X.czars[cz], tn = k => X.tracks[k].name;
     if (st.noHold[s] && st.noHold[s][cz] >= st.round) return 'barred for a round after a crisis';
-    if (d.not) for (const [w, k] of d.not) if (extreme(st, k, w === 'high') === s) return `now ${w === 'high' ? 'highest' : 'lowest'} on ${tn(k)} (the seat needs: ${can})`;
-    if (d.only && !d.only.some(([w, k]) => extreme(st, k, w === 'high') === s)) return `no longer ${d.only.map(([w, k]) => (w === 'high' ? 'highest' : 'lowest') + ' on ' + tn(k)).join(' or ')} (the seat needs: ${can})`;
+    if (d.not) for (const [w, k] of d.not) if (extreme(st, k, w === 'high') === s) return `now ${w === 'high' ? 'highest' : 'lowest'} on ${tn(k)}`;
+    if (d.only && !d.only.some(([w, k]) => extreme(st, k, w === 'high') === s)) return `no longer ${d.only.map(([w, k]) => (w === 'high' ? 'highest' : 'lowest') + ' on ' + tn(k)).join(' or ')}`;
     return null;
   }
   CG.notEligibleWhy = notEligibleWhy;
+  // every leader's place for a seat, by the very rule that fills it: who fits; then the fewest other seats; then who the
+  // President likes most; then the least standing in all; then the seat order. A row: { s, ok, bar (just lost it), out (what
+  // keeps them out), tr, seats, like, total, holds }. The holder comes first when `hold` is set (they keep it while they fit)
+  function seatRank(st, cz, hold) {
+    const d = X.czars[cz], T = d.not || d.only, pr = st.cz.president;
+    const L = st.prio.map(s => ({ s, ok: eligible(st, cz, s) ? 1 : 0, bar: st.noHold[s] && st.noHold[s][cz] >= st.round ? 1 : 0, holds: hold && st.cz[cz] === s ? 1 : 0,
+      out: d.not ? T.filter(([w, k]) => extreme(st, k, w === 'high') === s) : T.some(([w, k]) => extreme(st, k, w === 'high') === s) ? [] : T.slice(),
+      tr: Object.fromEntries(T.map(([, k]) => [k, st.P[s].tr[k]])), seats: X.CZ.filter(c => c !== cz && st.cz[c] === s).length, like: pr && s !== pr ? relOf(st, pr, s) : 0, total: total(st, s) }));
+    return L.sort((a, b) => b.holds - a.holds || b.ok - a.ok || a.seats - b.seats || b.like - a.like || a.total - b.total);
+  }
+  // what put a over b
+  const seatBy = (a, b) => !b || !b.ok ? 'only' : a.seats !== b.seats ? 'seats' : a.like !== b.like ? 'like' : a.total !== b.total ? 'total' : 'order';
+  // what s must change to fit a seat, tried out on a copy so it is exactly enough, and where in line that would put them
+  function seatPlan(st, cz, s) {
+    const d = X.czars[cz], t = Object.assign({}, st, { P: Object.fromEntries(SEATS.map(x => [x, Object.assign({}, st.P[x], { tr: Object.assign({}, st.P[x].tr) })])) }), tr = t.P[s].tr;
+    const is = ([w, k]) => extreme(t, k, w === 'high') === s, need = [];
+    const move = (w, k, be) => { const v0 = tr[k], up = (w === 'high') === !!be; let n = 0; while (is([w, k]) !== !!be && n < 99) { n++; tr[k] = v0 + (up ? n : -n); } return { k, dir: up ? 'up' : 'down', n, v0 }; };
+    if (d.not) { for (const [w, k] of d.not) if (is([w, k])) { const m = move(w, k, 0); need.push(m); } }
+    else if (!d.only.some(is)) { const all = d.only.map(([w, k]) => { const m = move(w, k, 1); tr[k] = m.v0; return m; }).sort((a, b) => a.n - b.n), m = all[0]; tr[m.k] = m.v0 + (m.dir === 'up' ? m.n : -m.n); need.push(m); }
+    const L = seatRank(t, cz).filter(r => r.ok && st.cz[cz] !== r.s || r.s === s), at = L.findIndex(r => r.s === s), bar = !!(st.noHold[s] && st.noHold[s][cz] >= st.round);
+    return { s, need: need.map(({ k, dir, n }) => ({ k, dir, n })), bar, holds: st.cz[cz] === s, place: at + 1, me: L[at], first: at ? L[0] : null, by: at ? seatBy(L[0], L[at]) : null };
+  }
+  Object.assign(CG, { seatRank, seatPlan, seatBy });
   // how close each leader is to a seat: ok (they qualify), and what is missing, in standing: { k, n: how much, dir }
   CG.seatRace = function (st, cz) {
-    const d = X.czars[cz]; if (cz === 'president') return null;
-    return SEATS.map(s => {
-      const v = k => st.P[s].tr[k], ot = k => SEATS.filter(o => o !== s).map(o => st.P[o].tr[k]), need = [], bar = !!(st.noHold[s] && st.noHold[s][cz] >= st.round);
-      const gapTo = (w, k, be) => { const l = ot(k), lo = Math.min(...l), hi = Math.max(...l); return be ? (w === 'high' ? { k, dir: 'up', n: hi - v(k) + 1 } : { k, dir: 'down', n: v(k) - lo + 1 }) : (w === 'high' ? { k, dir: 'down', n: v(k) - hi } : { k, dir: 'up', n: lo - v(k) }); };
-      if (d.not) for (const [w, k] of d.not) if (extreme(st, k, w === 'high') === s) { const g = gapTo(w, k, 0); need.push(Object.assign(g, { n: Math.max(1, g.n) })); }
-      if (d.only && !d.only.some(([w, k]) => extreme(st, k, w === 'high') === s)) need.push(d.only.map(([w, k]) => { const g = gapTo(w, k, 1); return Object.assign(g, { n: Math.max(1, g.n) }); }).sort((a, b) => a.n - b.n)[0]);
-      return { s, holds: st.cz[cz] === s ? 1 : 0, ok: !need.length && !bar, bar, need, seats: X.CZ.filter(c => st.cz[c] === s).length };
-    }).sort((a, b) => b.holds - a.holds || b.ok - a.ok || a.seats - b.seats || a.need.reduce((x, y) => x + y.n, 0) - b.need.reduce((x, y) => x + y.n, 0));
+    if (cz === 'president') return null;
+    return SEATS.map(s => { const p = seatPlan(st, cz, s); return { s, holds: p.holds ? 1 : 0, ok: !p.need.length && !p.bar, bar: p.bar, need: p.need, seats: X.CZ.filter(c => st.cz[c] === s).length }; })
+      .sort((a, b) => b.holds - a.holds || b.ok - a.ok || a.seats - b.seats || a.need.reduce((x, y) => x + y.n, 0) - b.need.reduce((x, y) => x + y.n, 0));
   };
-  function czWhy(st, cz, s, why, how) { (st.czWhy = st.czWhy || {})[cz] = { s, r: st.round, why, how }; }
+  function czWhy(st, cz, s, why, how, more) { (st.czWhy = st.czWhy || {})[cz] = Object.assign({ s, r: st.round, why, how }, more); }
   function fillSeats(st) {
     for (const cz of X.CZ) {
       if (cz === 'president') continue;
@@ -328,20 +347,14 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
         log(st, `${fname(st, h)} gives up the ${X.czars[cz].name}'s seat.`);
         ev(st, { t: 'czar', cz, s: null, from: h, how: 'gaveup', why });
       }
-      const cand = st.prio.filter(s => eligible(st, cz, s));
-      if (!cand.length) { st.cz[cz] = null; if (h) czWhy(st, cz, null, 'nobody qualifies', 'none'); continue; }
-      const seats = s => X.CZ.filter(c => st.cz[c] === s).length;
-      const pr = st.cz.president, rg = x => pr && x !== pr ? relOf(st, pr, x) : 0;
-      cand.sort((a, b) => seats(a) - seats(b) || rg(b) - rg(a) || total(st, a) - total(st, b));
-      st.cz[cz] = cand[0];
-      if (h !== cand[0]) {
-        const d = X.czars[cz], n = seats(cand[0]) - 1, can = d.can[0].toLowerCase() + d.can.slice(1);
-        const s1 = cand[1], tieSeat = cand.length > 1 && seats(s1) === n, byRg = tieSeat && rg(cand[0]) !== rg(s1);
-        const why = cand.length === 1 ? `appointed by the President: the only leader who qualifies (${can})`
-          : `appointed by the President: qualifies (${can}) and held the fewest seats${n ? ` (${n})` : ' (none)'}${byRg ? (rg(cand[0]) > 0 ? ', then the President\'s favour' : ', then the President\'s grudge against ' + fname(st, s1)) : tieSeat ? ', then the lowest score' : ''}`;
-        log(st, `The President seats ${fname(st, cand[0])} as ${d.name}.`, { s: cand[0] });
-        ev(st, { t: 'czar', cz, s: cand[0], from: h || null, how: 'appointed', why });
-        czWhy(st, cz, cand[0], why, 'appointed');
+      const tbl = seatRank(st, cz), a = tbl[0], b = tbl[1];
+      if (!a.ok) { st.cz[cz] = null; if (h) czWhy(st, cz, null, 'nobody fits', 'none'); continue; }
+      st.cz[cz] = a.s;
+      if (h !== a.s) {
+        const d = X.czars[cz], by = seatBy(a, b), why = X.seatBy[by];
+        log(st, `The President seats ${fname(st, a.s)} as ${d.name}.`, { s: a.s });
+        ev(st, { t: 'czar', cz, s: a.s, from: h || null, how: 'appointed', why, by, tbl });
+        czWhy(st, cz, a.s, why, 'appointed', { by, tbl });
       }
     }
   }
