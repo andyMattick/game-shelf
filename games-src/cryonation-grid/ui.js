@@ -1092,7 +1092,7 @@
     ensurePlan(); const st = U.st, free = freeN();
     const send = `<div class="sendrow"><button class="btn sm" data-a="autoplan">Suggest</button><button class="btn sm ghost" data-a="clearplan">Clear</button>${phone() ? '<button class="btn sm belbtn" data-a="belmap" title="What your people believe" aria-label="Beliefs"></button>' : ''}<button class="btn go" data-a="sendplan">${free ? `Done (${free} free)` : 'Done'}</button></div>`;
     if (phone()) return `${step.mids.length ? tripDrops(step) : '<p class="small muted">No trips this round.</p>'}${learnHtml()}<div class="tray">${crewList().filter(c => CG.canWork(st, c)).map(crewCard).join('')}</div>${send}`;
-    return `<div class="sec">${advH()}<h3>➤ Trips <small>${tripAt() ? `tap people below to send them to ${placeN(tripAt())}` : 'tap a trip, or drag people onto it'}</small></h3>${step.mids.length ? tripDrops(step) : '<p class="small muted">No trips this round.</p>'}</div><div class="sec"><h3>⌂ Your buildings</h3><p class="small muted">Tap a building on your grid, or drag people onto it.</p></div><div class="sec"><h3>✎ Learn a job ${whyB(['train'])}</h3>${learnHtml()}</div>${send}`;
+    return `<div class="sec">${advH()}<h3>➤ Trips <small>${tripAt() ? `tap people below to send them to ${placeN(tripAt())}` : 'tap a trip, or drag people onto it'}</small></h3>${step.mids.length ? tripDrops(step) : '<p class="small muted">No trips this round.</p>'}</div><div class="sec"><p class="small muted" style="margin:0 0 4px">⌂ Your buildings: tap one on your grid, or drag people onto it.</p><h3>✎ Learn a job ${whyB(['train'])}</h3>${learnHtml()}</div>${send}`;
   }
 
   // ---------- trading with the others, and a quiet word ----------

@@ -6,7 +6,7 @@ const ROUNDS = +process.argv[2] || 12, OUT = process.argv[3] || '/tmp/cg-shots';
 require('fs').mkdirSync(OUT, { recursive: true });
 (async () => {
   const b = await H.launch(); const errs = []; let fail = 0;
-  for (const [w, h, tag, mobile] of [[1280, 800, 'desk', false], [390, 844, 'phone', true]]) {
+  await Promise.all([[1280, 800, 'desk', false], [390, 844, 'phone', true]].map(async ([w, h, tag, mobile]) => { // (side by side)
     const pg = await (await b.newContext({ viewport: { width: w, height: h }, hasTouch: mobile, isMobile: mobile })).newPage();
     pg.on('pageerror', e => errs.push(tag + ': ' + e.message));
     pg.on('console', m => { if (m.type() === 'error' && !/supabase|Failed to load|ERR_/.test(m.text())) errs.push(tag + ' console: ' + m.text()); });
@@ -26,7 +26,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
     console.log(tag, JSON.stringify(st));
     if (ROUNDS >= 12 && !st.over) { console.log('FAIL: the game did not finish'); fail++; }
     if (st.mine < 3) { console.log('FAIL: the player built almost nothing'); fail++; }
-  }
+  }));
   await b.close();
   console.log('page errors:', errs.length, errs.slice(0, 5));
   process.exit(fail || errs.length ? 1 : 0);

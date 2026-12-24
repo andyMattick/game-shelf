@@ -55,6 +55,7 @@ const names = TR.map(k => X.tracks[k].name).join('|'), icons = TR.map(k => X.tra
         const r = await pg.evaluate(([names, icons]) => {
           const q = [...document.querySelectorAll('.wcard:not(.fixed)')].filter(e => e.getClientRects().length), rx = new RegExp(names + '|loyal|maybe|seems|green|brown|blue|\\bred\\b', 'i');
           const why = q.map(e => { const s = e.outerHTML; if (rx.test(s.replace(/style="[^"]*"/g, ''))) return 'names a side'; if ([...e.textContent].some(c => icons.includes(c))) return 'side icon'; if (!/strength/i.test(e.textContent)) return 'no strength'; if (e.scrollWidth > e.clientWidth + 1) return 'cut'; return ''; }).filter(Boolean);
+          if (window.CG.perk(window.__cg.st, window.__cg.me(), 'reader')) why.length = 0; // (the Personnel files gift lets you read sleepers)
           const rv = [...document.querySelectorAll('#mbox .woke')].filter(e => e.getClientRects().length); return { n: q.length, why, cols: new Set(q.filter(e => !e.classList.contains('on')).map(e => getComputedStyle(e).boxShadow)).size, rv: rv.length, rvok: rv.every(e => new RegExp(names).test(e.textContent)) };
         }, [names, icons]);
         if (r.n) { wk++; if (r.why.length || r.cols > 1) wkBad.push(`r${I.r} ${r.why[0] || 'colours differ'}`); if (!shots.w || (!shots.w2 && I.r >= 1 && !I.modal)) { shots[shots.w ? 'w2' : 'w'] = 1; await pg.screenshot({ path: `${OUT}/people-${w}-wake${I.r}.png` }); } }
