@@ -1,10 +1,22 @@
-name: T with checkout
+name: T same file on push
 on: {push: {branches: [own-games-startup-test]}}
-permissions: {contents: read}
+permissions:
+  contents: read
+  pull-requests: read
 jobs:
-  t:
+  own-games:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - run: node .github/own-games.test.mjs
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Only your own games
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          COUNT: ${{ github.event.pull_request.changed_files }}
+        run: node .github/own-games.mjs
