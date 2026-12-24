@@ -15,8 +15,8 @@ const H = require('./helpers');
   ok(await pg.isVisible('#tNew'), 'Save and quit goes back to the title');
   await pg.reload(); await pg.waitForTimeout(300);
   ok(await pg.$('#gsContinue:not([hidden]) button'), 'the title offers Continue after a reload');
-  await pg.click('#gsContinue button');
-  const after = await pg.evaluate(() => JSON.stringify(window.__cg.st));
+  // (read in the same breath as the tap: everybody builds at the same time now, so the bots go on at once)
+  const after = await pg.evaluate(() => { document.querySelector('#gsContinue button').click(); return JSON.stringify(window.__cg.st); });
 
   ok(after === before, 'the colony continues exactly where it was (round ' + JSON.parse(after).round + ')');
   const p2 = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage(); p2.on('pageerror', e => errs.push(e.message));

@@ -25,9 +25,9 @@ const BASE = path.join(__dirname, 'words-baseline.json'), MK = process.argv.incl
 // many words as the first screens did (110%); every other step keeps the 60% cap.
 // v20 (Andy, 2026-12-24: say which people suit a trip, one line on what each round step is, an advisor's line at the big
 // choices, trips and buildings and lessons in one step): the merged commit step may use as many words as the old jobs-at-home
-// step did (100%), waiting 72%, building 70%, the first landing 63%, the gift 67%; recommend joins the told steps.
-const V20 = { commit: 1, wait: 0.72, build: 0.7, place: 0.63, perk: 0.67 };
-const TOLD = ['recommend', 'order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = k => TOLD.indexOf(k) >= 0 ? 1.1 : k === 'opening' ? 0.67 : V20[k] || CAP;
+// step did (100%), a phone's waiting 95% (it watches the results on the map, place names and dice), building 70%, the first landing 63%, the gift 67%; recommend joins the told steps.
+const V20 = { commit: 1, build: 0.7, place: 0.63, perk: 0.67 };
+const TOLD = ['recommend', 'order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = (k, t) => t === 'phone' && k === 'wait' ? 0.95 : TOLD.indexOf(k) >= 0 ? 1.1 : k === 'opening' ? 0.67 : V20[k] || CAP;
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 
 // words in the viewport: text nodes with a letter or digit, visible, not scrolled out of a panel, not under the modal
@@ -147,7 +147,7 @@ async function play(b, w, h, seed, tag) {
   for (const t of Object.keys(base)) for (const k of Object.keys(Object.assign({}, base[t], med[t]))) console.log(`  ${t} ${k}: ${base[t][k] == null ? '-' : base[t][k]} -> ${med[t][k] == null ? '-' : med[t][k]}${base[t][k] && med[t][k] != null ? ` (${Math.round(100 * med[t][k] / base[t][k])}%)` : ''}`);
   for (const t of Object.keys(base)) {
     for (const k of ['opening', 'place', 'commit', 'build', 'wait']) ok(med[t][k] != null, `${t}: the ${k} step was measured`);
-    for (const k of Object.keys(base[t])) if (med[t][k] != null) ok(med[t][k] <= capOf(k) * base[t][k], `${t} ${k}: ${med[t][k]} words, at most ${Math.floor(capOf(k) * base[t][k])} (${Math.round(100 * capOf(k))}% of ${base[t][k]})`);
+    for (const k of Object.keys(base[t])) if (med[t][k] != null) ok(med[t][k] <= capOf(k, t) * base[t][k], `${t} ${k}: ${med[t][k]} words, at most ${Math.floor(capOf(k, t) * base[t][k])} (${Math.round(100 * capOf(k, t))}% of ${base[t][k]})`);
   }
   for (const key of Object.keys(UI)) {
     const u = UI[key], phone = /phone/.test(key);
