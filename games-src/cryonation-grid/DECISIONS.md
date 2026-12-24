@@ -861,6 +861,14 @@ allowed to be mean to people if they are the farthest away from us".
   word on why your own people lost (each is listed: how far, how many votes short, who stood closest); and a poor first pick (it is the one
   with the most voters near now).
 - **Tests changed:** checks of leaders standing for election and of "who the President likes" now check people running and nearness.
+- **Watching** (Andy, same day: "I want a way for people to be able to join a room as an observer (even games in progress)"): Watch, next to Join,
+  or the link from the game's menu (`?room=CODE&watch=1`), before or after the start, full room or not. A watcher reads the room and writes only
+  their name (`d.watch`, 12 at most), so nothing on the server changed. They look at any one leader's colony and switch with a tap. Hands,
+  choices being made, secret goals and unread people stay hidden until the end, so a friend who watches can't tip a player off by accident.
+  Hiding is on the screen only, as for players. The players see who came to watch. Games in progress are not listed: that needs a change to
+  the shared database list, which is the owner's call. Checked by `tests/regress-watch.js`.
+- **Walk softly** still means never: when both of the leaders far enough away have that tech, the Volcano's dirty air lands on nobody. The first
+  build of this version handed it to them anyway; `regress-scientists.js` caught it, and now checks bites that land by themselves too.
 - **Balance:** 2,000 games by bots. Wins: green leader 554 (28%), loyal 496 (25%), baron 484 (24%), smug 466 (23%), so green leans a
   little ahead (255 of 1,000 before the own-side rule). Sides that ruled after 10,000 votes: Zenith 31%, Dusk 25%, Forge 23%, Verdant 20%.
   Zealots are 37% of those who run and 47% of those who win; both finalists come from one colony in 25% of votes; the same leader has the

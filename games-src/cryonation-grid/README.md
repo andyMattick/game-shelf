@@ -190,3 +190,6 @@ answer, who gets hurt, and gifts. The test fails if less than 3 in 4 are made at
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
   `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots). `tests/regress-seats.js` (the seat tables, what you need, who leads a side). `tests/regress-supply-czar.js` (one Supply Czar, packs,
   trips with no packs and whose fault), `tests/regress-blame.js` (HALCYON's own trips blame nobody, the seat line gives its reason, packs set out follow the adviser) and `tests/regress-v20.js` (shares, metal, trades, private deals, greed, choosing at once).
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch on the Online page, or the link in the game's menu
+(`?room=CODE&watch=1`). A watcher takes no seat, makes no moves and picks whose colony to look at; secrets show at the end.

@@ -28,7 +28,10 @@
   // whoever the rules would ask first. U.raw() is the game itself: what is saved, sent and played on
   let RAW = null, VIEW = null, VAT = null;
   Object.defineProperty(U, 'st', { enumerable: true, configurable: true, set: v => { RAW = v; VIEW = null; }, get: () => {
-    if (!RAW || !RAW.step || RAW.over) return RAW; const s = U.net ? U.net.seat : RAW.player; if (RAW.step.who === s) return RAW;
+    if (!RAW || !RAW.step || RAW.over) return RAW;
+    // watching: the seat looked at has no choice here (its step is left out), and _watch hides what only that leader knows
+    if (U.net && U.net.watch) { const s = U.net.seat, at = 'w' + s; if (!VIEW || VAT !== at || VIEW._raw !== RAW.step) { VIEW = Object.assign({}, RAW, { _raw: RAW.step, _watch: 1, step: CG.stepFor(RAW, s) || RAW.step.who === s ? null : RAW.step }); VAT = at; } return VIEW; }
+    const s = U.net ? U.net.seat : RAW.player; if (RAW.step.who === s) return RAW;
     const at = s + '|' + RAW.todo.length + '|' + RAW.todo[0] + '|' + RAW.log.length;
     if (!VIEW || VAT !== at || VIEW._raw !== RAW.step) { const x = CG.stepFor(RAW, s); VIEW = x ? Object.assign({}, RAW, { step: x, _raw: RAW.step }) : Object.assign({}, RAW, { _raw: RAW.step }); VAT = at; }
     return VIEW.step === RAW.step ? RAW : VIEW;
@@ -40,17 +43,19 @@
   // your seat: online, this screen's own seat; one person, the player's seat as always
   const me = () => U.net ? U.net.seat : U.st.player;
   U.me = () => U.st ? me() : null;
+  // the seat called "you": none for somebody who watches
+  const watching = () => !!(U.net && U.net.watch), you = () => watching() ? null : me();
   const P = s => U.st.P[s];
   // a person at another screen has no bot leader: their card reads as a person, in their seat's colour
   const PERSON = { s0: '#7fd1c7', s1: '#d39be0', s2: '#e6b35c', s3: '#9fb8f0' };
   const lead = s => P(s).lead ? X.leaders[P(s).lead] : { name: P(s).name, title: 'a person', blurb: 'Another person, playing from their own screen.', lean: CG.leanOf(U.st, s) || 'zenith', person: 1 };
-  const seatCol = s => s === me() ? '#e0bd6a' : P(s).lead ? X.tracks[lead(s).lean].color : PERSON[s];
-  const nm = s => s === me() ? 'You' : P(s).name;
-  const poss = s => s === me() ? 'your' : P(s).name + '\'s';
-  const nmL = s => s === me() ? 'you' : P(s).name;
+  const seatCol = s => s === you() ? '#e0bd6a' : P(s).lead ? X.tracks[lead(s).lean].color : PERSON[s];
+  const nm = s => s === you() ? 'You' : P(s).name;
+  const poss = s => s === you() ? 'your' : P(s).name + '\'s';
+  const nmL = s => s === you() ? 'you' : P(s).name;
   const phone = () => G.innerWidth <= 760;
   // points if the game ended now: what the colours you control would pay, plus your own goal (a rival's goal is hidden)
-  const proj = s => { const C = CG.control(U.st, me()); return X.JOBS.reduce((a, j) => a + (C.pay[s][j] || 0), 0) + (s === me() ? CG.goalProgress(U.st, s).pts : 0); };
+  const proj = s => { const C = CG.control(U.st, me()); return X.JOBS.reduce((a, j) => a + (C.pay[s][j] || 0), 0) + (s === you() ? CG.goalProgress(U.st, s).pts : 0); };
   const trI = k => `<b style="color:${X.tracks[k].color}">${X.tracks[k].icon} ${X.tracks[k].name}</b>`;
   const resI = (k, n) => `<span style="color:${X.res[k].color}">${n == null ? '' : n + ' '}${X.res[k].icon}</span>`;
   const costTxt = c => Object.keys(c || {}).filter(k => c[k]).map(k => `${c[k]} ${X.res[k].short}`).join(', ') || 'nothing';
@@ -59,7 +64,7 @@
   const cdef = id => B[id];
 
   // ---------- chips: what a choice does, as icons and numbers (CG.chips works them out from the rules) ----------
-  const shortNm = s => s === me() ? 'You' : P(s).name.split(' ').pop();
+  const shortNm = s => s === you() ? 'You' : P(s).name.split(' ').pop();
   const pct = p => Math.round(p * 100) + '%';
   function chipH(c) {
     const s0 = me(), up = c.n > 0, cls = (u, x) => `chip ${u ? 'up' : 'dn'}${x ? ' ' + x : ''}`;
@@ -227,7 +232,7 @@
   // faction awake + buildings one of them runs); the colour with the fewest left pays nothing at the end
   function leadW(j, last, place, own) { // the same row in words: who runs that colour, and where you stand
     const s0 = me(), top = SEATS.filter(s => place(s) === 1)[0]; if (last) return '<span class="wo lw">Pays nothing now</span>'; if (!top) return '<span class="wo lw">Nobody runs it yet</span>';
-    return `<span class="wo lw">${top === s0 ? '<b>You lead</b>' : `<b style="color:${seatCol(top)}">${esc(shortNm(top))} leads</b>, ${own ? 'you are ' + ['1st', '2nd', '3rd'][own - 1] : 'you are out'}`}</span>`;
+    return `<span class="wo lw">${top === s0 && !watching() ? '<b>You lead</b>' : `<b style="color:${seatCol(top)}">${esc(shortNm(top))} leads</b>, ${own ? (watching() ? esc(shortNm(s0)) + ' is ' : 'you are ') + ['1st', '2nd', '3rd'][own - 1] : watching() ? esc(shortNm(s0)) + ' is out' : 'you are out'}`}</span>`;
   }
   function ctlHtml() {
     const st = U.st, C = CG.control(st, me()), ph = phone(), s0 = me();
@@ -264,10 +269,10 @@
   function teventHtml(e, a) {
     const E = X.events[e.key], s0 = me(), names = l => l.map(x => x === s0 ? 'You' : esc(P(x).name)).join(' and ');
     const you = e.to.indexOf(s0) >= 0, ayou = a && !a.gift && a.to && a.to.indexOf(s0) >= 0, won = a && a.gift && a.to.indexOf(s0) >= 0;
-    const by = x => x.chooser ? `${x.chooser === s0 ? 'You' : esc(P(x.chooser).name)} (${esc(Tl.jim(U.st))}) picked` : x.far ? `The 2 farthest from ${x.far === s0 ? 'you' : esc(P(x.far).name)} (${esc(Tl.jim(U.st))}):` : 'There is no President, so it went to', ch = by(e);
-    const ai = !a ? '' : a.gift ? `<div class="ok"><b>◉ HALCYON gives a reward</b><div class="small">${a.n} metal, because the colony leans on it.</div><p class="etarget">${by(a)} <b>${names(a.to)}</b>.</p></div>` : a.none ? '<div><b>◉ HALCYON</b><div class="small">wants to answer, but everybody has locked it out.</div></div>'
+    const by = x => x === e && !e.to.length ? 'It passes them by: the 2 it could reach know how to' : x.chooser ? `${x.chooser === s0 ? 'You' : esc(P(x.chooser).name)} (${esc(Tl.jim(U.st))}) picked` : x.far ? `The 2 farthest from ${x.far === s0 ? 'you' : esc(P(x.far).name)} (${esc(Tl.jim(U.st))}):` : 'There is no President, so it went to', ch = by(e);
+    const ai = !a ? '' : a.gift ? `<div class="ok"><b>◉ HALCYON gives a reward</b><div class="small">${a.n} metal, because the colony leans on it.</div><p class="etarget">${by(a)} <b>${names(a.to)}</b>.</p></div>` : a.none ? `<div><b>◉ HALCYON</b><div class="small">wants to answer, but ${a.far ? 'the 2 it could reach have' : 'everybody has'} locked it out.</div></div>`
       : `<div><b>◉ Then HALCYON: ${esc(E.ai.name)}</b> <span class="tiny ewhy">${esc(a.why || '')}: bites ${Tl.HARD[a.str]}</span><div class="small">${esc(evFill(E.ai.text, a.str))}</div><p class="etarget">${by(a)} <b>${names(a.to)}</b>.</p></div>`;
-    return `<div class="tevent">${volcSvg(U.st.bag || [], e.cubes)}<h2 class="ename">${esc(E.name)}</h2><div class="ecol"><div><b>♨ The Aether: ${esc(E.planet.name)}</b> <span class="tiny ewhy">${esc(e.why || '')}: bites ${Tl.HARD[e.str]}</span><div class="small">${esc(evFill(E.planet.text, e.str))}</div><p class="etarget"><span class="echooser">${ch}</span> <b>${names(e.to)}</b>.</p></div>${ai}</div><div class="wrow"><span>${you && ayou ? 'Both of them hit you!' : you ? 'The Aether hits you!' : ayou ? 'HALCYON hits you!' : won ? 'The reward is yours!' : a && a.gift ? 'It did not hit you this time.' : 'Neither of them hit you this time.'}</span>${whyB([ayou && !you ? 'least' : 'bite'])}</div></div>`;
+    return `<div class="tevent">${volcSvg(U.st.bag || [], e.cubes)}<h2 class="ename">${esc(E.name)}</h2><div class="ecol"><div><b>♨ The Aether: ${esc(E.planet.name)}</b> <span class="tiny ewhy">${esc(e.why || '')}: bites ${Tl.HARD[e.str]}</span><div class="small">${esc(evFill(E.planet.text, e.str))}</div><p class="etarget"><span class="echooser">${ch}</span> <b>${names(e.to) || 'Walk softly'}</b>.</p></div>${ai}</div><div class="wrow"><span>${you && ayou ? 'Both of them hit you!' : you ? 'The Aether hits you!' : ayou ? 'HALCYON hits you!' : won ? 'The reward is yours!' : a && a.gift ? 'It did not hit you this time.' : 'Neither of them hit you this time.'}</span>${whyB([ayou && !you ? 'least' : 'bite'])}</div></div>`;
   }
 
   // ---------- the AI's voice ----------
@@ -361,7 +366,7 @@
 
   // ---------- acting ----------
   function act(a) {
-    const st = U.st; if (!st || !st.step || st.step.who !== me()) return false;
+    const st = U.st; if (!st || !st.step || st.step.who !== me() || watching()) return false;
     if (U.net) return netAct(me(), a);
     const n = CG.apply(RAW, me(), a);
     if (n.lastRefused) { caption('✕ ' + esc(n.lastRefused.why), 'bad'); Snd.play('bad'); return false; }
@@ -466,7 +471,7 @@
     const dl = k => d[k] ? `<small class="sd" style="color:${d[k] > 0 ? '#9be39b' : '#ff9a7a'}">${sgn(d[k])}</small>` : '';
     const mini = (k, word) => `<span class="mi${d[k] ? ' pulse' : ''}${v(k) ? '' : ' nu'}" title="${esc(word)}">${resIco(k)}<b data-stash="${k}">${v(k)}</b>${dl(k)}</span>`;
     const extra = ['food', 'energy', 'o2'].filter(k => v(k) > 0).map(k => mini(k, 'your own ' + X.res[k].name.toLowerCase() + ': covers you in a shortage')).join('');
-    return `<span class="glab" data-a="stashinfo">Yours</span><div class="rs mine${d.metal ? ' pulse' : ''}" title="Your own metal: you build with it, and only you can spend it. The pot's metal is shared."><b>${resI('metal')} <span data-stash="metal">${v('metal')}</span>${dl('metal')}</b></div>`
+    return `<span class="glab" data-a="stashinfo">${watching() ? esc(shortNm(me())) : 'Yours'}</span><div class="rs mine${d.metal ? ' pulse' : ''}" title="Your own metal: you build with it, and only you can spend it. The pot's metal is shared."><b>${resI('metal')} <span data-stash="metal">${v('metal')}</span>${dl('metal')}</b></div>`
       + `<div class="rs mine wide${['rare', 'art', 'goods', 'bps', 'food', 'energy', 'o2'].some(k => v(k)) ? '' : ' nu'}" title="rare metal · artifacts · trade goods · blueprints (tap Your stash for more)"><b>${mini('rare', 'rare metal: Tier 3 needs one')}${mini('art', 'artifacts: Tier 3 can use one')}${mini('goods', 'trade goods: swap for water, food, energy or metal')}${mini('bps', 'blueprints: build without one prerequisite')}${extra}</b></div>`;
   }
 
@@ -497,6 +502,7 @@
   }
   // your secret goal: only you see it (and a rival who tapped the line). Both sides until you pick one after round 3
   function goalHtml() {
+    if (watching() && !U.st.over) return `<div><h3>${esc(P(me()).name)}</h3><p class="small muted">🎯 Their secret goal shows at the end.</p></div>`;
     const st = U.st, s0 = me(), g = CG.goalProgress(st, s0), G = X.goals[g.goal];
     // one short line a side: what counts, how many now, and the next step (the full steps in the tooltip); once a
     // side is picked only it shows
@@ -1220,7 +1226,7 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
   const freeN = () => { ensurePlan(); return CG.awake(U.st, me()).filter(c => CG.canWork(U.st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest')).length; };
   // choices everybody makes at once stay on screen while the others' moves play around them
   const OPENLY = /^(nominate|draft|commit|market|build|place|side|perk)$/, shownKey = s => `${U.st.round}.${s.k}.${s.pass || ''}`;
-  const waiters = () => SEATS.filter(s => s !== me() && CG.stepFor(RAW, s));
+  const waiters = () => SEATS.filter(s => s !== you() && CG.stepFor(RAW, s));
   function renderPanel() {
     makeRoom();
     const st = U.st, step = st.step, mine = step && step.who === me();
@@ -1230,11 +1236,12 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
     { const pi = step && st.round && !st.over ? Tl.phase(step.k) : -1, t = dr || (mine && step.k === 'draft') ? `Vote ${step.pass} of ${step.of}: where do we go?` : PHNAME[step ? step.k : ph] || '';
       $('nowPh').innerHTML = `${pi >= 0 && !dr ? `<button class="stepn" data-a="roundinfo" title="${esc(Tl.ROUND[pi][2])} Tap for the whole round">${nu(`${phone() ? '' : 'Step '}${pi + 1}/${Tl.ROUND.length}`)}${wo('The round')}</button>` : ''}<b>${esc(t)}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(waiters().map(s => P(s).name).join(', ') || P(step.who).name)}…</span>` : mine && step.k !== 'draft' ? (phone() && step.k === 'commit' && U.tab === 'do' ? ` <span style="color:var(--gilt)">${freeN()} free${tripAt() ? ' · tap who goes' : ''}</span>` : ' <span style="color:var(--gilt)">your move</span>') : ''}${!st.round ? '' : `<button class="stepn right" data-a="council" title="Seats, people and stores: what your three advisors see">💬${phone() ? '' : ' Advisors'}</button>`}`; }
     { const sy = mine && !st.over ? (step.k === 'commit' ? { t: advice(), why: ['building'] } : Tl.story(st, me())) : step && !st.over ? { t: `${P(step.who).name.split(' ').pop()} ${waitWhat(step)}`, why: Tl.waitWhy(step.k) } : { t: st.over ? 'The game is over.' : 'Watch the round.', why: ['win'] }; $('nowGoal').innerHTML = sy ? `<span class="adv">${esc(sy.t)}</span>${whyB(sy.why)}` : ''; }
+    document.body.classList.toggle('watching', watching()); $('tabs').querySelector('[data-t="colony"]').textContent = watching() ? 'Colony' : 'You'; if (watching() && !st.over) $('nowGoal').innerHTML = watchBar();
     if (phone()) for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === U.tab);
     let h = ''; U.whys = [];
     if (phone() && U.tab !== 'do') {
       h = U.tab === 'crew' ? `<div class="sec"><div style="display:flex;flex-wrap:wrap;gap:6px">${crewList().map(crewCard).join('')}</div></div>`
-        : U.tab === 'colony' ? `<div class="box">${meHtml()}</div><div class="box" style="margin-top:8px">${councilHtml()}</div>`
+        : U.tab === 'colony' ? `<div class="box">${meHtml()}</div>${watching() ? '' : `<div class="box" style="margin-top:8px">${councilHtml()}</div>`}`
         : U.tab === 'seats' ? `<div class="box">${fcHtml()}</div><div class="box" style="margin-top:8px">${moodFull()}</div>`
         : `<div class="box"><h3>⚛ What you know</h3>${techTree(0)}<div class="wrow"><span>Scientists bring research home from trips that work.</span>${whyB(['science'])}</div></div>`;
       $('pbody').innerHTML = h; return;
@@ -1254,13 +1261,13 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
     const st = U.st, step = st.step;
     let h = ''; // the line above already says who is deciding what
     // online: everybody the game is waiting on, and (after a long wait) a way to hand a person's seat to a bot
-    const ws = U.net && step ? waiters() : [], hs = ws.filter(s => CG.isHuman(st, s));
+    const ws = U.net && (step || (watching() && RAW.step)) ? waiters() : [], hs = ws.filter(s => CG.isHuman(st, s));
     if (hs.length) {
-      const k = st.round + ':' + step.k + ':' + hs.join(); if (U.waitKey !== k) { U.waitKey = k; U.waitSince = Date.now(); }
-      const long = Date.now() - U.waitSince > 60e3;
+      const k = st.round + ':' + RAW.step.k + ':' + hs.join(); if (U.waitKey !== k) { U.waitKey = k; U.waitSince = Date.now(); }
+      const long = !watching() && Date.now() - U.waitSince > 60e3;
       h += `<div class="sec" id="waitOn"><b>Waiting on ${hs.map(s => `<span style="color:${seatCol(s)}">${esc(P(s).name)}</span>`).join(' and ')}</b><br><span class="small muted">${esc(P(hs[0]).name)} ${esc(waitWhat(CG.stepFor(RAW, hs[0])))}</span>${long ? hs.map(s => `<br><button class="btn sm" data-a="tobot" data-s="${s}" style="margin-top:6px">Give ${esc(P(s).name)}'s seat to a bot</button>`).join('') : ''}</div>`;
       if (!long) setTimeout(() => { if (U.waitKey === k && !busy()) renderPanel(); }, 61e3);
-    } else if (U.net && step && step.who !== me()) h += `<div class="sec small muted" id="waitOn">${esc(P(step.who).name)} (a bot) ${esc(waitWhat(step))}</div>`;
+    } else if (U.net && step && step.who !== you()) h += `<div class="sec small muted" id="waitOn">${esc(P(step.who).name)} (a bot) ${esc(waitWhat(step))}</div>`;
     if (step && st.round) { const r = Tl.ROUND[Tl.phase(step.k)]; if (r) h += `<div class="sec small"><b>${esc(r[1])}.</b> ${esc(r[2])}</div>`; }
     const skip = `<div class="row" style="margin:0 0 ${phone() ? 6 : 10}px"><button class="btn sm" data-a="skip">Skip ▸▸</button><button class="btn sm ghost" data-a="log">Log</button></div>`;
     h = phone() ? skip + h : h + skip; // (a phone shows only the top of this box beside the board)
@@ -1269,6 +1276,10 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
     const lines = phone() ? [] : st.log.filter(l => l.r === st.round && l.big).slice(-4).reverse(); // a phone has Log for these
     if (lines.length) h += `<div class="sec">${lines.map(l => `<div class="small" style="margin:3px 0;color:#f0e6cc;${l.s ? `border-left:3px solid ${seatCol(l.s)};padding-left:6px` : ''}">${esc(clip(l.text, phone() ? 10 : 14))}</div>`).join('')}</div>`;
     return h;
+  }
+  // for somebody who watches: whose colony is on the screen, and a tap to look at another
+  function watchBar() {
+    return `<div id="watchBar"><b title="You are watching. Cards in hand, secret goals and unread people stay hidden until the end">👁 Watching</b>${SEATS.map(s => `<button class="btn sm${s === me() ? ' on' : ''}" data-a="watchsee" data-s="${s}" aria-pressed="${s === me()}" style="color:${seatCol(s)}">${esc(shortNm(s))}</button>`).join('')}</div>`;
   }
   const clip = (t, n) => { const w = String(t).split(/\s+/); return w.length > n ? w.slice(0, n).join(' ') + '…' : t; };
   function waitWhat(step) {
@@ -1279,7 +1290,7 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
   const optB = (a, ck, title, extra, cls, more) => { const L = chipLines((chipsNow()[ck] || []).filter(c => !(c.z && a === 'law'))), m = more || []; if (m.length && m[0].c === '♥') L.out = L.out.filter(l => l.t !== 'Nothing changes'); else if (m.length) for (const l of L.out) if (l.t === 'Nothing changes') l.t = 'But right now that does nothing'; if (a === 'claim') L.out = L.out.filter(l => l.t !== 'Nothing changes' && l.t !== 'But right now that does nothing'); L.out = L.out.filter(l => !m.some(x => x.t === l.t)); return tellOpt(`<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" data-ck="${ck}" ${extra || ''}><span class="t">${title}</span>${m.map(tellL).join('')}${m.length && !L.out.length && !L.rest.length ? '' : chipTell(L)}</button>`, m.concat(L.out)); };
   const optT = (a, title, lines, extra) => tellOpt(`<button class="btn opt" data-a="${a}" ${extra || ''}><span class="t">${title}</span>${lines.map(tellL).join('')}</button>`, lines);
   const who = s => `<b style="color:${seatCol(s)}">${esc(nm(s))}</b>`;
-  const whoS = s => `<b style="color:${seatCol(s)}" title="${esc(P(s).name)}">${esc(s === me() ? 'You' : shortNm(s))}</b>`;
+  const whoS = s => `<b style="color:${seatCol(s)}" title="${esc(P(s).name)}">${esc(shortNm(s))}</b>`;
   // someone in the pods: their job and strength. Asleep, nobody knows whose side they are on, so nothing here hints at it
   function wcard(id, sel, opts) {
     const st = U.st, c = CG.cand(st, id); if (!c) return '';
@@ -1403,7 +1414,7 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
       return h;
     }
     if (k === 'grant') {
-      h += `<div class="sec"><h3>★ Grant ${step.n} plots</h3>${SEATS.map(s => optB('grant', s, `<span style="color:${seatCol(s)}">${esc(s === me() ? 'You' : shortNm(s))}</span>`, `data-s="${s}"`)).join('')}</div>`;
+      h += `<div class="sec"><h3>★ Grant ${step.n} plots</h3>${SEATS.map(s => optB('grant', s, `<span style="color:${seatCol(s)}">${esc(shortNm(s))}</span>`, `data-s="${s}"`)).join('')}</div>`;
       return h;
     }
     if (k === 'perk') {
@@ -1522,6 +1533,7 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
       case 'skip': U.speed = 4; skipBeats(); caption('Skipping ahead at 4×. Tap the speed button to slow down.'); try { localStorage.setItem('cg:speed', '4'); } catch (er) { /* blocked */ } render(); return;
       case 'endsheet': U.ended = false; endGame(); return;
       case 'tobot': if (U.net) { const s2 = el.dataset.s; modal({ dismiss: 1, html: `<h2>Give ${esc(P(s2).name)}'s seat to a bot?</h2><p>${esc(P(s2).name)} has been quiet a long while. A bot plays their colony from here on, so the game goes on. They can't take it back.</p>`, btns: [{ id: 'no', t: 'Wait longer' }, { id: 'yes', t: 'A bot takes it', go: 1 }], on: { yes: () => netToBot(s2) } }); } return;
+      case 'watchsee': if (watching()) { U.net.seat = el.dataset.s; VIEW = null; U.sshow = null; U.disp = {}; U.selC = null; Snd.play('tap'); render(); } return;
       case 'pause': pause(); return;
       case 'tourNext': tourStep(1); return;
       case 'tourEnd': endTour(); return;
@@ -1643,7 +1655,7 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
     }
   }
   function play(evs, mineAct) {
-    const st = U.st, s0 = me();
+    const st = U.st, s0 = you(); // (nobody is "you" to somebody who watches: all of it is told as somebody else's)
     // what your own choice did comes first (up to its 'acted' marker): you saw it on the chips, so it goes to Latest
     // without a caption; what followed is captioned as usual
     let direct = !!mineAct && evs.some(e => e.t === 'acted');
@@ -1765,7 +1777,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
         case 'offered': if (e.from === s0 && !e.ok) beat(1.4, () => { caption(`${esc(P(e.to).name)} says no: ${esc(e.why)}`, 'bad'); Snd.play('bad'); }); else if (e.to === s0) break; else if (!e.ok) note(curR, `⚖ ${esc(nmL(e.to))} says no to ${esc(nmL(e.from))}`, 1); break;
         case 'dealt': if (e.s === s0) beat(1.4, () => { const h = `☾ ${esc(CG.dealDef(e.id).name)}: ${esc(CG.dealDef(e.id).text)}`; caption(h, 'good'); note(curR, h); }); break;
         case 'caught': { const h = `☾ People find out: ${esc(nm(e.s))} made a private deal with ${e.w === 'halcyon' ? 'HALCYON' : 'the rebels'}`; note(curR, h, 0, `☾ Found out: ${esc(nmL(e.s))} and ${e.w === 'halcyon' ? 'HALCYON' : 'the rebels'}`); beat(0, () => moment(`<h2>☾ It came out</h2><p>${esc(nm(e.s))} made a private deal with ${e.w === 'halcyon' ? 'HALCYON' : 'the rebels'}. Everybody likes ${e.s === s0 ? 'you' : 'them'} 1 less, and voters call ${e.s === s0 ? 'you' : 'them'} greedy.</p>${whyB(['deal'])}`)); break; }
-        case 'tevent': flushNotes(); U.tev = e; note(curR, `♨ ${esc(E2(e).planet.name)}: ${e.to.map(x => esc(nm(x))).join(' and ')}`, e.to.indexOf(s0) >= 0 ? 0 : 1); break;
+        case 'tevent': flushNotes(); U.tev = e; note(curR, `♨ ${esc(E2(e).planet.name)}: ${e.to.map(x => esc(nm(x))).join(' and ') || 'nobody'}`, e.to.indexOf(s0) >= 0 ? 0 : 1); break;
         // the card comes up once the President has handed out both
         case 'answer2': { const T = U.tev; U.tev = null; if (T) beat(0, () => { modal({ html: teventHtml(T, e), ok: 'OK', cls: 'evmodal' }); if (T.to.indexOf(s0) >= 0 || (!e.gift && e.to && e.to.indexOf(s0) >= 0)) shake(); }); note(curR, e.none ? '◉ HALCYON is locked out' : e.gift ? `◉ HALCYON's reward: ${e.n} metal to ${esc(nmL(e.to[0]))}` : `◉ HALCYON: ${esc(e.name)}, on ${e.to.map(x => esc(nmL(x))).join(' and ')}`, e.to && e.to.indexOf(s0) >= 0 ? 0 : 1); break; }
         case 'election': beat(0, () => electionModal(e)); break;
@@ -1825,7 +1837,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
       }
     }
     flushPays(); flushTracks();
-    if (recap) beat(0, recapModal);
+    if (recap && !watching()) beat(0, recapModal);
   }
 
   // an election, in three sheets, all from the event, so what you read is exactly what was counted: who runs, the knockout (with every
@@ -2022,9 +2034,10 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
       ${p('Who you may hurt.', 'Whoever hands out harm, blame or a dark building picks from the 2 leaders who stand farthest from them. The closest one is safe. If you hurt somebody from your own side, they turn to the opposite side, even a zealot; the Volcano spares your side while there is anybody else to hit. Tap ◈ in the Seats box to see where everybody stands.')}
       ${p('Alone or online.', 'Alone, the three rivals are bots. Online, 2 to 4 people share a room, each on their own screen, and bots take the empty seats. The game names who it is waiting on.')}` , ok: 'Close' });
   }
+  const watchersH = () => { const l = ((U.net && U.net.room.doc && U.net.room.doc.watch) || []).map(x => x.name); return l.length ? `<p class="small">👁 Came to watch: ${esc(l.join(', '))}</p>` : ''; };
   function menu() {
-    modal({ dismiss: 1, html: `<h2>Menu</h2><p class="small muted">Seed ${U.st.seed} · round ${U.st.round}</p>`, btns: [{ id: 'how', t: 'How to play' }, { id: 'tour', t: 'Show me around' }, { id: 'log', t: 'What happened' }, { id: 'nums', t: 'Numbers: ' + (U.nums ? 'on' : 'off') }, { id: 'speed', t: 'Speed: ' + U.speed + '×' }, { id: 'fast', t: 'Fast bots: ' + (U.fastBots ? 'on' : 'off') }, { id: 'snd', t: 'Sound: ' + (Snd.on ? 'on' : 'off') }, ...(U.net ? [{ id: 'away', t: 'Leave for now' }, { id: 'leave', t: 'Leave for good' }] : [{ id: 'quit', t: 'Save and quit' }]), { id: 'ok', t: 'Back to the game', go: 1 }],
-      on: { nums: () => setNums(!U.nums), speed: () => cycleSpeed(), how: howTo, tour: () => startTour(), log: logSheet, fast: () => { U.fastBots = !U.fastBots; try { localStorage.setItem('cg:fast', U.fastBots ? 'on' : 'off'); } catch (e) { /* blocked */ } caption('Fast bots: ' + (U.fastBots ? 'on' : 'off')); }, snd: () => { Snd.set(!Snd.on); }, quit: () => { saveNow(); toTitle(); }, away: () => { netAway(); }, leave: () => leaveConfirm() } });
+    modal({ dismiss: 1, html: `<h2>Menu</h2><p class="small muted">Seed ${U.st.seed} · round ${U.st.round}${U.net ? ` · room ${esc(U.net.code)}` : ''}</p>${watchersH()}`, btns: [...(U.net ? [{ id: 'wlink', t: '👁 Copy a link to watch' }] : []), { id: 'how', t: 'How to play' }, { id: 'tour', t: 'Show me around' }, { id: 'log', t: 'What happened' }, { id: 'nums', t: 'Numbers: ' + (U.nums ? 'on' : 'off') }, { id: 'speed', t: 'Speed: ' + U.speed + '×' }, { id: 'fast', t: 'Fast bots: ' + (U.fastBots ? 'on' : 'off') }, { id: 'snd', t: 'Sound: ' + (Snd.on ? 'on' : 'off') }, ...(watching() ? [{ id: 'unwatch', t: 'Stop watching' }] : U.net ? [{ id: 'away', t: 'Leave for now' }, { id: 'leave', t: 'Leave for good' }] : [{ id: 'quit', t: 'Save and quit' }]), { id: 'ok', t: 'Back to the game', go: 1 }],
+      on: { nums: () => setNums(!U.nums), speed: () => cycleSpeed(), how: howTo, tour: () => startTour(), log: logSheet, fast: () => { U.fastBots = !U.fastBots; try { localStorage.setItem('cg:fast', U.fastBots ? 'on' : 'off'); } catch (e) { /* blocked */ } caption('Fast bots: ' + (U.fastBots ? 'on' : 'off')); }, snd: () => { Snd.set(!Snd.on); }, quit: () => { saveNow(); toTitle(); }, wlink: () => copyWatch(), unwatch: () => stopWatching(), away: () => { netAway(); }, leave: () => leaveConfirm() } });
   }
   $('menuBtn').onclick = () => { if (U.st) menu(); };
   function setNums(on) { U.nums = !!on; document.body.classList.toggle('nums', U.nums); $('numBtn').setAttribute('aria-pressed', U.nums ? 'true' : 'false'); try { localStorage.setItem('cg:nums', U.nums ? 'on' : 'off'); } catch (e) { /* blocked */ } if (U.st) render(); }
@@ -2034,6 +2047,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   function pause() {
     if (!U.st || !GS || !GS.pauseSheet) return;
     U.paused = true; saveNow();
+    if (watching()) { U.paused = false; return menu(); }
     if (U.net) return GS.pauseSheet({ title: 'Paused on this screen', text: 'The others play on, and the bots keep their turns: the colony waits only when it is your move. Leave now and come back from Continue on the start screen.', resume: () => { U.paused = false; }, quit: () => { U.paused = false; netAway(); }, quitLabel: 'Leave for now' });
     GS.pauseSheet({ title: 'Paused', text: 'Your colony is saved after every move. HALCYON will wait.', resume: () => { U.paused = false; }, quit: () => { U.paused = false; saveNow(); toTitle(); }, quitLabel: 'Save and quit' });
   }
@@ -2107,17 +2121,18 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     if (U.ended) return; U.ended = true;
     const st = U.st, fin = st.final || CG.standings(st), place = fin.findIndex(x => x.s === me()) + 1, mx = Math.max(1, ...fin.map(x => x.score)), S = st.stats, C = CG.control(st);
     Snd.play('over');
-    const head = st.winner === me() ? 'You lead the colony' : `${esc(P(st.winner).name)} leads the colony`;
+    const W = watching(), head = st.winner === you() ? 'You lead the colony' : `${esc(P(st.winner).name)} leads the colony`;
     const myT = (fin.find(x => x.s === me()) || {}).score;
-    const sumH = s => { const T = fin.find(x => x.s === s).score; return `<div class="score endsum" data-s="${s}" data-total="${T}">${CG.scoreParts(st, s).map(x => `<div class="sl" data-n="${x.n}"${x.j ? ` data-job="${x.j}" style="border-left:3px solid ${X.jobs[x.j].color};padding-left:4px"` : ''}><span>${esc(s === me() ? x.t : x.t.replace(/your control/g, 'control'))}</span><b>${x.n > 0 ? '+' : x.n < 0 ? '−' : ''}${Math.abs(x.n)}</b></div>`).join('')}</div>`; };
-    const rivals = fin.filter(x => x.s !== me()).map(x => `<details><summary><b style="color:${seatCol(x.s)}">${esc(nm(x.s))}</b>: ${x.score}</summary>${sumH(x.s)}</details>`).join('');
-    modal({ cls: st.winner === me() ? 'good' : '', html: `<h2>${head}</h2><p class="small">The Volcano settles. The 3 colours with the most cubes left paid their cubes out (1/2, 1/3, 1/6) to the leaders who control them; ${C.noPay.length ? C.noPay.map(j => esc(X.jobs[j].name)).join(' and ') + (C.rule === 'drawn' ? ' tied for the fewest left but had more drawn out, so it is last and pays nothing' : C.rule === 'tied' ? ' tied for the fewest left (and drawn out), so none of them pays' : ' had the fewest and paid nothing') : 'every colour paid'}. Then each secret goal paid.</p>
+    const sumH = s => { const T = fin.find(x => x.s === s).score; return `<div class="score endsum" data-s="${s}" data-total="${T}">${CG.scoreParts(st, s).map(x => `<div class="sl" data-n="${x.n}"${x.j ? ` data-job="${x.j}" style="border-left:3px solid ${X.jobs[x.j].color};padding-left:4px"` : ''}><span>${esc(s === you() ? x.t : x.t.replace(/[Yy]our control/g, 'control').replace(/[Yy]our (secret )?goal/g, 'Secret goal'))}</span><b>${x.n > 0 ? '+' : x.n < 0 ? '−' : ''}${Math.abs(x.n)}</b></div>`).join('')}</div>`; };
+    const rivals = fin.filter(x => x.s !== you()).map(x => `<details><summary><b style="color:${seatCol(x.s)}">${esc(nm(x.s))}</b>: ${x.score}</summary>${sumH(x.s)}</details>`).join('');
+    modal({ cls: st.winner === you() ? 'good' : '', html: `<h2>${head}</h2><p class="small">The Volcano settles. The 3 colours with the most cubes left paid their cubes out (1/2, 1/3, 1/6) to the leaders who control them; ${C.noPay.length ? C.noPay.map(j => esc(X.jobs[j].name)).join(' and ') + (C.rule === 'drawn' ? ' tied for the fewest left but had more drawn out, so it is last and pays nothing' : C.rule === 'tied' ? ' tied for the fewest left (and drawn out), so none of them pays' : ' had the fewest and paid nothing') : 'every colour paid'}. Then each secret goal paid.</p>
       <div class="bars">${fin.map(x => `<div class="b"><span style="color:${seatCol(x.s)};font-weight:700">${esc(nm(x.s))}</span><i style="width:${Math.max(3, 100 * Math.max(0, x.score) / mx)}%;background:${seatCol(x.s)}"></i><b>${x.score}</b></div>`).join('')}</div>
-      <h3>Your score: ${myT}</h3>${sumH(me())}
-      <div class="small" style="margin-top:6px">How the others scored (their secret goals revealed):${rivals}</div>
-      <p class="small">You came ${['', 'first', 'second', 'third', 'fourth'][place]}. The colony built ${S.built} buildings; ${S.killed} died, ${S.hurt} were wounded; ${S.trained} learned a job or got better; ${S.techs} techs were learned. ${CG.living(st).length} are alive.</p>`,
+      ${W ? '' : `<h3>Your score: ${myT}</h3>${sumH(me())}`}
+      <div class="small" style="margin-top:6px">How ${W ? 'they' : 'the others'} scored (their secret goals revealed):${rivals}</div>
+      <p class="small">${W ? '' : `You came ${['', 'first', 'second', 'third', 'fourth'][place]}. `}The colony built ${S.built} buildings; ${S.killed} died, ${S.hurt} were wounded; ${S.trained} learned a job or got better; ${S.techs} techs were learned. ${CG.living(st).length} are alive.</p>`,
       btns: [{ id: 'log', t: 'What happened' }, { id: 'again', t: U.net ? 'Leave the room' : 'New colony' }, { id: 'title', t: 'Title', go: 1 }],
-      on: { log: () => { logSheet(); }, again: () => { if (U.net) { netAway(true); return; } start(CG.newGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, {}), { fresh: true }); }, title: () => { if (U.net) netAway(true); else toTitle(); } } });
+      on: { log: () => { logSheet(); }, again: () => { if (W) { stopWatching(); return; } if (U.net) { netAway(true); return; } start(CG.newGame((Date.now() ^ (Math.random() * 1e9)) >>> 0, {}), { fresh: true }); }, title: () => { if (W) stopWatching(); else if (U.net) netAway(true); else toTitle(); } } });
+    if (W) return; // a watcher has no result to record
     if (U.net) { if (GS) GS.forgetRoom(U.net.code); try { sessionStorage.removeItem('cg:room'); } catch (e) { /* blocked */ } }
     else if (GS) GS.clearLocal();
     let name = 'You', cid = 'local'; try { name = (JSON.parse(localStorage.getItem('arcade:profile') || '{}').name) || 'You'; cid = localStorage.getItem('arcade:cid') || 'local'; } catch (e) { /* blocked */ }
@@ -2147,8 +2162,8 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   function enterRoom(room) {
     if (ON.room && ON.room !== room) ON.room.stop();
     ON.room = room; ON.doc = null;
-    try { sessionStorage.setItem('cg:room', room.code); } catch (e) { /* blocked */ }
-    room.start(700); onDoc(room.doc);
+    try { sessionStorage.setItem('cg:room', room.code); sessionStorage.setItem('cg:watch', ON.watch ? '1' : ''); } catch (e) { /* blocked */ }
+    room.start(ON.watch ? 1200 : 700); onDoc(room.doc);
   }
   async function createRoom() {
     Snd.unlock(); saveName();
@@ -2160,6 +2175,28 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     }
     netToast('Could not reach the server. Try again in a moment.');
   }
+  // watching: anyone with the code, before or after the start, full room or not. A watcher reads the room and moves nothing. Their
+  // name is written in d.watch once, so the players know, and taken out when they stop
+  async function watchRoom(code) {
+    Snd.unlock(); saveName();
+    code = String(code || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) return netToast('Type the 5-letter room code.');
+    const room = Net.Room(adapter, code, onDoc), doc = await room.refresh();
+    if (!doc || doc.status === 'closed') { room.stop(); return netToast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
+    if ((doc.people || []).some(p => p.cid === ON.cid && !p.gone) || (doc.status === 'lobby' && doc.seats.some(x => x.cid === ON.cid))) { room.stop(); return joinRoom(code); } // your own game: back to your seat
+    ON.watch = true; enterRoom(room);
+    sayWatch();
+  }
+  // a busy room can turn the write down, so it is tried again (onDoc) until the name is there
+  function sayWatch() {
+    const has = d => (d.watch || []).some(x => x.cid === ON.cid); if (!ON.room || !ON.watch || ON.saying || (ON.room.doc && has(ON.room.doc))) return;
+    ON.saying = true; ON.room.edit(d => { if (d.status === 'closed' || has(d) || (d.watch || []).length >= 12) return false; d.watch = (d.watch || []).concat([{ cid: ON.cid, name: myName() }]); }).then(() => 0, () => 0).then(() => setTimeout(() => { ON.saying = false; }, 3000));
+  }
+  async function stopWatching() {
+    const room = ON.room; netStop(); toTitle();
+    if (room) await room.edit(d => { if (!(d.watch || []).some(x => x.cid === ON.cid)) return false; d.watch = d.watch.filter(x => x.cid !== ON.cid); });
+  }
+  async function copyWatch() { const url = location.origin + location.pathname + '?room=' + U.net.code + '&watch=1'; try { await navigator.clipboard.writeText(url); caption('A link to watch is copied. Send it to anyone.'); } catch (e) { modal({ dismiss: 1, html: `<h2>Send this link to watch</h2><p style="word-break:break-all">${esc(url)}</p>`, ok: 'OK' }); } }
   async function joinRoom(code) {
     Snd.unlock(); saveName();
     code = String(code || '').trim().toUpperCase();
@@ -2168,21 +2205,22 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     if (!doc) { room.stop(); return netToast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
     if (doc.status === 'play') {
       if ((doc.people || []).some(p => p.cid === ON.cid && !p.gone)) return enterRoom(room);
-      room.stop(); return netToast('That colony has already woken. Ask for a new room.');
+      room.stop(); return netToast('That game has already started. Tap Watch to see it.');
     }
     if (!doc.seats.some(x => x.cid === ON.cid)) {
       const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= MAXP) return false; if (d.seats.some(x => x.cid === ON.cid)) return; d.seats.push({ cid: ON.cid, name: myName(), bot: false }); });
-      if (!ok) { room.stop(); return netToast('That room is full or already playing.'); }
+      if (!ok) { room.stop(); return netToast('That room is full or has started. Tap Watch to see it.'); }
     }
     enterRoom(room);
   }
   function saveName() { try { const n = $('onName').value.trim(); if (n) localStorage.setItem('cg:name', n.slice(0, 16)); } catch (e) { /* blocked */ } }
   async function leaveLobby() {
     const room = ON.room; if (!room) return;
+    if (ON.watch) { await stopWatching(); return showOnline(true); }
     await room.edit(d => { if (d.status !== 'lobby') return false; d.seats = d.seats.filter(x => x.cid !== ON.cid); if (d.host === ON.cid) { if (d.seats.length) d.host = d.seats[0].cid; else d.status = 'closed'; } });
     netStop(); $('lobby').hidden = true; $('onlineStart').hidden = false;
   }
-  function netStop() { if (ON.room) ON.room.stop(); ON.room = null; ON.doc = null; U.net = null; try { sessionStorage.removeItem('cg:room'); } catch (e) { /* blocked */ } }
+  function netStop() { if (ON.room) ON.room.stop(); ON.room = null; ON.watch = false; ON.doc = null; U.net = null; try { sessionStorage.removeItem('cg:room'); } catch (e) { /* blocked */ } }
   function startOnline() {
     if (!ON.room) return;
     ON.room.edit(d => {
@@ -2198,30 +2236,32 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     const host = doc.host === ON.cid, n = doc.seats.length;
     $('lobbySeats').innerHTML = doc.seats.map(x => `<div class="lseat"><b>👤 ${esc(x.name)}</b><small>${x.cid === doc.host ? 'host' : ''}${x.cid === ON.cid ? (x.cid === doc.host ? ' · ' : '') + 'you' : ''}</small></div>`).join('')
       + Array.from({ length: MAXP - n }, () => '<div class="lseat open"><b>🤖 A bot</b><small>unless someone joins</small></div>').join('');
+    if ((doc.watch || []).length) $('lobbySeats').innerHTML += `<p class="small">👁 Came to watch: ${esc(doc.watch.map(x => x.name).join(', '))}</p>`;
     $('startOnline').hidden = !host;
-    $('lobbyNote').textContent = host ? `${n} ${n === 1 ? 'person' : 'people'} here. Share the code; start when everyone is in. Bots take the empty seats.` : 'Waiting for the host to start. Bots take the empty seats.';
+    $('lobbyNote').textContent = ON.watch ? 'You are watching. The game opens here when the host starts it.' : host ? `${n} ${n === 1 ? 'person' : 'people'} here. Share the code; start when everyone is in. Bots take the empty seats.` : 'Waiting for the host to start. Bots take the empty seats.';
   }
   function onDoc(doc) {
     if (!doc || !ON.room || doc.code !== ON.room.code) return;
-    ON.doc = doc;
+    ON.doc = doc; if (ON.watch) sayWatch();
     if (doc.status === 'closed') { netStop(); $('lobby').hidden = true; $('onlineStart').hidden = false; return netToast('The room was closed.'); }
     if (doc.status === 'lobby') {
-      if (!doc.seats.some(x => x.cid === ON.cid)) { netStop(); $('lobby').hidden = true; $('onlineStart').hidden = false; return; }
+      if (!ON.watch && !doc.seats.some(x => x.cid === ON.cid)) { netStop(); $('lobby').hidden = true; $('onlineStart').hidden = false; return; }
       return renderLobby(doc);
     }
     if (doc.status !== 'play' || !doc.game) return;
-    const mine = (doc.people || []).find(p => p.cid === ON.cid);
+    const mine = ON.watch ? { seat: (doc.people[0] || { seat: SEATS[0] }).seat } : (doc.people || []).find(p => p.cid === ON.cid);
     if (!mine || mine.gone) { netStop(); showOnline(true); return netToast(mine ? 'You left that colony: a bot plays your seat.' : 'That colony has already woken.'); }
     if (!U.net || U.net.code !== doc.code || !U.st) {
       // into the game (a fresh start or a rejoin after a refresh)
-      U.net = { code: doc.code, room: ON.room, seat: mine.seat, seq: doc.seq, q: Promise.resolve(), pending: 0, seen: new Set((doc.evlog || []).map(e => e.nonce)) };
+      U.net = { watch: !!ON.watch, code: doc.code, room: ON.room, seat: mine.seat, seq: doc.seq, q: Promise.resolve(), pending: 0, seen: new Set((doc.evlog || []).map(e => e.nonce)) };
       $('online').hidden = true; $('tMenu').hidden = false;
       start(doc.game, {});
       openSheet();
-      if (GS && !doc.game.over) GS.rememberRoom(doc.code, { label: 'CryoNation online', detail: `round ${doc.game.round} · ${(doc.people || []).filter(p => !p.gone).map(p => p.name).join(', ')}` });
+      if (GS && !ON.watch && !doc.game.over) GS.rememberRoom(doc.code, { label: 'CryoNation online', detail: `round ${doc.game.round} · ${(doc.people || []).filter(p => !p.gone).map(p => p.name).join(', ')}` });
       return;
     }
     const N = U.net;
+    if (!N.watch) { const w = doc.watch || [], k = N.wk || []; for (const x of w) if (k.indexOf(x.cid) < 0) caption(`👁 ${esc(x.name)} is watching`); N.wk = w.map(x => x.cid); }
     if (N.pending) return; // a move of ours is on its way: the room's answer brings everything in, in order
     if (doc.seq > N.seq || (doc.evlog || []).some(e => !N.seen.has(e.nonce))) {
       const fresh = (doc.evlog || []).filter(e => !N.seen.has(e.nonce)); // (people choose at the same time, so somebody's move may have landed before one of ours)
@@ -2230,12 +2270,12 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
       if (N.seen.size > 400) N.seen = new Set((doc.evlog || []).map(e => e.nonce));
       if (!busy()) render(); else { U.needRender = true; renderPanel(); } // (who the game waits on is never stale)
       openSheet();
-      if (GS && !doc.game.over && doc.game.round !== N.lastR) { N.lastR = doc.game.round; GS.rememberRoom(doc.code, { label: 'CryoNation online', detail: `round ${doc.game.round}` }); }
+      if (GS && !ON.watch && !doc.game.over && doc.game.round !== N.lastR) { N.lastR = doc.game.round; GS.rememberRoom(doc.code, { label: 'CryoNation online', detail: `round ${doc.game.round}` }); }
     } else if (doc.seq < N.seq) { U.st = doc.game; N.seq = doc.seq; render(); } // a move of ours that never landed
   }
   // a move: checked and shown here at once, then written to the room in order
   function netAct(seat, a, takeover) {
-    const N = U.net, st = RAW, mv = g => { const x = g && CG.stepFor(g, seat); return x ? `${g.round}.${x.k}.${x.pass || x.id || ''}` : null; }, at = mv(st); if (!N || !at) return false; // which choice this move answers
+    const N = U.net, st = RAW, mv = g => { const x = g && CG.stepFor(g, seat); return x ? `${g.round}.${x.k}.${x.pass || x.id || ''}` : null; }, at = mv(st); if (!N || N.watch || !at) return false; // which choice this move answers
     const n = CG.apply(st, seat, a);
     if (n.lastRefused) { if (seat === me()) { caption('✕ ' + esc(n.lastRefused.why), 'bad'); Snd.play('bad'); } else console.error('bot refused', seat, a, n.lastRefused); return false; }
     const base = N.seq, nonce = ON.cid + ':' + Math.random().toString(36).slice(2, 8);
@@ -2258,6 +2298,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   function netTick() {
     const N = U.net, st = RAW, doc = N && N.room.doc; if (!doc) return;
     if (st.over) { if (!busy()) endGame(); return; }
+    if (N.watch) return; // a watcher never moves the bots
     const w = st.step && st.step.who; if (!w || CG.isHuman(st, w) || N.pending) { N.botAt = 0; return; }
     let drive = doc.host === ON.cid, takeover = false;
     if (!drive) {
@@ -2273,7 +2314,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   }
   // a person leaves for good (or the others give a long-quiet person's seat away): a bot takes the seat
   function netToBot(seat) {
-    const N = U.net; if (!N) return Promise.resolve(false);
+    const N = U.net; if (!N || N.watch) return Promise.resolve(false);
     N.pending++;
     const p = N.q = N.q.then(() => N.room.edit(d => {
       if (d.status !== 'play' || !d.game || !CG.isHuman(d.game, seat)) return false;
@@ -2305,16 +2346,17 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     $('onBack').onclick = () => { if (ON.room && ON.doc && ON.doc.status === 'lobby') leaveLobby(); else netStop(); showOnline(false); };
     $('createRoom').onclick = createRoom;
     $('joinRoom').onclick = () => joinRoom($('joinCode').value);
+    $('watchRoom').onclick = () => watchRoom($('joinCode').value);
     $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinRoom').click(); });
     $('leaveRoom').onclick = leaveLobby;
     $('startOnline').onclick = startOnline;
     $('copyLink').onclick = async () => { const url = location.origin + location.pathname + '?room=' + ON.room.code + '&join=1'; try { await navigator.clipboard.writeText(url); netToast('Invite link copied.'); } catch (e) { netToast(url); } };
     $('netLabel').textContent = adapter.kind === 'local' ? 'Rooms here work between tabs of this browser only (online rooms are not set up on this copy).' : '';
     // a refresh mid-game, or a link with a room code: back into the room
-    let back = null; try { back = sessionStorage.getItem('cg:room'); } catch (e) { /* blocked */ }
+    let back = null, bw = false; try { back = sessionStorage.getItem('cg:room'); bw = sessionStorage.getItem('cg:watch') === '1'; } catch (e) { /* blocked */ }
     const qr = qs.get('room');
-    if (back) setTimeout(() => { showOnline(true); joinRoom(back); }, 0);
-    else if (qr) { showOnline(true); $('joinCode').value = qr.toUpperCase(); }
+    if (back) setTimeout(() => { showOnline(true); (bw ? watchRoom : joinRoom)(back); }, 0);
+    else if (qr) { showOnline(true); $('joinCode').value = qr.toUpperCase(); if (qs.get('watch') === '1') setTimeout(() => watchRoom(qr), 0); }
   }
 
   // ---------- each frame ----------

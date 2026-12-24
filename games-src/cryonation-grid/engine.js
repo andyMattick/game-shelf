@@ -499,7 +499,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     st.P[s].lineup = null;
   }
   // whose side someone is on: everybody knows (lk), or they are awake and theirs. Asleep: nobody but Personnel files
-  CG.knows = (st, c, s) => { if (!c) return false; if (c.lk) return true; const L = st.P[s] && st.P[s].lineup; return c.owner === s && !!st.col[c.id] && !(L && L.open && L.ids.indexOf(c.id) >= 0); };
+  CG.knows = (st, c, s) => { if (!c) return false; if (c.lk) return true; if (st._watch) return false; const L = st.P[s] && st.P[s].lineup; return c.owner === s && !!st.col[c.id] && !(L && L.open && L.ids.indexOf(c.id) >= 0); };
   CG.cand = (st, cid) => (st.cands && st.cands[cid]) || st.col[cid] || null;
   // why a leader's standing starts where it does, for the opening: per track, the number and who is loyal to it
   CG.startWhy = function (st, s) {
@@ -759,10 +759,11 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   CG.hitOn = hitOn;
   // Lockdown: a leader's Soldiers stay off missions
   CG.mayGo = (st, c) => !(c.spec === 'soldier' && (st.hits || []).some(h => h.r === st.round && h.k === 'nosol' && h.s === c.owner));
-  // first bite: the President picks who takes the Aether effect. Walk softly: not them
+  // first bite: the President picks who takes the Aether effect. Walk softly: never them. When both of those far enough away walk softly,
+  // it lands on nobody: the closest leader is safe all the same
   const openTo = (st, not) => { const l = SEATS.filter(x => x !== not && !tech(st, x, 'quiet')); return l.length ? l : SEATS.filter(x => x !== not); };
   function hitStep(st) {
-    const H = st.hit, f = foes(st, H.who), o1 = f.filter(x => !tech(st, x, 'quiet')), others = o1.length ? o1 : f, opts = [], n = Math.min(H.n, others.length);
+    const H = st.hit, f = foes(st, H.who), others = f.filter(x => !tech(st, x, 'quiet')), opts = [], n = Math.min(H.n, others.length);
     if (n >= 2) { for (let i = 0; i < others.length; i++) for (let j = i + 1; j < others.length; j++) opts.push(others[i] + '.' + others[j]); }
     else opts.push(...others);
     return { k: 'hit', who: H.who, cz: H.cz, key: H.key, id: H.id, n, cubes: H.cubes.slice(), str: H.cols.planet, cols: { planet: H.cols.planet }, why: Object.assign({}, H.why), next: strengthOf(st, 'ai'), opts };
@@ -792,12 +793,12 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return hitOrTake(st);
   };
   // two leaders to hit and only two far enough away: nothing to choose, so it just lands on them
-  function hitOrTake(st) { const p = hitStep(st); if (p.opts.length > 1) return p; doHit(st, null, p.opts[0].split('.'), p.who); return replyStep(st); }
+  function hitOrTake(st) { const p = hitStep(st); if (p.opts.length > 1) return p; doHit(st, null, p.opts.length ? p.opts[0].split('.') : [], p.who); return replyStep(st); }
   // the chosen take the Aether effect, at the strength the colony's Aether gives it
   function doHit(st, who, tos, far) {
     const H = st.hit, E = X.events[H.key]; H.done = 1; H.to = tos.slice(); H.by = who;
     ev(st, { t: 'tevent', id: H.id, key: H.key, name: E.planet.name, cubes: H.cubes.slice(), col: 'planet', str: H.cols.planet, why: H.why.planet, chooser: who, far, cz: H.cz, to: tos.slice() });
-    log(st, `${E.planet.name}: ${who ? st.P[who].name + ' hands it to ' : ''}${tos.map(x => st.P[x].name).join(' and ')}.`, { big: 1 });
+    log(st, `${E.planet.name}: ${who ? st.P[who].name + ' hands it to ' : ''}${tos.map(x => st.P[x].name).join(' and ') || 'it passes everybody by'}.`, { big: 1 });
     for (const x of tos) if (who) rel(st, x, who, -1, `handed them ${E.planet.name}`);
     evEffect(st, H.id, 'planet', H.cols.planet, tos);
     if (who) for (const x of tos) hurtSide(st, who, x, `${fname(st, who)} handed them ${E.planet.name}`);
@@ -813,14 +814,14 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     const H = st.hit; if (H.answered) return null;
     const E = X.events[H.key], str = strengthOf(st, 'ai'), gift = str === 'gift' ? 1 : 0, all = aiPicks(st, SEATS.length);
     if (!H.who) { doReply(st, null, str, gift ? [SEATS.slice().sort((a, b) => st.P[b].meter - st.P[a].meter)[0]] : all.slice(0, E.n)); return null; }
-    const who = gift ? SEATS.slice() : all.filter(s => foes(st, H.who).indexOf(s) >= 0), n = gift ? 1 : Math.min(E.n, who.length), opts = []; if (!n) { doReply(st, null, str, []); return null; }
+    const who = gift ? SEATS.slice() : all.filter(s => foes(st, H.who).indexOf(s) >= 0), n = gift ? 1 : Math.min(E.n, who.length), opts = []; if (!n) { doReply(st, null, str, [], H.who); return null; }
     if (n >= 2) { for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) opts.push(who[i] + '.' + who[j]); } else opts.push(...who);
     if (!gift && opts.length === 1) { doReply(st, null, str, opts[0].split('.'), H.who); return null; }
     return { k: 'reply', who: H.who, cz: H.cz, key: H.key, id: H.id, cubes: H.cubes.slice(), gift, n, str, why: evCols(st).why.ai, opts };
   }
   function doReply(st, who, str, tos, far) {
     const H = st.hit, E = X.events[H.key], why = evCols(st).why.ai; H.answered = 1; H.by = who;
-    if (!tos.length) { ev(st, { t: 'answer2', none: 1, str, why }); return; }
+    if (!tos.length) { ev(st, { t: 'answer2', none: 1, str, why, far }); return; }
     const by = who ? fname(st, who) + ' hands it to ' : '', names = tos.map(x => fname(st, x)).join(' and ');
     if (str === 'gift') {
       ev(st, { t: 'answer2', gift: 'metal', n: X.lean.reward, str, why, to: tos.slice(), chooser: who }); log(st, `HALCYON rewards those who trust it with ${X.lean.reward} metal. ${by}${names}.`, { big: 1 });

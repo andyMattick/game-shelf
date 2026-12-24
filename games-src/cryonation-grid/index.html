@@ -392,6 +392,7 @@ body.reck .rs,body.reck .box{border-color:#5a2a22}
 #lobby{display:flex;flex-direction:column;gap:6px}
 .lseat{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
 .lseat.open{opacity:.6}.lseat small{color:var(--dim);font-size:12px}
+#watchBar{display:flex;align-items:center;gap:5px;width:100%;min-width:0}#watchBar>b{flex:none;font-size:12px}#watchBar .btn{flex:1 1 0;min-width:0;min-height:40px;padding:4px 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#watchBar .btn.on{outline:2px solid currentColor;font-weight:800}body.watching #nowPh [data-a="council"]{display:none}
 #onMsg{color:var(--bad)}
 .rv .pp{display:block;color:var(--dim)}
 #waitOn{border-left:3px solid var(--gilt);padding-left:8px}
@@ -611,7 +612,7 @@ body.sending .learn{flex-wrap:nowrap;overflow-x:auto}body.sending .ldrop{flex:0 
     <input class="field" id="onName" maxlength="16" placeholder="Your name" autocomplete="off">
     <div id="onlineStart">
       <button class="btn go big" id="createRoom">Create a room</button>
-      <div class="jrow"><input class="field" id="joinCode" maxlength="8" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="btn" id="joinRoom">Join</button></div>
+      <div class="jrow"><input class="field" id="joinCode" maxlength="8" placeholder="CODE" autocomplete="off" aria-label="Room code"><button class="btn" id="joinRoom">Join</button><button class="btn" id="watchRoom" title="See a game without playing, even one that has started">👁 Watch</button></div>
     </div>
     <div id="lobby" hidden>
       <span class="lbl">Room code</span>
