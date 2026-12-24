@@ -50,7 +50,7 @@
   function apply(B, e) {
     if (B.seen[e.id]) return; B.seen[e.id] = 1; const T = B.tally[e.by] || {}, sc = (s, n, k) => { B.score[s] += n; B.news.push({ k, side: s, n, by: e.by, who: e.who, t: B.t }); };
     if (e.k === 'hit') { const p = by(B, e.to); if (p && owns(B, p)) hurt(B, p, e.d, e.by); if (T.hits != null) T.hits++; }
-    else if (e.k === 'balloon') { const b = B.balloon[e.s]; if (b.gen !== e.g || b.hp <= 0) return; b.hp -= e.d; if (b.hp <= 0) { b.back = e.t + 105; if (T.balloon != null) T.balloon++; sc(1 - e.s, PTS.balloon, 'balloon'); } }
+    else if (e.k === 'balloon') { const b = B.balloon[e.s]; if (b.gen !== e.g || b.hp <= 0) return; b.hp -= e.d; if (b.hp <= 0) { b.back = e.t + 105; b.burst = e.t; if (T.balloon != null) T.balloon++; sc(1 - e.s, PTS.balloon, 'balloon'); } }
     else if (e.k === 'bomber') { const b = B.bomber[e.s]; if (!b || b.n !== e.g || b.hp <= 0) return; b.hp -= e.d; if (b.hp <= 0) { b.fall = B.t; b.fx = b.x; if (T.down != null) T.down++; sc(1 - e.s, PTS.bomberDown, 'bomberDown'); } }
     else if (e.k === 'bomb') { if (e.i < 0) return; if (e.f) { B.flaks[e.s][e.i].quiet = e.t + QUIET; B.news.push({ k: 'quiet', side: 1 - e.s, n: 0, by: e.by, t: B.t }); } else { const g = B.targets[e.s][e.i]; if (g.gone > e.t) return; g.gone = e.t + QUIET; if (T.bomb != null) T.bomb++; sc(1 - e.s, PTS.bomb, 'bomb'); } }
     else if (e.k === 'photo') { if (T.photo != null) T.photo += e.c; sc(e.s, PTS.photo * e.c, 'photo'); }
@@ -106,7 +106,7 @@
     if (I.act && p.n > 0) { const g = B.targets[1 - p.side];
       if (p.load === 'bomb' && !(p.cd > 0)) { p.n--; p.cd = .35; const s = scatter(p); B.bombs.push({ x: p.x, z: p.z, y: p.y, t: 0, T: fallT(alt(p)), x1: p.x + w * lead(p) + gauss(B) * s, z1: p.z + p.vz * .3 + gauss(B) * s, side: p.side, by: p.id, live: true }); }
       else if (p.load === 'cam' && !(p.cd > 0)) { p.cd = .7; const i = g.findIndex((q, j) => Math.abs(q.x - p.x - w * 25) < 32 && Math.abs(q.z - p.z) < 27 && !p.film.includes(j)); p.snap = { t: B.t, ok: i >= 0 }; if (alt(p) > SHARP) p.snap.high = 1; else if (i >= 0) { p.film.push(i); p.n--; } } }
-    if (I.look && Math.abs(p.z - p.z0) >= 0 && B.t - (p.lookT || 0) > .4 && p.lookOn || d < -AFTER || p.v < 24) { p.top = false; p.lookOn = false; p.z = 0; return; }
+    if (I.look && Math.abs(p.z - p.z0) >= 0 && B.t - (p.lookT || 0) > .1 && p.lookOn || d < -AFTER || p.v < 24) { p.top = false; p.lookOn = false; p.z = 0; return; }
     if (!p.lookOn) { p.lookOn = true; p.lookT = B.t; } }
   function shoot(B, p) {
     p.cd = GUN.every; p.ammo--; p.heat += GUN.every / GUN.hot; p.shot = B.t; if (p.heat >= 1) { p.jam = GUN.jam; p.jammed = B.t; } const a = p.a + gauss(B) * .016 * (p.up), c = Math.cos(a), s = Math.sin(a);
@@ -142,7 +142,7 @@
       const n = Math.floor((B.t - BOMBER.first) / BOMBER.every); if (n < 0) continue; const age = B.t - BOMBER.first - n * BOMBER.every; let m = B.bomber[s]; if (!m || m.n !== n) { if (m && !m.fall && !m.home && m.hp > 0) arrive(B, s, m); m = B.bomber[s] = { n, hp: BOMBER.hp, x: 0, y: BOMBER.y }; }
       if (m.home) { m.x += way(s) * BOMBER.v * DT; m.y += 4 * DT; continue; } if (m.hp <= 0) { m.y = Math.max(ground(m.x), m.y - 26 * DT); m.x += way(s) * 24 * DT * (m.y > ground(m.x) ? 1 : 0); continue; }
       m.x = at(s, age * BOMBER.v); m.y = BOMBER.y + 5 * Math.sin(age / 3); if ((m.x - zone(1 - s)) * way(s) >= 0) arrive(B, s, m); } }
-  function arrive(B, s, m) { m.home = 1; B.score[s] += PTS.bomber; B.news.push({ k: 'bomber', side: s, n: PTS.bomber, t: B.t }); }
+  function arrive(B, s, m) { m.home = 1; m.drop = B.t; m.dx = m.x; B.score[s] += PTS.bomber; B.news.push({ k: 'bomber', side: s, n: PTS.bomber, t: B.t }); }
   // planes pass in front of each other: no crashing into one another. In a side view it happened by accident all the time, and online nobody could have dodged it
 
   // ---------- bots ----------
@@ -207,12 +207,18 @@
     if (p.top) return p.load === 'bomb' ? (p.n ? 'Ring on a target, then drop' : 'No bombs left') : p.load === 'cam' ? (alt(p) > SHARP ? 'Too high for a sharp picture. Look up and get under 750 feet' : p.n ? 'Target in the frame, then take the picture' : 'No film left') : 'Nothing to drop. Look up again';
     if (p.v < STALL) return 'Too slow: nose down'; if (!upright(p) && Math.abs(p.w) < .3) return 'You are upside down. Turn round rolls you upright'; if (p.jam > 0) return `Gun jammed, ${Math.ceil(p.jam)}`;
     const here = Math.abs(p.x - home(p.side)) < FIELD + 60, need = p.film.length && (!p.n || p.film.length > 1) || p.hp < spec(p).hp * .35;
-    if ((p.landing || need) && dirOK === false) { const y = path(p.side, p.x); if (y) return p.y > y + 14 ? 'Above the dots: engine off, nose down a little' : p.y < y - 12 ? 'Below the dots: engine on' : p.v > 40 ? 'On the dots. Engine off to slow down' : 'On the dots. Keep it there'; if (alt(p) < 40) return p.v > 42 ? 'Too fast to land: engine off' : 'Engine off, nose level, let it sink'; }
-    if (need && (here || (p.x - home(p.side)) * w < 0)) return 'Your field is below. Turn round when you are past it, and come down along the dots';
+    if ((p.landing || need) && dirOK === false) { const y = path(p.side, p.x); if (y) return p.y > y + 55 ? 'Too high: engine off, nose down to the white dots' : p.y > y + 14 ? 'Above the white dots: engine off, nose down a little' : p.y < y - 12 ? 'Below the white dots: engine on' : p.v > 40 ? 'On the white dots. Engine off to slow down' : 'On the white dots. Keep it there'; if (alt(p) < 40) return p.v > 42 ? 'Too fast to land: engine off' : 'Engine off, nose level, let it sink'; }
+    if (need && (here || (p.x - home(p.side)) * w < 0)) return 'Your field is below. Turn round when you are past it, and come down along the white dots';
     if (p.hp < spec(p).hp * .35) return `Badly hit. Home is ${away} feet ${w > 0 ? 'left' : 'right'}`; if (p.film.length && (!p.n || p.film.length > 1)) return home1 + `, ${away} feet ${w > 0 ? 'left' : 'right'}`;
-    if (p.ammo <= 0) return 'No bullets. Land at home for more'; if (p.load === 'bomb' && !p.n) return `Bombs gone. Shoot, or go home for more, ${away} feet`;
+    if (p.ammo <= 0) return 'No bullets. Land at home for more';
+    const f = Math.cos(p.a) >= 0 ? 1 : -1, left = B.targets[1 - p.side].filter((q, i) => p.load === 'cam' ? !p.film.includes(i) : q.gone <= B.t), ahead = left.some(q => (q.x - p.x) * f > (p.load === 'bomb' ? lead(p) : 25) + 12);
+    if (p.load !== 'gun' && p.n && over(p) && ahead && !(p.load === 'cam' && alt(p) > SHARP)) return 'Look down now';
+    if (B.shells.some(h => h.to === p.id && h.t < h.T)) return 'Ground guns! Weave up and down, or climb';
+    if (p.load === 'bomb' && !p.n) return `Bombs gone. Shoot, or go home for more, ${away} feet`;
+    if (p.load !== 'gun' && !left.length) return `All their targets are down. New ones in ${Math.ceil(Math.max(1, Math.min(...B.targets[1 - p.side].map(q => q.gone)) - B.t))} seconds`;
+    if (p.load !== 'gun' && over(p) && !ahead) return 'Past them. Turn round for another run';
     if (p.load === 'cam' && alt(p) > SHARP && Math.abs(e - p.x) < 1000) return `Too high for photos. Get under 750 feet, targets in ${far} feet`;
-    if (p.load !== 'gun') return over(p) ? 'Look down now' : Math.abs(e - p.x) < LOOK && !upright(p) ? 'Level out to look down' : `Their targets: ${far} feet ${e > p.x ? 'right' : 'left'}`;
+    if (p.load !== 'gun') return Math.abs(e - p.x) < LOOK && !upright(p) ? 'Level out to look down' : `Their targets: ${far} feet ${e > p.x ? 'right' : 'left'}`;
     const bl = B.balloon[1 - p.side], bm = B.bomber[1 - p.side]; if (bm && bm.hp > 0 && !bm.home && !(bl.hp > 0 && Math.abs(bl.x - p.x) < Math.abs(bm.x - p.x))) return `Their bomber: ${Math.round(Math.abs(bm.x - p.x) * 3.281 / 100) * 100} feet ${bm.x > p.x ? 'right' : 'left'}`; return bl.hp > 0 ? `Their balloon: ${Math.round(Math.abs(bl.x - p.x) * 3.281 / 100) * 100} feet ${bl.x > p.x ? 'right' : 'left'}` : 'Look for somebody to shoot'; }
   const path = (s, x) => { const d = (x - home(s)) * way(s) - 150; return d < 0 || d > 850 ? null : E + 2 + d * GLIDE; }; // the way down to a side's own field
   const api = { path, DT, LEN, FRONT, SECS, FIELD, E, SIDES, PLANES, LOADS, PTS, GUN, FLAK, SKILL, TR, ZONE, LOOK, BOMBER, BR, BHP, STALL, home, way, at, zone, ground, alt, flying, upright, over, lead, scatter, fallT, spec, by, battle, step, emit, apply, ghostShot, fresh, next, owns, wrap, face };
