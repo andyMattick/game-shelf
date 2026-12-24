@@ -869,7 +869,7 @@ allowed to be mean to people if they are the farthest away from us".
   the shared database list, which is the owner's call. Checked by `tests/regress-watch.js`.
 - **Walk softly** still means never: when both of the leaders far enough away have that tech, the Volcano's dirty air lands on nobody. The first
   build of this version handed it to them anyway; `regress-scientists.js` caught it, and now checks bites that land by themselves too.
-- **Balance:** 2,000 games by bots. Wins: green leader 554 (28%), loyal 496 (25%), baron 484 (24%), smug 466 (23%), so green leans a
-  little ahead (255 of 1,000 before the own-side rule). Sides that ruled after 10,000 votes: Zenith 31%, Dusk 25%, Forge 23%, Verdant 20%.
-  Zealots are 37% of those who run and 47% of those who win; both finalists come from one colony in 25% of votes; the same leader has the
-  President twice running in 4%; whoever has the President most often wins the game 25% of the time, so it is no shortcut.
+- **Balance:** 1,000 games by bots on the final rules. Wins: green leader 272, smug 256, loyal 245, baron 227. (Before the last two rules, 2,000
+  games had green at 28% and smug at 23%.) Sides that ruled after 5,000 votes: Zenith 29%, Dusk 25%, Forge 23%, Verdant 22%. Zealots are 37% of
+  those who run and 47% of those who win; both finalists come from one colony in 25% of votes; the same leader has the President twice running
+  in 4%; whoever has the President most often wins the game 25% of the time, so it is no shortcut.
