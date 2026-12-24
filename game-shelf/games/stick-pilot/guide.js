@@ -13,12 +13,13 @@
     for (; t < 1; t += .01) if (6 * P.pw * t * f.hurt.pow * (1 - v / 95 / P.vn) - q * (.04 * P.dr + .055 * Math.min(CL * CL, 3) + f.ice * .05 + flap * (1 - Math.min(1, t * 2.2))) >= -9.81 * sl * f.mass) break;
     return t;
   }
-  function path(f, D, ground) {
-    const e = D.e0 || D.e, td = D.x - f.dir * D.len * (D.deck ? .3 : .34); let sl = .07;
-    for (let d = D.len * .4; d < 1500; d += 50) sl = Math.max(sl, (ground(td - f.dir * d) + 14 - e) / d); // over the hills in front of it
-    sl = Math.min(sl, .15); const v = speed(f);
-    return { td, e, sl, v, thr: power(f, sl, v) };
+  // the way in to D, flying towards dir: where to touch (td), how high that is, how steep to come down. sl: steeper than that, if you must
+  function way(D, dir, ground, sl) {
+    const e = D.e0 || D.e, td = D.x - dir * D.len * (D.deck ? .3 : .34); sl = Math.max(.07, sl || 0);
+    for (let d = D.len * .4; d < 1700; d += 50) sl = Math.max(sl, (ground(td - dir * d) + 14 - e) / d); // over the hills in front of it
+    return { td, e, sl: Math.min(sl, .15) };
   }
+  function path(f, D, ground) { const w = way(D, f.dir, ground, f.sl), v = speed(f); return Object.assign(w, { v, thr: power(f, w.sl, v) }); }
   function crate(f, aim) {
     const next = f.targets.filter(q => !q.got && !f.crates.some(c => !c.down && c.q === q)).map(q => ({ q, d: (q.x - aim.x) * f.dir })).filter(o => o.d > -22).sort((a, b) => a.d - b.d)[0];
     if (!next) return f.exam || f.crates.some(c => !c.down) ? null : { k: 'again', t: 'Past the last circle. Turn round and try again', now: 0 };
@@ -61,5 +62,5 @@
     for (let s = 1.5; s < 26; s += .5) { const x = f.x + f.vf * f.dir * s; if (Math.abs(x - D.x) < D.len / 2 + 160) return null; const up = ground(x) + 10 - f.y; if (s < 8 ? up > f.vy * Math.min(s, 4) : up / s > 2.2) return { k: 'hill', t: s < 8 ? 'Hill! Full power, climb' : 'High ground ahead. Start climbing now', now: -1, u: 1 }; }
     return null;
   }
-  window.StickGuide = { hill, land, crate, path, speed };
+  window.StickGuide = { way, hill, land, crate, path, speed };
 })();
