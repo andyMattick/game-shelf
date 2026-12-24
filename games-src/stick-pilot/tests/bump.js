@@ -28,7 +28,7 @@ const { chromium } = require('playwright'), path = require('path');
     ok(!r.off && /back of Bob/.test(r.clear), `${w}: nobody is hit on takeoff (${r.off || 'no crash'}), and it counts once you are clear (${r.clear})`);
     ok(!r.pass.over && r.pass.seen && r.pass.gap >= 9, `${w}: a faster bot goes over or under you (${r.pass.gap} metres), ${r.pass.over || 'no crash'}`);
   }));
-  // a ring race: everybody starts on the same runway at the same moment, and nobody is hit for that
+  // an air race: everybody starts on the same runway at the same moment, and nobody is hit for that
   const p = await b.newPage({ viewport: { width: 390, height: 664 } }); p.setDefaultTimeout(8000); await p.goto('file://' + path.join(__dirname, '..', 'index.html')); await p.click('#net'); await p.click('#netMode [data-v="race"]').catch(() => {}); await p.click('#botGame'); await p.click('#lgo');
   await p.waitForFunction(() => StickOnline.shown === 'pick'); await p.click('#b1'); await p.waitForFunction(() => StickPilot.flight && StickOnline.shown === 'fly');
   const s = await p.evaluate(() => { const G = StickPilot, f = G.flight; G.manual(true); f.hold = 0; for (let i = 0; i < 9 * 60 && !f.over; i++) { G.keys.pu = 1; G.step(1 / 60); } return { over: f.over && f.over.cause, n: StickOnline.rivals().length }; });
