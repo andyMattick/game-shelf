@@ -4,7 +4,7 @@ One player, or two to six pilots online, people or bots. Pass a pilot's license 
 hand-drawn look. Death and calamity are part of the joke: the company goes on with the next pilot, and there is a graveyard.
 
 Open `index.html` (no build step). On a computer: A and D move the nose up and down (the up and down arrows work
-too), W and S change the power, Space turns round, P pauses. On a phone: the buttons under the picture.
+too), W and S change the power. Flying from right to left, A and D trade places and so do the nose and power buttons. Space turns round, P pauses. On a phone: the buttons under the picture.
 
 ## What it should feel like
 Andy, Dec 22, 2026: "let's not make landing easy, and let's not make flying easy either", with wind, weather, fighting
@@ -83,7 +83,14 @@ and a replacement plane that needs no repairs.)
 - **Crashes:** insurance sends a plane in full working order: no worn parts, no hidden faults, five flights to the next
   inspection.
 - **Career:** six levels from Nobody to Legend, 31 milestones, five contacts with a lasting favour each at trust 3.
-- **Money:** more than $1,000 in debt and the bank sells a better plane, or closes the company if there is only The Beater.
+- **Your planes are yours:** the hangar (`HG`, `sp:hangar`) belongs to the player, not the company. Buying adds a plane, each keeps its own wear, and you
+  choose which one to fly. Crash one you bought and it is a wreck: three paid fares in another plane, or a fifth of its price, and it flies again. The Beater is still replaced by insurance.
+- **What you lose:** a dead pilot takes their flights and their run of safe landings with them. Their life insurance ($50, and $100 a delivered fare, up to $500; nothing without a fare) goes in the plane jar.
+  A crash counts from the moment you hit the ground (`S.pend`), so closing the game does not undo it.
+  More than $1,000 in debt and the bank strips one plane that flies to a wreck, once, and the debt is gone; the next time the company goes, with level, reputation, contacts, fittings and mechanic, and the screen names every one of them.
+  Only the planes (all wrecks), the jar, and which planes the dealers will sell you are left.
+- **The plane jar:** after a paid landing you may put half the fare in. Only a plane can have that money, new or to rebuild, and the bank can't.
+- **How long to a first plane** (`tests/career.js`, careers on paper): landing 1 in 2, 19 flights before this change and about 12 now; some never got one, now all do. Flying is as hard as it was.
 
 ## Online
 Each day has the same steps and everybody does each one at the same time: choose (fares, repairs, inspection, shop), fly, read
@@ -113,6 +120,8 @@ the results. The next step starts when everybody is ready, or after a minute whe
 node tests/sim.js 1000          # bot flights: every plane, weather and fault; page errors, bad numbers, landing rate
 node tests/airrace.js 64        # a test pilot races the bots: can they be beaten, is it a challenge, does anybody crash unfairly
 node tests/smoke.js /tmp/shots  # phone upright, phone sideways, desktop: taps through, with screenshots
+node tests/regress-hangar.js    # planes stay yours as wrecks, everything else goes, the jar, the bank
+node tests/career.js            # flights to a first bought plane, at two levels of skill
 node tests/regress-license.js   # keys, the license kept, pay for each skill, the replacement plane
 node tests/regress-ratings.js   # ratings kept, their jobs tied to reputation, skill missions
 node tests/regress-rings-everywhere.js # rings on every kind of flight, and what they do to nerves

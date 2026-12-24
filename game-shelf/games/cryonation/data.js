@@ -205,7 +205,7 @@
   // a crew's guaranteed share: 1 of each thing a mission brings for every X.haul.per strength of the people you sent
   X.haul = { per: 4 };
   X.draft = { hand: 4, plays: 3 };
-  X.trips = 4; // the Mission Czar announces up to this many of the places with votes
+  X.trips = 3; // the Mission Czar announces up to this many of the places with votes
   // what each person adds to a leader's group on a trip: it sets their share and who picks a prize first
   X.strength = { regular: 1, job: 2, right: 3 }; // a Civilian; somebody with a job; the job this trip is for
   X.prizes = 3; // a trip that works has up to this many prizes: the strongest group picks first
@@ -343,7 +343,7 @@
     admin:     { name: 'AI Systems Admin', icon: '◉', not: [['low', 'zenith'], ['high', 'dusk']], can: 'Not lowest Zenith or highest Dusk', does: 'Announces the AI\'s recommendation. The only one who sees its private orders.', lose: 'Only by falling to lowest Zenith or rising to highest Dusk.' },
     supply:    { name: 'Supply Czar', icon: '✿', not: [['low', 'dusk'], ['high', 'forge']], can: 'Not lowest Dusk or highest Forge', does: 'Food and water. Says which places get supplies for the trips. Says yes or no when somebody asks the pot for metal. Picks who is blamed when food or water runs out.', lose: 'The colony runs out of food or water at the end of a round.' },
     energy:    { name: 'Energy Czar', icon: 'ϟ', not: [['low', 'verdant'], ['high', 'zenith']], can: 'Not lowest Verdant or highest Zenith', does: 'Picks who is blamed when the power runs out.', lose: 'The colony runs out of energy at the end of a round.' },
-    pitboss:   { name: 'Mission Czar', icon: '➤', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Announces the trips, after everybody has voted with their cards. May move the supplies between them. Picks who is hurt.', lose: 'More than half of the round\'s trips fail.' }
+    pitboss:   { name: 'Mission Czar', icon: '➤', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Announces the trips, after everybody has voted with their cards. Cannot move supplies: a trip sent with none is on them. Picks who is hurt.', lose: 'More than half of the round\'s trips fail.' }
   };
   X.CZ = ['president', 'admin', 'supply', 'energy', 'pitboss'];
 

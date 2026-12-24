@@ -215,16 +215,11 @@
     for (let i = 0; i < each && left > 0; i++) for (const m of l) if (left > 0) { give[m] = (give[m] || 0) + 1; left--; }
     return { type: 'supply', give };
   }
-  // the Mission Czar's trips: its own votes and what it wants first, then what the others asked for; a trip with no
-  // supplies only when it wants that one badly, and then it moves some of the others' packs there
+  // the Mission Czar's trips: the places with supplies, its own votes and what it wants first. A trip with none would be on
+  // its head, so it sends none of those
   function announce(st, s, step) {
-    const by = m => st.voted.find(v => v.mid === m).by, v = m => missionValue(st, s, m, 1) * 0.6 + by(m).length * 0.9 + by(m).filter(x => x === s).length * 1.2 + CG.pool(st, CG.mdef(m).loc).give.length * 0.5 + (step.give[m] ? 2.5 : 0) + coin(st, s, 'tr' + m) * 0.4;
-    const l = step.mids.slice().sort((a, b) => v(b) - v(a)), n = tripsFor(st, step.max), out = l.filter(m => step.give[m]).slice(0, n);
-    for (const m of l) if (out.length < Math.min(2, n) && out.indexOf(m) < 0) out.push(m);
-    const give = {}; let all = step.all; for (const m of out) { give[m] = Math.min(all, step.give[m] || 0); all -= give[m]; }
-    // packs for places that aren't going move to the trips with none, then to the biggest
-    for (const m of out.slice().sort((a, b) => give[a] - give[b])) if (all > 0 && !give[m]) { give[m]++; all--; }
-    return { type: 'announce', mids: out, give };
+    const by = m => st.voted.find(v => v.mid === m).by, v = m => missionValue(st, s, m, 1) * 0.6 + by(m).length * 0.9 + by(m).filter(x => x === s).length * 1.2 + CG.pool(st, CG.mdef(m).loc).give.length * 0.5 + coin(st, s, 'tr' + m) * 0.4;
+    return { type: 'announce', mids: step.mids.filter(m => step.give[m]).sort((a, b) => v(b) - v(a)).slice(0, step.max) };
   }
 
   // ---------- trading ----------

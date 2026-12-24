@@ -98,12 +98,14 @@ const z = mk('z', 'dusk', B(1, 6, 0, 0)); s.col.z = z; z.pals = { b: 2 }; ok(CG.
 }
 if (process.argv.includes('--engine')) done(); else (async () => {
   const H = require('./helpers'), b = await H.launch();
-  for (const [w, h, m] of [[393, 672, true], [1280, 800, false]]) {
+  await Promise.all([[393, 672, true], [1280, 800, false]].map(async ([w, h, m]) => {
     const pg = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: m, hasTouch: m })).newPage(), errs = [], t = `${w}x${h}`; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(H.URL + '?seed=5'); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('cg:toured', '1'); localStorage.setItem('cg:guide', 'done'); localStorage.setItem('cg:speed', '4'); localStorage.setItem('cg:fast', 'on'); }); await pg.reload(); await pg.click('#tNew');
     const seen = {}, t0 = Date.now(), close = () => pg.evaluate(() => { const q = document.querySelector('[data-mb]'); if (q) q.click(); });
     while (Date.now() - t0 < 270000 && !(seen.cands && seen.book && seen.shift && seen.woke && seen.sheet && seen.cap && seen.stand)) {
       const I = await H.info(pg); if (!I || I.over) break;
+      // whether the choice of who gets hurt falls to you is luck: hold every seat, so it does
+      if (I.k === 'commit' && I.r >= 2 && !seen.stand) await pg.evaluate(() => { const s = window.__cg.st; for (const k of Object.keys(s.cz)) s.cz[k] = s.player; });
       const f = await pg.evaluate(() => ({ cands: document.querySelectorAll('#mbox .cands>div').length === 4 && /steps away/.test(document.getElementById('mbox').textContent), book: document.querySelectorAll('#mbox .book tr').length > 15, shift: !!document.querySelector('#mbox .shift p') && !!document.querySelector('#mbox .belmap'), woke: !!document.querySelector('#mbox .woke .bel.big'), cap: !!document.querySelector('.belcap .bel.big animate'), stand: [...document.querySelectorAll('.stand')].some(e => e.getClientRects().length) }));
       for (const k of Object.keys(f)) if (f[k]) seen[k] = 1;
       if (!I.modal && !I.busy && I.who === I.me && I.k === 'commit' && I.r >= 2 && !seen.sheet) {
@@ -114,6 +116,6 @@ if (process.argv.includes('--engine')) done(); else (async () => {
       await H.move(pg, m); await pg.waitForTimeout(30);
     }
     ok(seen.cands, `${t}: before the count you see who leads each side and how far they stand from you`); ok(seen.book, `${t}: every ballot can be checked`); ok(seen.shift, `${t}: you see how the country shifts after a vote`); ok(seen.woke, `${t}: a shape shows when someone wakes`); ok(seen.cap, `${t}: changing sides is shown, the shape moving`); ok(seen.stand, `${t}: who gets hurt shows how far each leader stands`); ok(!errs.length, `${t}: no page errors ${errs.slice(0, 2).join(' | ')}`);
-  }
+  }));
   await b.close(); done();
 })();

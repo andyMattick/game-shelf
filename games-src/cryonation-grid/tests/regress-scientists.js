@@ -38,7 +38,7 @@ for (let g = 1; g <= 14; g++) play(g * 6151 + 3, { opts: g % 2 ? {} : { noPlayer
         const f = CG.apply(t, who, { type: 'wake', ids }); if (f.lastRefused || f.col[c.id].spec !== 'civilian') put('wake', `${id}: not a Civilian for free`);
       }
     }
-    if (k === 'commit') for (const c of CG.awake(st, who).filter(c => c.spec === 'civilian' && CG.canWork(st, c))) { hit('civ'); const m = sp.mids[0]; if (CG.apply(st, who, { type: 'commit', plan: Object.assign({}, sp.forced, { [c.id]: 'm:' + m }) }).lastRefused && !CG.goWhy(st, who, c)) put('civ', `${id}: ${c.name} may not go`); }
+    if (k === 'commit' && sp.mids.length) for (const c of CG.awake(st, who).filter(c => c.spec === 'civilian' && CG.canWork(st, c))) { hit('civ'); const m = sp.mids[0]; if (CG.apply(st, who, { type: 'commit', plan: Object.assign({}, sp.forced, { [c.id]: 'm:' + m }) }).lastRefused && !CG.goWhy(st, who, c)) put('civ', `${id}: ${c.name} may not go`); }
     if (k === 'commit' && n.train !== 400) {
       const free = CG.awake(st, who).filter(c => CG.canWork(st, c) && !sp.forced[c.id]), b = CG.blds(st, who).find(b => !CG.isDark(st, b));
       if (b && free.length > 2) {

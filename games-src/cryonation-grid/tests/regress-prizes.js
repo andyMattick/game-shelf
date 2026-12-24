@@ -18,6 +18,8 @@ const J = JSON.stringify;
 for (let g = 1; g <= 30; g++) { /* v20: 30 games, was 12: trips draw bigger crowds, so going alone is rarer */ cur = {}; let cubes = 0, plays = {}; play(g * 4447 + 9, { opts: g % 2 ? {} : { noPlayer: true },
   before(st, who, a) {
     const sp = st.step, id = `g${g} r${st.round} ${sp.mid}`;
+    // (v21: with 3 trips the bots no longer leave anyone alone on one, so in every fifth game only one leader sends people)
+    if (sp.k === 'commit' && g % 5 === 0 && who !== SEATS[st.round % 4]) for (const c of Object.keys(a.plan)) if (/^m:/.test(a.plan[c]) && (sp.forced || {})[c] !== a.plan[c]) a.plan[c] = 'rest';
     if (sp.k === 'give') {
       hit('tie'); const G = st.gives[sp.mid], c = G.crew, inn = G.line;
       const left = Object.keys(c).filter(s => inn.indexOf(s) < 0), mx = Math.max(...left.map(s => c[s])), want = left.filter(s => c[s] === mx);

@@ -1,6 +1,7 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
  "stick-pilot": [
+  {"date": "2026-12-24", "text": "The planes you buy are yours for good: crash one and it is a wreck you can earn back. A plane jar the bank cannot touch. When the bank closes your company, you see everything you lost. Flying left, the controls trade sides."},
   {"date": "2026-12-24", "text": "The Corkscrew, a trick plane that flies loops. Buy it and enter air races: everybody at once, checkpoint to checkpoint, loops on the way, and do not hit each other. Online, air races take the place of ring races."},
   {"date": "2026-12-24", "text": "Rings on every flight now, from takeoff to the runway. They show the ideal way there. Fly through one and your passenger calms down. Miss one and they get more nervous. The meter over the plane shows how they feel."},
   {"date": "2026-12-24", "text": "New: Eternal flight. No runways. Fill up from tankers, grab passengers with a giant hook so they can fix the plane, and get through storms, night, geese and planes coming at you. One record for the farthest anybody has flown. Land or crash and you start over."},
@@ -91,6 +92,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "cryonation": [
+  {"date": "2026-12-24", "text": "The Mission Czar can no longer move supplies, and the report names who was at fault when a trip fails. Far fewer numbers on screen: tap 123 to see them all. Dice now add up in front of you, and The math shows every part."},
   {"date": "2026-12-24", "text": "One Supply Czar now looks after food and water and says which trips get supplies. The Mission Czar can move them, and the report says whose fault a failure was. Send people to trips, buildings and lessons in one step, all at the same time. New: trading, private deals, three advisors, and a card that explains every Czar's seat."},
   {"date": "2026-12-23", "text": "A new round! Your cards are votes for where the colony goes. The Food and Water Czars say what they give, the Mission Czar announces the trips, and everyone sends people in secret. The strongest group picks a prize first, up to 3 a trip. After the Volcano the President hands out the Aether and HALCYON's answer, penalty or reward. A game saved before this update can't go on."},
   {"date": "2026-12-23", "text": "Scientists bring research home from the Hole, the wrecks and HALCYON's trips, and it buys tech. Cards say who can go and you pick them. The Food and Water Czars choose which trips get supplies. You start with 10 people, up to 25, and Civilians can learn a job."},
@@ -562,4 +564,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":14,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":20,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":15,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":21,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};

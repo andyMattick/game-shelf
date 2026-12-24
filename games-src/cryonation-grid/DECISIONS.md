@@ -774,3 +774,35 @@ teh 4 batches." The batches are 21 fixes from the group's notes.
 - **Greed:** half a step farther from every voter for each time. Enough to turn a close vote, not a safe one.
 - **Bots:** the planet sympathiser won 33% with the new rules, so she wants finds and Recycling a little less.
 - **Games in progress from version 19 cannot go on;** the title screen says so.
+
+## Packs stay put, fewer numbers, dice that add up (2026-12-24, version 21)
+
+Andy: "If a trip fails because the Mission Czar moved its supplies, it's his fault, not the Supply Czar's -- mission czar can't move
+supplies. If he chooses to run an unsupplied mission, it's on him." And: "run an eye on the CEO game to make sure I'm seeing less
+numbers (unless I want to) and more of the actual game. And I don't get what the dice rolls mean. Most of the time what I roll
+doesn't match what the score is and I don't know why... have a button that shows the math there too."
+
+- **A mistake of mine in version 20.** "The mission czar can override" was built as moving the packs. It meant sending a trip
+  without them. The Mission Czar can no longer touch packs, and a trip with none that fails is always theirs.
+- **Another one.** The entry above says 3 trips, was 4, and so did the game's own words, but the rule still allowed 4. It is 3 now,
+  and a check compares the words with the rule.
+- **No packs anywhere:** the Mission Czar may send no trips. Otherwise at least one, as before.
+- **Numbers are off at the start.** The 123 button (or the menu) shows them all, and the choice is kept. Off: the pot is bars that
+  fill and turn yellow or red, chances are words (Safe, Likely, Even, Unlikely, Too weak), a trip says how many people it needs, small
+  amounts are pictures (+3 food is three leaves), the Volcano says who leads each colour. Kept: prices, your own metal, the round,
+  your place, and the words on the cards.
+- **More of the game:** on a computer the planet fills the middle while you vote, supply and announce; your grid is back when you
+  send people and build.
+- **Dice.** Each die shows its own face. Below it one sum that adds up: dice, plus people, minus hungry, plus or minus how they got
+  along, equals the score, next to what it needed. Before, the extras were dots on the dice, and hunger hid them. The math button in
+  the report shows every person: the die, skill, right job, buildings, nature, hunger.
+- **Choosing at once is now checked.** Andy: "it was made with the rule in place and I still had to ask for it." The rule (Dec 4,
+  2026) was a late step that nothing enforced, and it was skipped here. `tests/waiting.js` now counts it and fails below 3 in 4.
+
+**Found by the fresh-eyes playtest, fixed before release:**
+- HALCYON can send a trip by itself, with no packs. When that failed, the report blamed the Supply Czar for "keeping packs back". Nobody announced it, so it is now nobody's fault, and nobody likes the Supply Czar less for it.
+- "Keeps the seat" now says why: how many of the Mission Czar's own trips failed, and that HALCYON's trip does not count.
+- What a prize gives is worked out again for each trip. Before, the second trip's prizes could show the first trip's gains.
+- The packs set out before you choose never go over what your adviser calls safe.
+- A Civilian can go on a trip at once; the text said they could not.
+- The dice box stays inside the map and goes away when a new round starts.
