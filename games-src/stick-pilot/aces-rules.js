@@ -225,7 +225,7 @@
     if (p.hp < spec(p).hp * .35) return `Badly hit. Home is ${away} feet ${w > 0 ? 'left' : 'right'}`; if (p.film.length && (!p.n || p.film.length > 1)) return home1 + `, ${away} feet ${w > 0 ? 'left' : 'right'}`;
     if (p.ammo <= 0) return 'No bullets. Land at home for more';
     const f = Math.cos(p.a) >= 0 ? 1 : -1, left = B.targets[1 - p.side].filter((q, i) => p.load === 'cam' ? !p.film.includes(i) : q.gone <= B.t), ahead = left.some(q => (q.x - p.x) * f > (p.load === 'bomb' ? lead(p) : 25) + 12);
-    if (p.load !== 'gun' && p.n && over(p) && ahead && !(p.load === 'cam' && alt(p) > SHARP)) return 'Look down now';
+    if (p.load !== 'gun' && p.n && over(p) && ahead && !(p.load === 'cam' && alt(p) > SHARP)) return 'Targets below. Look down now';
     if (B.shells.some(h => h.to === p.id && h.t < h.T)) return 'Ground guns! Weave up and down, or climb';
     if (p.load === 'bomb' && !p.n) return `Bombs gone. Shoot, or go home for more, ${away} feet`;
     if (p.load !== 'gun' && !left.length) return `All their targets are down. New ones in ${Math.ceil(Math.max(1, Math.min(...B.targets[1 - p.side].map(q => q.gone)) - B.t))} seconds`;
