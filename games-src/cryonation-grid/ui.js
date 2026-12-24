@@ -22,6 +22,16 @@
   const RES4 = ['o2', 'food', 'energy', 'metal'];
   const U = G.__cg = { notes: [], st: null, ended: false, mq: [], modal: null, beats: [], beatUntil: 0, speed: 1, plan: {}, planKey: null, selC: null, bsel: null, rot: 0, hover: null, tap: null,
     why: null, whys: [], was: null, tab: 'do', map: false, botAt: 0, aiN: 0, disp: {}, pbSel: null, out: {}, dice: [], trk: {}, needRender: false };
+  // U.st is the game as this seat sees it: where everybody chooses at the same time, its step is this seat's own choice,
+  // whoever the rules would ask first. U.raw() is the game itself: what is saved, sent and played on
+  let RAW = null, VIEW = null, VAT = null;
+  Object.defineProperty(U, 'st', { enumerable: true, configurable: true, set: v => { RAW = v; VIEW = null; }, get: () => {
+    if (!RAW || !RAW.step || RAW.over) return RAW; const s = U.net ? U.net.seat : RAW.player; if (RAW.step.who === s) return RAW;
+    const at = s + '|' + RAW.todo.length + '|' + RAW.todo[0] + '|' + RAW.log.length;
+    if (!VIEW || VAT !== at || VIEW._raw !== RAW.step) { const x = CG.stepFor(RAW, s); VIEW = x ? Object.assign({}, RAW, { step: x, _raw: RAW.step }) : Object.assign({}, RAW, { _raw: RAW.step }); VAT = at; }
+    return VIEW.step === RAW.step ? RAW : VIEW;
+  } });
+  U.raw = () => RAW;
   try { const sp = +localStorage.getItem('cg:speed'); U.speed = [1, 2, 4].indexOf(sp) >= 0 ? sp : 1; U.fastBots = localStorage.getItem('cg:fast') === 'on'; } catch (e) { /* storage blocked */ }
   const pace = () => U.speed * (U.fastBots ? 2.5 : 1); // Fast bots shortens every beat of the rivals' turns
   if (TEST) U.speed = 4;
@@ -133,8 +143,8 @@
   // this step's chips, worked out once per state and plan
   function chipsNow() {
     const st = U.st, step = st.step; if (!step || step.who !== me()) return {};
-    const key = st.round + '|' + st.log.length + '|' + step.k + '|' + JSON.stringify(step.k === 'assign' ? U.plan : '') + '|' + (step.opts || []).join(',');
-    if (U.chipKey !== key) { U.chipKey = key; U.chipMap = {}; for (const o of CG.chips(st, me(), step.k === 'assign' ? { plan: U.plan } : undefined)) U.chipMap[o.key] = o.chips; }
+    const key = st.round + '|' + st.log.length + '|' + step.k + '|' + JSON.stringify(step.k === 'commit' ? U.plan : '') + '|' + (step.opts || []).join(',');
+    if (U.chipKey !== key) { U.chipKey = key; U.chipMap = {}; for (const o of CG.chips(st, me(), step.k === 'commit' ? { plan: U.plan } : undefined)) U.chipMap[o.key] = o.chips; }
     return U.chipMap;
   }
   const chipsOf = key => chipsH(chipsNow()[key]);
@@ -160,26 +170,26 @@
     let el = '';
     if (f.election) { const e = f.election, mx = Math.max(...SEATS.map(x => e.votes[x])); el = `<div class="fel">Vote r${f.round}: ${SEATS.map(x => `<span style="color:${seatCol(x)}${e.votes[x] === mx ? ';font-weight:800' : ''}">${esc(shortNm(x))}·${e.votes[x]}</span>`).join(' ')}</div>`; }
     const pl = proj && proj.tr && proj.tr[s0] ? Object.keys(proj.tr[s0]).filter(k => proj.tr[s0][k]).map(k => `<span style="color:${X.tracks[k].color}">${X.tracks[k].icon}${sgn(proj.tr[s0][k])}</span>`).join(' ') : '';
-    const head = U.fcHover ? 'If you pick it' : proj && proj.wake ? 'With these picks' : proj && st.step && st.step.k === 'assign' ? 'With your plan' : 'Next round';
+    const head = U.fcHover ? 'If you pick it' : proj && proj.wake ? 'With these picks' : proj && st.step && st.step.k === 'commit' ? 'With your plan' : 'Next round';
     return `<div id="forecast"><h3>Seats <small>${head}${pl ? ': ' + pl : ''}</small> <button class="belbtn" data-a="ldrs" title="Where every leader stands, and how far from you" aria-label="Where every leader stands"></button></h3><div class="fgrid">${rows}</div>${el}</div>`;
   }
 
-  // ---------- the colony's mood card: how the colony feels about HALCYON, all round ----------
+  // ---------- how the colony feels about HALCYON, all round ----------
   const FACE = { 'deep trust': '◉', trust: '◉', uneasy: '⚖', doubt: '⚑', 'deep doubt': '⚑' };
   const shortWhy = w => String(w || '').split(/[:(;,]/)[0].trim();
   function moodFull() {
-    const st = U.st, bd = CG.band(st), c = st.fear ? fearDef(st.fear.id) : null;
+    const st = U.st, bd = CG.band(st);
     if (st.reckoned) return '<b>HALCYON is offline.</b>';
     const push = (U.pushes || []).slice(-4).reverse().map(p => `<div class="small"><b style="color:${p.n > 0 ? '#8fd48a' : '#8fc0f0'}">${pushW(p.n)}</b> ${esc(shortWhy(p.why))}</div>`).join('');
-    return `<h3>${FACE[bd.side] || ''} ${esc(bd.name)}${st.lock === st.round ? ' 🔒' : ''}</h3><p class="small">The seesaw: does the colony lean on HALCYON, or go its own way? It never scores. ${st.lock === st.round ? 'Locked for this round\'s draw.' : 'It locks after the build, before the draw.'} The more we go our own way, the harder HALCYON bites after the Volcano. If we lean on it, it helps.</p>${c ? `<p class="small"><b>${esc(c.name)}</b>: ${esc(c.text)}</p><p class="small" style="font-style:italic">${esc(c.say)}</p>` : ''}${push}`;
+    return `<h3>${FACE[bd.side] || ''} ${esc(bd.name)}${st.lock === st.round ? ' 🔒' : ''}</h3><p class="small">The seesaw: does the colony lean on HALCYON, or go its own way? It never scores. ${st.lock === st.round ? 'Locked for this round\'s draw.' : 'It locks after the build, before the draw.'} The more we go our own way, the harder HALCYON bites after the Volcano. If we lean on it, it helps.</p>${push}`;
   }
   function moodHtml() {
     const st = U.st; if (!st) return '';
     if (st.reckoned) return `<span class="face">✖</span><b>HALCYON offline</b>`;
-    const bd = CG.band(st), c = st.fear ? fearDef(st.fear.id) : null;
+    const bd = CG.band(st);
     const push = (U.pushes || []).slice(-3).reverse().map(p => `<i class="chip ${p.n > 0 ? 'pl' : 'ai'}" title="${esc(p.why)}">${p.n > 0 ? '▶'.repeat(Math.min(3, p.n)) : '◀'.repeat(Math.min(3, -p.n))}</i>`).join('');
     const ph = phone();
-    return `<span class="face" title="${esc(bd.name)}">${FACE[bd.side] || '😐'}</span><div class="mtx">${c ? '' : `<b>${esc(bd.name)}</b>`}${c ? `<span class="card" title="${esc(c.text)} “${esc(c.say)}”">${esc(c.name)}: ${esc(c.short)}</span>` : ''}${push && !ph ? `<div class="push">${push}</div>` : ''}</div>`;
+    return `<span class="face" title="${esc(bd.name)}">${FACE[bd.side] || '😐'}</span><div class="mtx"><b>${esc(bd.name)}</b> <span class="card">${(k => k === 'gift' ? `HALCYON helps after the Volcano` : `HALCYON bites ${Tl.HARD[k]} after the Volcano`)(CG.evCols(st).cols.ai)}</span>${push && !ph ? `<div class="push">${push}</div>` : ''}</div>`;
   }
 
   // ---------- the Volcano: a bag of cubes, one for every card played; 2 come out at each round's end ----------
@@ -190,14 +200,15 @@
     const st = U.st; if (!st) return '';
     const bag = st.bag || [], ph = phone();
     const od = CG.bagOdds(st).slice(0, 2);
-    const f = od.length ? od.map(o => `<span class="odds" title="${esc(o.name)}: ${pct(o.p)} at the next draw">${cubeH(o.a, 'oc')}${cubeH(o.b, 'oc')}${pct(o.p)}</span>`).join('') : '<small>Empty</small>';
+    const ak = CG.evCols(st).cols.ai, aiT = o => { const A = X.events[o.key].ai; return ak === 'gift' ? 'gives a reward' : ph ? A.name : `${A.name}: ${evFill(A.short, ak)}`; };
+    const f = od.length ? od.map(o => `<span class="odds" title="${esc(o.name)}: ${pct(o.p)} at the next draw. Then HALCYON ${ak === 'gift' ? 'gives a reward' : 'does ' + esc(aiT(o))}">${cubeH(o.a, 'oc')}${cubeH(o.b, 'oc')}${pct(o.p)}<small class="aix">◉ ${esc(aiT(o))}</small></span>`).join('') : '<small>Empty</small>';
     const txt = `<div class="vtx"><b class="vn" title="${bag.length} cube${bag.length === 1 ? '' : 's'} in it: tap for more">Volcano</b><div class="twf" title="the likeliest pairs when 2 cubes come out at round end">${f}</div>${aethH()}</div>`;
     return ph ? `<div class="vrow">${volcSvg(bag)}<div class="vr">${txt}${ctlHtml()}</div></div>` : `<div class="vrow">${volcSvg(bag)}${txt}</div>${ctlHtml()}`;
   }
   // the dirty air on all four grids, and how hard it makes the Volcano bite
   function aethH() {
     const E = CG.evCols(U.st), k = E.cols.planet, nx = k === 'mild' ? X.aether.restless : k === 'restless' ? X.aether.angry : null;
-    return `<div class="aeb ${k}" title="Aether on all four grids: ${E.aether}. The more there is, the harder the Volcano bites: hard from ${X.aether.restless}, very hard from ${X.aether.angry}">Æ${E.aether}${nx ? `/${nx}` : ''} <b>${{ mild: 'soft', restless: 'hard', angry: 'very hard' }[k]}</b></div>`;
+    return `<div class="aeb ${k}" data-a="airinfo" title="Aether on all four grids: ${E.aether}. The more there is, the harder the Volcano bites: hard from ${X.aether.restless}, very hard from ${X.aether.angry}">Æ${E.aether}${nx ? `/${nx}` : ''} <b>${{ mild: 'soft', restless: 'hard', angry: 'very hard' }[k]}</b></div>`;
   }
   // the Volcano itself: a mountain that fills with the cubes in the bag, layered by colour; a cube just dropped by a
   // seat has that seat's edge. out = the 2 cubes flying out of the crater (the round-end event)
@@ -232,7 +243,7 @@
     const st = U.st, od = CG.bagOdds(st), c = CG.evCols(st), byKey = {}; for (const o of od) byKey[o.key] = o.p;
     const colsTxt = `there is ${c.aether} Aether on the four grids, so the Volcano bites ${Tl.HARD[c.cols.planet]}. HALCYON ${c.cols.ai === 'gift' ? 'helps, because we lean on it' : 'then bites ' + Tl.HARD[c.cols.ai]}`;
     const rows = Object.keys(X.events).sort((a, b) => (byKey[b] || 0) - (byKey[a] || 0)).map(k => { const E = X.events[k], [a, b] = k.split('+'); return `<tr><td>${cubeH(a, 'oc')}${cubeH(b, 'oc')}</td><td><b>${esc(E.name)}</b>${byKey[k] ? ` ${pct(byKey[k])}` : ''}</td><td class="fire">${esc(E.planet.name)}: ${esc(evFill(E.planet.short, c.cols.planet || 'mild'))}</td><td${c.cols.ai !== 'gift' ? ' class="fire"' : ''}>${esc(E.ai.name)}: ${esc(evFill(E.ai.short, X.bag.mult[c.cols.ai] ? c.cols.ai : 'mild'))}</td></tr>`; }).join('');
-    return `<h2>The Volcano</h2>${volcSvg(st.bag || [])}<p class="small">Every card played drops a cube of its colour in the Volcano. At each round's end 2 come out; the rest stay for later rounds. The pair names the event. First the Aether bites: for a double, that colour's Czar picks who it hits; for a mixed pair, the President. Then HALCYON answers the same two cubes, on whoever it likes least.</p><p class="small">${(st.bag || []).length} cubes now. Right now ${colsTxt}.</p><table class="evt"><tr><th></th><th>Event</th><th>♨ First, the Aether</th><th>◉ Then HALCYON</th></tr>${rows}</table>${ctlFull()}`;
+    return `<h2>The Volcano</h2>${volcSvg(st.bag || [])}<p class="small">Every card played drops a cube of its colour in the Volcano. At each round's end 2 come out; the rest stay for later rounds. The pair names the event. First the Aether bites, on whoever the President picks. Then HALCYON answers the same two cubes, and the President picks again.</p><p class="small">${(st.bag || []).length} cubes now. Right now ${colsTxt}.</p><table class="evt"><tr><th></th><th>Event</th><th>♨ First, the Aether</th><th>◉ Then HALCYON</th></tr>${rows}</table>${ctlFull()}`;
   }
   // the whole tally, for the Volcano sheet: per colour cubes in, out, left and every leader's control (people + buildings)
   function ctlFull() {
@@ -345,7 +356,7 @@
   function act(a) {
     const st = U.st; if (!st || !st.step || st.step.who !== me()) return false;
     if (U.net) return netAct(me(), a);
-    const n = CG.apply(st, me(), a);
+    const n = CG.apply(RAW, me(), a);
     if (n.lastRefused) { caption('✕ ' + esc(n.lastRefused.why), 'bad'); Snd.play('bad'); return false; }
     U.st = n; Snd.play('pick');
     play(n.ev, true);
@@ -354,14 +365,14 @@
     return true;
   }
   function botStep() {
-    const st = U.st; if (!st || st.over || !st.step || st.step.who === me()) return;
+    const st = RAW; if (!st || st.over || !st.step || st.step.who === me()) return;
     const s = st.step.who, a = CG.botAction(st, s);
     const n = CG.apply(st, s, a);
     if (n.lastRefused) { console.error('bot refused', s, a, n.lastRefused); return; }
     U.st = n; play(n.ev); render();
   }
   function tickBots() {
-    const st = U.st; if (!st || U.ended) return;
+    const st = RAW; if (!st || U.ended) return;
     if (U.net) return netTick();
     if (st.over) { if (!busy()) endGame(); return; }
     if (busy() || !st.step || st.step.who === me()) return;
@@ -373,8 +384,8 @@
   }
 
   // ---------- the round's four steps ----------
-  const STEPOF = { open: 0, pick: 1, give: 3, prize: 3, claim: 3, side: 1, lock: 4, votes: 2, supply: 2, pledged: 2, announce: 2, commit: 2, muster: 2, reply: 4, round: 1, wake: 1, fear: 1, election: 1, seats: 1, order: 1, board: 2, deal: 2, draft: 2, pass: 2, recommend: 2, assign: 2, resolve: 3, mission: 3, hurt: 3, sabotage: 3, find: 3, meet: 3, grant: 3, produce: 3, perkOffer: 3, build: 4, approve: 4, burn: 4, punish: 4, tower: 4, hit: 4, roundEnd: 4, place: 0 };
-  const PHNAME = { open: 'Wake your crew', pick: 'Pods open', give: 'A tie for the prize', prize: 'Prizes', claim: 'Pick a prize', side: 'Your secret goal', lock: 'The seesaw locks', votes: 'The votes', supply: 'Supplies for the trips', pledged: 'Supplies', announce: 'Which trips go', commit: 'Who do you send?', muster: 'Everybody shows who they sent', reply: 'HALCYON answers', place: 'Set up', round: 'A new round', wake: 'Pods open', fear: 'The mood card', election: 'Election', seats: 'Seats', order: 'The AI\'s order', board: 'Missions', deal: 'The deal', draft: 'Play a card', pass: 'Cards shown', tower: 'The Volcano draws', hit: 'Who it hits', recommend: 'President\'s pick', assign: 'Jobs at home', resolve: 'Missions', mission: 'Missions', hurt: 'An accident', sabotage: 'Night work', find: 'A find', meet: 'Survivors', grant: 'Land grant', produce: 'Payout', perkOffer: 'Blueprints', build: 'Build', approve: 'Metal request', burn: 'The colony eats', punish: 'A shortage', roundEnd: 'Round end' };
+  const STEPOF = { open: 0, pick: 1, give: 3, prize: 3, claim: 3, side: 1, lock: 4, votes: 2, supply: 2, pledged: 2, announce: 2, commit: 2, muster: 2, reply: 4, round: 1, wake: 1, election: 1, seats: 1, order: 1, board: 2, deal: 2, draft: 2, pass: 2, recommend: 2, resolve: 3, report: 3, market: 4, answer: 4, mission: 3, hurt: 3, sabotage: 3, find: 3, meet: 3, grant: 3, produce: 3, perk: 4, perkOffer: 4, build: 4, approve: 4, burn: 4, punish: 4, tower: 4, hit: 4, roundEnd: 4, place: 0 };
+  const PHNAME = { open: 'Wake your crew', pick: 'Pods open', give: 'A tie for the prize', prize: 'Prizes', claim: 'Pick a prize', side: 'Your secret goal', lock: 'The seesaw locks', votes: 'The votes', supply: 'Supplies for the trips', pledged: 'Supplies', announce: 'Which trips go', commit: 'Who goes where?', muster: 'Everybody shows who they sent', report: 'How the trips went', market: 'Trade', answer: 'An offer for you', perk: 'A blueprint', reply: 'HALCYON answers', place: 'Set up', round: 'A new round', wake: 'Pods open', election: 'Election', seats: 'Seats', order: 'The AI\'s order', board: 'Missions', deal: 'The deal', draft: 'Vote with a card', pass: 'Cards shown', tower: 'The Volcano draws', hit: 'Who it hits', recommend: 'President\'s pick', resolve: 'Missions', mission: 'Missions', hurt: 'An accident', sabotage: 'Night work', find: 'A find', meet: 'Survivors', grant: 'Land grant', produce: 'Payout', perkOffer: 'Blueprints', build: 'Build', approve: 'Metal request', burn: 'The colony eats', punish: 'A shortage', roundEnd: 'Round end' };
   const phaseKey = st => (st.todo[0] || 'round').split(':')[0];
 
   // ---------- render ----------
@@ -385,7 +396,7 @@
     if (sk && sk !== U.lastSk) { U.lastSk = sk; if (U.map && (st.step.k === 'build' || st.step.k === 'place')) setMap(false); }
     // a phone has no room for the board and your choices at full size. Landing, building and sending share the screen with
     // the board; on any other choice of yours, and on the other tabs, the board steps aside. Set before the grid is drawn.
-    const myMove = !!st.step && st.step.who === me() && !busy() && !st.over, onBoard = ['place', 'build', 'assign'].indexOf((st.step || {}).k) >= 0;
+    const myMove = !!st.step && st.step.who === me() && !busy() && !st.over, onBoard = ['place', 'build', 'commit'].indexOf((st.step || {}).k) >= 0;
     document.body.classList.toggle('handup', phone() && (U.tab !== 'do' || (myMove && !onBoard)));
     document.body.classList.toggle('dealt', phone() && U.tab === 'do' && !U.st.over && !!U.st.step && U.st.step.k === 'draft' && U.st.step.who === me());
     document.body.classList.toggle('sending', phone() && U.tab === 'do' && assigningNow());
@@ -407,13 +418,11 @@
     $('phT').textContent = (myMove ? '' : PHNAME[ph] || '') + (st.round ? `${myMove ? '' : ' · '}★${proj(me())} ${['', '1st', '2nd', '3rd', '4th'][Tl.table(st, me()).place]}` : '');
     for (const el of $('steps').children) { const k = +el.dataset.s; el.className = k === sn ? 'on' : k < sn ? 'done' : ''; }
     // the pot: numbers tick toward the real value
-    const need = { o2: 0, food: 0, energy: 0 };
-    for (const s of SEATS) { const n = CG.needs(st, s); for (const k of Object.keys(need)) need[k] += n[k]; }
-    need.energy += Math.ceil(st.pods / X.burn.podsPerEnergy);
+    const TN = CG.tonight(st), need = { o2: TN.o2.all, food: TN.food.all, energy: TN.energy.all }; // everything tonight takes, not only the meals
     let h = phone() ? '' : `<span class="glab">Shared<br>pot</span>`; // a phone's tour names the pot
     for (const k of RES4) {
       const v = st.pot[k], low = k !== 'metal' && v < need[k];
-      h += `<div class="rs${low ? ' low' : ''}" title="${X.res[k].name} in the shared pot${k !== 'metal' ? `; the colony uses about ${need[k]} a round` : '. Mines put 1 of their metal in each round; withdrawals and trades take it out'}"><b data-pot="${k}">${resI(k)} ${U.disp[k] == null ? v : U.disp[k]}</b><small>${k === 'metal' ? '·' : phone() && v >= 2 * need[k] ? '·' : '−' + need[k]}</small></div>`; // a phone shows the use only when it is close
+      h += `<div class="rs${low ? ' low' : ''}" title="${X.res[k].name} in the shared pot${k !== 'metal' ? `; tonight takes ${need[k]} in all. Tap to see on what` : '. Mines put 1 of their metal in each round; withdrawals and trades take it out'}"><b data-pot="${k}">${resI(k)} ${U.disp[k] == null ? v : U.disp[k]}</b><small>${k === 'metal' ? '·' : phone() && v >= 2 * need[k] ? '·' : '−' + need[k]}</small></div>`; // a phone shows the use only when it is close
       U.potGoal = U.potGoal || {}; U.potGoal[k] = v;
     }
     h += `<div class="rs" title="Colonists still asleep in the pods"><b>❄ ${st.pods}</b><small>❄</small></div>`;
@@ -425,7 +434,7 @@
     $('seesaw').title = `The seesaw: HALCYON at one end, our own way at the other (never scores). ${locked ? 'Locked for this round\'s draw.' : 'Cards, crews, buildings and finds push it; it locks before the draw.'}`;
     $('doubt').innerHTML = `<div class="lab"><span>◉${phone() ? '' : ' HALCYON'}</span><b>${locked ? '🔒 ' : ''}${moodLabel(st.doubt)}</b><span>${phone() ? '' : 'Our own way '}⚑</span></div><div class="bar"><i style="left:${100 * st.doubt / X.doubt.max}%"></i></div>`;
     $('lawBox').innerHTML = st.law ? `<b style="color:${X.tracks[st.law.fac].color}" title="${esc(lawDef(st.law.id).text)}">⚖ ${esc(lawDef(st.law.id).name)}</b><span title="${esc(X.tracks[st.law.fac].name)} rules">${X.tracks[st.law.fac].icon} · vote r${X.game.elections.find(r => r > st.round) || '—'}</span>` : '<b>⚖ No law</b>vote r1';
-    // the mood card: on the left on a big screen, in the top bar on a phone
+    // how the colony leans: on the left on a big screen, in the top bar on a phone
     const mood = $('mood'), host = phone() ? $('top') : $('left');
     if (mood.parentElement !== host) { if (phone()) host.appendChild(mood); else host.insertBefore(mood, $('meBox')); }
     mood.innerHTML = moodHtml();
@@ -441,8 +450,8 @@
     return `<span class="glab" data-a="stashinfo">Yours</span><div class="rs mine${d.metal ? ' pulse' : ''}" title="Your own metal: you build with it, and only you can spend it. The pot's metal is shared."><b>${resI('metal')} <span data-stash="metal">${v('metal')}</span>${dl('metal')}</b></div>`
       + `<div class="rs mine wide" title="rare metal · artifacts · trade goods · blueprints (tap Your stash for more)"><b>${mini('rare', 'rare metal: Tier 3 needs one')}${mini('art', 'artifacts: Tier 3 can use one')}${mini('goods', 'trade goods: swap for water, food, energy or metal')}${mini('bps', 'blueprints: build without one prerequisite')}${extra}</b></div>`;
   }
-  const fearName = id => { for (const k of Object.keys(X.fear)) { const c = X.fear[k].find(c => c.id === id); if (c) return c.name; } return id; };
-  const fearDef = id => { for (const k of Object.keys(X.fear)) { const c = X.fear[k].find(c => c.id === id); if (c) return c; } return null; };
+
+
   const lawDef = id => { for (const k of TR) { const l = X.laws[k].find(l => l.id === id); if (l) return Object.assign({ fac: k }, l); } return null; };
 
   // the box scrolls: all of this round's lines are in it
@@ -450,10 +459,10 @@
   function meHtml() {
     const st = U.st, p = Object.assign({}, P(me())), op = st.step; if (op && op.k === 'wake' && op.open && op.who === me()) { p.tr = Object.assign({}, p.tr); for (const id of op.cur) if (st.col[id]) p.tr[st.col[id].loyal]--; } // your picks are asleep: their sides don't show
     const mx = Math.max(12, ...SEATS.map(s => Math.max(...TR.map(k => P(s).tr[k]))));
-    let h = goalHtml() + `<h3 title="Standing picks the Czars and the President, and breaks ties in control. It is not points.">Standing</h3>`;
+    let h = goalHtml() + `<h3 title="Standing picks the Czars and the President, and breaks ties in control. It is not points.">Standing <small>tap a line: where it comes from</small></h3>`;
     for (const k of TR) {
       const v = p.tr[k], d = U.trk[k] || 0;
-      h += `<div class="trk${d ? ' pop' : ''}" title="${esc(X.tracks[k].what)}: ${esc(X.tracks[k].up)}"><span>${trI(k)}</span><span class="bar"><i style="width:${100 * clamp(v, 0, mx) / mx}%;background:${X.tracks[k].color}"></i></span><b>${v}${d ? `<small style="color:${d > 0 ? '#9be39b' : '#ff9a7a'};font-size:11px"> ${d > 0 ? '+' : ''}${d}</small>` : ''}</b></div>`;
+      h += `<div class="trk${d ? ' pop' : ''}" data-a="why" data-t="parts" data-v="${k}" title="${esc(X.tracks[k].what)}: ${esc(X.tracks[k].up)}"><span>${trI(k)}</span><span class="bar"><i style="width:${100 * clamp(v, 0, mx) / mx}%;background:${X.tracks[k].color}"></i></span><b>${v}${d ? `<small style="color:${d > 0 ? '#9be39b' : '#ff9a7a'};font-size:11px"> ${d > 0 ? '+' : ''}${d}</small>` : ''}</b></div>`;
     }
     if (!st.reckoned) {
       const z = CG.zoneAt(p.meter), zd = X.zones.find(x => x.id === z);
@@ -511,21 +520,24 @@
     const st = U.st, nx = X.game.elections.find(r => r > st.round);
     let h = `<h3>Czars <small>${nx ? 'next election: round ' + nx : 'no more elections'}</small></h3>`;
     for (const cz of X.CZ) {
-      const d = X.czars[cz], s = st.cz[cz], off = CG.czarOff(st, cz), w = (st.czWhy || {})[cz];
-      h += `<div class="czr small" data-a="czinfo" data-cz="${cz}" title="${esc(d.can)}. ${esc(d.does)}"><span style="width:16px;text-align:center">${d.icon}</span><span style="flex:1">${esc(d.name)}${w && (w.s === s || !s) ? `<br><span class="tiny muted">${esc(czHow(w))}</span>` : ''}</span><b style="color:${s ? seatCol(s) : '#777'}">${s ? esc(nm(s)) : '—'}${off ? ' (refuses)' : ''}</b></div>`;
+      const d = X.czars[cz], s = st.cz[cz], w = (st.czWhy || {})[cz];
+      const rc = cz === 'president' ? null : CG.seatRace(st, cz).filter(r => !r.holds).sort((a, b) => b.ok - a.ok || a.bar - b.bar || a.need.reduce((x, y) => x + y.n, 0) - b.need.reduce((x, y) => x + y.n, 0))[0];
+      h += `<div class="czr small" data-a="czinfo" data-cz="${cz}" title="${esc(d.can)}. ${esc(d.does)}"><span style="width:16px;text-align:center">${d.icon}</span><span style="flex:1">${esc(d.name)}${w && (w.s === s || !s) ? `<br><span class="tiny muted">${esc(czHow(w))}</span>` : ''}${rc ? `<br><span class="tiny muted">Next: ${esc(Tl.race(st, me(), rc, cz))}</span>` : ''}</span><b style="color:${s ? seatCol(s) : '#777'}">${s ? esc(nm(s)) : '—'}</b></div>`;
     }
     return h;
   }
   function stashSheet() {
     const st = U.st, p = P(me()), row = (k, what) => `<div class="sl"><span>${resIco(k)} <b>${stashNow(k)}</b> ${RESW[k]}${stashNow(k) === 1 || /s$/.test(RESW[k]) ? '' : 's'}</span><span class="muted">${what}</span></div>`;
-    modal({ dismiss: 1, html: `<h2>Your stash</h2><p class="small">What only you hold and spend. The <b>shared pot</b> (water, food, energy, metal) belongs to the whole colony: everyone's buildings pay into it, everyone drinks and eats from it, and every trip takes supplies from it.</p>
+    modal({ dismiss: 1, html: `<h2>Yours, and everybody's</h2><div class="two"><div><b>Yours alone</b><p class="small">Your stash, below. Nobody else can spend it. If you are blamed for a shortage, it pays first.</p></div><div><b>Everybody's</b><p class="small">The shared pot on top: water, food, power, metal. Every building fills it, everybody eats from it, and the trips take their packs from it.</p></div></div><h3>Your stash ${whyB(['yours'])}</h3>
       <div class="score">${row('metal', 'builds your buildings')}${row('rare', 'a Tier 3 building needs one (or an artifact)')}${row('art', 'stands in for rare metal')}${row('goods', 'swap one for water, food, energy or metal')}${row('bps', 'build without one prerequisite')}${['food', 'o2', 'energy'].filter(k => stashNow(k)).map(k => row(k, 'pays for you if you are blamed for a shortage')).join('')}</div>
-      <p class="small muted">Metal comes from your mines and refineries, missions, finds, trades, the pot (ask in the Build step), scrapping (half back), and 1 a round for each Czar seat you hold without a crisis. Every change shows with its reason under Your standing.</p>`, ok: 'Close' });
+      <p class="small muted">Metal comes from your mines and refineries, missions, finds, trades, the pot (ask in the Build step), scrapping (half back), and 1 a round for each Czar seat you keep. Every change shows with its reason under Your standing.</p><div class="row"><button class="btn sm" data-a="potinfo">What the pot pays tonight</button></div>`, ok: 'Close' });
   }
   function czarSheet(cz) {
-    const st = U.st, d = X.czars[cz], s = st.cz[cz], w = (st.czWhy || {})[cz], nx = X.game.elections.find(r => r > st.round);
-    modal({ dismiss: 1, html: `<h2>${d.icon} ${esc(d.name)}</h2><p><b>What the seat does:</b> ${esc(d.does)}</p><p class="small"><b>Who can hold it:</b> ${esc(d.can)}. ${cz === 'president' ? `Elections in rounds ${X.game.elections.join(', ')}${nx ? '; the next is round ' + nx : ''}.` : 'The President fills empty seats at the start of each round, with the leader who qualifies and holds the fewest seats. A crisis on the seat\'s watch costs it for a round; a round with no crisis pays its holder 1 metal.'}</p>
-      <p class="small"><b>Now:</b> ${s ? `<span style="color:${seatCol(s)}">${esc(nm(s))}</span>${w && w.s === s ? `, since round ${w.r}: ${esc(w.why)}.` : '.'}` : `empty${w ? ` since round ${w.r}: ${esc(w.why)}.` : '.'}`}</p>`, ok: 'Close' });
+    const st = U.st, d = X.czars[cz], s = st.cz[cz], w = (st.czWhy || {})[cz], nx = X.game.elections.find(r => r > st.round), V = cz === 'president' ? Tl.voters(st, me()) : null;
+    const race = V ? SEATS.slice().sort((a, b) => V.votes[b] - V.votes[a]).map(x => `<div class="sl"><span>${whoS(x)}</span><b>${V.votes[x]} votes${x === V.pres ? ' ★' : ''}</b></div>`).join('') : CG.seatRace(st, cz).map(r => `<div class="sl${r.holds ? ' ok' : ''}"><span style="color:${seatCol(r.s)}">${esc(Tl.race(st, me(), r, cz))}</span></div>`).join('');
+    modal({ dismiss: 1, html: `<h2>${d.icon} ${esc(d.name)}</h2><p>${s ? whoS(s) : 'Nobody'}${w && (w.s === s || !s) ? ` <span class="small muted">since round ${w.r}: ${esc(w.why)}</span>` : ''}</p>
+      <h3>What it does</h3><p class="small">${esc(d.does)}</p><h3>How you get it ${whyB([cz === 'president' ? 'vote' : 'getseat'])}</h3><p class="small">${esc(d.can)}. ${cz === 'president' ? (nx ? `The next vote is in round ${nx}.` : 'There are no more votes.') : 'When the seat is empty, the President gives it to whoever fits and has the fewest seats.'}</p><h3>How you lose it ${whyB(['loseseat'])}</h3><p class="small">${esc(d.lose)}</p>
+      <h3>${V ? 'If we voted now' : 'Who is close'}</h3><div class="score">${race}</div>`, ok: 'Close' });
   }
   function renderLeft() {
     if (phone()) return;
@@ -536,7 +548,7 @@
   function cellPx() { return $('grid').clientWidth / N; }
   function planCrew(b) {
     const st = U.st, s = st.step;
-    if (s && s.k === 'assign' && s.who === me() && b.owner === me()) return Object.keys(U.plan).filter(c => U.plan[c] === 'b:' + b.iid);
+    if (s && s.k === 'commit' && s.who === me() && b.owner === me()) return Object.keys(U.plan).filter(c => U.plan[c] === 'b:' + b.iid);
     return b.crew || [];
   }
   function tileOut(b, crew) {
@@ -569,7 +581,7 @@
     }
     // buildings
     for (const b of CG.blds(st, s0)) {
-      const d = B[b.id], crew = planCrew(b), dark = CG.isDark(st, b), assigning = mineStep && step.k === 'assign';
+      const d = B[b.id], crew = planCrew(b), dark = CG.isDark(st, b), assigning = mineStep && step.k === 'commit';
       const pad = 3, fresh = U.fresh && U.fresh[b.iid];
       let chips = '';
       for (let i = 0; i < d.slots.length; i++) {
@@ -679,8 +691,8 @@
     const st = U.st; if (!st) return;
     const step = st.step, mineStep = step && step.who === me(), cell = cellFrom(e);
     const chip = e.target.closest('[data-a="unc"]'), tile = e.target.closest('[data-iid]');
-    if (mineStep && step.k === 'assign') {
-      if (chip) { U.plan[chip.dataset.cid] = 'rest'; Snd.play('tap'); render(); return; }
+    if (mineStep && step.k === 'commit') {
+      if (chip) { if ((step.forced || {})[chip.dataset.cid]) return; U.plan[chip.dataset.cid] = 'rest'; Snd.play('tap'); render(); return; }
       if (tile) return assignToBuilding(tile.dataset.iid);
     }
     if (mineStep && (step.k === 'build' || step.k === 'place')) {
@@ -703,7 +715,7 @@
 
   // ---------- drag a person: from the tray to a building or a lesson, from job to job, or back out ----------
   // Sideways still scrolls the tray (touch-action: pan-x); a tap still picks them, then tap where they go.
-  const dropAt = (x, y) => { const el = document.elementFromPoint(x, y); if (!el) return null; const b = el.closest('.bt[data-iid]'), m = el.closest('[data-a="train"][data-spec]'); return b ? { el: b, iid: b.dataset.iid } : m ? { el: m, spec: m.dataset.spec } : { el: null }; };
+  const dropAt = (x, y) => { const el = document.elementFromPoint(x, y); if (!el) return null; const b = el.closest('.bt[data-iid]'), m = el.closest('[data-a="train"][data-spec]'), t = el.closest('[data-a="trip"][data-mid]'); return b ? { el: b, iid: b.dataset.iid } : t ? { el: t, mid: t.dataset.mid } : m ? { el: m, spec: m.dataset.spec } : { el: null }; };
   function dragEnd(e, off) {
     const d = U.drag; if (!d || (e && e.pointerId !== d.id)) return; U.drag = null;
     if (!d.on) return;
@@ -712,8 +724,9 @@
     if (off || !assigningNow()) { U.selC = null; render(); return; }
     const t = dropAt(e.clientX, e.clientY) || {}, was = U.plan[d.cid]; U.selC = d.cid;
     if (t.iid && was !== 'b:' + t.iid) assignToBuilding(t.iid);
+    else if (t.mid) { if (was !== 'm:' + t.mid) assignToTrip(t.mid); }
     else if (t.spec) { if (!new RegExp('^t:[^:]+:' + t.spec + '$').test(was || '')) assignToLesson(t.spec); }
-    else if (!t.iid && was && was !== 'rest') { U.plan[d.cid] = 'rest'; Snd.play('tap'); }
+    else if (!t.iid && !t.mid && was && was !== 'rest') { U.plan[d.cid] = 'rest'; Snd.play('tap'); }
     U.selC = null; render();
   }
   document.addEventListener('pointerdown', e => {
@@ -751,7 +764,7 @@
     if (/^m:/.test(j)) { const m = CG.mdef(j.slice(2)); return '→' + (m.loc ? X.locs[m.loc].name : m.name.split(/[ :]/).filter(w => w.length > 3)[0]); }
     return 'Free';
   }
-  const assigningNow = () => { const s = U.st.step; return s && s.k === 'assign' && s.who === me(); };
+  const assigningNow = () => { const s = U.st.step; return s && s.k === 'commit' && s.who === me(); };
   const kn = c => CG.knows(U.st, c, me());
   // a little person: the same face every time you meet them. Their coat is their side's colour (grey: not known)
   function faceSvg(c, col) {
@@ -822,9 +835,9 @@
   }
   // one of your people: face, name, job and strength, whose side they are on, and where they are going
   function crewCard(c) {
-    const lc = kn(c) ? X.tracks[c.loyal].color : '#6d6a62', can = CG.canWork(U.st, c), jl = jobLabel(c), as = assigningNow(), full = as || phone();
+    const lc = kn(c) ? X.tracks[c.loyal].color : '#6d6a62', can = CG.canWork(U.st, c), jl = jobLabel(c), as = assigningNow(), full = as || phone(), at = as && tripAt(), sn = at && can ? CG.strength(U.st, c, at) : 0;
     const tr = c.tk && c.trait !== 'none' ? X.traits[c.trait].name : '';
-    return `<button class="cc${U.selC === c.id ? ' sel' : ''}${can ? '' : ' off'}${as && can && jl !== 'Free' ? ' busy' : ''}" data-a="selc" data-cid="${c.id}" style="--c:${lc}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, strength ${c.skill}${tr ? '. ' + esc(tr) + ': ' + esc(X.traits[c.trait].text) : ''}">${c.health < 2 ? '<span class="hp">♥ hurt</span>' : c.woke === U.st.round && U.st.round ? '<span class="newb">new</span>' : ''}${faceSvg(c, lc)}<b>${esc(c.name.split(' ')[0])}${tr ? ' <i title="' + esc(X.traits[c.trait].text) + '">✱</i>' : ''}${swayH(c)}</b><span class="sp">${X.specs[c.spec].icon}${full ? ' ' + X.specs[c.spec].name : ''}</span>${pipsH(c.skill)}${kn(c) ? `<span class="belb" data-a="bel" data-cid="${c.id}" title="What ${esc(c.name.split(' ')[0])} believes">${belSvg(c)}</span>` : ''}${kn(c) ? nearH(c) : ''}${sideH(c, !full)}<span class="job">${jl === 'Free' ? '&nbsp;' : full ? esc(jl) : esc(jl.replace(/^([⌂→]).*/, '$1'))}</span></button>`;
+    return `<button class="cc${U.selC === c.id ? ' sel' : ''}${can ? '' : ' off'}${as && can ? jl !== 'Free' ? ' busy' : ' free' : ''}" data-a="selc" data-cid="${c.id}" style="--c:${lc}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, strength ${c.skill}${tr ? '. ' + esc(tr) + ': ' + esc(X.traits[c.trait].text) : ''}">${c.health < 2 ? '<span class="hp">♥ hurt</span>' : c.woke === U.st.round && U.st.round ? '<span class="newb">new</span>' : ''}${faceSvg(c, lc)}<b>${esc(c.name.split(' ')[0])}${tr ? ' <i title="' + esc(X.traits[c.trait].text) + '">✱</i>' : ''}${swayH(c)}</b><span class="sp">${X.specs[c.spec].icon}${full ? ' ' + X.specs[c.spec].name : ''}</span>${pipsH(c.skill)}${sn ? `<i class="str s${sn} at" title="counts ${sn} at ${placeN(at)}">${sn}</i>` : ''}${kn(c) ? `<span class="belb" data-a="bel" data-cid="${c.id}" title="What ${esc(c.name.split(' ')[0])} believes">${belSvg(c)}</span>` : ''}${kn(c) ? nearH(c) : ''}${sideH(c, !full)}<span class="job">${jl === 'Free' ? as ? 'free' : '&nbsp;' : full ? esc(jl) : esc(jl.replace(/^([⌂→]).*/, '$1'))}</span></button>`;
   }
   // while you plan: who this trip would pull where, if it works
   function swayH(c) {
@@ -832,12 +845,12 @@
     const w = Tl.sway(U.st, me(), U.plan)[c.id]; if (!w || (w.k === c.loyal && !w.set)) return '';
     return `<span class="sway" style="color:${X.tracks[w.k].color}" title="If it works, ${esc(U.st.col[w.by].name.split(' ')[0])} pulls them toward ${X.tracks[w.k].name}${w.set ? ', for good' : w.flip ? ': they change sides' : ''}">${w.set ? '🔒' : w.flip ? '⇄' : '↗'}${X.tracks[w.k].icon}</span>`;
   }
-  function crewList() { const sp = U.st.step, hid = sp && sp.k === 'wake' && sp.open && sp.who === me() ? sp.opts : [], fr = c => assigningNow() && U.plan[c.id] && U.plan[c.id] !== 'rest' ? 0 : 1; return CG.awake(U.st, me()).filter(c => hid.indexOf(c.id) < 0).concat(Object.values(U.st.col).filter(c => c.owner === me() && c.state === 'away')).sort((a, b) => (CG.canWork(U.st, b) - CG.canWork(U.st, a)) || fr(b) - fr(a) || (a.id < b.id ? -1 : 1)); }
+  function crewList() { const sp = U.st.step, hid = sp && sp.k === 'wake' && sp.open && sp.who === me() ? sp.opts : [], fr = c => assigningNow() && U.plan[c.id] && U.plan[c.id] !== 'rest' ? 0 : 1; return CG.awake(U.st, me()).filter(c => hid.indexOf(c.id) < 0).concat(Object.values(U.st.col).filter(c => c.owner === me() && c.state === 'away')).sort((a, b) => (CG.canWork(U.st, b) - CG.canWork(U.st, a)) || fr(b) - fr(a) || (assigningNow() && tripAt() ? CG.strength(U.st, b, tripAt()) - CG.strength(U.st, a, tripAt()) : 0) || (a.id < b.id ? -1 : 1)); }
   function renderCrew() {
     if (phone()) return;
     const cs = crewList();
     const as = assigningNow(), free = as ? cs.filter(c => CG.canWork(U.st, c) && jobLabel(c) === 'Free').length : 0, el = $('crew'); el.classList.toggle('tray', !!as);
-    el.innerHTML = `<div id="crewHead"><b>${as ? 'Send them' : 'Crew'}</b><span>${as ? `${free} free${free ? ": drag them" : ""}` : cs.length}</span><button class="belbtn" data-a="belmap" title="What your people believe">◈ Beliefs</button></div>` + cs.map(crewCard).join('');
+    el.innerHTML = `<div id="crewHead"><b>${as ? 'Send them' : 'Crew'}</b><span>${as ? `${free} free${tripAt() ? ': tap who goes to ' + placeN(tripAt()) : free ? ': drag them' : ''}` : cs.length}</span><button class="belbtn" data-a="belmap" title="What your people believe">◈ Beliefs</button></div>` + cs.map(crewCard).join('');
   }
 
   // ---------- rivals ----------
@@ -940,7 +953,7 @@
   function ensurePlan() {
     const st = U.st, s = st.step, key = st.round + ':' + me();
     if (U.planKey === key) return;
-    U.planKey = key; U.plan = {}; U.selC = null;
+    U.planKey = key; U.plan = {}; U.selC = null; U.tripAt = s.mids[0] || null; U.warned = 0;
     // last round's buildings carry over, so a settled crew needs no re-sending
     for (const c of CG.awake(st, me())) {
       if (!CG.canWork(st, c)) continue;
@@ -966,6 +979,15 @@
     if (!c) { caption('Nobody free to send. Take someone off a job first.'); return; }
     if (!CG.canWork(st, c)) { caption(`${c.name} can't work this round.`, 'bad'); return; }
     U.plan[c.id] = 'b:' + iid; U.selC = null; Snd.play('tap'); render();
+  }
+  // trips: the one you are filling (tap people and they go there), and who of yours goes where
+  const tripAt = () => { const s = U.st.step; return s && s.k === 'commit' && s.mids.indexOf(U.tripAt) >= 0 ? U.tripAt : null; };
+  const tripCrew = mid => Object.keys(U.plan).filter(c => U.plan[c] === 'm:' + mid && U.st.col[c]);
+  const tripOdds = (mid, crew) => CG.oddsFor(U.st, me(), mid, crew, { packs: U.st.step.give[mid] || 0, plan: U.plan });
+  function assignToTrip(mid) {
+    const st = U.st, c = U.selC ? st.col[U.selC] : null; if (!c) return;
+    const w = CG.goWhy(st, me(), c); if (w) { caption(esc(w) + '.', 'bad'); return; }
+    U.plan[c.id] = U.plan[c.id] === 'm:' + mid ? 'rest' : 'm:' + mid; U.selC = null; Snd.play('tap'); render();
   }
   // lessons: a building teaches the jobs it uses. One button per job; the lesson goes to a building with a free place
   const lessons = iid => Object.values(U.plan).filter(t => t.indexOf('t:' + iid + ':') === 0).length;
@@ -996,66 +1018,121 @@
     const key = (opts && opts.key) || 'm:' + mid, cm = chipsNow()[key];
     return `<button class="mcard" style="--c:${col}" data-a="${opts && opts.a || 'rec'}" data-mid="${mid}" data-ck="${key}" title="Need ${m.tg + hard} on the dice (${m.gr + hard} for the full haul) · danger ${m.dg} · takes: ${m.specs.map(s => X.specs[s].name).join(', ')}">
       <h4>${m.job ? `<span style="color:${X.jobs[m.job].color}">${X.jobs[m.job].icon}</span>` : ''}${esc(m.loc ? X.locs[m.loc].name : m.name)} ${tgs.join(' ')}<span class="sp">${m.specs.map(s => X.specs[s].icon).join('')}</span></h4>
-      ${chipsH(cm || [{ t: 'res', s: me(), k: Object.keys(m.rew)[0], n: m.rew[Object.keys(m.rew)[0]] || 1, ok: 1 }], '')}${extra ? `<span class="chips">${extra}</span>` : ''}
+      ${m.loc ? suitsH(mid) : ''}${chipsH(cm || [{ t: 'res', s: me(), k: Object.keys(m.rew)[0], n: m.rew[Object.keys(m.rew)[0]] || 1, ok: 1 }], '')}${extra ? `<span class="chips">${extra}</span>` : ''}
     </button>`;
   }
 
   // ---------- the trips: who goes, what each one needs, what it got, and whether it goes ----------
-  // a need: what they ask for, and once the Czars have chosen, whether they got it
-  const needH = (M, k, mark) => !M.need[k] ? '' : `<i class="nd${mark ? M.got[k] >= M.need[k] ? ' ok' : ' no' : ''}" style="--k:${X.res[k].color}" title="${M.need[k]} ${esc(RESW[k])}${mark ? M.got[k] >= M.need[k] ? ': they have it' : ': they go without' : ''}">${X.res[k].icon}${M.need[k]}${mark ? M.got[k] >= M.need[k] ? '✓' : '✗' : ''}</i>`;
+  // the packs a trip has: 1 food and 1 water each, feeding so many people
+  const packsH = (n, x) => `<i class="nd${x === 1 ? ' ok' : x === 0 ? ' no' : ''}" title="${n} pack${n === 1 ? '' : 's'}: ${n} food and ${n} water, enough for ${n * CG.packFeeds(U.st)} people">▤${n}</i>`;
   const oddsH = (p, t) => `<i class="od ${p >= 0.7 ? 'up' : p >= 0.4 ? 'mid' : 'dn'}">${pct(p)}${t ? ` <small>${t}</small>` : ''}</i>`;
   const placeN = mid => esc(X.locs[CG.mdef(mid).loc].name), tripsNow = () => (U.st.trips || []).filter(mid => (U.st.miss || {})[mid]), voteOf = mid => (U.st.voted || []).find(v => v.mid === mid) || { by: [] };
   // who voted for a place: a chip a leader, with how many cards
   const votersH = mid => { const n = {}; for (const s of voteOf(mid).by) n[s] = (n[s] || 0) + 1; return SEATS.filter(s => n[s]).map(s => `<i class="sn" style="--s:${seatCol(s)}" title="${esc(nm(s))}: ${n[s]} card${n[s] === 1 ? '' : 's'} for it">${esc(shortNm(s))}${n[s] > 1 ? ' ' + n[s] : ''}</i>`).join(''); };
+  // the jobs that count most at a place, in words
+  const suitsH = (mid, short) => { const l = Tl.suits(U.st, mid); return l.length ? `<span class="suits" title="these jobs count ${X.strength.right} there, any other job ${X.strength.job}, a Civilian ${X.strength.regular}">Best: ${l.map(k => `${X.specs[k].icon}${short ? '' : ' ' + esc(X.specs[k].name) + 's'}`).join(short ? '' : ', ')}</span>` : ''; };
   // the prizes a trip has if it works: what the cards played there give
   const poolH = mid => { const l = CG.pool(U.st, CG.mdef(mid).loc).give.map(c => prizeWords({ cards: [c.id] }).join(' and ')), m = CG.mdef(mid); return l.concat(m.find ? ['A find'] : []).map(t => `<span>★ ${esc(t)}</span>`).join(''); };
   function tripRow(mid, o) {
-    const st = U.st, m = CG.mdef(mid), J = X.jobs[m.job], n0 = CG.missionNeed(st, mid, 0);
-    return `<${o && o.a ? `button data-a="${o.a}" data-mid="${mid}"` : 'div'} class="trip${o && o.on != null ? o.on ? ' on' : ' offt' : ''}" style="--k:${J.color}"><span class="tn">${J.icon} ${placeN(mid)}${st.recAI === mid && !st.reckoned ? ' <small>◉</small>' : ''}${st.recPres === mid ? ' <small>★</small>' : ''}</span><span class="ts">${o && o.mid ? o.mid : `<small>${voteOf(mid).by.length} vote${voteOf(mid).by.length === 1 ? '' : 's'}</small> ${votersH(mid)}`}</span><span class="tnd">${o && o.right != null ? o.right : `${n0.food ? `<i class="nd" title="eats ${n0.food} food">✿${n0.food}</i>` : ''}${n0.o2 ? `<i class="nd" title="drinks ${n0.o2} water">💧${n0.o2}</i>` : ''}`}</span>${o && o.pool === 0 ? '' : `<span class="pz">${poolH(mid) || '<span class="muted">no prizes</span>'}</span>`}${o && o.tag ? `<span class="tg2">${o.tag}</span>` : ''}</${o && o.a ? 'button' : 'div'}>`;
+    o = o || {}; const st = U.st, J = X.jobs[CG.mdef(mid).job], b = o.a;
+    return `<${b ? `button data-a="${b}" data-mid="${mid}"` : 'div'} class="trip${o.on != null ? o.on ? ' on' : ' offt' : ''}" style="--k:${J.color}"><span class="tn">${J.icon} ${placeN(mid)}${st.recAI === mid && !st.reckoned ? ' <small title="HALCYON\'s pick: harder">◉</small>' : ''}${st.recPres === mid ? ' <small title="the President\'s pick">★</small>' : ''}</span><span class="ts">${o.mid ? o.mid : `<small>${voteOf(mid).by.length} vote${voteOf(mid).by.length === 1 ? '' : 's'}</small> ${votersH(mid)}`}</span><span class="tnd">${o.right != null ? o.right : `<i class="nd" title="it needs ${CG.targetOf(st, mid)} on the dice">⚄ ${CG.targetOf(st, mid)}</i>`}</span>${o.pool === 0 ? '' : `<span class="pz">${suitsH(mid)} ${poolH(mid) || '<span class="muted">no prizes</span>'}</span>`}${o.tag ? `<span class="tg2">${o.tag}</span>` : ''}</${b ? 'button' : 'div'}>`;
   }
   // everybody's people, side by side: how strong each group is, who eats, and how likely it is
   function musterHtml(list) {
     const st = U.st;
-    return `<div class="trips">${list.map(x => { const M = { crew: x.crew.filter(c => st.col[c]), need: x.need, got: x.got }, g = {}; for (const c of M.crew) { const o = st.col[c].owner, y = g[o] = g[o] || { n: 0, s: 0 }; y.n++; y.s += CG.strength(st, st.col[c], x.mid); }
-      const l = Object.keys(g).sort((a, b) => g[b].s - g[a].s), od = CG.oddsFor(st, me(), x.mid, M.crew, { lack: CG.lacks(M).length });
-      return tripRow(x.mid, { pool: 0, mid: l.map(s => `<i class="sn" style="--s:${seatCol(s)}" title="${esc(nm(s))}: ${g[s].n} people, strength ${g[s].s}">${s === me() ? 'You' : esc(shortNm(s))} <b>${g[s].s}</b></i>`).join(''), right: `${needH(M, 'food', 1)}${needH(M, 'o2', 1)}${od ? oddsH(od.p) : ''}` }); }).join('')}</div>`;
+    return `<div class="trips">${list.map(x => { const crew = x.crew.filter(c => st.col[c]), g = {}; for (const c of crew) { const o = st.col[c].owner, y = g[o] = g[o] || { n: 0, s: 0 }; y.n++; y.s += CG.strength(st, st.col[c], x.mid); }
+      const l = Object.keys(g).sort((a, b) => g[b].s - g[a].s), od = CG.oddsFor(st, me(), x.mid, crew, { packs: x.got });
+      return tripRow(x.mid, { pool: 0, mid: l.map(s => `<i class="sn" style="--s:${seatCol(s)}" title="${esc(nm(s))}: ${g[s].n} people, strength ${g[s].s}">${s === me() ? 'You' : esc(shortNm(s))} <b>${g[s].s}</b></i>`).join(''), right: `${packsH(x.got, x.hungry.length ? 0 : 1)}${od ? oddsH(od.p) : ''}`, tag: x.hungry.length ? `<span class="badc">${x.hungry.length} of ${crew.length} go hungry: they roll ${X.lack.dice} lower</span>` : '' }); }).join('')}</div>`;
   }
-  // the Food Czar or the Water Czar: how much the trips get in all. The other one says theirs without seeing this
+  const step2 = (a, id, n, less, more, w) => `<span class="st2"><button class="btn" data-a="${a}" data-d="-1" data-v="${id}"${less ? '' : ' disabled'} aria-label="less">−</button><b>${n}</b><button class="btn" data-a="${a}" data-d="1" data-v="${id}"${more ? '' : ' disabled'} aria-label="more">+</button>${w ? `<small>${w}</small>` : ''}</span>`;
+  const packsW = n => `${n} pack${n === 1 ? '' : 's'}`, feedsW = n => n ? `feeds ${n * CG.packFeeds(U.st)}` : 'feeds nobody';
+  // the Supply Czar: which places get packs, and how many each
   function supplyHtml(step) {
-    const st = U.st, k = step.res, key = st.round + ':' + k; if (U.supKey !== key) { U.supKey = key; U.supN = CG.botAction(st, me()).n; }
-    const n = U.supN = clamp(U.supN, 0, step.pot), home = Tl.needs(st)[k], left = step.pot - n, own = st.voted.slice(0, X.trips).reduce((a, v) => a + CG.missionNeed(st, v.mid, 0)[k], 0), fed = Math.max(0, n - own) * X.need.per;
-    return `<div class="sec"><h3>${X.res[k].icon} How much ${RESW[k]} for the trips?</h3>
-      <div class="stepper"><button class="btn" data-a="supdn"${n ? '' : ' disabled'} aria-label="less">−</button><b>${n}</b><button class="btn" data-a="supup"${left ? '' : ' disabled'} aria-label="more">+</button></div>
-      <div class="box facts"><div class="wrow"><i class="ti">☺</i><span>${n < own ? `The ${Math.min(X.trips, st.voted.length)} places with the most votes need ${own} before anybody goes` : `Enough for about ${fed + X.need.per} people on the ${Math.min(X.trips, st.voted.length)} trips with the most votes`}</span>${whyB(['need'])}</div>
-      <div class="wrow${left < home ? ' bad' : ''}"><i class="ti">${X.res[k].icon}</i><span>${left || "None"} ${left > 1 ? "stay" : "stays"} in the pot. Tonight the colony ${k === 'food' ? 'eats' : 'drinks'} ${home}</span>${whyB(['pot'])}</div></div>
-      <button class="btn go big" data-a="supgo">${n ? `Give ${n} ${RESW[k]}` : 'Give nothing'}</button>
-      <h3 class="mt">The votes</h3><div class="trips">${st.voted.map(v => tripRow(v.mid)).join('')}</div></div>`;
+    const st = U.st; if (U.supKey !== st.round) { U.supKey = st.round; U.supG = Object.assign({}, CG.botAction(st, me()).give); }
+    const G = U.supG, all = step.mids.reduce((a, m) => a + (G[m] || 0), 0), T = CG.tonight(st), left = k => step[k] - all;
+    const row = k => `<div class="wrow${left(k) < T[k].all ? ' bad' : ''}"><i class="ti">${X.res[k].icon}</i><span>${left(k)} ${RESW[k]} stay${left(k) === 1 ? 's' : ''} in the pot. Tonight takes ${T[k].all}, before the buildings add theirs${st.lastMade ? ` (${st.lastMade[k]} last round)` : ''}</span></div>`;
+    return `<div class="sec">${advH()}<h3>▤ Who gets supplies? <small>${all} of ${step.max} packs</small></h3><div class="trips">${step.mids.map(m => tripRow(m, { pool: phone() ? 0 : 1, right: step2('sup', m, G[m] || 0, G[m] > 0, all < step.max, feedsW(G[m] || 0)) })).join('')}</div>
+      <div class="box facts">${row('food')}${row('o2')}<div class="wrow"><i class="ti">☹</i><span>If food or water runs out tonight, you lose this seat</span>${whyB(['loseseat'])}</div></div>
+      <button class="btn go big" data-a="supgo">${all ? `Send ${packsW(all)}` : step.max ? 'Send nothing' : 'The pot is empty: send nothing'}</button></div>`;
   }
-  // the Mission Czar: the places with votes; pick the trips
+  // the Mission Czar: the places with votes; pick the trips, and move the packs if you like
   function announceHtml(step) {
-    const st = U.st; if (U.annKey !== st.round) { U.annKey = st.round; U.annSel = []; }
-    const n = U.annSel.length, sum = k => U.annSel.reduce((a, m) => a + CG.missionNeed(st, m, 0)[k], 0);
-    return `<div class="sec"><h3>➤ Which trips go? <small>${n} of ${step.max}</small></h3><div class="trips">${step.mids.map(mid => tripRow(mid, { a: 'ann', on: U.annSel.indexOf(mid) >= 0, tag: U.annSel.indexOf(mid) >= 0 ? '✓ goes' : '' })).join('')}</div>
-      <p class="small muted">You have ${resI('food', st.sup.food)} and ${resI('o2', st.sup.o2)}. These trips need ${resI('food', sum('food'))} and ${resI('o2', sum('o2'))}, and 1 more of each for every ${X.need.per} people. A leader who gets none of their votes is cross with you. ${whyB(['lack'])}</p>
+    const st = U.st; if (U.annKey !== st.round) { U.annKey = st.round; U.annSel = []; U.annG = {}; }
+    const n = U.annSel.length, G = U.annG, used = U.annSel.reduce((a, m) => a + (G[m] || 0), 0), was = m => step.give[m] || 0, moved = U.annSel.filter(m => (G[m] || 0) < was(m) || (!was(m) && !(G[m] > 0) && step.all));
+    return `<div class="sec">${advH()}<h3>➤ Which trips go? <small>${n} of ${step.max}</small></h3><div class="trips">${step.mids.map(m => { const on = U.annSel.indexOf(m) >= 0; return tripRow(m, { a: 'ann', on, pool: phone() ? 0 : 1, right: `<i class="nd" title="it needs ${CG.targetOf(st, m)} on the dice">⚄ ${CG.targetOf(st, m)}</i>${packsH(was(m))}`, tag: on ? '✓ goes' : '' }) + (on ? `<div class="under">${step2('annp', m, G[m] || 0, G[m] > 0, used < step.all, `${feedsW(G[m] || 0)}${(G[m] || 0) !== was(m) ? `. The Supply Czar sent ${was(m)}` : ''}`)}</div>` : ''); }).join('')}</div>
+      <div class="box facts"><div class="wrow"><i class="ti">▤</i><span>${st.sup.by ? `${st.sup.by === me() ? 'You' : esc(shortNm(st.sup.by))} sent ${packsW(step.all)}` : `${packsW(step.all)} came`}. ${step.all - used > 0 ? `${step.all - used} not given out: they stay in the pot` : 'All are given out'}</span>${whyB(['need'])}</div>
+      <div class="wrow${moved.length ? ' bad' : ''}"><i class="ti">${moved.length ? '☹' : '⚖'}</i><span>${moved.length ? `You changed what ${esc(moved.map(m => X.locs[CG.mdef(m).loc].name).join(' and '))} get${moved.length > 1 ? '' : 's'}. If it fails because people are hungry, that is your fault` : 'If most of your trips fail, you lose this seat'}</span>${whyB(['whose'])}</div></div>
       <div class="row"><button class="btn sm" data-a="annauto">Suggest</button><button class="btn go" data-a="anngo"${n ? '' : ' disabled'}>${n ? `Announce ${n} trip${n === 1 ? '' : 's'}` : 'Pick a trip'}</button></div></div>`;
   }
-  // everybody, in secret: tap a trip, then tap who goes there
-  function commitHtml(step) {
-    const st = U.st, s0 = me(); if (U.comKey !== st.round) { U.comKey = st.round; U.com = {}; U.comAt = step.mids[0]; }
-    if (step.mids.indexOf(U.comAt) < 0) U.comAt = step.mids[0];
-    const at = U.comAt, m = CG.mdef(at), forced = (st.draft.forced || {})[s0] || {}, str = mid => comOf(mid).reduce((a, c) => a + CG.strength(st, st.col[c], mid), 0), J = X.jobs[m.job];
-    const all = CG.awake(st, s0), ok = all.filter(c => !CG.goWhy(st, s0, c)).sort((a, b) => CG.strength(st, b, at) - CG.strength(st, a, at) || b.skill - a.skill || (a.id < b.id ? -1 : 1)), crew = comOf(at).concat(Object.keys(forced).filter(c => forced[c] === at)), od = CG.oddsFor(st, s0, at, crew, { lack: 0 }), hard = CG.aiHard(st, at), dg = m.dg + CG.pool(st, m.loc).danger;
-    const whereOf = id => step.mids.find(x => comOf(x).indexOf(id) >= 0), total = step.mids.reduce((a, x) => a + comOf(x).length, 0), no = all.length - ok.length;
-    return `<div class="sec crewpick" style="--k:${J.color}"><div class="trips tabs4">${step.mids.map(mid => tripRow(mid, { a: 'comat', on: mid === at, pool: phone() && mid !== at ? 0 : 1, right: `<i class="str${str(mid) ? ' some' : ''}" title="your strength there">${str(mid)}</i>`, mid: `<small>${comOf(mid).length ? `${comOf(mid).length} go` : 'nobody yet'}</small>` })).join('')}</div>
-      <h3>${J.icon} Who goes to ${esc(X.locs[m.loc].name)}? <small>yours: strength ${str(at)}</small></h3>
-      <div class="pickers">${ok.map(c => { const w = whereOf(c.id), on = w === at; return `<button class="cc pk2${on ? ' sel' : ''}${w && !on ? ' away' : ''}" data-a="comt" data-cid="${c.id}" style="--c:${kn(c) ? X.tracks[c.loyal].color : '#6d6a62'}" title="${esc(c.name)}: ${esc(X.specs[c.spec].name)}, level ${c.skill}, strength ${CG.strength(st, c, at)} here">${faceSvg(c, kn(c) ? X.tracks[c.loyal].color : '#7f8b92')}<span class="cx"><b>${on ? '✓ ' : ''}${esc(c.name.split(' ')[0])}</b><small>${X.specs[c.spec].icon} ${w && !on ? `at ${placeN(w)}` : `${esc(X.specs[c.spec].name)} ${pipsH(c.skill)}`}</small></span><i class="str s${CG.strength(st, c, at)}">${CG.strength(st, c, at)}</i></button>`; }).join('') || '<p class="small badc">Nobody can go this round.</p>'}</div>
-      ${no ? `<p class="tiny muted">${no} can't go: hurt, resting or taken by HALCYON.</p>` : ''}
-      <div class="box facts"><div class="wrow"><i class="ti">⚄</i><span>${od ? `With only yours, fed: ${oddsH(od.p)}` : 'It needs people to work'}${hard ? `. HALCYON's trip: ${hard} harder` : ''}. ${dg > 0 ? `${Math.min(6, dg)} in 6 somebody gets hurt` : 'Nobody gets hurt if it works'}</span>${whyB(['danger', Math.max(1, dg)])}</div>
-        <div class="wrow"><i class="ti">▣</i><span>All trips share ${resI('food', step.food)} and ${resI('o2', step.o2)}. Most votes eats first</span>${whyB(['need'])}</div>
-        <div class="wrow"><i class="ti">★</i><span>The strongest group picks a prize first</span>${whyB(['strong'])}</div></div>
-      <div class="row"><button class="btn sm" data-a="comauto">Suggest</button><button class="btn go" data-a="comgo">${total ? `Send ${total}, keep ${ok.length - total}` : 'Send nobody'}</button></div></div>`;
+  // everybody, in secret, in one go: a trip, a building or a lesson for each of your people
+  function tripDrops(step) {
+    const st = U.st, sel = U.selC && st.col[U.selC], can = sel && !CG.goWhy(st, me(), sel), at = tripAt();
+    return `<div class="mdrops${step.mids.length === 4 ? ' m4' : ''}">${step.mids.map(m => {
+      const J = X.jobs[CG.mdef(m).job], crew = tripCrew(m), od = tripOdds(m, crew), feeds = (step.give[m] || 0) * CG.packFeeds(st);
+      const o2 = can && crew.indexOf(sel.id) < 0 ? tripOdds(m, crew.concat(sel.id)) : null, cl = o2 && o2.mood.n < (od ? od.mood.n : 0);
+      return `<button class="mdrop${at === m ? ' at' : ''}${crew.length ? ' on' : ''}${o2 ? ' drop' : ''}" data-a="trip" data-mid="${m}" style="--c:${J.color}" title="${placeN(m)}: needs ${CG.targetOf(st, m)} on the dice, everybody's together"><b>${J.icon} ${placeN(m)}${st.recAI === m && !st.reckoned ? ' ◉' : ''}</b><span class="who">${crew.map(c => `<i class="w${(step.forced || {})[c] ? ' fx' : ''}" data-cid="${c}">${esc(st.col[c].name.split(' ')[0])}</i>`).join('') || '<span class="muted">nobody yet</span>'}</span>
+        <span class="mft">${o2 ? `${oddsH(o2.p)}<i class="str s${CG.strength(st, sel, m)}">+${CG.strength(st, sel, m)}</i>${cl ? '<i class="od dn">⚡ argue</i>' : ''}` : `${od ? oddsH(od.p) : `<i class="od">⚄ ${CG.targetOf(st, m)}</i>`}<i class="od${crew.length > feeds ? ' dn' : ''}" title="packs for ${feeds} people, everybody's together">▤ ${feeds}</i>${od && od.mood.n ? `<i class="od ${od.mood.n > 0 ? 'up' : 'dn'}">${od.mood.n > 0 ? '☺' : '⚡'}${sgn(od.mood.n)}</i>` : ''}`}</span></button>`; }).join('')}</div>${tripWord(step)}`;
   }
-  const comOf = mid => (U.com || {})[mid] || [];
+  // one line under the trips: what is wrong with the one you are filling, or who suits it and what it can bring
+  function tripWord(step) {
+    const st = U.st, m = tripAt() || step.mids[0]; if (!m) return ''; const crew = tripCrew(m), od = tripOdds(m, crew), feeds = (step.give[m] || 0) * CG.packFeeds(st), f = c => esc((st.col[c] || { name: '?' }).name.split(' ')[0]), N = placeN(m), md = od && od.mood;
+    const row = (c, t, why, bad) => `<div class="wrow tword${bad ? ' bad' : ''}"><i class="ti">${c}</i><span>${t}</span>${whyB(why)}</div>`, dgr = od ? Math.round(od.risk * 6) : 0;
+    if (md && md.clash) return row('⚡', `${N}: ${f(md.clash[0])} and ${f(md.clash[1])} are zealots from opposite sides. They argue: the trip rolls ${-md.n} lower`, ['argue'], 1);
+    if (md && md.n < 0) return row('⚡', `${N}: ${md.far ? `${f(md.far[0])} and ${f(md.far[1])} believe very different things` : 'they are far apart'}. They argue: the trip rolls ${-md.n} lower`, ['argue'], 1);
+    if (crew.length > feeds) return row('▤', `${N}: packs for ${feeds || 'nobody'}, and you alone send ${crew.length}. The hungry roll ${X.lack.dice} lower`, ['lack'], 1);
+    if (dgr >= 3) return row('⚠', `${N}: ${dgr} in 6 somebody gets hurt`, ['danger', dgr], 1);
+    return row(X.jobs[CG.mdef(m).job].icon, `${N}: ${suitsH(m)}. ${od ? `${pct(od.p)} with only yours; others may come too` : `${CG.targetOf(st, m)} on the dice, everybody's together`}${phone() ? '' : `. <span class="pz1">${poolH(m) || 'No prizes'}</span>`}`, ['strong']);
+  }
+  function commitHtml(step) {
+    ensurePlan(); const st = U.st, free = freeN();
+    const send = `<div class="sendrow"><button class="btn sm" data-a="autoplan">Suggest</button><button class="btn sm ghost" data-a="clearplan">Clear</button>${phone() ? '<button class="btn sm belbtn" data-a="belmap" title="What your people believe" aria-label="Beliefs"></button>' : ''}<button class="btn go" data-a="sendplan">${free ? `Done (${free} free)` : 'Done'}</button></div>`;
+    if (phone()) return `${step.mids.length ? tripDrops(step) : '<p class="small muted">No trips this round.</p>'}${learnHtml()}<div class="tray">${crewList().filter(c => CG.canWork(st, c)).map(crewCard).join('')}</div>${send}`;
+    return `<div class="sec">${advH()}<h3>➤ Trips <small>${tripAt() ? `tap people below to send them to ${placeN(tripAt())}` : 'tap a trip, or drag people onto it'}</small></h3>${step.mids.length ? tripDrops(step) : '<p class="small muted">No trips this round.</p>'}</div><div class="sec"><h3>⌂ Your buildings</h3><p class="small muted">Tap a building on your grid, or drag people onto it.</p></div><div class="sec"><h3>✎ Learn a job ${whyB(['train'])}</h3>${learnHtml()}</div>${send}`;
+  }
+
+  // ---------- trading with the others, and a quiet word ----------
+  const THW = { metal: 'metal', goods: 'trade goods', rare: 'rare metal', art: 'artifact', bps: 'blueprint', food: 'food', o2: 'water', energy: 'power' };
+  const bagN = b => Object.keys(b).reduce((o, k) => { if (b[k] > 0) o[k] = b[k]; return o; }, {});
+  function marketHtml(step) {
+    const st = U.st, s0 = me(), rv = SEATS.filter(s => s !== s0); if (!U.mk || U.mk.r !== st.round) U.mk = { r: st.round, to: rv[0], give: {}, want: {} };
+    const M = U.mk, to = M.to; for (const k of X.market.things) { M.give[k] = Math.min(M.give[k] || 0, CG.have(st, s0, k)); M.want[k] = Math.min(M.want[k] || 0, CG.have(st, to, k)); }
+    const g = bagN(M.give), w = bagN(M.want), some = Object.keys(g).length && Object.keys(w).length, y = some ? CG.wouldTake(st, to, s0, g, w) : null, hum = CG.isHuman(st, to);
+    const deal = k => { const d = CG.dealDef(step.deals[k]), ai = k === 'halcyon'; return tellOpt(`<button class="btn opt" data-a="deal" data-v="${k}"${step.dealt ? ' disabled' : ''}><span class="t">${ai ? '◉ HALCYON' : '⚑ The rebels'}: ${esc(d.name)}</span><span class="c">${esc(d.say)}</span><span class="g">${esc(d.text)}</span><span class="w">HALCYON likes you 1 ${ai ? 'more' : 'less'}. 1 time in ${X.market.found} everybody finds out</span></button>`, [{ t: d.text, good: 1, why: ['yours'] }, { t: `1 time in ${X.market.found} people find out: they like you less, and voters call you greedy`, bad: 1, why: ['deal'] }]); };
+    return `<div class="sec">${advH(1)}<h3>⚖ Trade <small>${step.left} offer${step.left === 1 ? '' : 's'} left</small></h3><div class="row tabs3">${rv.map(s => `<button class="btn sm${s === to ? ' on' : ''}" data-a="mkto" data-s="${s}" style="border-bottom:3px solid ${seatCol(s)}">${esc(shortNm(s))}</button>`).join('')}</div>
+      <table class="mkt"><tr><th>You have</th><th>You give</th><th></th><th>You get</th><th>${esc(shortNm(to))} has</th></tr>${X.market.things.filter(k => CG.have(st, s0, k) || CG.have(st, to, k)).map(k => { const a = CG.have(st, s0, k), b = CG.have(st, to, k); return `<tr><td>${a || '–'}</td><td>${a ? step2('mkg', k, M.give[k], M.give[k] > 0, M.give[k] < a) : ''}</td><td title="${THW[k]}" style="color:${resCol(k)}">${resIco(k)}<small>${THW[k]}</small></td><td>${b ? step2('mkw', k, M.want[k], M.want[k] > 0, M.want[k] < b) : ''}</td><td>${b || '–'}</td></tr>`; }).join('')}</table>
+      <div class="wrow${y ? y.hint === 2 ? ' good' : y.hint ? '' : ' bad' : ''}"><i class="ti">☞</i><span>${!some ? 'Pick what you give and what you get.' : hum ? `${esc(P(to).name)} is a person: ask and see.` : `${['They will likely say no', 'They could say yes or no', 'They will likely say yes'][y.hint]}: ${esc(y.why)}.`}</span>${whyB(['price'])}</div>
+      <div class="row"><button class="btn${some && step.left ? ' go' : ''}" data-a="offer"${some && step.left ? '' : ' disabled'}>${some ? `Offer ${esc(Tl.bag(g))} for ${esc(Tl.bag(w))}` : 'Make an offer'}</button></div></div>
+      <div class="sec"><h3>☾ A quiet word <small>${step.dealt ? 'done for this round' : 'one a round, only you know'}</small></h3>${deal('halcyon')}${deal('rebel')}</div><button class="btn go big sticky" data-a="mkdone">Go on to building</button>`;
+  }
+  function answerHtml(step) {
+    const st = U.st, y = CG.wouldTake(st, me(), step.from, step.give, step.want), short = CG.badBag(st, me(), step.want), line = (b, s) => Object.keys(b).map(k => `<span class="chip" style="--k:${resCol(k)}">${resIco(k)} ${b[k]} ${THW[k]}</span>`).join(' ');
+    return `<div class="sec"><h3>⚖ ${whoS(step.from)} offers you a trade</h3><div class="box facts"><div class="wrow big good"><span>You get ${line(step.give)}</span></div><div class="wrow big bad"><span>You give ${line(step.want)}</span></div><div class="wrow"><i class="ti">☞</i><span>${short ? `You can't: ${esc(short)}` : `${['For you it looks poor', 'For you it looks about even', 'For you it looks good'][y.hint]}, by what you have now`}</span>${whyB(['price'])}</div></div><div class="row"><button class="btn" data-a="ans" data-v="0">No</button><button class="btn go" data-a="ans" data-v="1"${short ? ' disabled' : ''}>Yes, trade</button></div></div>`;
+  }
+
+  // ---------- the advisors, and the sheets that show why ----------
+  // what one of them would do now. act: the market's tip comes with a button that fills it in
+  function advH(all) {
+    if (phone() && !all && /^(draft|commit)$/.test((U.st.step || {}).k)) return ''; const s = Tl.suggest(U.st, me()); if (!s) return ''; const w = Tl.WHO[s.w];
+    return `<div class="advz"><i class="av a${s.w}" data-a="council" title="Your advisors: tap to hear all three">${esc(w.n[0])}</i><span><b>${esc(w.n)}</b> ${esc(s.t)}${s.a ? ' <button class="btn sm" data-a="mkfill">Use it</button>' : ''}</span>${whyB(s.why)}</div>`;
+  }
+  const councilHtml = () => Tl.council(U.st, me()).map((a, i) => `<div class="advb"><h3><i class="av a${i}">${esc(a.n[0])}</i> ${esc(a.n)} <small>${esc(a.job)}</small></h3>${a.lines.map(l => `<div class="wrow${l.good ? ' good' : l.bad ? ' bad' : ''}"><span>${esc(l.t)}</span>${whyB(l.why)}</div>`).join('')}</div>`).join('');
+  function council() { U.whys = U.whys || []; modal({ dismiss: 1, html: `<h2>Your advisors</h2>${busy() ? '' : advH(1)}${councilHtml()}`, ok: 'Close' }); }
+  // the pot: what tonight takes and why, and every line of this round's and the last round's sums
+  const GRPW = { made: 'your buildings and everybody\'s made', haul: 'brought home by trips', trips: 'sent with the trips', saved: 'saved by the people on some lines', volcano: 'the Volcano and HALCYON', taken: 'taken or traded by leaders', other: 'everything else' };
+  const grpW = (g, k) => g === 'made' ? 'made by everybody\'s buildings' : GRPW[g] || (X.useWhy[g] ? X.useWhy[g][k] || X.useWhy[g].all : g);
+  function sumsH(T, only) {
+    return `<div class="sums">${RES4.filter(k => !only || only.indexOf(k) >= 0).map(k => { const t = T[k]; return `<div class="sum"><b style="color:${X.res[k].color}">${X.res[k].icon} ${esc(cap1(RESW[k]))}</b><div class="sl"><span>It had</span><b>${t.at}</b></div>${t.rows.filter(r => r.n || r.miss).map(r => `<div class="sl ${r.n > 0 ? 'ok' : 'badc'}"><span>${esc(grpW(r.g, k))}${r.miss ? ` (${r.miss} short)` : ''}</span><b>${sgn(r.n)}</b></div>`).join('')}<div class="sl tot"><span>Now</span><b>${t.left}</b></div></div>`; }).join('')}</div>`;
+  }
+  const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
+  function potSheet() {
+    const st = U.st, T = CG.tonight(st), K = ['o2', 'food', 'energy'];
+    modal({ dismiss: 1, html: `<h2>The shared pot</h2><h3>What tonight takes ${whyB(['pot'])}</h3><div class="sums">${K.map(k => { const by = T[k].by, h = st.pot[k], u = T[k].all; return `<div class="sum"><b style="color:${X.res[k].color}">${X.res[k].icon} ${esc(cap1(RESW[k]))}</b>${Object.keys(by).filter(g => by[g]).map(g => `<div class="sl"><span>${esc(grpW(g, k))}</span><b>${by[g]}</b></div>`).join('') || '<div class="sl muted"><span>nothing more</span><b>0</b></div>'}<div class="sl tot"><span>In all</span><b>${u}</b></div><div class="sl ${h < u ? 'badc' : 'ok'}"><span>The pot has ${h}</span><b>${h < u ? `${u - h} short` : 'enough'}</b></div></div>`; }).join('')}</div>
+      <p class="small muted">Trips take their packs when they leave: 1 food and 1 water a pack. ${st.flags.muster ? '' : 'Those are not in the sums above.'}</p>
+      <h3>This round so far ${whyB(['sums'])}</h3>${sumsH(CG.tally(st))}${st.lastTally ? `<h3>Last round</h3>${sumsH(st.lastTally)}` : ''}`, ok: 'Close' });
+  }
+  // the round, step by step, with where we are now
+  function roundSheet() { const at = Tl.phase(U.st.step ? U.st.step.k : phaseKey(U.st)); modal({ dismiss: 1, html: `<h2>A round, step by step</h2>${Tl.ROUND.map((x, i) => `<div class="rstep${i === at ? ' now' : i < at ? ' done' : ''}"><b>${i + 1}</b><span><b>${esc(x[1])}</b>${i === at ? ' <small>now</small>' : ''}<br>${esc(x[2])}</span></div>`).join('')}`, ok: 'Close' }); }
+  function airSheet() { const st = U.st, l = Tl.air(st, me()), E = CG.evCols(st); modal({ dismiss: 1, html: `<h2>Æ What dirty air does to you</h2>${l.map(a => `<div class="wrow${a.bad ? ' bad' : ''}"><i class="ti">Æ</i><span>${esc(a.t)}</span></div>`).join('') || '<p>Your grid is clean.</p>'}<div class="wrow"><i class="ti">♨</i><span>All four grids together have ${E.aether}. That makes the Volcano bite ${Tl.HARD[E.cols.planet]}</span>${whyB(['bite'])}</div><div class="wrow"><i class="ti">❦</i><span>Clean it with the right buildings and techs, or trips that clear it. Heavy buildings and people add to it</span>${whyB(['aether'])}</div>`, ok: 'Close' }); }
 
   // ---------- the side panel: what you can do now ----------
   // the 💡 advice line: one plain sentence on what to do now
@@ -1066,13 +1143,14 @@
     const k = step.k;
     if (k === 'place') return `Tap a lit plot for your ${B[step.need[0]].short}.`;
     if (k === 'wake') return step.open ? 'Pick 3 to wake with you.' : `Pick ${step.n} to wake.`;
-    if (k === 'assign') {
+    if (k === 'commit') {
       ensurePlan();
       const idle = CG.blds(st, s0).filter(b => !CG.isDark(st, b) && !Object.values(U.plan).some(x => x === 'b:' + b.iid));
       const free = CG.awake(st, s0).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest')), civ = free.filter(c => c.spec === 'civilian').length;
       if (idle.length && free.length) return `Your ${B[idle[0].id].short} is empty, so it makes nothing. Send somebody.`;
+      if (step.mids.length && !Object.values(U.plan).some(t => /^m:/.test(t))) return 'Tap a trip, then tap who goes. Only people on a trip bring home a share.';
       if (civ && learnable().some(l => l.left)) return `${civ} Civilian${civ === 1 ? '' : 's'} free: let them learn a job, so they can go on trips.`;
-      return free.length ? 'Give everybody at home something to do.' : 'Everyone has something to do.';
+      return free.length ? `${free.length} still free. Give them something to do.` : 'Everyone has something to do.';
     }
     if (k === 'build') {
       if (p.plots > 0 && CG.openable(st, s0).length) return 'Tap a striped plot to open it.';
@@ -1082,50 +1160,56 @@
     return ''; // the chips on each choice say it
   }
   const freeN = () => { ensurePlan(); return CG.awake(U.st, me()).filter(c => CG.canWork(U.st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest')).length; };
+  // choices everybody makes at once stay on screen while the others' moves play around them
+  const OPENLY = /^(draft|commit|market|build|place|side|perk)$/, shownKey = s => `${U.st.round}.${s.k}.${s.pass || ''}`;
+  const waiters = () => SEATS.filter(s => s !== me() && CG.stepFor(RAW, s));
   function renderPanel() {
     const st = U.st, step = st.step, mine = step && step.who === me();
     const ph = phaseKey(st);
     // a phone's draft: "Play 1/3", your move shown by the cards themselves
     const dr = phone() && mine && step.k === 'draft';
-    $('nowPh').innerHTML = `<b>${dr ? `Play ${step.pass}/${step.of}` : esc(PHNAME[step ? step.k : ph] || '')}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}…</span>` : mine && !dr ? (phone() && step.k === 'assign' && U.tab === 'do' ? ` <span style="color:var(--gilt)">${freeN()} free${freeN() ? ": drag" : ""}</span>` : ' <span style="color:var(--gilt)">your move</span>') : ''}`;
-    { const sy = mine && !st.over ? (step.k === 'assign' ? { t: advice(), why: ['building'] } : Tl.story(st, me())) : step && !st.over ? { t: `${P(step.who).name.split(' ').pop()} ${waitWhat(step)}`, why: Tl.waitWhy(step.k) } : { t: st.over ? 'The game is over.' : 'Watch the round.', why: ['win'] }; $('nowGoal').innerHTML = sy ? `<span class="adv">${esc(sy.t)}</span>${whyB(sy.why)}` : ''; }
+    { const pi = step && st.round && !st.over ? Tl.phase(step.k) : -1, t = dr ? `Vote ${step.pass} of ${step.of}: where do we go?` : PHNAME[step ? step.k : ph] || '';
+      $('nowPh').innerHTML = `${pi >= 0 && !dr ? `<button class="stepn" data-a="roundinfo" title="${esc(Tl.ROUND[pi][2])} Tap for the whole round">${phone() ? '' : 'Step '}${pi + 1}/${Tl.ROUND.length}</button>` : ''}<b>${esc(t)}</b>${step && !mine ? ` <span style="color:${seatCol(step.who)}">${esc(waiters().map(s => P(s).name).join(', ') || P(step.who).name)}…</span>` : mine && !dr ? (phone() && step.k === 'commit' && U.tab === 'do' ? ` <span style="color:var(--gilt)">${freeN()} free${tripAt() ? ' · tap who goes' : ''}</span>` : ' <span style="color:var(--gilt)">your move</span>') : ''}${!st.round ? '' : `<button class="stepn right" data-a="council" title="Seats, people and stores: what your three advisors see">💬${phone() ? '' : ' Advisors'}</button>`}`; }
+    { const sy = mine && !st.over ? (step.k === 'commit' ? { t: advice(), why: ['building'] } : Tl.story(st, me())) : step && !st.over ? { t: `${P(step.who).name.split(' ').pop()} ${waitWhat(step)}`, why: Tl.waitWhy(step.k) } : { t: st.over ? 'The game is over.' : 'Watch the round.', why: ['win'] }; $('nowGoal').innerHTML = sy ? `<span class="adv">${esc(sy.t)}</span>${whyB(sy.why)}` : ''; }
     if (phone()) for (const b of $('tabs').children) b.classList.toggle('on', b.dataset.t === U.tab);
     let h = ''; U.whys = [];
     if (phone() && U.tab !== 'do') {
       h = U.tab === 'crew' ? `<div class="sec"><div style="display:flex;flex-wrap:wrap;gap:6px">${crewList().map(crewCard).join('')}</div></div>`
-        : U.tab === 'colony' ? `<div class="box">${meHtml()}</div>`
+        : U.tab === 'colony' ? `<div class="box">${meHtml()}</div><div class="box" style="margin-top:8px">${councilHtml()}</div>`
         : U.tab === 'seats' ? `<div class="box">${fcHtml()}</div><div class="box" style="margin-top:8px">${moodFull()}</div>`
         : `<div class="box"><h3>⚛ What you know</h3>${techTree(0)}<div class="wrow"><span>Scientists bring research home from trips that work.</span>${whyB(['science'])}</div></div>`;
       $('pbody').innerHTML = h; return;
     }
     if (st.over) h = `<div class="sec"><h3>The game is over</h3><button class="btn go big" data-a="endsheet">See how it ended</button></div>`;
-    else if (mine && busy()) { h = `<div class="sec muted small">…</div>`; U.needRender = true; }
-    else if (mine) h = stepHtml(step);
+    else if (mine && busy() && !(OPENLY.test(step.k) && U.shown === shownKey(step))) { h = `<div class="sec muted small">…</div>`; U.needRender = true; }
+    else if (mine) { U.shown = shownKey(step); h = (/^(wake|hit|reply|punish|grant|give|approve)$/.test(step.k) || (step.k === 'build' && !phone()) ? advH() : '') + stepHtml(step); }
     else h = waitHtml();
-    $('pbody').innerHTML = h;
+    const tr0 = $('pbody').querySelector('.tray'), sx = tr0 ? tr0.scrollLeft : 0; $('pbody').innerHTML = h; if (sx) { const tr1 = $('pbody').querySelector('.tray'); if (tr1) tr1.scrollLeft = sx; }
     { const k = step ? `${st.round}.${step.k}.${step.who}` : ''; if (U.atStep !== k) { U.atStep = k; $('pbody').scrollTop = 0; } } // a new choice opens at its top
     if (mine && step.k === 'build') renderPreview(U.hover != null && U.bsel ? placeAt(U.hover) : null);
   }
   function waitHtml() {
     const st = U.st, step = st.step;
     let h = ''; // the line above already says who is deciding what
-    if (U.net && step && CG.isHuman(st, step.who) && step.who !== me()) {
-      // online: who the game is waiting on, and (after a long wait) a way to hand their seat to a bot
-      const k = st.round + ':' + step.k + ':' + step.who; if (U.waitKey !== k) { U.waitKey = k; U.waitSince = Date.now(); }
+    // online: everybody the game is waiting on, and (after a long wait) a way to hand a person's seat to a bot
+    const ws = U.net && step ? waiters() : [], hs = ws.filter(s => CG.isHuman(st, s));
+    if (hs.length) {
+      const k = st.round + ':' + step.k + ':' + hs.join(); if (U.waitKey !== k) { U.waitKey = k; U.waitSince = Date.now(); }
       const long = Date.now() - U.waitSince > 60e3;
-      h += `<div class="sec" id="waitOn"><b>Waiting on <span style="color:${seatCol(step.who)}">${esc(P(step.who).name)}</span></b><br><span class="small muted">${esc(P(step.who).name)} ${esc(waitWhat(step))}</span>${long ? `<br><button class="btn sm" data-a="tobot" data-s="${step.who}" style="margin-top:6px">Give ${esc(P(step.who).name)}'s seat to a bot</button>` : ''}</div>`;
+      h += `<div class="sec" id="waitOn"><b>Waiting on ${hs.map(s => `<span style="color:${seatCol(s)}">${esc(P(s).name)}</span>`).join(' and ')}</b><br><span class="small muted">${esc(P(hs[0]).name)} ${esc(waitWhat(CG.stepFor(RAW, hs[0])))}</span>${long ? hs.map(s => `<br><button class="btn sm" data-a="tobot" data-s="${s}" style="margin-top:6px">Give ${esc(P(s).name)}'s seat to a bot</button>`).join('') : ''}</div>`;
       if (!long) setTimeout(() => { if (U.waitKey === k && !busy()) renderPanel(); }, 61e3);
     } else if (U.net && step && step.who !== me()) h += `<div class="sec small muted" id="waitOn">${esc(P(step.who).name)} (a bot) ${esc(waitWhat(step))}</div>`;
+    if (step && st.round) { const r = Tl.ROUND[Tl.phase(step.k)]; if (r) h += `<div class="sec small"><b>${esc(r[1])}.</b> ${esc(r[2])}</div>`; }
     h += `<div class="row" style="margin:0 0 10px"><button class="btn sm" data-a="skip">Skip ▸▸</button><button class="btn sm ghost" data-a="log">Log</button></div>`;
-    if (/^(supply|announce)$/.test((step || {}).k) && (st.voted || []).length) h += `<div class="sec"><h3>The votes</h3><div class="trips">${st.voted.map(v => tripRow(v.mid)).join('')}</div></div>`;
-    else if ((step || {}).k === 'commit') h += `<div class="sec"><h3>The trips</h3><div class="trips">${st.trips.map(m => tripRow(m)).join('')}</div></div>`;
+    if (/^(supply|announce)$/.test((step || {}).k) && (st.voted || []).length) h += `<div class="sec"><h3>The votes</h3><div class="trips">${st.voted.map(v => tripRow(v.mid, step.k === 'announce' && st.sup ? { right: packsH(st.sup.was[v.mid] || 0) } : null)).join('')}</div></div>`;
+    else if ((step || {}).k === 'commit') h += `<div class="sec"><h3>The trips</h3><div class="trips">${st.trips.map(m => tripRow(m, { right: packsH(st.sup.give[m] || 0) })).join('')}</div></div>`;
     const lines = phone() ? [] : st.log.filter(l => l.r === st.round && l.big).slice(-4).reverse(); // a phone has Log for these
     if (lines.length) h += `<div class="sec">${lines.map(l => `<div class="small" style="margin:3px 0;color:#f0e6cc;${l.s ? `border-left:3px solid ${seatCol(l.s)};padding-left:6px` : ''}">${esc(clip(l.text, phone() ? 10 : 14))}</div>`).join('')}</div>`;
     return h;
   }
   const clip = (t, n) => { const w = String(t).split(/\s+/); return w.length > n ? w.slice(0, n).join(' ') + '…' : t; };
   function waitWhat(step) {
-    return ({ wake: step.open ? 'is choosing who wakes with them.' : 'is choosing who wakes.', place: 'is placing their starting buildings.', law: 'is choosing a law.', order: 'is reading the AI\'s private order.', recommend: 'is picking a mission to back.', draft: 'is playing a card.', supply: `is saying how much ${RESW[step.res] || ''} the trips get.`, announce: 'is choosing which trips go.', commit: 'is secretly picking who goes.', reply: 'is handing out what HALCYON does.', assign: 'is giving their people jobs.', hurt: 'is choosing who gets hurt.', sabotage: 'is out doing night work.', find: 'found something.', meet: 'met survivors out on the ice.', grant: 'is handing out land.', perk: 'is choosing a gift.', side: 'is picking a side for a secret goal.', hit: 'is picking who the Volcano hits.', give: 'is settling a tie for a prize.', claim: 'is picking a prize.', build: 'is building.', approve: 'is weighing a metal request.', punish: 'is picking who to blame for the shortage.' })[step.k] || 'is deciding.';
+    return ({ wake: step.open ? 'is choosing who wakes with them.' : 'is choosing who wakes.', place: 'is placing their starting buildings.', law: 'is choosing a law.', order: 'is reading the AI\'s private order.', recommend: 'is picking a mission to back.', draft: 'is playing a card.', supply: 'is saying which places get supplies.', announce: 'is choosing which trips go.', commit: 'is secretly picking who goes where.', market: 'is trading.', answer: 'has an offer to answer.', reply: 'is handing out what HALCYON does.', hurt: 'is choosing who gets hurt.', sabotage: 'is out doing night work.', find: 'found something.', meet: 'met survivors out on the ice.', grant: 'is handing out land.', perk: 'is choosing a gift.', side: 'is picking a side for a secret goal.', hit: 'is picking who the Volcano hits.', give: 'is settling a tie for a prize.', claim: 'is picking a prize.', build: 'is building.', approve: 'is weighing a metal request.', punish: 'is picking who to blame for the shortage.' })[step.k] || 'is deciding.';
   }
   const btn = (a, t, extra, cls) => `<button class="btn opt${cls ? ' ' + cls : ''}" data-a="${a}" ${extra || ''}>${t}</button>`;
   // an option button: its name, and its chips (what it does, by the rules); hover shows its seat forecast
@@ -1195,6 +1279,8 @@
     if (k === 'supply') return supplyHtml(step);
     if (k === 'announce') return announceHtml(step);
     if (k === 'commit') return commitHtml(step);
+    if (k === 'market') return marketHtml(step);
+    if (k === 'answer') return answerHtml(step);
     if (k === 'side') return sideHtml(step);
     if (k === 'give') return giveHtml(step);
     if (k === 'claim') return claimHtml(step);
@@ -1209,9 +1295,9 @@
       return h;
     }
     if (k === 'order') {
-      const o = st.order, quiet = st.fear && st.fear.id === 'quiet';
+      const o = st.order;
       h += `<div class="sec"><h3>HALCYON's private order</h3><div class="box" style="border-color:var(--ai);font-family:var(--serif);font-style:italic">“${esc(CG.orderText(st, o))}”</div>
-        ${optB('order', 'obey', 'Obey', 'data-c="obey"')}${optB('order', 'change', 'Soften it', `data-c="change" title="${esc(CG.orderText(st, o, 'change'))}"`)}${optB('order', 'defy', 'Defy', 'data-c="defy"')}${quiet ? '' : optB('order', 'expose', 'Expose it', 'data-c="expose" title="tell the colony: you also draw a truth card"')}</div>`;
+        ${optB('order', 'obey', 'Obey', 'data-c="obey"')}${optB('order', 'change', 'Soften it', `data-c="change" title="${esc(CG.orderText(st, o, 'change'))}"`)}${optB('order', 'defy', 'Defy', 'data-c="defy"')}${optB('order', 'expose', 'Expose it', 'data-c="expose" title="tell the colony: you also draw a truth card"')}</div>`;
       return h;
     }
     if (k === 'recommend') {
@@ -1219,16 +1305,6 @@
       return h;
     }
     if (k === 'draft') return draftHtml(step);
-    if (k === 'assign') {
-      ensurePlan();
-      const free = CG.awake(st, s0).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest'));
-      const out = Object.keys(step.forced || {}), nmF = c => esc(st.col[c].name.split(' ')[0]);
-      if (out.length) { const by = {}; for (const c of out) (by[step.forced[c].slice(2)] = by[step.forced[c].slice(2)] || []).push(c); h += `<div class="outs">${Object.keys(by).map(m => { const d = CG.mdef(m); return `<span style="--k:${X.jobs[d.job].color}">${X.jobs[d.job].icon} <b>${esc(X.locs[d.loc].name)}</b> ${phone() && Object.keys(by).length > 1 ? by[m].length + ' out' : by[m].map(nmF).join(', ')}</span>`; }).join('')}</div>`; }
-      const send = `<div class="sendrow"><button class="btn sm" data-a="autoplan">Suggest</button><button class="btn sm ghost" data-a="clearplan">Clear</button>${phone() ? '<button class="btn sm belbtn" data-a="belmap" title="What your people believe" aria-label="Beliefs"></button>' : ''}<button class="btn go" data-a="sendplan">Done</button></div>`;
-      const learn = `<div class="sec"><h3>Learn a job ${whyB(['train'])}</h3>${learnHtml()}</div>`;
-      if (phone()) return h + learnHtml() + `<div class="tray">${crewList().filter(c => out.indexOf(c.id) < 0 && CG.canWork(st, c)).map(crewCard).join('')}</div>` + send;
-      return h + `<div class="sec"><h3>Run your buildings</h3><p class="small muted">Tap a building on your grid, or drag people onto it. ${free.length} free.</p></div>` + learn + send;
-    }
     if (k === 'hurt') {
       h += `<div class="sec"><h3>⚠ Accident: who is hurt?</h3>${step.pool.map(cid => { const c = st.col[cid]; return optB('hurt', cid, `<span style="color:${seatCol(c.owner)}">${esc(c.name.split(' ')[0])} (${esc(nm(c.owner))})</span><span class="c"> ${esc(X.specs[c.spec].name)}, skill ${c.skill}</span>${c.health < 2 ? ' <span class="w">dies</span>' : ''}`, `data-cid="${cid}"`); }).join('')}</div>`;
       return h;
@@ -1293,7 +1369,7 @@
       const chs = l => cm[l === c.loc ? c.id : c.id + '@' + l] || [];
       const end = l => {
         const ch = chs(l), rest = ch.filter(x => !own(x)), tc = Tl.card(st, me(), c.id, l), q = tc.cube;
-        return `<span class="loc">${mix ? cubeH(X.locs[l].job, 'cube dc ji') : ''}${esc(X.locs[l].name)}</span>${chipsH(U.dAll ? rest : rest.filter(x => key(x)))}<span class="cubet${q.good === 2 ? ' good' : q.last ? ' bad' : ''}">${esc(mix ? q.brief : q.t)}${tc.low.length && !mix ? '. <b>The pot needs this!</b>' : ''}</span>`;
+        return `<span class="loc">${mix ? cubeH(X.locs[l].job, 'cube dc ji') : ''}${esc(X.locs[l].name)}</span>${suitsH(CG.mdef(X.locs[l].mid).id, 1)}${chipsH(U.dAll ? rest : rest.filter(x => key(x)))}<span class="cubet${q.good === 2 ? ' good' : q.last ? ' bad' : ''}">${esc(mix ? q.brief : q.t)}${tc.low.length && !mix ? '. <b>The pot needs this!</b>' : ''}</span>`;
       };
       const tip = l => { const t = chs(l).filter(x => !key(x) && !own(x)).map(x => (chipsH([x], '').match(/title="([^"]*)"/) || [])[1]).filter(Boolean).join('; '); return `${esc(cd.name || '')}: ${esc(J(l).name)} (${J(l).word}) at ${esc(X.locs[l].name)}${t ? '. Also: ' + t : ''}`; };
       const why = l => U.whys.push(Tl.cardLines(st, me(), c.id, chipLines(chs(l)).out, l)) - 1;
@@ -1303,7 +1379,7 @@
       if (!mix) return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${why(c.loc)}">Why?</button><button class="dcard opt" ${play(c.loc)} data-job="${c.job}" style="${k}">${head}${end(c.loc)}</button></div>`;
       return `<div class="dcw"><button class="whyb corner" data-a="whys" data-k="${why(ends[0])}">Why?</button><div class="dcard mix" data-a="ends" data-card="${c.id}" data-job="${c.job}" style="${k}">${head}<span class="ends">${ends.map(l => `<button class="end opt" ${play(l)} data-job="${X.locs[l].job}" style="--k:${J(l).color}">${end(l)}</button>`).join('<i class="or">or</i>')}</span></div></div>`;
     }).join('');
-    return `<div class="sec">${phone() ? '' : `<h3>Play ${step.pass}/${step.of}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">${phone() ? "" : "Rest "}→ ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
+    return `<div class="sec">${advH()}${phone() ? '' : `<h3>Vote for where the colony goes <small>card ${step.pass} of ${step.of}</small> ${whyB(['votes'])}</h3>`}<div class="dhand">${cards}</div><p class="small passto" title="play ${step.pass} of ${step.of}; the rest of your hand goes to ${esc(nm(step.to))}">${phone() ? "" : "Rest "}→ ${whoS(step.to)} · <a href="#" data-a="dall" style="color:var(--gilt)">${U.dAll ? 'Less' : phone() ? 'All' : 'Show everything'}</a></p></div>`;
   }
   function buildHtml(step) {
     const st = U.st, s0 = me(), p = P(s0);
@@ -1317,9 +1393,9 @@
     const sci = can.length ? `<div class="sec"><h3>⚛ You can learn ${whyB(['tree'])}</h3><div class="ttree now">${can.map(id => { const T = X.techs[id], R = X.research[T.kind]; return `<button class="tt can" data-a="tech" data-id="${id}" style="--k:${R.color}"><b>${esc(T.name)}<i>${CG.techCost(st, s0, id)}${R.icon}</i></b><span>${esc(T.text)}</span></button>`; }).join('')}</div>${whole}</div>` : '';
     h += sci + `<div class="sec">${treeHtml()}</div>`;
     h += `<div class="row">${can.length ? '' : whole}${U.bsel ? '<button class="btn sm" data-a="rot">↻ Rotate</button><button class="btn sm ghost" data-a="unpick">Cancel</button>' : ''}</div>`;
-    const wd = st.flags['req' + s0], hoard = st.fear && st.fear.id === 'hoarding';
-    const wn = st.law && st.law.id === 'freetrade' ? 3 : 2, rc = st.cz.resource && st.cz.resource !== s0 && !(st.law && st.law.id === 'freetrade') ? st.cz.resource : null;
-    h += `<div class="row">${btn('withdraw', `<span class="t">Ask the pot</span>${chipsH([{ t: 'res', s: s0, k: 'metal', n: Math.min(wn, st.pot.metal) }].concat(rc ? [{ t: 'awarder', s: rc, cz: 'resource', metal: 1 }] : []))}`, (wd || hoard || !st.pot.metal ? 'disabled ' : '') + `title="${wd ? 'asked already' : hoard ? 'Hoarding: no withdrawals' : rc ? 'the Water Czar (' + esc(nm(rc)) + ') decides' : 'no approval needed'} · pot ${st.pot.metal}"`)}</div>`;
+    const wd = st.flags['req' + s0];
+    const wn = st.law && st.law.id === 'freetrade' ? 3 : 2, rc = st.cz.supply && st.cz.supply !== s0 && !(st.law && st.law.id === 'freetrade') ? st.cz.supply : null;
+    h += `<div class="row">${btn('withdraw', `<span class="t">Ask the pot</span>${chipsH([{ t: 'res', s: s0, k: 'metal', n: Math.min(wn, st.pot.metal) }].concat(rc ? [{ t: 'awarder', s: rc, cz: 'supply', metal: 1 }] : []))}`, (wd || !st.pot.metal ? 'disabled ' : '') + `title="${wd ? 'asked already' : rc ? 'the Supply Czar (' + esc(nm(rc)) + ') decides' : 'no approval needed'} · pot ${st.pot.metal}"`)}</div>`;
     const mineB = CG.blds(st, s0);
     if (mineB.length && !U.replacing) h += `<div class="sec"><h3 style="font-size:14px" title="Scrap a building (half its metal back) or replace it in its spot">Scrap</h3><div class="bchips">${mineB.map(b => `<button class="btn chip" data-a="bmenu" data-iid="${b.iid}" title="scrap: +${Math.floor(B[b.id].cost / 2)} metal back">${B[b.id].glyph}<small>▣+${Math.floor(B[b.id].cost / 2)}</small></button>`).join('')}</div></div>`;
     // the Metal goal's two actions (shown only to a leader holding it): 1 metal to the AI (every 2 push the seesaw toward it), or 1 to scrub 1 Aether
@@ -1379,6 +1455,10 @@
       case 'note': { const n = U.notes[+el.dataset.i]; if (n) modal({ dismiss: 1, html: `<h2>Round ${n.r}</h2><p>${n.h}</p>`, ok: 'Close' }); return; }
       case 'moodinfo': modal({ dismiss: 1, html: moodFull(), ok: 'Close' }); return;
       case 'stashinfo': stashSheet(); return;
+      case 'council': council(); return;
+      case 'roundinfo': roundSheet(); return;
+      case 'airinfo': airSheet(); return;
+      case 'potinfo': potSheet(); return;
     }
     if (!st || !st.step || st.step.who !== me()) return;
     switch (a) {
@@ -1398,25 +1478,29 @@
       case 'order': act({ type: 'order', choice: el.dataset.c }); return;
       case 'rec': act({ type: 'recommend', mid: el.dataset.mid }); return;
       case 'draft': act({ type: 'draft', card: el.dataset.card, loc: el.dataset.loc }); return;
-      case 'supgo': act({ type: 'supply', n: U.supN }); return;
-      case 'supup': U.supN++; Snd.play('tap'); render(); return;
-      case 'supdn': U.supN--; Snd.play('tap'); render(); return;
-      case 'ann': { const m = el.dataset.mid, i = U.annSel.indexOf(m); if (i >= 0) U.annSel.splice(i, 1); else if (U.annSel.length >= st.step.max) { caption(`Up to ${st.step.max} trips. Tap one to take it off.`); return; } else U.annSel.push(m); Snd.play('tap'); render(); return; }
-      case 'annauto': U.annSel = CG.botAction(st, me()).mids.slice(); Snd.play('tap'); render(); return;
-      case 'anngo': act({ type: 'announce', mids: U.annSel.slice() }); return;
-      case 'comat': U.comAt = el.dataset.mid; Snd.play('tap'); render(); return;
-      case 'comt': { const id = el.dataset.cid, at = U.comAt, had = comOf(at).indexOf(id) >= 0; for (const m of Object.keys(U.com)) U.com[m] = U.com[m].filter(x => x !== id); if (!had) (U.com[at] = U.com[at] || []).push(id); Snd.play('tap'); render(); return; }
-      case 'comauto': U.com = CG.botAction(st, me()).crew; Snd.play('tap'); render(); return;
-      case 'comgo': act({ type: 'commit', crew: U.com }); return;
+      case 'supgo': act({ type: 'supply', give: Object.assign({}, U.supG) }); return;
+      case 'sup': { const m = el.dataset.v, d = +el.dataset.d; U.supG[m] = Math.max(0, (U.supG[m] || 0) + d); Snd.play('tap'); render(); return; }
+      case 'ann': { const m = el.dataset.mid, i = U.annSel.indexOf(m), S = st.step; if (i >= 0) { U.annSel.splice(i, 1); delete U.annG[m]; } else if (U.annSel.length >= S.max) { caption(`Up to ${S.max} trips. Tap one to take it off.`); return; } else { U.annSel.push(m); U.annG[m] = Math.min(S.give[m] || 0, S.all - U.annSel.reduce((a, x) => a + (U.annG[x] || 0), 0)); } Snd.play('tap'); render(); return; }
+      case 'annp': { const m = el.dataset.v; U.annG[m] = Math.max(0, (U.annG[m] || 0) + (+el.dataset.d)); Snd.play('tap'); render(); return; }
+      case 'annauto': { const b = CG.botAction(st, me()); U.annSel = b.mids.slice(); U.annG = Object.assign({}, b.give); Snd.play('tap'); render(); return; }
+      case 'anngo': act({ type: 'announce', mids: U.annSel.slice(), give: Object.fromEntries(U.annSel.map(m => [m, U.annG[m] || 0])) }); return;
+      case 'trip': { const w = e.target.closest('.w'), m = el.dataset.mid; if (w && !U.selC && !(st.step.forced || {})[w.dataset.cid]) { U.plan[w.dataset.cid] = 'rest'; Snd.play('tap'); render(); return; } if (U.selC) return assignToTrip(m); U.tripAt = U.tripAt === m ? null : m; Snd.play('tap'); render(); return; }
+      case 'mkto': U.mk.to = el.dataset.s; U.mk.want = {}; Snd.play('tap'); render(); return;
+      case 'mkg': case 'mkw': { const b = U.mk[a === 'mkg' ? 'give' : 'want'], k = el.dataset.v; b[k] = Math.max(0, (b[k] || 0) + (+el.dataset.d)); Snd.play('tap'); render(); return; }
+      case 'mkfill': { const b = CG.bestSwap(st, me()); if (b) { U.mk = { r: st.round, to: b.to, give: Object.assign({}, b.give), want: Object.assign({}, b.want) }; Snd.play('pick'); render(); } return; }
+      case 'offer': if (act({ type: 'offer', to: U.mk.to, give: bagN(U.mk.give), want: bagN(U.mk.want) })) { U.mk.give = {}; U.mk.want = {}; render(); } return;
+      case 'deal': { const k = el.dataset.v, d = CG.dealDef(st.step.deals[k]); modal({ dismiss: 1, html: `<h2>${k === 'halcyon' ? '◉ A deal with HALCYON' : '⚑ A deal with the rebels'}?</h2><p>${esc(d.text)}. Nobody else sees it, but 1 time in ${X.market.found} it comes out: everybody likes you 1 less, and voters call you greedy.</p>`, btns: [{ id: 'no', t: 'Not now' }, { id: 'yes', t: 'Shake on it', go: 1 }], on: { yes: () => act({ type: 'deal', with: k }) } }); return; }
+      case 'mkdone': act({ type: 'done' }); return;
+      case 'ans': act({ type: 'answer', ok: el.dataset.v === '1' }); return;
       case 'train': assignToLesson(el.dataset.spec); return;
       case 'tech': { const w = CG.techWhy(st, me(), el.dataset.id); if (w) { caption(`${esc(X.techs[el.dataset.id].name)}: ${esc(w)}.`, 'bad'); return; } act({ type: 'tech', id: el.dataset.id }); return; }
       case 'ends': caption('This card has two ends: tap the one you want.'); el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); return; // the middle of a mixed card
       case 'dall': U.dAll = !U.dAll; render(); return;
       case 'towerinfo': modal({ dismiss: 1, html: towerFull(), ok: 'Close' }); return;
-      case 'selc': { const c = st.col[el.dataset.cid]; if (!assigningNow()) return beliefSheet(c.id); if (!CG.canWork(st, c)) { caption(`${c.name}: ${jobLabel(c)}.`); return; } U.selC = U.selC === c.id ? null : c.id; Snd.play('tap'); render(); if (U.selC) caption(`${c.name} selected: tap a building on your grid, or a job to learn.`); return; }
+      case 'selc': { const c = st.col[el.dataset.cid]; if (!assigningNow()) return beliefSheet(c.id); if (!CG.canWork(st, c)) { caption(`${c.name}: ${jobLabel(c)}.`); return; } if ((st.step.forced || {})[c.id]) { caption(`HALCYON has taken ${esc(c.name.split(' ')[0])} for its own trip.`); return; } if (tripAt() && U.selC !== c.id) { U.selC = c.id; assignToTrip(tripAt()); return; } U.selC = U.selC === c.id ? null : c.id; Snd.play('tap'); render(); if (U.selC) caption(`${esc(c.name)}: tap a trip, a building or a job to learn.`); return; }
       case 'autoplan': { const pl = CG.botAction(st, me()); if (pl && pl.plan) { U.plan = Object.assign({}, pl.plan); U.selC = null; Snd.play('pick'); render(); caption('A suggested plan: change anything you like, then tap Done.'); } return; }
       case 'clearplan': U.plan = {}; for (const k of Object.keys(st.step.forced || {})) U.plan[k] = st.step.forced[k]; render(); return;
-      case 'sendplan': { const idle = CG.blds(st, me()).filter(b => !CG.isDark(st, b) && !Object.values(U.plan).some(x => x === 'b:' + b.iid)); const free = CG.awake(st, me()).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest')); if (idle.length && free.length && !U.warned) { U.warned = 1; caption(`${idle.length} building${idle.length > 1 ? 's are' : ' is'} idle and ${free.length} people are free. Idle buildings make nothing. Tap Done again to go on anyway.`); return; } U.warned = 0; act({ type: 'assign', plan: U.plan }); return; }
+      case 'sendplan': { const idle = CG.blds(st, me()).filter(b => !CG.isDark(st, b) && !Object.values(U.plan).some(x => x === 'b:' + b.iid)); const free = CG.awake(st, me()).filter(c => CG.canWork(st, c) && (!U.plan[c.id] || U.plan[c.id] === 'rest')); if (idle.length && free.length && !U.warned && !U.net) { U.warned = 1; caption(`${idle.length} building${idle.length > 1 ? 's are' : ' is'} idle and ${free.length} people are free. Idle buildings make nothing. Tap Done again to go on anyway.`); return; } U.warned = 0; act({ type: 'commit', plan: Object.assign({}, U.plan) }); return; }
       case 'hurt': act({ type: 'hurt', cid: el.dataset.cid }); return;
       case 'sab': act({ type: 'sabotage', iid: el.dataset.iid }); return;
       case 'find': act({ type: 'find', choice: el.dataset.c }); return;
@@ -1576,11 +1660,14 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
           const h = e.set ? `🔒 ${w}'s mind is made up: ${f(e.set)}, for good (${esc(e.why)})` : fl ? `⇄ ${w} changes sides: ${f(e.from)} → ${f(e.to)} (${esc(e.why)})` : `↗ ${w} leans more to ${f(e.k)}: ${esc(e.why)}`;
           beat(fl ? 2.2 : 0, () => { note(curR, h, 0, `${e.set ? '🔒' : fl ? '⇄' : '↗'} ${w} → ${f(e.k)}`); if (fl) { caption(`<div class="belcap" data-a="bel" data-cid="${e.cid}">${belSvg(c, 2, e.was)}<div>${h}</div></div>`, 'note', 3.6); Snd.play('track'); renderCrew(); renderTop(); } }); } break;
         case 'friends': { const a = U.st.col[e.a], b = U.st.col[e.b]; if (a && b && (a.owner === s0 || b.owner === s0)) beat(0, () => { const h = `♥ ${esc(a.name.split(' ')[0])} and ${esc(b.name.split(' ')[0])} are friends now`; note(curR, h, 0, h); }); } break;
-        case 'fear': beat(4.0, () => { showFear(e); renderTop(); }); break;
+
         case 'reveal': beat(1.8, () => { caption(e.plays.map(t => `<span style="display:inline-block;text-align:center;color:${seatCol(t.s)}"><span class="mini" style="--k:${X.jobs[t.job].color}" title="${esc((CG.cardDef(t.id) || {}).name || '')}">${CG_ART(t.loc)}<i>${X.jobs[t.job].icon}</i></span><br>${esc(t.s === s0 ? 'You' : shortNm(t.s))}</span>`).join('')); renderTop(); }); break;
         case 'votes': break; // the cards say it; the list is on the next step
-        case 'pledged': { const h = `The trips get ${e.food} food and ${e.o2} water`; note(curR, h, 1); beat(1.2, () => caption(h)); break; }
-        case 'announced': { const h = `➤ The trips: ${e.trips.map(placeN).join(', ')}`, lost = e.s !== s0 && e.out.some(m => voteOf(m).by.indexOf(s0) >= 0) && !e.trips.some(m => voteOf(m).by.indexOf(s0) >= 0); note(curR, h, 0); beat(1.4, () => caption(h + (lost ? '. None of your votes' : ''), lost ? 'bad' : 'good')); break; }
+        // the Supply Czar's choice is always shown, also when it is nothing
+        case 'pledged': { const l = Object.keys(e.give).filter(m => e.give[m]), W = e.s ? `${esc(nm(e.s))} (Supply Czar)` : 'Nobody is Supply Czar: the pot', h = l.length ? `▤ ${W} send${e.s === s0 ? '' : 's'} supplies: ${l.map(m => `${placeN(m)} ${e.give[m]}`).join(', ')}` : `▤ ${W} send${e.s === s0 ? '' : 's'} <b>no supplies at all</b>${e.max ? ', though there were some' : ': the pot is empty'}`; note(curR, h, 0); beat(l.length ? 1.6 : 2.4, () => { caption(h, l.length ? '' : 'bad'); renderTop(); }); break; }
+        case 'announced': { const h = `➤ The trips: ${e.trips.map(placeN).join(', ')}`, lost = e.s !== s0 && e.out.some(m => voteOf(m).by.indexOf(s0) >= 0) && !e.trips.some(m => voteOf(m).by.indexOf(s0) >= 0); note(curR, h, 0); beat(1.4, () => caption(h + (lost ? '. None of your votes' : ''), lost ? 'bad' : 'good'));
+          for (const m of e.moved || []) { const w = `${esc(nm(e.s))} (Mission Czar) give${e.s === s0 ? '' : 's'} ${placeN(m)} ${packsW(e.give[m] || 0)}, not the ${e.was[m] || 0} the Supply Czar sent. If it fails for that, it is ${e.s === s0 ? 'your' : 'their'} fault`; note(curR, w, 0); beat(1.8, () => caption(w, 'bad')); }
+          for (const m of e.dry || []) { const w = `${placeN(m)} goes with no packs at all. The Supply Czar sent none there, so if it fails for that, it is the Mission Czar's fault (${esc(nm(e.s))})`; note(curR, w, 0); beat(1.8, () => caption(w, 'bad')); } break; }
         // everybody shows who they sent
         case 'muster': if (e.list.length) beat(0, () => moment(`<h2>Who went where</h2>${musterHtml(e.list)}<p class="small">The number is how strong each group is. The strongest group picks a prize first, if the trip works.</p>${whyB(['strong'])}`)); break;
         case 'taken': if (e.s === s0) beat(0, () => moment(`<h2>◉ HALCYON takes ${e.cids.length === 1 ? 'one' : e.cids.length} of your people</h2><p>${e.cids.map(c => esc((U.st.col[c] || {}).name || '')).join(', ')} go${e.cids.length === 1 ? 'es' : ''} on its trip to ${esc(X.locs[CG.mdef(e.mid).loc].name)}. The tech <b>${esc(X.techs.lockout.name)}</b> would stop this.</p>${whyB(['tree'])}`)); break;
@@ -1588,7 +1675,16 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
         case 'trained': if (e.s === s0) { const c = U.st.col[e.cid] || {}, w = esc((c.name || '').split(' ')[0]), J = X.specs[e.spec]; const h = e.was === e.spec ? `▲ ${w} is a better ${esc(J.name)}: level ${e.to}` : `✎ ${w} is ${aN(J.name)} ${J.icon} ${esc(J.name)} now`; beat(0.7, () => { caption(h, 'good'); note(curR, h); renderCrew(); }); } break;
         case 'tech': { const T = X.techs[e.id], h = `⚛ ${esc(nm(e.s))} learn${e.s === s0 ? '' : 's'} <b>${esc(T.name)}</b>: ${esc(T.text)}`; note(curR, h, e.s === s0 ? 0 : 1); beat(1.2, () => { caption(h, e.s === s0 ? 'good' : ''); renderLeft(); }); break; }
         case 'techpay': if (e.s === s0) note(curR, `⚛ ${esc(X.techs[e.id].name)}: +${e.n} food for the pot`); break;
-        case 'draw': beat(1.6, () => { renderTop(); caption(`▲ The Volcano draws ${cubeH(e.cubes[0], 'oc')}${cubeH(e.cubes[1], 'oc')} <b>${esc(e.name)}</b>${e.chooser ? ` · ${esc(X.czars[e.cz].name)} ${e.chooser === s0 ? '(you)' : esc(shortNm(e.chooser))} hands it out` : ''}`, 'bad'); Snd.play('threat'); }); break;
+        // everything stops for the two cubes: the Volcano, big, until you tap
+        case 'draw': flushPays(); flushNotes(); beat(0, () => { renderTop(); Snd.play('threat'); shake(); const E = X.events[e.cubes.join('+')] || X.events[e.cubes.slice().reverse().join('+')], C = CG.evCols(U.st), ak = C.cols.ai;
+          modal({ cls: 'evmodal volcbig', html: `<h2>Two cubes come out</h2>${volcSvg(U.st.bag || [], e.cubes)}<h2 class="ename">${esc(e.name)}</h2>${E ? `<div class="wrow big"><i class="ti">♨</i><span>First the dirty air bites ${Tl.HARD[C.cols.planet]}: ${esc(evFill(E.planet.text, C.cols.planet))}</span></div><div class="wrow big"><i class="ti">◉</i><span>${ak === 'gift' ? 'Then HALCYON gives a reward' : `Then HALCYON answers: ${esc(evFill(E.ai.text, ak))}`}</span></div>` : ''}<p class="small muted">${e.chooser ? `${e.chooser === s0 ? 'You are' : esc(nm(e.chooser)) + ' is'} President and pick${e.chooser === s0 ? '' : 's'} who it hits.` : 'There is no President to pick who it hits.'}</p>`, ok: e.chooser === s0 ? 'Pick who' : 'Go on' }); }); break;
+        case 'tripreport': if (e.rows.length) beat(0, () => reportModal(e)); break;
+        case 'seam': beat(0, () => moment(`<h2>▣ The old seams run thin</h2><p>From now on every mine and every metal trip brings 1 metal less. Early metal was the easy metal.</p>${whyB(['seam'])}`)); break;
+        case 'greed': { const h = `👀 ${esc(nm(e.s))} help${e.s === s0 ? ' yourself' : 's themselves'}: ${esc(e.why)}. Voters saw it`; note(curR, h, e.s === s0 ? 0 : 1); if (e.s === s0) beat(1.6, () => caption(`${h}: you stand ${X.greed.step} further from every voter until the vote`, 'bad')); break; }
+        case 'swap': { const h = `⚖ ${esc(nm(e.from))} give${e.from === s0 ? '' : 's'} ${esc(nmL(e.to))} ${esc(Tl.bag(e.give))} for ${esc(Tl.bag(e.want))}`, m = e.from === s0 || e.to === s0; note(curR, h, m ? 0 : 1); beat(m ? 1.4 : 0.7, () => { caption(h, m ? 'good' : ''); if (m) Snd.play('coin'); }); break; }
+        case 'offered': if (e.from === s0 && !e.ok) beat(1.4, () => { caption(`${esc(P(e.to).name)} says no: ${esc(e.why)}`, 'bad'); Snd.play('bad'); }); else if (e.to === s0) break; else if (!e.ok) note(curR, `⚖ ${esc(nmL(e.to))} says no to ${esc(nmL(e.from))}`, 1); break;
+        case 'dealt': if (e.s === s0) beat(1.4, () => { const h = `☾ ${esc(CG.dealDef(e.id).name)}: ${esc(CG.dealDef(e.id).text)}`; caption(h, 'good'); note(curR, h); }); break;
+        case 'caught': { const h = `☾ People find out: ${esc(nm(e.s))} made a private deal with ${e.w === 'halcyon' ? 'HALCYON' : 'the rebels'}`; note(curR, h, 0); beat(0, () => moment(`<h2>☾ It came out</h2><p>${esc(nm(e.s))} made a private deal with ${e.w === 'halcyon' ? 'HALCYON' : 'the rebels'}. Everybody likes ${e.s === s0 ? 'you' : 'them'} 1 less, and voters call ${e.s === s0 ? 'you' : 'them'} greedy.</p>${whyB(['deal'])}`)); break; }
         case 'tevent': flushNotes(); U.tev = e; note(curR, `♨ ${esc(E2(e).planet.name)}: ${e.to.map(x => esc(nm(x))).join(' and ')}`, e.to.indexOf(s0) >= 0 ? 0 : 1); break;
         // the card comes up once the President has handed out both
         case 'answer2': { const T = U.tev; U.tev = null; if (T) beat(0, () => { modal({ html: teventHtml(T, e), ok: 'OK', cls: 'evmodal' }); if (T.to.indexOf(s0) >= 0 || (!e.gift && e.to && e.to.indexOf(s0) >= 0)) shake(); }); note(curR, e.none ? '◉ HALCYON is locked out' : e.gift ? `◉ HALCYON's reward: ${e.n} metal to ${esc(nmL(e.to[0]))}` : `◉ HALCYON: ${esc(e.name)}, on ${e.to.map(x => esc(nmL(x))).join(' and ')}`, e.to && e.to.indexOf(s0) >= 0 ? 0 : 1); break; }
@@ -1632,7 +1728,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
         case 'burn': flushPays(); flushTracks(); beat(1.2, () => { const sh = Object.keys(e.short || {}); if (sh.length) { caption(`The colony runs short: ${sh.map(k => `${X.res[k].icon}${e.short[k]}`).join(' ')}.`, 'bad'); Snd.play('bad'); shake(); } else caption('Everybody has enough to eat and drink this round.', 'good'); }); break;
         case 'punish': if (e.s !== s0) { beat(0.8, () => caption(`${esc(shortNm(e.s))} ${e.covered ? 'blamed; the AI covers' : 'blamed for ' + esc(X.res[e.k].name.toLowerCase())}.`)); break; }
           beat(1.3, () => { caption(e.covered ? `${esc(nm(e.s))} ${e.s === s0 ? 'are' : 'is'} blamed, but the AI covers for ${e.s === s0 ? 'you' : 'them'}.` : `${esc(nm(e.s))} ${e.s === s0 ? 'are' : 'is'} blamed for the ${X.res[e.k].name.toLowerCase()} shortage: ${esc(e.what || 'nothing more')}.`, 'bad'); if (e.s === s0 && !e.covered) { Snd.play('bad'); shake(); } }); break;
-        case 'dark': if (e.s === s0 && e.why !== 'blackout') beat(0.6, () => caption(`Your ${esc(B[(U.st.B[e.iid] || { id: 'vault' }).id].short)} goes dark${e.why === 'ai' ? ': the AI switched it off' : e.why === 'sabotage' ? ': sabotage' : e.why === 'fear' ? ': cut cables' : e.why === 'tower' ? ': the Volcano' : ''}.`, 'bad')); break;
+        case 'dark': if (e.s === s0 && e.why !== 'blackout') beat(0.6, () => caption(`Your ${esc(B[(U.st.B[e.iid] || { id: 'vault' }).id].short)} goes dark${e.why === 'ai' ? ': the AI switched it off' : e.why === 'sabotage' ? ': sabotage' : e.why === 'tower' ? ': the Volcano' : ''}.`, 'bad')); break;
         case 'shared': beat(1.0, () => { caption(`${esc(nm(e.s))} show${e.s === s0 ? '' : 's'} the colony a find.`); aiSay('share'); }); break;
         case 'buried': if (e.s === s0) beat(0.4, () => aiSay('bury')); break;
         case 'guest': beat(0.5, () => aiSay('survivors')); break;
@@ -1643,22 +1739,22 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
         case 'skill': if (e.s === s0) beat(0.3, () => {}); break;
         case 'volunteer': if (e.s === s0) beat(0.8, () => caption(`${esc(U.st.col[e.cid].name)} goes below on the AI's errand.`)); break;
         case 'land': if (e.s === s0) beat(0.5, () => caption(`+${e.n} plots of land to open.`, 'good')); break;
-        case 'req': if (e.s === s0 && !e.ok) beat(0.6, () => caption('The Water Czar refuses you metal.', 'bad')); break;
+        case 'req': if (e.s === s0 && !e.ok) beat(0.6, () => caption('The Supply Czar says no: no metal from the pot.', 'bad')); break;
         case 'over': flushPays(); flushTracks(); break;
       }
     }
     flushPays(); flushTracks();
     if (recap) beat(0, recapModal);
   }
-  function showFear(e) {
-    const c = fearDef(e.id); Snd.play('fear');
-    const col = { 'deep trust': '#5aa0ff', trust: '#8fc0f0', uneasy: '#c9c3b4', doubt: '#e0a070', 'deep doubt': '#ef6a4a' }[e.side];
-    const el = document.createElement('div'); el.className = 'fearcard'; el.style.cssText = `--c:${col};position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);z-index:40;margin:0`;
-    el.innerHTML = `<span class="tiny" style="color:${col};letter-spacing:.12em">THE MOOD · ${esc(e.side.toUpperCase())}</span><b>${esc(c.name)}</b><span class="small">${esc(c.text)}${e.cz ? ` (${esc(X.czars[e.cz].name)})` : ''}</span>`;
-    $('mid').appendChild(el); setTimeout(() => { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(() => el.remove(), 450); }, 3600 / pace());
-  }
+
   // an election, in three sheets, all from the event, so what you read is exactly what was counted: who leads each side,
   // the count (with every ballot to check), and how the country shifts after it
+  // your own people: who voted for you, and why the others did not (from the count itself)
+  function whyVotes(e, mine) {
+    const st = U.st, s0 = me(), g = (e.greed || {})[s0] || 0, away = mine.filter(v => v.v[0] !== s0), gl = SEATS.filter(s => (e.greed || {})[s]);
+    const row = v => { const n = esc((st.col[v.id] || { name: '?' }).name.split(' ')[0]), to = v.v[0]; return `<div class="wrow bad"><span><b>${n}</b>: ${v.no.indexOf(s0) >= 0 ? 'a zealot, and you stand across from them' : !to ? 'nobody to vote for' : `${esc(shortNm(to))} is ${v.d[to].toFixed(1)} steps away, you are ${v.d[s0].toFixed(1)}${g ? ` (${g} of it for helping yourself)` : ''}`}</span></div>`; };
+    return `<h3>Your own people ${whyB(['vote'])}</h3><p class="small">${mine.length - away.length} of ${mine.length} put you first.</p>${away.slice(0, 4).map(row).join('')}${away.length > 4 ? `<p class="tiny muted">and ${away.length - 4} more, in the list below</p>` : ''}${gl.length ? `<div class="wrow"><i class="ti">👀</i><span>Voters saw ${gl.map(s => `${s === s0 ? 'you' : esc(shortNm(s))} (${e.greed[s]} further away)`).join(', ')} help themselves</span>${whyB(['greed'])}</div>` : ''}`;
+  }
   function electionModal(e) {
     const st = U.st, mx = Math.max(1, ...SEATS.map(s => e.votes[s])), mine = e.book.filter(v => v.s === me() && st.col[v.id]), T3 = k => `<b style="color:${X.tracks[k].color}">${X.tracks[k].name}</b>`;
     const at = {}, spots = SEATS.map(s => e.at[s]), nx = X.game.elections.find(r => r > st.round); let sc = 1;
@@ -1678,7 +1774,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     const book = `<details class="book"><summary>Check every vote</summary><p class="tiny">Steps from each person to each leader. The closest gets 2 votes, the next 1. ✕: a zealot, set against that leader's half. ◉: a tie, so HALCYON chose the leader closer to Zenith.</p><table><tr><th></th>${SEATS.map(s => `<th style="color:${seatCol(s)}">${esc(s === me() ? 'You' : shortNm(s))}</th>`).join('')}</tr>${e.book.slice().sort((a, b) => (b.s === me()) - (a.s === me()) || SEATS.indexOf(a.s) - SEATS.indexOf(b.s)).map(v => `<tr><td style="color:${seatCol(v.s)}">${esc(((st.col[v.id] || {}).name || '?').split(' ')[0])}${v.ai ? ' ◉' : ''}</td>${SEATS.map(s => cell(v, s)).join('')}</tr>`).join('')}<tr><th>Votes</th>${SEATS.map(s => `<th>${e.votes[s]}</th>`).join('')}</tr></table></details>`;
     modal({ html: `<h2>Election</h2><div class="wrow big"><span>People vote for the leader who stands closest to them. The most votes wins.</span>${whyB(['vote'])}</div>${map}
       <div class="bars">${SEATS.map(s => `<div class="b"><span>${whoS(s)}</span><i style="width:${Math.max(4, 100 * e.votes[s] / mx)}%;background:${seatCol(s)}"></i><b>${e.votes[s]}</b></div>`).join('')}</div>
-      <p>★ <b style="color:${seatCol(e.s)}">${esc(nm(e.s))}</b> ${esc((U.presWhy || {}).why || 'won')}. ${e.s === me() ? 'You are President!' : 'They are President.'} ${T3(e.fac)} rules.</p>${book}` });
+      <p>★ <b style="color:${seatCol(e.s)}">${esc(nm(e.s))}</b> ${esc((U.presWhy || {}).why || 'won')}. ${e.s === me() ? 'You are President!' : 'They are President.'} ${T3(e.fac)} rules.</p>${whyVotes(e, mine)}${book}` });
     // the shift: everybody, from where they stood to where they stand now. A gold ring: their mind is made up from now on
     const M = e.moved, op = CG.OPP[e.fac], was = e.book.filter(v => st.col[v.id]), now = v => CG.spot(CG.bel(st, st.col[v.id])), P2 = n => `<b>${n}</b> ${n === 1 ? 'person' : 'people'}`;
     if (!(M.to + M.dug + M.away)) return;
@@ -1723,12 +1819,20 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   $('viewBtn').onclick = () => { setMap(!U.map); if (U.map) mapTags(); Snd.play('tap'); };
   function mapTags() {
     const st = U.st; if (!st || !U.map) return;
-    const sent = st.step && st.step.k !== 'assign' && !st.todo.some(t => /^(assign|draft|deal|go|supply)/.test(t)); // this round's crews are out
+    const sent = st.step && !st.todo.some(t => /^(draft|deal|supply|announce|commit|muster|resolve)/.test(t)); // this round's crews are out
     const crewed = sent ? Object.keys(st.crews || {}).filter(m => (st.crews[m] || []).length) : [];
     const ms = crewed.length ? crewed : (st.trips || []).length ? st.trips : (st.run && st.run.length ? st.run : st.board) || []; // once crews are out, only where they went
     const W = $('mapView').clientWidth || 600, clampX = (p, m) => ({ x: Math.max(m, Math.min(W - m, p.x)), y: p.y });
     $('mapMarks').innerHTML = ms.map(mid => { const m = CG.mdef(mid), p = clampX(toScreen(CM.SITES[m.site]), 64); const n = sent ? ((st.crews || {})[mid] || []).length : 0, vn = !sent && st.draft && st.draft.r === st.round ? (st.tower || []).filter(t => t.loc === m.loc).length : 0; return `<div class="mtag" style="left:${p.x}px;top:${p.y - 6}px;--c:${m.job ? X.jobs[m.job].color : X.tracks[m.fac] ? X.tracks[m.fac].color : '#c9a24f'}">${m.job ? X.jobs[m.job].icon + ' ' : ''}${st.recAI === mid && !st.reckoned ? '◉ ' : ''}${st.recPres === mid ? '★ ' : ''}${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}${n ? ' · ' + n : vn ? ` · ${vn} vote${vn === 1 ? '' : 's'}` : ''}</div>`; }).join('') + U.dice.map(d => d.html).join('');
   }
+  // how each trip went, why, and whose fault it was; and what it did to the Mission Czar's seat
+  function reportModal(e) {
+    const st = U.st, s0 = me(), cz = st.ann && st.ann.by;
+    modal({ html: `<h2>How the trips went</h2>${e.rows.map(r => { const f = Tl.fault(st, s0, r); return `<div class="wrow big ${r.ok ? 'good' : 'bad'}"><i class="ti">${r.ok ? '✓' : '✗'}</i><span><b>${placeN(r.mid)}</b> <small>${r.sum} against ${r.tg}</small><br>${esc(f.t)}${f.blame ? ` <b style="color:${seatCol(f.blame)}">⚑ ${esc(nm(f.blame))}</b>` : ''}</span></div>`; }).join('')}
+      ${(st.trips || []).filter(m => !e.rows.some(r => r.mid === m)).map(m => `<div class="wrow big"><i class="ti">○</i><span><b>${placeN(m)}</b><br>Nobody went.</span></div>`).join('')}<div class="wrow"><i class="ti">➤</i><span>${e.fail} of ${e.went} trip${e.went === 1 ? '' : 's'} failed. ${!cz ? 'There was no Mission Czar.' : e.lost ? `More than half, so ${esc(nm(cz))} lose${cz === s0 ? '' : 's'} the Mission Czar's seat` : `${esc(nm(cz))} keep${cz === s0 ? '' : 's'} the Mission Czar's seat`}</span>${whyB(['whose'])}</div>`, ok: 'Go on' });
+  }
+  // the dice sit under the place, or above it in the lower half, so a big group's dice stay on screen
+  const boxAt = p => { const H = $('mapView').clientHeight || 400; return p.y > H / 2 ? `top:auto;bottom:${Math.round(H - p.y + 22)}px` : `top:${p.y + 6}px`; };
   function missionBeat(e, rw) {
     const m = CG.mdef(e.mid);
     // the haul in Andy's order: your crew's share first, then the pot, (the rest and a full success's bonus go to the pot; the card extras are handed out after)
@@ -1739,16 +1843,16 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     beat(1.3, () => {
       const W = $('mapView').clientWidth || 600, p0 = toScreen(CM.SITES[m.site]), p = { x: Math.max(80, Math.min(W - 80, p0.x)), y: p0.y };
       const st = U.st, rows = e.rolls.map(r => `<span class="die roll" style="border:2px solid ${seatCol(r.s)}">?</span>`).join('');
-      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div><div class="tiny muted">need ${e.tg}</div></div>` }];
+      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;${boxAt(p)}"><b class="small">${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div><div class="tiny muted">need ${e.tg}</div></div>` }];
       mapTags(); Snd.play('dice');
     });
     beat(1.6, () => {
       const W = $('mapView').clientWidth || 600, p0 = toScreen(CM.SITES[m.site]), p = { x: Math.max(80, Math.min(W - 80, p0.x)), y: p0.y }, st = U.st;
       const rows = e.rolls.map(r => `<span class="die land" style="border:2px solid ${seatCol(r.s)}" title="${esc(st.col[r.cid].name)}: ${r.d} +${r.b}">${r.d}</span><span class="tiny" title="+${r.b}: skill, job and bonuses">${'•'.repeat(Math.max(0, r.b))}</span>`).join(' ') + e.extra.map(x => `<span class="die land">${x.d}</span>`).join('');
       const res = e.great ? '<span class="ok">Full success!</span>' : e.ok ? '<span class="ok">Success</span>' : '<span class="badc">Failed</span>';
-      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;top:${p.y + 6}px"><b class="small">${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div>${e.mood && e.mood.n ? `<div class="tiny ${e.mood.n > 0 ? 'ok' : 'badc'}">${e.mood.n > 0 ? 'Close: they got along' : 'Far apart: they argued'} ${sgn(e.mood.n)}</div>` : ''}${(e.lack || []).length ? `<div class="tiny badc">No ${e.lack.map(k => RESW[k]).join(', no ')}: −${X.lack.dice * e.lack.length} each</div>` : ''}<div class="res">${e.sum} vs ${e.tg}: ${res}</div><div class="tiny ${e.accident ? 'badc' : 'muted'}" title="hazard die ${e.hz}; ${e.dg} or under hurts someone">⚠${e.hz} vs ${e.dg}${e.accident ? ': an accident!' : ''}</div>${haulH ? `<div class="tiny haul">${haulH}</div>` : ''}</div>` }];
+      U.dice = [{ html: `<div class="dicebox" style="left:${p.x}px;${boxAt(p)}"><b class="small">${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}</b><div class="dr">${rows}</div>${e.mood && e.mood.n ? `<div class="tiny ${e.mood.n > 0 ? 'ok' : 'badc'}">${e.mood.n > 0 ? 'Close: they got along' : 'Far apart: they argued'} ${sgn(e.mood.n)}</div>` : ''}${e.hungry ? `<div class="tiny badc">${e.hungry} hungry: −${X.lack.dice} each</div>` : ''}<div class="res">${e.sum} vs ${e.tg}: ${res}</div><div class="tiny ${e.accident ? 'badc' : 'muted'}" title="hazard die ${e.hz}; ${e.dg} or under hurts someone">⚠${e.hz} vs ${e.dg}${e.accident ? ': an accident!' : ''}</div>${haulH ? `<div class="tiny haul">${haulH}</div>` : ''}</div>` }];
       mapTags(); Snd.play(e.ok ? 'good' : 'bad'); Snd.play('land');
-      const mine = e.seats.indexOf(me()) >= 0; if (mine) caption(`${esc(m.name)}: ${e.sum} against ${e.tg}. ${e.great ? 'A full success!' : e.ok ? 'Success.' : 'Failed.'}${(e.lack || []).length ? ` They had no ${e.lack.map(k => RESW[k]).join(' and no ')}.` : ''}${e.mood && e.mood.n < 0 ? (!e.ok && e.sum - e.mood.n >= e.tg ? ' They argued, and that sank it.' : ' They argued.') : ''}`, e.ok ? 'good' : 'bad');
+      const mine = e.seats.indexOf(me()) >= 0; if (mine) caption(`${esc(m.name)}: ${e.sum} against ${e.tg}. ${e.great ? 'A full success!' : e.ok ? 'Success.' : 'Failed.'}${e.hungry ? ` ${e.hungry === e.rolls.length ? 'They all' : e.hungry} went hungry.` : ''}${e.mood && e.mood.n < 0 ? (!e.ok && e.sum - e.mood.n >= e.tg ? ' They argued, and that sank it.' : ' They argued.') : ''}`, e.ok ? 'good' : 'bad');
     });
   }
 
@@ -1757,7 +1861,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     ['#grid', 'This is your colony: a 6×6 grid. The middle is open; the striped edge opens later. Each 3×3 corner collects Aether (dirty air). At 6 it turns poison, at 12 it chokes, and all of it together makes the Volcano bite harder. Beside a Relay a building pays less power; beside a Vault the Volcano can\'t switch it off.'],
     ['#pot', 'The shared pot. Everyone\'s buildings pay water, food and energy in, everyone eats and drinks from it, and every trip takes supplies from it. Metal for building is your own.'],
     ['#seesaw', 'The seesaw: HALCYON at one end, our own way at the other. Lean on HALCYON and it helps after the Volcano; go our own way and it bites too. It never scores.'],
-    ['#mood', 'The mood card: what the colony does about it this round, and the last few pushes on the seesaw.'],
+    ['#mood', 'How the colony leans, what HALCYON does because of it, and the last few pushes on the seesaw.'],
     ['#tower', 'The Volcano: a cube for every card played, by colour; they stay until drawn. Below, per colour: cubes left, who controls it, and which is last (pays nothing at the end). Æ is all the dirty air, and how hard it makes the Volcano bite. Tap for all ten events.'],
     ['#meBox', 'Your secret goal (only you see it), your standing (seats and votes, not points), the AI meter, and Latest: each gain and loss, short.'],
     ['#forecast', 'Seats: who holds each Czar seat next round, and who wins the next vote. It moves as you plan; point at a choice to see what it would change.'],
@@ -1793,20 +1897,22 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
       <h3>A round</h3>
       ${p('1. Wake.', `You start with ${X.game.startAwake} people and can have ${X.game.cap}. Each round you pick who wakes. They wake as a Civilian for free, or with a job for ${X.wakeAs} metal.`)}
       ${p('2. Vote with 3 cards.', `You get ${X.draft.hand} cards. Play 1, pass the rest on, and do that 3 times. The last card is thrown away. Each card is a vote for a place. What it gives becomes a prize there, and it drops a cube of its colour in the Volcano. Nobody is sent yet.`)}
-      ${p('3. Supplies.', `The Food Czar says how much food the trips get, and the Water Czar how much water. Neither sees the other's number.`)}
-      ${p('4. The trips.', `The Mission Czar sees the votes and announces up to ${X.trips} trips. Then everybody secretly picks who they send, and all is shown at once. Each trip needs its own food or water, and 1 more of each for every ${X.need.per} people. The trip with the most votes eats first. Without supplies everybody rolls ${X.lack.dice} lower for each thing missing, it is ${X.lack.danger} more dangerous, and one more person gets hurt.`)}
+      ${p('3. Supplies.', `The Supply Czar looks after food and water. They say which places get packs, and how many. 1 pack is 1 food and 1 water, and feeds ${X.need ? CG.packFeeds(U.st || { law: null }) : 6} people. If the colony runs out of food or water at the end of a round, they lose the seat.`)}
+      ${p('4. The trips.', `The Mission Czar sees the votes and the packs, and announces up to ${X.trips} trips. They may move the packs. If a trip fails because its people were hungry after that, it is the Mission Czar's fault, and the game says so. If more than half of a round's trips fail, they lose the seat.`)}
+      ${p('5. Send your people.', `Everybody at the same time, in secret: each of your people goes on a trip, runs a building, or learns a job. Hungry people roll ${X.lack.dice} lower. A building teaches the jobs it uses: a Civilian learns the job, somebody who has it goes up a level (3 is the top).`)}
       ${p('How strong is a group?', `Add up your people: ${X.strength.regular} for a Civilian, ${X.strength.job} for somebody with a job, ${X.strength.right} for the right job for that trip. (A Scientist is right at the Hole, the Wreck and HALCYON's trip.)`)}
-      ${p('5. Jobs at home.', `Everybody else runs a building or learns. A building teaches the jobs it uses: a Civilian learns the job, somebody who has it goes up a level (3 is the top).`)}
       ${p('6. Results.', `Each person rolls a die and adds their level. If the trip works, your people bring home a share first (1 of each thing for every ${X.haul.per} strength) and the pot gets the rest. Then the prizes, up to ${X.prizes}: what the cards give, the bonus of a full success and any find. The strongest group picks first, then the second, and the third takes what's left. The fourth gets none. If two went, the first gets two. Go alone and you take them all. If leaders tie, the President says who picks first.`)}
-      ${p('7. Build and learn.', `Spend metal on buildings and research on the tech tree.`)}
-      ${p('8. Eat, then the Volcano.', `Everybody eats and drinks from the pot. Then 2 cubes come out of the Volcano. First the Aether bites: the more dirty air on the four grids, the harder (hard from ${X.aether.restless}, very hard from ${X.aether.angry}), on whoever the President picks. Then HALCYON answers the same two cubes, and the President picks again. If the colony leans on it by ${X.lean.gift} or more, it gives a reward instead: ${X.lean.reward} metal, to whoever the President picks.`)}
+      ${p('7. Trade.', `Offer swaps to the other leaders: ${X.market.offers} a round. You can also make 1 private deal, with HALCYON or the rebels. 1 time in ${X.market.found} it comes out.`)}
+      ${p('8. Build and learn.', `Spend metal on buildings and research on the tech tree.`)}
+      ${p('9. Eat, then the Volcano.', `Everybody eats and drinks from the pot. Then 2 cubes come out of the Volcano. First the Aether bites: the more dirty air on the four grids, the harder (hard from ${X.aether.restless}, very hard from ${X.aether.angry}), on whoever the President picks. Then HALCYON answers the same two cubes, and the President picks again. If the colony leans on it by ${X.lean.gift} or more, it gives a reward instead: ${X.lean.reward} metal, to whoever the President picks.`)}
       <h3>The jobs</h3>
       <p>${X.SPECS.concat(['civilian']).map(k => `<b>${X.specs[k].icon} ${esc(X.specs[k].name)}</b>`).join(' · ')}</p>
       ${p('Scientists', `bring research home from trips that work: planet research from the Hole, old colony research from the Wreck, AI research from HALCYON's own trip (◉). From level 2 they bring 2. A staffed Research Lab makes everything on the tree cost 1 less.`)}
       ${U.st ? techTree(0) : `<div class="ttree">${X.RK.map(k => `<div class="tcol" style="--k:${X.research[k].color}"><div class="th3">${X.research[k].icon} ${esc(X.research[k].full)}</div>${X.TECHS.filter(id => X.techs[id].kind === k).map(id => `<div class="tt have"><b>${esc(X.techs[id].name)} <i>${X.techs[id].cost}</i></b><span>${esc(X.techs[id].text)}</span></div>`).join('')}</div>`).join('')}</div>`}
       <h3>The rest</h3>
       ${p('Your grid.', 'The middle 4×4 starts open. A building beside a Power Relay pays 1 less power; beside a Waste Vault the Volcano can\'t switch it off. Each corner collects Aether: at 6 it turns poison and buildings there make 1 less. Scrap or replace an old building in the Build step for half its metal back.')}
-      ${p('Bosses.', `The four sides (${TR.map(trI).join(' ')}) trust you more or less. Trust picks the Czars; it is not points. The President is voted in every 2 rounds from round 1, makes a law, and does the job of any empty seat.`)}
+      ${p('Bosses.', `The four sides (${TR.map(trI).join(' ')}) trust you more or less. Trust picks the Czars; it is not points. The President is voted in every 2 rounds from round 1, makes a law, and does the job of any empty seat. A President or Czar who helps themselves with their seat stands ${X.greed.step} further from every voter, each time, until the next vote. Tap a seat to see how to get it, and who is close.`)}
+      ${p('Your advisors.', `${Tl.WHO.map(w => `${w.n} ${w.job}`).join(', ')}. Tap 💬 Advisors any time, or follow their tip at a choice.`)}
       ${p('Your secret goal.', `You are dealt one of 6. After round 3 you pick its side, HALCYON's or our own. Only you see it; it pays ${X.goalPts.join(', ')} at its three steps.`)}
       ${p('The seesaw.', 'HALCYON at one end, our own way at the other. Cards push it, and so do HALCYON\'s trip, its orders, the finds you hide or show, the buildings you choose and AI techs. It never scores.')}
       ${p('Beliefs.', `Everyone holds four beliefs, from 0 to ${X.beliefs.max}, drawn as a shape. The line nearest the middle of the shape is their side. A good trip pulls each of them 1 toward the side of who they went with; after ${X.beliefs.friendAt} good trips together two people are friends, and a friend pulls 2. When a side is hurt, somebody on each grid who already leans that way is pulled 1.`)}
@@ -1829,25 +1935,24 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   U.pause = pause;
   $('lawBox').onclick = () => { const st = U.st; if (!st || !st.law) return; const l = lawDef(st.law.id); modal({ dismiss: 1, html: `<h2>⚖ ${esc(l.name)}</h2><p>${esc(l.text)}</p><p class="small muted">Passed by ${esc(nm(st.law.by))} in round ${st.law.round}, for ${esc(X.tracks[l.fac].name)}. Next election: round ${X.game.elections.find(r => r > st.round) || 'none'}.</p>`, ok: 'Close' }); };
   $('rnd').onclick = () => { if (U.st) { U.why = { chain: Tl.ladder(U.st, me(), 'best'), n: 1 }; whyDraw(); } };
-  $('pot').onclick = () => { if (U.st) { U.why = { chain: Tl.ladder(U.st, me(), 'pot'), n: 1 }; whyDraw(); } };
+  $('pot').onclick = () => { if (U.st) potSheet(); };
   $('seesaw').onclick = () => {
     const st = U.st; if (!st) return;
     const L = st.lock === st.round, E = CG.evCols(st), k = E.cols.ai;
     modal({ dismiss: 1, html: `<h2>The seesaw</h2><p>HALCYON at one end (◉), our own way at the other (⚑). It never scores.${L ? ' <b>🔒 Locked for this round\'s draw.</b>' : ' It locks after the build, before the Volcano draws.'}</p>
       <p><b>Now ${esc(moodLabel(st.doubt))}.</b> After the Volcano, HALCYON would ${k === 'gift' ? `<b class="ok">give a reward</b>: ${X.lean.reward} metal to whoever the President picks` : `<b class="badc">bite ${Tl.HARD[k]}</b>, on whoever the President picks`}.</p>
       <p class="small">Lean on it by ${X.lean.gift} or more and it gives a reward. Go our own way by ${X.lean.restless} or more and it bites hard, by ${X.lean.angry} or more very hard.</p>
-      <p class="small"><b>Toward HALCYON ◉:</b> its cards, people on its trip, an order obeyed, a find buried, a heavy building, a poisoned corner, metal fed to it. <b>Toward our own way ⚑:</b> those cards, nobody on its trip, an order defied or told, a find shown, a clean building, Aether cleared, a shortage, AI techs.</p>
-      ${X.doubt.bands.map(b => `<p class="small"><b>${esc(b.name)}:</b> ${X.fear[b.side].map(c => esc(c.name)).join(', ')}</p>`).join('')}`, ok: 'Close' });
+      <p class="small"><b>Toward HALCYON ◉:</b> its cards, people on its trip, an order obeyed, a find buried, a heavy building, a poisoned corner, metal fed to it. <b>Toward our own way ⚑:</b> those cards, nobody on its trip, an order defied or told, a find shown, a clean building, Aether cleared, a shortage, AI techs.</p>`, ok: 'Close' });
   };
   $('tHow').onclick = howTo;
 
   // ---------- saving ----------
   function saveInfo() { const st = U.st; return { label: `CryoNation · round ${st.round}`, detail: `${proj(me())} points so far` }; }
-  function payload() { return U.st && !U.net && !U.st.over && !U.ended ? { st: U.st, was: U.was, notes: U.notes.slice(-150) } : null; }
+  function payload() { return RAW && !U.net && !RAW.over && !U.ended ? { st: RAW, was: U.was, notes: U.notes.slice(-150) } : null; }
   function saveNow() { const p = payload(); if (p && GS) GS.saveLocal(p, saveInfo()); }
   U.saveNow = saveNow;
   // who an online game is waiting on (the shelf's "your turn" alerts): the person whose step it is
-  if (GS) { GS.whoMoves = d => { const g = d && d.game, w = g && !g.over && g.step && g.step.who; const p = w && (d.people || []).find(x => x.seat === w && !x.gone); return p ? [p.cid] : []; }; GS.autosave(payload, () => saveInfo(), 10000); }
+  if (GS) { GS.whoMoves = d => { const g = d && d.game; if (!g || g.over || !g.step) return []; return (d.people || []).filter(x => !x.gone && (g.step.who === x.seat || CG.stepFor(g, x.seat))).map(x => x.cid); }; GS.autosave(payload, () => saveInfo(), 10000); }
   function cycleSpeed() { U.speed = U.speed === 1 ? 2 : U.speed === 2 ? 4 : 1; try { localStorage.setItem('cg:speed', String(U.speed)); } catch (e) { /* blocked */ } $('spd').textContent = U.speed + '×'; caption(`Speed ${U.speed}×`); }
   $('spd').onclick = e => { e.stopPropagation(); cycleSpeed(); Snd.play('tap'); };
 
@@ -1886,7 +1991,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   function resume(sv) {
     const p = sv && sv.payload; if (!p || !p.st || p.st.game !== 'cryonation-grid') return;
     // a colony saved under the old rules plays by rules that are gone: say so, and start fresh
-    if (CG.retired(p.st)) { if (GS && GS.clearLocal) GS.clearLocal(); modal({ html: '<h2>A colony from an older version</h2><p>This save was made before the rules changed (cards are votes now, and you send people in secret after the trips are announced; Scientists learn). It can\'t carry on, sorry.</p><p class="small muted">Start a new colony from the title screen.</p>', ok: 'OK' }); if (U.card && U.card.refresh) U.card.refresh(); return; }
+    if (CG.retired(p.st)) { if (GS && GS.clearLocal) GS.clearLocal(); modal({ html: '<h2>A colony from an older version</h2><p>This save was made before the rules changed (one Supply Czar for food and water, supplies for each trip, trading, and everybody chooses at the same time). It can\'t carry on, sorry.</p><p class="small muted">Start a new colony from the title screen.</p>', ok: 'OK' }); if (U.card && U.card.refresh) U.card.refresh(); return; }
     if (U.net) netStop(); start(p.st, { was: p.was || null, notes: p.notes || [] });
   }
   if (GS && GS.mountContinue) U.card = GS.mountContinue($('tMenu'), { local: resume, room: code => { showOnline(true); joinRoom(code); } });
@@ -2012,19 +2117,20 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
       return;
     }
     const N = U.net;
-    if (doc.seq > N.seq) {
-      const fresh = (doc.evlog || []).filter(e => e.n > N.seq && !N.seen.has(e.nonce));
+    if (N.pending) return; // a move of ours is on its way: the room's answer brings everything in, in order
+    if (doc.seq > N.seq || (doc.evlog || []).some(e => !N.seen.has(e.nonce))) {
+      const fresh = (doc.evlog || []).filter(e => !N.seen.has(e.nonce)); // (people choose at the same time, so somebody's move may have landed before one of ours)
       U.st = doc.game; N.seq = doc.seq;
       for (const e of fresh) { N.seen.add(e.nonce); play(e.ev || [], false); }
       if (N.seen.size > 400) N.seen = new Set((doc.evlog || []).map(e => e.nonce));
       if (!busy()) render(); else { U.needRender = true; renderPanel(); } // (who the game waits on is never stale)
       openSheet();
       if (GS && !doc.game.over && doc.game.round !== N.lastR) { N.lastR = doc.game.round; GS.rememberRoom(doc.code, { label: 'CryoNation online', detail: `round ${doc.game.round}` }); }
-    } else if (doc.seq < N.seq && !N.pending) { U.st = doc.game; N.seq = doc.seq; render(); } // a move of ours that never landed
+    } else if (doc.seq < N.seq) { U.st = doc.game; N.seq = doc.seq; render(); } // a move of ours that never landed
   }
   // a move: checked and shown here at once, then written to the room in order
   function netAct(seat, a, takeover) {
-    const N = U.net, st = U.st; if (!N || !st.step || st.step.who !== seat) return false;
+    const N = U.net, st = RAW, mv = g => { const x = g && CG.stepFor(g, seat); return x ? `${g.round}.${x.k}.${x.pass || x.id || ''}` : null; }, at = mv(st); if (!N || !at) return false; // which choice this move answers
     const n = CG.apply(st, seat, a);
     if (n.lastRefused) { if (seat === me()) { caption('✕ ' + esc(n.lastRefused.why), 'bad'); Snd.play('bad'); } else console.error('bot refused', seat, a, n.lastRefused); return false; }
     const base = N.seq, nonce = ON.cid + ':' + Math.random().toString(36).slice(2, 8);
@@ -2034,18 +2140,18 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     N.pending++;
     N.q = N.q.then(() => N.room.edit(d => {
       if (d.status !== 'play' || !d.game) return false;
-      let res = n;
-      if (d.seq !== base) { const g = d.game; if (!g.step || g.step.who !== seat || (d.seq || 0) > base + 1) return false; res = CG.apply(g, seat, a); if (res.lastRefused) return false; }
+      // others may have moved meanwhile (everybody chooses at once): the move is made on the room's own game, if it still answers the same choice
+      if (mv(d.game) !== at) return false; const res = CG.apply(d.game, seat, a); if (res.lastRefused) return false;
       d.game = strip(res); d.seq = (d.seq || 0) + 1;
       d.evlog = (d.evlog || []).concat([{ n: d.seq, nonce, s: seat, ev: res.ev }]).slice(-60);
       if (takeover) d.host = ON.cid;
-    })).then(ok => { N.pending--; if (!ok && !N.pending && N.room.doc) { U.st = N.room.doc.game; N.seq = N.room.doc.seq; render(); } }, () => { N.pending--; });
+    })).then(ok => { N.pending--; if (N.pending || U.net !== N || !N.room.doc) return; if (!ok) { U.st = N.room.doc.game; N.seq = N.room.doc.seq; render(); } onDoc(N.room.doc); }, () => { N.pending--; });
     return true;
   }
   // the bots' moves: the host's screen makes them (if the host goes quiet, the next person's screen takes over);
   // a modal or the beats on this screen hold them back a little, never for long
   function netTick() {
-    const N = U.net, st = U.st, doc = N && N.room.doc; if (!doc) return;
+    const N = U.net, st = RAW, doc = N && N.room.doc; if (!doc) return;
     if (st.over) { if (!busy()) endGame(); return; }
     const w = st.step && st.step.who; if (!w || CG.isHuman(st, w) || N.pending) { N.botAt = 0; return; }
     let drive = doc.host === ON.cid, takeover = false;

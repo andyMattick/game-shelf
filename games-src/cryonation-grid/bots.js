@@ -230,12 +230,13 @@
   // ---------- trading ----------
   // the swap that helps this bot most and that the other would likely take; never twice the same round
   function bestSwap(st, s) {
+    const M = {}, W = k => M[s + k] != null ? M[s + k] : (M[s + k] = CG.worth(st, s, k)); // each worth is worked out once
     let best = null, bv = 0.35;
     for (const to of SEATS) if (to !== s) for (const g of X.market.things) for (const w of X.market.things) {
       if (g === w) continue; const hg = CG.have(st, s, g), hw = CG.have(st, to, w); if (!hg || !hw) continue;
       for (let ng = 1; ng <= Math.min(5, hg); ng++) for (let nw = 1; nw <= Math.min(2, hw); nw++) {
-        const v = CG.worth(st, s, w) * nw - CG.worth(st, s, g) * ng; if (v <= bv) continue;
-        if (CG.wouldTake(st, to, s, { [g]: ng }, { [w]: nw }).hint < 2) continue; bv = v; best = { type: 'offer', to, give: { [g]: ng }, want: { [w]: nw } };
+        const v = W(w) * nw - W(g) * ng; if (v <= bv) continue;
+        if (CG.wouldTake(st, to, s, { [g]: ng }, { [w]: nw }, M).hint < 2) continue; bv = v; best = { type: 'offer', to, give: { [g]: ng }, want: { [w]: nw } };
       }
     }
     return best;

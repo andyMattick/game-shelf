@@ -1670,10 +1670,10 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     return n < 2 ? 0.7 : 0.4;
   }
   CG.worth = worth;
-  const bagWorth = (st, s, bag) => Object.keys(bag).reduce((a, k) => a + worth(st, s, k) * bag[k], 0);
   // would a leader take it? v above 0 is yes. hint: 2 likely, 1 could go either way, 0 unlikely, with the reason in words
-  CG.wouldTake = function (st, to, from, give, want) {
-    const g = bagWorth(st, to, give), w = bagWorth(st, to, want), lead = CG.standings(st, to)[0].s === from ? 0.4 : 0, r = relOf(st, to, from) * 0.25, v = g - w + r - lead - 0.1, coin = (hash(`${st.seed}|${st.round}|${to}|${from}|${JSON.stringify(give)}`) % 100 / 100 - 0.5) * 0.5;
+  // memo (optional, one per look at the same state): what things are worth to whom, and who leads, worked out once
+  CG.wouldTake = function (st, to, from, give, want, memo) {
+    const M = memo || {}, val = b => Object.keys(b).reduce((a, k) => a + (M[to + k] != null ? M[to + k] : (M[to + k] = worth(st, to, k))) * b[k], 0), g = val(give), w = val(want), lead = (M[to] || (M[to] = CG.standings(st, to)[0].s)) === from ? 0.4 : 0, r = relOf(st, to, from) * 0.25, v = g - w + r - lead - 0.1, coin = (hash(`${st.seed}|${st.round}|${to}|${from}|${JSON.stringify(give)}`) % 100 / 100 - 0.5) * 0.5;
     const why = g < w ? 'what they get is worth less to them than what they give' : r < 0 && v < 0.25 ? 'they hold a grudge against you' : lead && v < 0.25 ? 'you are in the lead, so they want a better price' : 'it is worth it to them';
     return { ok: v + coin > 0, v, hint: v > 0.25 ? 2 : v > -0.25 ? 1 : 0, why };
   };
