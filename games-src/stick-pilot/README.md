@@ -17,9 +17,16 @@ and a replacement plane that needs no repairs.)
 - **License:** three tests (take off, hold it steady, land) that pay $100, $150 and $250. Each skill passed is kept for good
   (`sp:license` in storage): a new company skips the tests already passed and starts with $600 plus their pay. Storm and night ratings cost money to try, are kept for good (`sp:ratings`), and open better jobs,
   but those customers also want a reputation: 3.0 for night, 3.5 for storm (`TRUST` in `ui.js`).
-- **Rings on fares** (from the third flight, always optional): each customer gets the course they would like (`COURSE`, `RIDE` in `ui.js`).
-  Gentle ones settle the passenger, up-and-down ones add stomach drops, low ones take 3 seconds off the clock. Each pays 5% of the fare,
-  double for the whole set. Only rings a loaded plane can climb to are placed.
+- **Rings on every flight** (Andy, 2026-12-24: "the rings should be on every mission to show the ideal flight. and if you fly through them, you
+  calm the nerves of the passenger (missing would make them more nervous)"). They mark the flight a good pilot would make: up from the end of the
+  runway, no steeper than the hills ask, along at the height this customer likes (`COURSE`, `RIDE` in `ui.js`), then down the same slope the clue on
+  the goal line uses (`way` in `guide.js`). `lane` works the line out, `reroute` lays new ones when a runway closes or your level changes. Crate runs,
+  rescues, busy skies, tests and skill missions have them too; on a test they only show the way. The two refuelling tests have the basket instead.
+  - **Nerves:** through a ring, +7 to +12. Past one, 12 to 18 off, and three seconds before steady flying helps again. Those who mind a rough
+    ride most mind this most. Missed rings alone stop at 26 (`SCARED`): it takes a rough ride as well to make anybody jump. The meter over the plane is always on.
+  - A ring you pass with a dead engine, an open door, a saucer or a tanker on your nose counts for nothing.
+  - **Money:** 5% of the fare each for up to six, the same total shared out when there are more, double for the whole set. Up-and-down lines add stomach
+    drops, low ones take time off the clock (3 seconds each for up to six, shared out after that).
 - **Ghosts:** your fastest paid flight on each route and direction is kept for good (`sp:ghosts`) and flies beside you next time.
   Beating it, wheels up to a full stop, pays 10% of the fare and makes you the new ghost.
 - **Tanker:** pass Refuel in the air (level 2) and a tanker meets you on fares over three miles, except in ice and storms.
@@ -101,6 +108,7 @@ node tests/sim.js 1000          # bot flights: every plane, weather and fault; p
 node tests/smoke.js /tmp/shots  # phone upright, phone sideways, desktop: taps through, with screenshots
 node tests/regress-license.js   # keys, the license kept, pay for each skill, the replacement plane
 node tests/regress-ratings.js   # ratings kept, their jobs tied to reputation, skill missions
+node tests/regress-rings-everywhere.js # rings on every kind of flight, and what they do to nerves
 node tests/regress-activities.js # rings and tanker: what they pay and do
 node tests/regress-chutes-aliens.js # parachutes and the saucer
 node tests/net-rules.js 2000     # whole online games by random pilots, rules only

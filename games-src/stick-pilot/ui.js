@@ -49,13 +49,14 @@ const SK={
 const tests=w=>Object.keys(SK).filter(k=>(SK[k].w||0)===w),firstOf=w=>tests(w).find(k=>SK[k].first),hired=()=>!S.world||NET||S.rate[firstOf(S.world)]||seenIn(S.world)>0,master=w=>w>0&&tests(w).every(k=>S.rate[k]);
 // rings on a fare: the course each customer would like. dy = heights above the land, turn about. r = half the height of a ring.
 const COURSE={
- calm:{t:'a gentle line',why:'each one settles your passenger',dy:[72,78],gap:330,r:16,ask:'See the rings? A gentle line through them, please. Gentle.',yes:'That was lovely. I may never complain again.',no:'Were we meant to go through those?'},
+ calm:{t:'a gentle line',why:'the ride feels smoother with each one',dy:[72,78],gap:330,r:16,ask:'See the rings? That is the way there. I feel better every time we go through one.',yes:'That was lovely. I may never complain again.',no:'Were we meant to go through those?'},
  wild:{t:'up, down, up, down',why:'each one is a stomach drop',dy:[50,98],gap:380,r:18,ask:'See those rings? High one, low one. Do NOT be gentle.',yes:'AGAIN! I left my stomach at the third one!',no:'You missed some. I noticed.'},
- low:{t:'low and direct',why:'each one takes 3 seconds off the clock',quiet:'nobody sees you down there',dy:[32,32],gap:330,r:14,ask:'Stay low, through the rings. It is the short way.',yes:'You know the short way. Good.',no:'That was not the short way.'}};
+ low:{t:'low and direct',why:'each one takes 3 seconds off the clock',quiet:'nobody sees you down there',dy:[32,32],gap:330,r:14,ask:'Stay low, through the rings. It is the short way. Miss one and I start to worry.',yes:'You know the short way. Good.',no:'That was not the short way.'}};
 // how much each customer minds a rough ride (the parachute meter). Not listed = never jumps
 const NERVE={nervous:1,star:.8,boss:.8,money:.8,lesson:.65,heavy:.65,hurry:.55,medic:.55,shady:.45,parcel:.45};
+COURSE.level={...COURSE.calm,dy:[0,0],gap:400,r:12};COURSE.test={dy:[75,75],gap:300,r:16};COURSE.drop={t:'low, to the circles',why:'the line is the right height to drop from',dy:[48,48],gap:360,r:15,ask:'Follow the rings. That is a good height to drop from.',yes:'Every ring. You could do this for a living.',no:'You wandered off the line a bit.'};
 COURSE.race={t:'the race course',why:'',ask:'Rings, everybody. First one through each ring gets the money.',yes:'Every ring. Now land it: first one down gets paid too.',no:'That was the last ring. Now land it: first one down gets paid too.'};
-const RIDE={race:'race',thrill:'wild',film:'wild',hurry:'low',medic:'low',shady:'low',parcel:'low'},course=j=>COURSE[RIDE[j.type]||'calm'];
+const RIDE={race:'race',thrill:'wild',film:'wild',hurry:'low',medic:'low',shady:'low',parcel:'low',drop:'drop'},course=j=>COURSE[RIDE[j.type]||'calm'];
 const slope=x=>WORLD>1&&!land(x)?0:(land(x+2)-land(x-2))/4;
 const stripAt=x=>STRIPS.findIndex(s=>Math.abs(x-s.x)<=s.len/2);
 const nearest=(x,not=-1)=>STRIPS.map((s,i)=>i).filter(i=>i!==not).sort((a,b)=>Math.abs(STRIPS[a].x-x)-Math.abs(STRIPS[b].x-x))[0];
@@ -187,9 +188,9 @@ function begin(o){ // o: from,to,wx,job,exam,level
  if(o.job){F.mass=(o.job.type==='heavy'?1.24:1)+F.party*.05;plan();if(!o.race)mission(o)}
  if(s.deck&&!F.heli&&(!o.exam||SK[o.exam].up))F.cat=1;
  if(o.race){F.fuel=100;F.wE=F.wG=F.wF=95;F.ev=[];F.end='none';F.bug=null;F.alien=0;F.meet=false;F.hoops=o.race.map(h=>({...h,ok:0}))}
- if(o.level)F.lv={...o.level,in:0,all:0,on:0},F.hoops=[];
+ if(o.level)F.lv={...o.level,in:0,all:0,on:0};if(o.job&&!o.race){F.hoops=rings(F.job,F.from,F.to,F.wx,F.lv,F.res);F.share=share(F.hoops.length);F.ringPay=ringPay(F.job,F.hoops.length)}
  if(NET){F.ghost=null;if(!o.race)F.alien=NET.alien()}
- if(o.exam){F.fuel=70;F.wE=F.wG=F.wF=90;examSetup(o.exam)}
+ if(o.exam){F.fuel=70;F.wE=F.wG=F.wF=90;examSetup(o.exam);testRings(o.exam)}
  if(o.en)ET.setup(F);$('app').classList.toggle('endless',!!o.en);
  cam.s=0;
  $('dash').hidden=$('top').hidden=$('goal').hidden=false;$('panel').hidden=true;$('panel').innerHTML='';paused=false;keys.up=keys.down=keys.more=keys.less=0;audio();fit();
@@ -201,7 +202,7 @@ function plan(){ // every flight gets trouble on the way, and usually trouble at
  F.ev=[{f:R(.2,.34),k:mids[0]},{f:R(.48,.6),k:mids[1]}];
  let e=n===0?'truck':n===1?'divert':pick(['divert','divert','truck','shear','shear','none']);
  if(strict(F.job))e='divert';F.end=e;const b=S.bugs.length&&R()<.55?pick(S.bugs):null;if(b)F.bug={...b,at:R(.15,.6)};
- if(n>1)F.hoops=rings(F.job,F.from,F.to,F.wx);F.meet=meets(F.job,F.from);if(n>4&&R()<(F.wx.night?.3:.12)*(WORLD===3?2:1))F.alien=R(.25,.5);F.ghost=ghost(F.from,F.to)||null}
+ F.meet=meets(F.job,F.from);if(n>4&&R()<(F.wx.night?.3:.12)*(WORLD===3?2:1))F.alien=R(.25,.5);F.ghost=ghost(F.from,F.to)||null}
 /* mission command. busy = how many other planes share the sky: everybody gets a level (levels are 30 m apart, above the
  * highest land on the way) and holding yours pays. Then the jobs with something to do on the way: crates and rescues. */
 const STEP=30,BAND=11,levelY=(from,to,i)=>{const a=Math.min(STRIPS[from].x,STRIPS[to].x),b=Math.max(STRIPS[from].x,STRIPS[to].x);return Math.round(high((a+b)/2,(a-b)/2,(b-a)/2)+40+i*STEP)},level=(from,to,i)=>({n:i+1,y:levelY(from,to,i)}),
@@ -210,10 +211,10 @@ const STEP=30,BAND=11,levelY=(from,to,i)=>{const a=Math.min(STRIPS[from].x,STRIP
 // where a circle or a stranded person is: on the ground, on the sea, or in the sky world hanging from a balloon
 const afloat=(x,a,b)=>WO().sky?Math.round(mix(a.e0,b.e0,Math.abs(x-a.x)/Math.abs(b.x-a.x))-25):land(x);
 function mission(o){const f=F,j=o.job,a=STRIPS[o.from],b=STRIPS[o.to],d=Math.sign(b.x-a.x),L=Math.abs(b.x-a.x);
- if(!NET&&j.busy){const n=j.busy,mine=Math.floor(R(Math.min(worth(o.from,o.to,2)?3:worth(o.from,o.to,1)?2:1,n+1)));f.lv={...level(o.from,o.to,mine),in:0,all:0,on:0};f.hoops=[];f.change=R()<.4?R(.4,.55):0;
+ if(!NET&&j.busy){const n=j.busy,mine=Math.floor(R(Math.min(worth(o.from,o.to,2)?3:worth(o.from,o.to,1)?2:1,n+1)));f.lv={...level(o.from,o.to,mine),in:0,all:0,on:0};f.change=R()<.4?R(.4,.55):0;
   const nm=Bots.NAMES.slice().sort(()=>R()-.5);let k=0;for(let i=0;i<=n;i++){if(i===mine)continue;const back=k%2===0;f.planes.push({n:nm[k],lv:i,k:[0,1,2,3,5][Math.floor(R(5))],c:['#2f6fd0','#2ea05a','#ff8a1f','#8e4ec6','#1fa3a3'][k%5],r:Bots.route({a:back?b:a,z:back?a:b,level:levelY(o.from,o.to,i),v:R(38,46),delay:back?R(L/45*.3):R(3,9)+k*2})});k++}}
- if(f.cargo){f.load=f.P.crates||3;f.hoops=[];f.mass=1+f.load*.05;const x0=a.x+d*(a.len/2+750),x1=b.x-d*(b.len/2+750);for(let i=0;i<f.load;i++){const x=mix(x0,x1,f.load>1?i/(f.load-1):.5);f.targets.push({x,y:afloat(x,a,b),got:0})}}
- if(j.type==='rescue'){f.hoops=[];const x=mix(a.x,b.x,R(.42,.6));f.res={x,y:afloat(x,a,b),t:0,got:false,s:R(9)}}}
+ if(f.cargo){f.load=f.P.crates||3;f.mass=1+f.load*.05;const x0=a.x+d*(a.len/2+750),x1=b.x-d*(b.len/2+750);for(let i=0;i<f.load;i++){const x=mix(x0,x1,f.load>1?i/(f.load-1):.5);f.targets.push({x,y:afloat(x,a,b),got:0})}}
+ if(j.type==='rescue'){const x=mix(a.x,b.x,R(.42,.6));f.res={x,y:afloat(x,a,b),t:0,got:false,s:R(9)}}}
 // two planes can't be in the same place. What touches on the screen touches: a plane is drawn bigger than life when the
 // view is wide, so the hit is as big as the drawing (z). o remembers that the two of you were apart once (everybody starts on
 // the same runway). One that comes up behind you goes over or under; one in front, or coming at you, does not
@@ -225,10 +226,10 @@ function meet(o,b,name,dt,dodge){const f=F,z=zoom(),dx=(b.x-f.x)*f.dir,same=b.di
  if(Math.abs(dx)<Math.max(7,6.2*z)&&dy<Math.max(3.6,2.6*z)&&(!same||dx>0)){crash(same?`flew into the back of ${name}`:`met ${name} coming the other way`,40,1);return true}return false}
 function command(dt,agl,total){const f=F,l=f.lv,D=STRIPS[f.to],left=Math.abs(D.x-f.x),me=tower(nearest(f.x));
  const off=f.y-l.y;if(!l.on&&f.flown&&(Math.abs(off)<BAND||left<total*.55))l.on=1;
- const low=letdown(l,f.to);if(!l.end&&!l.free&&f.flown&&left<low){l.free=1;f.change=0;if(l.on)say('Mission command',`Stick Seven, you may leave level ${l.n}. Come down for ${D.n}.`)}
+ const low=letdown(l,f.to);if(!l.end&&!l.free&&f.flown&&left<low){l.free=1;f.change=0;f.sl=levelSlope(l,f.to);if(l.on)say('Mission command',`Stick Seven, you may leave level ${l.n}. Come down for ${D.n}.`)}
  if(l.on&&!l.free&&!f.onG&&f.closed<0){if(l.wait>0&&Math.abs(off)>BAND)l.wait-=dt;else{l.wait=0;l.all+=dt;if(Math.abs(off)<BAND)l.in+=dt}l.off=Math.abs(off)>BAND?(l.off||0)+dt:0;if(l.off>5&&!(l.wait>0)){l.off=-9;say('Mission command',`Stick Seven, you are ${off>0?'above':'below'} your level. ${off>0?'Come down':'Climb'} ${Math.round(Math.abs(off)*FT/10)*10} feet.`,1)}}
  if(f.change&&left<total*(1-f.change)&&left>low+700||l.end&&f.planes.length&&!l.moved&&f.x>5900){l.moved=1;if(l.end){const o={a:STRIPS[3],z:STRIPS[1],level:levelY(1,3,1),v:44,delay:0},r=Bots.route(o);o.delay=f.t-r.ta-(r.x0-f.x-820-r.xa)/r.v;f.planes.push({n:Bots.NAMES[4],lv:1,k:5,c:'#1fa3a3',r:Bots.route(o),warn:1})}
-  const taken=f.planes.map(p=>p.lv);let i=0;while(taken.includes(i)||i===l.n-1)i++;f.change=0;Object.assign(l,l.end?level(1,3,i):level(f.from,f.to,i),{wait:14});say('Mission command',l.end?`Stick Seven, go down to level ${i+1}. Careful: ${f.planes[2].n} is coming at you on level 2. Let them pass, or be quick.`:`Stick Seven, change of plan. Go to level ${i+1}, now. Somebody with a bigger plane wants yours.`,1)}
+  const taken=f.planes.map(p=>p.lv);let i=0;while(taken.includes(i)||i===l.n-1)i++;f.change=0;Object.assign(l,l.end?level(1,3,i):level(f.from,f.to,i),{wait:14});say('Mission command',l.end?`Stick Seven, go down to level ${i+1}. Careful: ${f.planes[2].n} is coming at you on level 2. Let them pass, or be quick.`:`Stick Seven, change of plan. Go to level ${i+1}, now. Somebody with a bigger plane wants yours.`,1);reroute()}
  for(const p of f.planes){const b=p.at=Bots.at(p.r,f.t,ground);if(!b.up)continue;if(b.ground)p.gx=b.x;if(!b.ground&&meet(p,b,p.n,dt,1))return;const dx=(b.x-f.x)*f.dir,dy=Math.abs(b.y-f.y);
   if(!p.warn&&f.gx==null&&dx>0&&dx<620&&dy<16&&!b.ground&&agl>20){p.warn=1;say('Mission command',`Traffic! ${p.n} is right in front of you at your height. ${Math.abs(off)>BAND?`Get back to level ${l.n}!`:'Climb or dive!'}`,1)}}}
 // crates: a second of falling, then the parachute opens and the wind has it
@@ -244,12 +245,49 @@ function rope(dt,agl){const f=F,r=f.res;if(r.got)return;const h=f.y-r.y,ok=Math.
 const far=(j,at)=>Math.abs(STRIPS[j.to].x-STRIPS[at].x)>5000&&j.wx!=='ice'&&j.wx!=='storm',meets=(j,at)=>!!(S.skill.refuel||S.rate.skyfuel)&&far(j,at);
 // highest land near x, for placing rings and the tanker
 const high=(x,a,b)=>{let h=0;for(let i=a;i<=b;i+=40)h=Math.max(h,ground(x+i));return h};
-function rings(j,from,to,wx){const c=course(j),a=STRIPS[from],b=STRIPS[to],d=Math.sign(b.x-a.x),x0=a.x+d*(a.len/2+400),n=Math.min(6,Math.floor((Math.abs(b.x-x0)-1350)/c.gap)+1),o=[];
- for(let i=0;i<n;i++){const x=x0+d*i*c.gap;o.push({x,d,r:c.r,ok:0,y:high(x,-160,160)+c.dy[i%2]})}
- for(let i=n-2;i>=0;i--)o[i].y=Math.max(o[i].y,o[i+1].y-c.gap*(c===COURSE.wild?.13:.09));
- // only rings a loaded plane can climb to: after a hill, not up the side of it
- let k=0;o.forEach((h,i)=>{if(h.y>a.e+48+Math.abs(h.x-a.x)*.1)k=i+1});const u=o.slice(k).filter(h=>!wx.ice||h.y<ICE-c.r);return u.length>1?u:[]}
-const ringPay=j=>Math.max(5,Math.round(j.pay*.05/5)*5);
+/* the rings show the flight a good pilot would make: up from the end of the runway, along at the height this customer likes, over the hills, then
+ * down the same way in that the clue on the goal line talks about (guide.js). p: x, y and dir (d) to start from, how far on the first ring is
+ * (at), how high to go (top) or to hold (hold), where to land (to) or to stop (end). The line is worked out every 40 metres, then rings go on it */
+const CLIMB=[.105,.165],DIVE=.13,OVER=20; // metres up per metre along: an ordinary climb and all The Beater has; down; how far over a hilltop
+function lane(p,c,wx){const d=p.d,D=p.to==null?null:STRIPS[p.to],w=D?StickGuide.way(D,d,ground,p.sl):null,x1=w?w.td-d*310:p.end,all=(x1-p.x)*d,L=all-p.at,lift=p.lift??15;if(!(L>=0))return[];
+ const e0=p.base??0,e1=D?D.e0||D.e:e0,N=Math.max(1,Math.ceil(all/40)),st=all/N,g=[],y=[],low=[],deck=wx.ice?ICE-c.r-6:1e4;
+ for(let i=0;i<=N;i++){const x=p.x+d*st*i,s=st*i;g[i]=high(x,-40,40);low[i]=s<120?0:Math.min(deck,g[i]+OVER);y[i]=Math.min(deck,p.hold!=null?p.hold+1.5:p.top!=null?p.top:Math.max(WO().sky?mix(e0,e1,i/N):0,high(x,-160,160))+c.dy[0])}
+ // how steep the climb has to be to clear what is ahead, and no steeper
+ let up=CLIMB[0];for(let i=1;i<=N;i++)up=Math.max(up,(low[i]-p.y-lift)/(st*i));up=Math.min(up,CLIMB[1]);
+ for(let i=N;i--;)y[i]=Math.max(y[i],y[i+1]-st*(up-.015));
+ for(let i=1;i<=N;i++)y[i]=Math.min(Math.max(y[i],y[i-1]-st*DIVE),p.y+lift+st*i*up);
+ const down=[];if(w){for(let i=0;i<=N;i++)down[i]=Math.max(w.e+(all-st*i+310)*w.sl+3,low[i]&&st*(N-i)>250?g[i]+15:0);for(let i=1;i<=N;i++)down[i]=Math.max(down[i],down[i-1]-st*.15)} // over the last hill, then onto the way in
+ const at=(a,s)=>{const k=cl(s/st,0,N),i=Math.min(N-1,Math.floor(k));return mix(a[i],a[i+1],k-i)},n=Math.max(1,Math.round(L/Math.max(c.gap,L/16))+(L>90?1:0)),o=[];
+ const put=(s,more)=>{let h=at(y,s)+more;h=Math.min(h,deck,p.y+lift+s*up);const q=w?at(down,s):1e9,x=p.x+d*s;if(q<h)h=q;const room=h-high(x,-25,25);return{x,y:h,d,ok:0,s,r:Math.min(c.r,Math.max(9,room-4)),room,down:w&&q<=h&&s>all-1600?1:0}};
+ for(let i=0;i<n;i++)o.push(put(p.at+(n>1?L*i/(n-1):0),i%2?(c.dy[1]||0)-(c.dy[0]||0):0));
+ for(let i=n-2;i>=0;i--)o[i].y=Math.min(o[i].y,o[i+1].y+(o[i+1].s-o[i].s)*.16);for(let i=1;i<n;i++)o[i].y=Math.min(o[i].y,o[i-1].y+(o[i].s-o[i-1].s)*.165); // up and down, but not a cliff
+ // a hilltop between two rings gets one of its own
+ for(let i=0;i<o.length-1;i++){const a=o[i],b=o[i+1];let k=0,m=0;for(let s=a.s+60;s<b.s-60;s+=20){const v=high(p.x+d*s,-20,20)+12-mix(a.y,b.y,(s-a.s)/(b.s-a.s));if(v>m)m=v,k=s}if(m)o.splice(i+1,0,put(k,0)),i++}
+ return o.filter(h=>h.room>h.r+3)}
+// the rings of a whole fare. l: the level mission command gave you. r: somebody to pick up on the way
+function rings(j,from,to,wx,l,r){const c=course(j),a=STRIPS[from],b=STRIPS[to],d=Math.sign(b.x-a.x),e=a.e0||a.e,go={x:a.x+d*a.len/2,y:e,d,at:380,base:e,lift:15+cl((a.len-430)*.07,0,30)};
+ if(r){const up=lane({...go,end:r.x-d*230},c,wx),y=r.y+15;for(const h of up)h.y=Math.min(h.y,Math.max(y+Math.abs(r.x-h.x)*.12,high(h.x,-60,60)+c.r+5));return up.concat(lane({x:r.x,y,d,at:350,base:e,to},c,wx))}
+ return lane({...go,to,hold:l&&l.y,sl:l&&levelSlope(l,to)},l?COURSE.level:c,wx)}
+// leaving your level: the way down starts where mission command lets you go, so it is as steep as it has to be
+const levelSlope=(l,to)=>{const D=STRIPS[to];return Math.min(.14,(l.y-(D.e0||D.e))/(letdown(l,to)-D.len*.34-120))};
+// new rings from where you are now: the runway closed, or mission command moved you
+function reroute(){const f=F,to=f.target,b=STRIPS[to],d=Math.sign(b.x-f.x)||f.dir,l=f.closed<0&&f.lv&&!f.lv.free?f.lv:null;f.hoops=f.hoops.filter(h=>h.ok);if(f.jumped)return;
+ f.hoops.push(...lane({x:f.x,y:f.y,d,at:d===f.dir?(l?600:420):520,base:f.y,lift:20,to:l&&l.end?null:to,end:l&&l.end,hold:l&&l.y,sl:l&&!l.end&&levelSlope(l,to)},l?COURSE.level:f.exam?COURSE.test:course(f.job),f.wx))}
+// a test or a skill mission: the line the examiner wants to see
+function testRings(e){const f=F,k=SK[e]||{},s=STRIPS[f.to],c=COURSE.test,up=climb(f),at={x:f.x,y:f.y,d:1,at:230,base:f.y,lift:20};if(e===2||k.tank)return;
+ if(up){const x=s.x+s.len/2,y=s.e0||s.e;f.hoops=lane({x,y,d:1,at:300,base:y,top:y+up/FT,end:x+300+Math.max(500,(up/FT-40)/CLIMB[0])},c,f.wx)}
+ else if(k.band)f.hoops=lane({...at,hold:f.lv.y,end:k.end-60},c,f.wx);
+ else if(k.drops)f.hoops=lane({...at,at:250,hold:f.targets[0].y+48,end:k.drops[2]-150},c,f.wx);
+ else f.hoops=lane({...at,to:f.to},c,f.wx)}
+// what one ring pays: a twentieth of the fare for the first six, the same total shared out when there are more. share: the same for what else it does
+const share=n=>Math.min(1,6/Math.max(1,n)),ringPay=(j,n)=>Math.max(1,Math.round(j.pay*.05*share(n)));
+/* what a ring does to the person next to you. They have seen the line too: through a ring they breathe out, past one they do not.
+ * Missed rings alone stop at SCARED: it takes a rough ride as well to make anybody jump */
+const SCARED=26;
+function ringed(o){const f=F,hit=o.ok>0,c=course(f.job),k=aboard(f)&&!f.pdead&&NERVE[f.job.type]||0,q=f.share,w=f.job.who;
+ if(hit){f.hit++;o.t=Math.round(f.t*100)/100;burst(.1,.4,4000);if(!f.race){f.ringSum=(f.ringSum||0)+f.ringPay;if(k){f.nerve=Math.min(100,f.nerve+7+5*k);if(c===COURSE.calm){f.comfort=Math.min(100,f.comfort+6*q);f.cw=f.comfort}}if(c===COURSE.wild)f.thrill+=6*q;if(c===COURSE.low)f.time=Math.max(0,f.time-3*q)}}
+ else{f.miss++;if(k){f.nerve=Math.max(Math.min(f.nerve,SCARED),f.nerve-8-10*k);f.calmT=-3;f.skip=(f.skip||0)+1;if(f.skip===1||f.skip===4)say(w,f.skip===1?pick(['We went past that one. Why did we go past that one?','That ring was THERE. We are HERE. Is that all right?']):pick(['Are you even looking at the rings?','That is a lot of rings we are not going through.']))}}
+ if(hit||!f.race)f.pops.push({x:o.x,y:o.y+o.r+5,t:0,on:1,c:hit?0:1,s:f.race?'Ring '+f.hit:hit?`${k?'Calmer ':''}+${money(f.ringPay)}`:k?'Missed: more nervous':'Missed'})}
 const climb=f=>f.exam===1?400:SK[f.exam]?SK[f.exam].up||0:0; // feet to climb to, on a takeoff test
 function examSetup(e){const s=STRIPS[F.to],air=(d,h)=>{F.dir=1;F.x=s.x-d;F.y=Math.max(ground(F.x)+h,s.e+h);F.vf=43;F.thr=F.rpm=.6;F.onG=false;F.flown=true};
  if(e===1)say('Examiner',TOUCH?'Hold Power up for full power. At 60 knots, hold Nose up and ease it off the ground. Do not yank it.':'Hold W for full power. At 60 knots, hold A and ease it off the ground. Do not yank it.');
@@ -391,7 +429,7 @@ function events(dt,agl){const f=F,D=STRIPS[f.target],total=Math.abs(STRIPS[f.to]
    if(e==='divert'){const alt=nearest(f.x,to),A2=STRIPS[alt],back=Math.sign(A2.x-f.x)!==f.dir,w=pick([['cows','There are cows all over the runway'],['wreck','Somebody just crashed on our runway and it is on fire'],['digger',STRIPS[f.to].deck?'There is a hole in our deck. Nobody knows how deep it goes':'They are digging up our runway. Nobody told me either']]);
     f.closed=to;f.target=alt;f.obst.push({k:w[0],x:STRIPS[to].x+R(-40,40),w:26});
     say(T,`Stick Seven, we are CLOSED. ${w[1]}. Go to ${A2.n}, ${(Math.abs(A2.x-f.x)/1609).toFixed(1)} miles ${back?'BEHIND you. Turn round':'ahead'}.`,1);
-    if(strict(f.job))say(f.job.who,'You did not hear that. Land here or you do not get paid.')}
+    f.sl=0;reroute();if(strict(f.job))say(f.job.who,'You did not hear that. Land here or you do not get paid.')}
    else{if(e==='shear'){f.shear={x:STRIPS[to].x-f.dir*(STRIPS[to].len/2+330),m:f.dir}}f.truck=e==='truck'&&!STRIPS[to].deck;
     const w=f.wx.wind*f.dir;say(T,`Stick Seven, cleared to land. Wind ${kts(f.wx.wind)} ${w>0?'behind you, so you will use a lot of runway':'on your nose'}.${e==='shear'?' Wind shear on final. It lifts you, then it drops you. Keep power on.':''}`)}}
   if(f.truck&&left<620&&agl<120){f.truck=false;const d=STRIPS[f.to];f.obst.push({k:'truck',x:d.x-f.dir*d.len*.12,w:9,life:26});say(tower(f.to),'GO AROUND! Fuel truck has stalled on the runway! Full power, go around!',1);f.around=true}
@@ -413,9 +451,10 @@ function events(dt,agl){const f=F,D=STRIPS[f.target],total=Math.abs(STRIPS[f.to]
  if(f.tanker)hose(dt);
  for(const p of f.pops)p.t+=dt;f.pops=f.pops.filter(p=>p.t<1.6);
  if(f.job&&f.hoops.length&&f.flown&&!f.said.rings){f.said.rings=1;say(f.job.who,course(f.job).ask)}
- if(f.job)for(const o of f.hoops)if(!o.ok&&(f.x-o.x)*o.d>0){o.ok=Math.abs(f.y+1.5-o.y)<o.r?1:-1;if(o.ok<0)f.miss++;else{f.hit++;o.t=Math.round(f.t*100)/100;burst(.1,.4,4000);f.pops.push({x:o.x,y:o.y+o.r+5,t:0,s:f.race?'Ring '+f.hit:'+'+money(ringPay(f.job))});
-   const c=course(f.job);if(c===COURSE.calm){f.comfort=Math.min(100,f.comfort+6);f.cw=f.comfort;f.nerve=Math.min(100,f.nerve+12)}if(c===COURSE.wild)f.thrill+=6;if(c===COURSE.low)f.time=Math.max(0,f.time-3)}
-  if(f.hit+f.miss===f.hoops.length)say(f.job.who,f.miss?course(f.job).no:course(f.job).yes)}
+ // nobody blames you for the ring you flew past with a dead engine, a door open, a saucer on you or your nose in a tanker's basket
+ if(f.job&&f.flown){let went=0;for(const o of f.hoops)if(!o.ok&&(f.x-o.x)*o.d>0){const y=f.y+1.5-o.y;if(Math.abs(y)<o.r){o.ok=1;ringed(o)}else if(!f.race&&(f.eng==='dead'||f.door>0||f.ufo&&!f.ufo.bye||f.tanker&&!f.tanker.bye||f.res&&!f.res.got))o.ok=-2;else{o.ok=-1;ringed(o)}went=1}
+  if(went){f.hoops=f.hoops.filter(o=>o.ok!==-2);if(f.hoops.length&&f.hoops.every(o=>o.ok))say(f.job.who,f.miss?course(f.job).no:course(f.job).yes)}}
+ if(f.exam&&f.exam!==2)for(const o of f.hoops)if(!o.ok&&f.x>o.x){o.ok=Math.abs(f.y+1.5-o.y)<o.r?1:-1;if(o.ok>0)burst(.1,.3,4000)}
  if(f.exam===2)for(const o of f.hoops)if(!o.ok&&f.x>o.x){o.ok=Math.abs(f.y+1.5-o.y)<21?1:-1;if(o.ok>0){f.hit++;burst(.1,.4,4000)}else f.miss++;say('Examiner',o.ok>0?pick(['Through. Next.','Good. Keep it steady.','Fine.']):pick(['You missed that one.','That was next to it, not through it.']));
   if(f.miss>1)return done({fail:'You missed two hoops. Small power changes, then wait for the plane to answer.'});if(f.hit+f.miss===5)return done({pass:1})}
  if(f.exam===1&&agl>400/FT)done({pass:1});
@@ -590,8 +629,8 @@ function drawUfo(u,t){const k=Math.max(cam.s,1.9),a=X(u.x),b=Y(u.y),g=Y(ground(u
  x.fillStyle='#9aa7b3';x.beginPath();x.ellipse(0,0,12*k,3*k,0,0,7);x.fill();x.stroke();for(let i=-2;i<3;i++)dot(i*4.4*k,.4*k,.8*k,(Math.floor(t*6)+i)%2?'#ffd23f':'#e2382c');x.restore()}
 // over the plane: how close the passenger is to jumping, and how much of a hold the beam has
 function meters(f,k){if(f.over||f.onG)return;const a=X(f.x),b=Y(f.y)-5.6*k,bar=(v,c,t,y)=>{const w=58;x.fillStyle='#fff';x.strokeStyle=INK;x.lineWidth=2;x.beginPath();x.roundRect(a-w/2,y,w,9,4);x.fill();x.fillStyle=c;x.fillRect(a-w/2+1.5,y+1.5,(w-3)*cl(v,0,1),6);x.stroke();x.font='15px "Patrick Hand",cursive';x.textAlign='center';x.lineWidth=3;x.strokeStyle='#fff';x.strokeText(t,a,y-4);x.fillStyle=INK;x.fillText(t,a,y-4)};
- if(f.ufo&&f.ufo.g>.02)bar(f.ufo.g,'#4cc24a','Beam has you',b-30);if(f.job&&NERVE[f.job.type]&&!f.jumped&&!f.pdead&&f.nerve<92)bar(f.nerve/100,f.nerve<25?'#e2382c':f.nerve<55?'#ff8a1f':'#2ea05a',f.nerve<25?'About to jump':'Nerve',b)}
-function pops(f){if(!f.pops)return;x.font='26px "Gochi Hand",cursive';x.textAlign='center';for(const p of f.pops){x.globalAlpha=cl(1.6-p.t,0,1);x.strokeStyle='#fff';x.lineWidth=5;x.strokeText(p.s,X(p.x),Y(p.y)-p.t*26);x.fillStyle='#1f7a43';x.fillText(p.s,X(p.x),Y(p.y)-p.t*26)}x.globalAlpha=1}
+ if(f.ufo&&f.ufo.g>.02)bar(f.ufo.g,'#4cc24a','Beam has you',b-30);if(f.job&&NERVE[f.job.type]&&!f.jumped&&!f.pdead&&aboard(f))bar(f.nerve/100,f.nerve<25?'#e2382c':f.nerve<55?'#ff8a1f':'#2ea05a',f.nerve<25?'About to jump':f.nerve<55?'Nervous':f.nerve<80?'Uneasy':'Calm',b)}
+function pops(f){if(!f.pops)return;x.font='26px "Gochi Hand",cursive';x.textAlign='center';for(const p of f.pops){const a=p.on?cl(X(f.x),80,W-80):X(p.x),b=(p.on?Y(f.y)-68:Y(p.y))-p.t*26;x.globalAlpha=cl(1.6-p.t,0,1);x.strokeStyle='#fff';x.lineWidth=5;x.strokeText(p.s,a,b);x.fillStyle=p.c?'#c22a1f':'#1f7a43';x.fillText(p.s,a,b)}x.globalAlpha=1}
 function drawTanker(T,k,t){const b=basket(T),K=k*1.75,bx=X(b.x),by=Y(b.y),hx=X(T.x)-T.d*4.2*K,hy=Y(T.y)-1.5*K;x.strokeStyle=INK;x.lineWidth=2.5;x.beginPath();x.moveTo(hx,hy);x.quadraticCurveTo((hx+bx)/2,by+3,bx,by);x.stroke();
  plane(X(T.x),Y(T.y),K,{dc:T.d,th:0,rpm:1,t,col:'#9aa7b3'});const r=5*cam.s;x.strokeStyle=T.on?'#2ea05a':'#ffd23f';x.fillStyle=T.on?'rgba(46,160,90,.3)':'rgba(255,210,63,.25)';x.lineWidth=4;x.beginPath();x.ellipse(bx,by,r*.55,r,0,0,7);x.fill();x.stroke()}
 function camera(f,dt){const g=(ground(f.x)+ground(f.x+f.dir*70)*1+ground(f.x+f.dir*140))/3,agl=Math.max(0,f.y-Math.min(g,ground(f.x))),mx=cl(W/190,2.3,4.6),near=f.tanker&&!f.tanker.bye&&Math.abs(f.tanker.x-f.x)<130,want=cl(H*.42/(agl+6),near?Math.max(2.6,mx*.8):Math.min(1.35,mx),Math.max(2.6,mx)),k=cam.s?1-Math.exp(-dt*1.8):1;
@@ -648,7 +687,7 @@ function clue(f){if(f.en)return f.clue=f.over?null:ET.clue(f);const D=STRIPS[f.t
  if(f.flown&&!f.onG&&!f.over&&!climb(f)&&f.exam!==1&&f.exam!==2&&!(f.tanker&&!f.tanker.bye)&&!(f.door>0)&&!(f.ufo&&!f.ufo.bye)&&!(f.res&&!f.res.got)&&!f.missed&&!(f.blind>0)){
   if(!f.wx.fog)c=StickGuide.hill(f,D,ground);
   if(f.cargo&&f.load&&f.targets.some(q=>!q.got)){const h=c;c=StickGuide.crate(f,aim(f));if(h&&!(c&&c.u))c=h;if(c&&c.k==='again'&&(STRIPS[f.to].x-f.x)*f.dir<900)c=null}
-  if(!c&&!(f.exam&&f.cargo)&&!(l&&!l.free&&f.closed<0)&&!f.hoops.some(o=>!o.ok&&(o.x-f.x)*f.dir>0))c=StickGuide.land(f,D,ground);}
+  if(!c&&!(f.exam&&f.cargo)&&!(l&&!l.free&&f.closed<0)&&!(f.job&&f.hoops.some(o=>!o.ok&&!o.down&&(o.x-f.x)*f.dir>0)))c=StickGuide.land(f,D,ground);}
  const o=f.clue;if(o&&c&&c.k!==o.k&&!c.u&&o.k!=='drop'&&f.t-f.clueT<.8)return o;if(!c||!o||c.k!==o.k)f.clueT=f.t;return f.clue=c}
 function wayDown(f){const c=f.clue,D=STRIPS[f.target];if(!c||f.heli||f.over||f.blind>0||f.wx.fog||!/^(soon|start|high|highfast|low|good|fast|slow)$/.test(c.k))return;const p=StickGuide.path(f,D,ground),far=Math.min(1500,Math.max(500,(f.y-p.e)/p.sl)),at=d=>[X(p.td-f.dir*d),Y(p.e+d*p.sl)];
  x.setLineDash([3,13]);x.lineCap='round';line([at(0),at(far)],5,f.wx.night?'#fff':c.now===2?'#2ea05a':'#ff8a1f');x.setLineDash([]);x.lineCap='butt'}
@@ -748,9 +787,12 @@ function exam(e=S.exam+1){const d=EX[e],n=typeof e==='number',sk=SK[e],ew=sk&&sk
 
 // storm and night customers only book a rated pilot, and only one they have heard good things about
 const TRUST={night:3,storm:3.5},shut=n=>!n||NET?'':!S.rate[n]?`Needs ${n} test`:S.rep<TRUST[n]-.001?`Needs reputation ${TRUST[n]}`:'';
-const extras=j=>{if(j.type==='drop')return`<p><b>${P().crates||3} crates, ${P().crates||3} circles.</b> ${money(j.pay/(P().crates||3))} for each one in the middle, less for near misses.${P().crates?'':' The Stork carries five.'}</p>`;if(j.type==='rescue')return'<p><b>Somebody is waiting halfway.</b> Hover over them for four seconds.</p>';if(j.busy)return`<p><b>Busy sky: ${j.busy} other plane${j.busy>1?'s':''}.</b> Mission command gives you a level. Hold it and the fare goes up by a quarter. Leave it and you meet somebody.</p>`;
- const n=S.flights>1?rings(j,S.at,j.to,WX[j.wx]).length:0,c=course(j),why=c.quiet&&!CLOCK.includes(j.type)?c.quiet:c.why;
- return(n?`<p><b>${n} ring${n>1?'s':''} on the way, ${c.t}.</b> ${money(ringPay(j))} each, and ${why}. Skip them if you like.</p>`:'')+(meets(j,S.at)?'<p><b>A tanker meets you.</b> Fuel in the air at half price.</p>':S.level>1&&far(j,S.at)?'<p>Pass Refuel in the air (Skills) and a tanker meets you on fares this long.</p>':'')+(ghost(S.at,j.to)?`<p><b>Race your ghost.</b> ${ghost(S.at,j.to).p} did this in ${Math.round(ghost(S.at,j.to).t)} seconds, wheels up to a full stop. Beat it for ${money(prize(j))}.</p>`:'')};
+const extras=j=>{const n=rings(j,S.at,j.to,WX[j.wx]).length,c=course(j),k=NERVE[j.type],q=share(n),why=c.quiet&&!CLOCK.includes(j.type)?c.quiet:c===COURSE.low?`each one takes ${q>.99?3:(3*q).toFixed(1)} seconds off the clock`:c.why,pay=ringPay(j,n),
+  // the pay per ring is only known on the ground when the way is: a level or a rescue moves the line
+  way=j.busy||j.type==='rescue'?`<p><b>Rings show the way${j.busy?', on your level':''}.</b> Each one pays a little.${k?` ${CALMS(k)}`:''}</p>`:`<p><b>${n} rings show the way: ${c.t}.</b> ${money(pay)} each, double for all of them${c===COURSE.calm?'':`, and ${why}`}.${k?` ${CALMS(k)}`:''}</p>`;
+ if(j.type==='drop')return`<p><b>${P().crates||3} crates, ${P().crates||3} circles.</b> ${money(j.pay/(P().crates||3))} for each one in the middle, less for near misses.${P().crates?'':' The Stork carries five.'}</p>`+way;if(j.type==='rescue')return'<p><b>Somebody is waiting halfway.</b> Hover over them for four seconds.</p>'+way;if(j.busy)return`<p><b>Busy sky: ${j.busy} other plane${j.busy>1?'s':''}.</b> Mission command gives you a level. Hold it and the fare goes up by a quarter. Leave it and you meet somebody.</p>`+way;
+ return way+(meets(j,S.at)?'<p><b>A tanker meets you.</b> Fuel in the air at half price.</p>':S.level>1&&far(j,S.at)?'<p>Pass Refuel in the air (Skills) and a tanker meets you on fares this long.</p>':'')+(ghost(S.at,j.to)?`<p><b>Race your ghost.</b> ${ghost(S.at,j.to).p} did this in ${Math.round(ghost(S.at,j.to).t)} seconds, wheels up to a full stop. Beat it for ${money(prize(j))}.</p>`:'')};
+const CALMS=k=>`Fly through one and they calm down. Miss one and they get ${k>.9?'much ':''}more nervous.`;
 function makeJobs(){const out=[],late=S.flights,reach=late<3?1:2,cf=comfy(),seats=P().seats,routes=STRIPS.map((_,j)=>j).filter(j=>j!==S.at&&Math.abs(j-S.at)<=reach&&(late>1||j<4)),n=3+(cf>=2)+(cf>=5);
  const make=(type,to,wx,con)=>{const d=Math.abs(STRIPS[to].x-STRIPS[S.at].x),party=con?0:Math.floor(R(seats));out.push({who:con?conName(con):name(),type,to,wx,con,party,pay:Math.round((60+d*.03)*WX[wx].pay*(FARE[type].pay||1)*(1+party*.5)*(1+cf*.05)*(.75+S.rep*.1)*(S.cert?1.1:1)*(perk('rex')?1.1:1)*WO().more*(master(S.world)?1.1:1)/5)*5,limit:Math.round(d/38+40),busy:!con&&late>4&&!['drop','rescue'].includes(type)&&!['ice','storm'].includes(wx)&&R()<.35?2+Math.floor(R(3)):0})};
  const known=Object.keys(CON).filter(k=>CON[k].lv<=S.level);if(known.length&&R()<.7){const low=known.filter(k=>!perk(k)),k=pick(low.length?low:known);make(CON[k].type,pick(routes),pick(['breezy','windy','fog']),k)}
@@ -828,7 +870,7 @@ function finish(){const f=F,o=f.over,dead=o.dead;if(f.en)return ET.finish(f,o);
   if(perk('crabb')&&f.maxSink*196.85<400)add('Captain Crabb tells everybody about that landing',40);
   if(!aboard(f)){}else if(f.maxSink<1.7){add('Tip: they did not feel the landing',30);rep+=.1}else if(f.maxSink>4.5)add('Refund: they felt the landing',-30)}
  if(f.jumped&&j.con){const q=S.con[j.con]=S.con[j.con]||{t:0,gen:0};if(q.t<3)q.t=Math.max(0,q.t-1);note+=`<p>${j.who} walked home. They trust you less.</p>`}
- if(f.hit&&!pd&&!f.jumped&&o.kind!=='crash'){const all=f.hit===f.hoops.length&&f.hit>2,v=ringPay(j)*f.hit;add(`Rings: ${f.hit} of ${f.hoops.length}${all?', every one, paid double':''}`,all?v*2:v);if(all)rep+=.05}
+ if(f.hit&&!pd&&!f.jumped&&o.kind!=='crash'){const all=f.hit===f.hoops.length&&f.hit>2,v=f.ringSum||0;add(`Rings: ${f.hit} of ${f.hoops.length}${all?', every one, paid double':''}`,all?v*2:v);if(all)rep+=.05}
  if(f.lv&&f.lv.all>4&&!pd&&!f.jumped&&o.kind==='landed'){const p=f.lv.in/f.lv.all;add(p>=.7?`Held level ${f.lv.n} for ${Math.round(p*100)}% of the way`:`Off your level too much: held it ${Math.round(p*100)}% of the way`,p>=.9?j.pay*.25:p>=.7?j.pay*.15:0)}
  if(f.net){add(f.net>1?'You went through the net. New net, new posts, two frightened sailors':'The net caught you. Mending the net',f.net>1?-400:-150);rep-=f.net>1?.2:.1}
  if(f.drank>1)add('Tanker fuel, half price',-Math.ceil(f.drank*.45));
