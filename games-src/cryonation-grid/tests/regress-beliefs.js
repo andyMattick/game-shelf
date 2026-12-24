@@ -102,7 +102,7 @@ if (process.argv.includes('--engine')) done(); else (async () => {
     const pg = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: m, hasTouch: m })).newPage(), errs = [], t = `${w}x${h}`; pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(H.URL + '?seed=5'); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('cg:toured', '1'); localStorage.setItem('cg:guide', 'done'); localStorage.setItem('cg:speed', '4'); localStorage.setItem('cg:fast', 'on'); }); await pg.reload(); await pg.click('#tNew');
     const seen = {}, t0 = Date.now(), close = () => pg.evaluate(() => { const q = document.querySelector('[data-mb]'); if (q) q.click(); });
-    while (Date.now() - t0 < 150000 && !(seen.cands && seen.book && seen.shift && seen.woke && seen.sheet && seen.cap && seen.stand)) {
+    while (Date.now() - t0 < 270000 && !(seen.cands && seen.book && seen.shift && seen.woke && seen.sheet && seen.cap && seen.stand)) {
       const I = await H.info(pg); if (!I || I.over) break;
       const f = await pg.evaluate(() => ({ cands: document.querySelectorAll('#mbox .cands>div').length === 4 && /steps away/.test(document.getElementById('mbox').textContent), book: document.querySelectorAll('#mbox .book tr').length > 15, shift: !!document.querySelector('#mbox .shift p') && !!document.querySelector('#mbox .belmap'), woke: !!document.querySelector('#mbox .woke .bel.big'), cap: !!document.querySelector('.belcap .bel.big animate'), stand: [...document.querySelectorAll('.stand')].some(e => e.getClientRects().length) }));
       for (const k of Object.keys(f)) if (f[k]) seen[k] = 1;

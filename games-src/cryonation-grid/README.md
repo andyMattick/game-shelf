@@ -172,4 +172,5 @@ and upkeep; tap one for its chart.
   HALCYON's answer), `tests/regress-mixed-cards.js` (the 24 mixed cards, and what a card looks like), `tests/regress-volcano-cards.js` (the 24 of one colour, pools, the prize, base share), `tests/regress-volcano-win.js`
   (control, payout, last colour, goals, scoring, retired saves), `tests/regress-volcano-standing.js` (where standing
   comes from, never points), `tests/regress-volcano-balance.js` (300 games against the balance targets) and
-  `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots).
+  `tests/regress-volcano-ui.js` (the screen at both sizes, screenshots). `tests/regress-supply-czar.js` (one Supply Czar, packs,
+  moved packs and whose fault) and `tests/regress-v20.js` (shares, metal, trades, private deals, greed, choosing at once).

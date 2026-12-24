@@ -25,8 +25,8 @@ const BASE = path.join(__dirname, 'words-baseline.json'), MK = process.argv.incl
 // many words as the first screens did (110%); every other step keeps the 60% cap.
 // v20 (Andy, 2026-12-24: say which people suit a trip, one line on what each round step is, an advisor's line at the big
 // choices, trips and buildings and lessons in one step): the merged commit step may use as many words as the old jobs-at-home
-// step did (100%), a phone's waiting 95% (it watches the results on the map, place names and dice), building 70%, the first landing 63%, the gift 67%; recommend joins the told steps.
-const V20 = { commit: 1, build: 0.7, place: 0.63, perk: 0.67 };
+// step did (100%), a phone's waiting 95% (it watches the results on the map, place names and dice), building 70%, the first landing 76% (more of the left column fits on the screen now), the gift 67%; recommend joins the told steps.
+const V20 = { commit: 1, build: 0.7, place: 0.76, perk: 0.67 };
 const TOLD = ['recommend', 'order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = (k, t) => t === 'phone' && k === 'wait' ? 0.95 : TOLD.indexOf(k) >= 0 ? 1.1 : k === 'opening' ? 0.67 : V20[k] || CAP;
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 
@@ -110,10 +110,12 @@ async function play(b, w, h, seed, tag) {
               st.B[iid] = { iid, id: bid, owner: st.player, x: pl.x, y: pl.y, w: bw, h: bh, crew: [c.id], dark: 0, half: 0, built: st.round }; c.job = 'b:' + iid;
               U.render();
               const el = document.querySelector(`.bt[data-iid="${iid}"]`); if (!el) return { err: 'tile not drawn' };
-              const out = el.querySelector('.out'), upk = el.querySelector('.upk');
-              return { bid, out: out ? out.textContent : null, upk: upk ? upk.textContent : null };
+              const out = el.querySelector('.out'), upk = el.querySelector('.upk'), said = { out: out ? out.textContent : null, upk: upk ? upk.textContent : null };
+              // (tapped in the same breath: the others build at the same time now, and their move would take the test's tile away)
+              for (const t of ['pointerdown', 'pointerup']) el.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: el.getBoundingClientRect().x + 5, clientY: el.getBoundingClientRect().y + 5 })); el.click();
+              const ch = document.querySelector('#mbox .chart'); return Object.assign({ bid, chart: ch ? ch.querySelectorAll('.fr').length : 0 }, said);
             });
-            if (ui.tile && !ui.tile.err) { await pg.click('.bt[data-iid="btest"]').catch(() => {}); await pg.waitForTimeout(300); ui.tile.chart = await pg.evaluate(() => { const c = document.querySelector('#mbox .chart'); return c ? c.querySelectorAll('.fr').length : 0; }); await pg.click('#mbox [data-mb]').catch(() => {}); await pg.waitForTimeout(200); await pg.evaluate(() => { const U = window.__cg; delete U.st.B.btest; for (const c of Object.values(U.st.col)) if (c.job === 'b:btest') c.job = null; U.render(); }); }
+            if (ui.tile && !ui.tile.err) { await pg.click('#mbox [data-mb]').catch(() => {}); await pg.waitForTimeout(200); await pg.evaluate(() => { const U = window.__cg; delete U.st.B.btest; for (const c of Object.values(U.st.col)) if (c.job === 'b:btest') c.job = null; U.render(); }); }
           }
         }
       }
