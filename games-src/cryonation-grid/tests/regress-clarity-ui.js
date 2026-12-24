@@ -23,7 +23,11 @@ const BASE = path.join(__dirname, 'words-baseline.json'), MK = process.argv.incl
 // Andy, 2026-12-22: "let me tell you what's happening", "explaining the game to a 5 year old". The steps where you pick
 // between people or outcomes now say what each choice does in sentences instead of icon codes, so they may use about as
 // many words as the first screens did (110%); every other step keeps the 60% cap.
-const TOLD = ['order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = k => TOLD.indexOf(k) >= 0 ? 1.1 : k === 'opening' ? 0.67 : k === 'build' || k === 'commit' ? 0.65 : CAP;
+// v20 (Andy, 2026-12-24: say which people suit a trip, one line on what each round step is, an advisor's line at the big
+// choices, trips and buildings and lessons in one step): the merged commit step may use as many words as the old jobs-at-home
+// step did (100%), waiting 72%, building 70%, the first landing 63%, the gift 67%; recommend joins the told steps.
+const V20 = { commit: 1, wait: 0.72, build: 0.7, place: 0.63, perk: 0.67 };
+const TOLD = ['recommend', 'order', 'foodcut', 'energycut', 'punish', 'find', 'hurt', 'aim', 'rep', 'law', 'grant'], capOf = k => TOLD.indexOf(k) >= 0 ? 1.1 : k === 'opening' ? 0.67 : V20[k] || CAP;
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 
 // words in the viewport: text nodes with a letter or digit, visible, not scrolled out of a panel, not under the modal

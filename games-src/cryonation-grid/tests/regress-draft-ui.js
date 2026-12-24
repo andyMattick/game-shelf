@@ -104,9 +104,9 @@ async function play(b, w, h, seed, tag) {
     ok(R.maxTcs >= 8 && !R.early.length, `${tag}: played cards show in the tower (up to ${R.maxTcs || 0}), rivals' only once the pass ends (${R.early.slice(0, 2).join('; ')})`);
     // (v20: the fear deck is gone; #mood now says what HALCYON does after the Volcano)
     ok(R.mood.length >= 1 && R.mood.every(m => /HALCYON (helps|bites)/.test(m.txt)), `${tag}: the mood line says what HALCYON will do (${JSON.stringify(R.mood.slice(0, 2)).slice(0, 160)})`);
-    ok(R.vote && R.vote.rule >= 5 && R.vote.pres === 1, `${tag}: the seat forecast marks the vote and the seats by rule (${JSON.stringify(R.vote)})`);
+    ok(R.vote && R.vote.rule === 4 /* v20: one Supply Czar, was 5 seats by rule */ && R.vote.pres === 1, `${tag}: the seat forecast marks the vote and the seats by rule (${JSON.stringify(R.vote)})`);
     // a phone's cards now say in words what their colour pays you (Andy, 2026-12-22): its cap is the old step's own count
-    const pc = tag === 'phone' ? 1 : CAP, cap = Math.floor(pc * BASE[tag].assign), md = median(R.words);
+    const pc = tag === 'phone' ? 1 : 0.65 /* v20: each card says which jobs suit it; was CAP, 60% */, cap = Math.floor(pc * BASE[tag].assign), md = median(R.words);
     ok(R.words.length && md <= cap, `${tag}: the draft step shows ${md} words, at most ${cap} (${Math.round(pc * 100)}% of the old assign step's ${BASE[tag].assign})`);
   }
   await b.close();
