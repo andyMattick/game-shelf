@@ -11,6 +11,8 @@
 //            and, for a game that carries art.js: loaded, art/manifest.json present and every listed file there
 //   explain  guided tour, How to play, 💡 advice line, hover intents, checklists for blocked actions    (WARN only)
 //   pacing   bots are watchable: a Fast bots setting, a Skip, a pacing test                              (WARN only)
+//   waiting  the README says how much of the game is spent watching others, or that nobody waits            (FAIL gate)
+//   steps    the game's STEPS.md has a line for every step of pipeline/STEPS.md, done or dropped by Andy        (FAIL gate)
 //   tests    tests/sim.js, a real bot no-peek test (games with hidden information), a smoke test, a save test (FAIL gate)
 // Every check has self-tests in checks/selftest/ (node pipeline/checks/selftest/run.mjs).
 import fs from 'node:fs';
@@ -225,6 +227,32 @@ export function checkPacing(dir) {
   return { status: worst(rs), notes };
 }
 
+// ---------- f. Less waiting (briefs/11-less-waiting.md) ----------
+// Could it be played simultaneously? Andy asked for that question on Dec 4, 2026, and on Dec 24 it turned out a game had
+// shipped without anybody asking it, because no script looked. The answer goes in the README, with its numbers.
+export function checkWaiting(dir) {
+  const md = fs.existsSync(path.join(dir, 'README.md')) ? read(dir, 'README.md') : '', m = /^#{2,3} Waiting\b[^\n]*\n([\s\S]*?)(?=^#{1,3} |(?![\s\S]))/m.exec(md);
+  if (!m) return { status: FAIL, notes: ['✗ no "## Waiting" in README.md: could players choose at the same time? Measure it (briefs/11-less-waiting.md) and write what you found'] };
+  if (!/\d/.test(m[1]) && !/one player|real time|nobody waits/i.test(m[1])) return { status: FAIL, notes: ['✗ "## Waiting" has no numbers (or, for a game with no turns, the words "nobody waits")'] };
+  return { status: PASS, notes: ['✓ README says how much waiting there is'] };
+}
+
+// ---------- g. Every step was done (pipeline/STEPS.md) ----------
+// Andy, Dec 24, 2026: "You don't get to choose which steps we use."
+export const STEPS = ['Questions', 'Design', 'Build', 'Balance', 'Looks', 'Explains itself', 'Less waiting', 'Why, why, why', 'Fresh eyes', 'Fix', 'Every test', 'Ship', 'Andy plays', 'Weekly report', 'Unity-ready'];
+const LATER = ['Ship', 'Andy plays', 'Weekly report', 'Unity-ready']; // these come after the game is on the shelf
+export function checkSteps(dir) {
+  if (!fs.existsSync(path.join(dir, 'STEPS.md'))) return { status: FAIL, notes: ['✗ no STEPS.md: write one line for each step of pipeline/STEPS.md'] };
+  const lines = read(dir, 'STEPS.md').split('\n'), bad = [];
+  STEPS.forEach((s, i) => {
+    const l = lines.find(x => x.startsWith(`${i + 1}. ${s}:`)), t = l && l.slice(l.indexOf(':') + 1).trim();
+    if (!t) bad.push(`✗ step ${i + 1}, ${s}: nothing written`);
+    else if (/^done \d{4}-\d\d-\d\d, .{10,}/.test(t) || /^dropped by Andy \d{4}-\d\d-\d\d, ["“].{2,}["”]/.test(t) || (LATER.includes(s) && /^next\b/.test(t))) return;
+    else bad.push(`✗ step ${i + 1}, ${s}: "${t.slice(0, 60)}" is not "done <date>, what was found" or "dropped by Andy <date>, his words"`);
+  });
+  return bad.length ? { status: FAIL, notes: bad } : { status: PASS, notes: ['✓ all 15 steps done, or dropped by Andy'] };
+}
+
 // ---------- d. Tests present ----------
 // Is this test file a real no-peek test of the bots? The word "peek" alone isn't one (a comment, a CSS ".peek" class,
 // or a test that only checks the advice line on a shuffled state). It counts when its code (comments stripped):
@@ -279,6 +307,8 @@ export function runGame(dir, opt = {}) {
   guard('kit', () => checkKit(dir));
   guard('explain', () => checkExplain(dir));
   guard('pacing', () => checkPacing(dir));
+  guard('waiting', () => checkWaiting(dir));
+  guard('steps', () => checkSteps(dir));
   guard('tests', () => checkTests(dir));
   return out;
 }

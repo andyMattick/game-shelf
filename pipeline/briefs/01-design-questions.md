@@ -19,6 +19,8 @@ change the game. Everything else you decide, write down, and he can change later
    decide:
    - who plays whom (co-op, one versus many, free-for-all, teams) and how many players;
    - how you win and how a game ends (and whether length is a player option);
+   - could everybody choose at the same time? That is the default. Turns one by one need a reason, written down
+     (`11-less-waiting.md`);
    - the core loop in one line, if there are two very different readings of his idea;
    - the feeling (Andy's words are gold: "a razor's edge", "big and personal", "more of a video game than a board game");
    - the target: a shelf game, or a Steam/Unity game prototyped on the web first.

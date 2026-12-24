@@ -23,6 +23,9 @@ can stick them in a repo and start sharpening them with each check, positive fee
 
 ## The stages
 
+**The list to follow is `STEPS.md`: 15 steps, all of them, in order. Only Andy drops one.** The stages below are the
+details.
+
 Each stage lists its brief (in `briefs/`), who does it, and its **gate**: what must be true before the next stage starts.
 A gate that a script checks says so.
 
@@ -46,7 +49,8 @@ game's own brief if there is one. Who: builder.
 A pure, deterministic engine (JSON state, JSON actions, a seeded generator in the state) and bots in their own file;
 hidden personalities; bots that never peek (fog-honest); online rooms, pause/save/continue and watchable bots from the
 kit; the engine API file `api.js` from day one (UNITY.md).
-**Gate (scripts):** `node pipeline/checks/run-all.mjs <game>` shows no FAIL in **unity**, **kit** and **tests**;
+**Gate (scripts):** `node pipeline/checks/run-all.mjs <game>` shows no FAIL in **unity**, **kit** and **tests**
+(and in **waiting** and **steps** before it ships);
 1,000 all-bot games with no rule errors; the no-peek test; a two-tab online test.
 
 ### 4. Sims and balance
@@ -143,6 +147,7 @@ The weekly report collects the week's lessons into its pull request.
 | Path | What it is |
 |---|---|
 | `README.md` | This file |
+| `STEPS.md` | How we make a game, start to finish: the 15 steps, none of them optional |
 | `LESSONS.md` | Every rule Andy taught us, one line each |
 | `UNITY.md` | How a prototype drops into Unity, the standard each game meets, and where each game stands |
 | `AUDIT.md` | The first run of the gates on all 17 games, and the walkthrough audit |
