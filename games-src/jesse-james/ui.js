@@ -262,6 +262,7 @@
   function shownState(side) { if (side === 'j') return JJ.jview(full() || EN().strip(st())); return EN().strip(st()); } // an outlaw's screen never holds the posse's hidden officers
   const isPaused = () => S.paused || !!(S.mode === 'online' && S.doc && S.doc.paused);
   function canAct() {
+    if (Watch.on) return false;
     const g = st(); if (!g || g.phase !== 'play' || isPaused() || (R && R.busy())) return false;
     if (GMODE() && S.mode === 'online' && !tokMine()) return false;
     if (GMODE() && g.turn === 0) { const a = gangActor(); return !!(a && humanHere(a)) && viewSide() === 'j' && !!full() && (!RIV() || gangOfP(a) === viewGang()) && !rivalCurtainDue(); }
@@ -1583,7 +1584,7 @@
   const headWhy = (html, fn) => { const h = el('div', 'bh why', `<span>${html}</span>`); h.appendChild(whyBtn(fn)); return h; };
 
   // ---------- the 💡 advice line: the most useful next move, and why, from what your seat can see ----------
-  const coachOn = () => store.get('jj:coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('jj:coach', true) !== false;
   function renderCoach() {
     const box = $('#coachLine'), g = st(), side = viewSide();
     if (!coachOn() || !g || !side || g.phase !== 'play' || !localPieces().some(i => (side === 'j') === (i === 0))) { box.classList.add('hidden'); return; }
@@ -1716,7 +1717,7 @@
     const key = g.gid + ':' + side; if (S.tourAsked === key) return; S.tourAsked = key;
     setTimeout(() => { if (st() && !S.tour && canAct() && viewSide() === side && !tourDone(tourSide())) startTour(side); }, 700);
   }
-  function startTour(side) {
+  function startTour(side) {if (Watch.on) return; 
     const g = st(); side = side || viewSide(); if (!g || !side) return;
     hideCard(); S.tour = { i: 0, side: (GMODE() ? 'g' : '') + side, steps: GMODE() ? GH.tourFor(side) : Help.tourFor(side, { marks: cloudOn() }) }; renderTour();
   }
@@ -1962,7 +1963,7 @@
     const room = Net.Room(adapter, code, onDoc);
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
-    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That chase has already started.'); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That chase has already started. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= (d.gm === 'gang' ? (d.rivals ? 4 : GANG_ONLINE_MAX + 2) : 6)) return false; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), bot: false }); d.sides = d.sides || {};
         if (d.rivals) { const used = d.seats.map(x => d.sides[x.cid]); d.sides[ME] = ['j1', 'j2'].find(x => !used.includes(x)) || 'l'; return; } const nj = d.seats.filter(s => d.sides[s.cid] === 'j').length, nl = d.seats.filter(s => d.sides[s.cid] === 'l').length; d.sides[ME] = nj < GANG_ONLINE_MAX && (nj < nl || nj === nl) ? 'j' : 'l'; if (nj >= GANG_ONLINE_MAX) d.sides[ME] = 'l'; else if (nl >= 2) d.sides[ME] = 'j'; });
@@ -1971,6 +1972,10 @@
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); }, can: p => p.side === 'l', // a lawman's screen, without the officers the posse has hidden: the outlaws' ride is locked to their own device
+   
+    mask: d => { d.game = JJ.jview(d.game); } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; room.start(900); onDoc(room.doc); }
   $('#leaveRoom').onclick = () => leaveRoom();
   async function leaveRoom() {
@@ -2078,11 +2083,12 @@
     if (d && S.doc && d.rev === S.doc.rev && d.writer && S.doc.writer && d.writer !== S.doc.writer) onDoc(d);
   }, 4000);
   function onDocInner(doc) {
+    doc = Watch.look(doc);
     if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
     if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) { S.game = null; showTitle(); document.querySelector('.tabs [data-mode=online]').click(); } if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
     if (doc.status === 'play' && doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That chase has already started.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That chase has already started. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame();
       const fresh = !S.game || S.game.gid !== doc.game.gid;
       if (fresh) { S.overShown = false; S.reported = false; S.plan = null; S.choice = null; S.mySeqs = new Set(); }

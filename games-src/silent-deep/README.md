@@ -162,3 +162,8 @@ seat's view. DESIGN.md section 11 has the list.
   acting; a grey Flank shows its checklist; ⚖ Compare; a battery beat (toast, float, the gauge ticks 4 → 5, the log);
   "while you planned"; the fleet's tour, a grey Ping, Compare and a probe beat (the stores tick 6 → 5); 44 px targets.
 - For tests: `window.SD_TEST_SPEED` scales every beat; `window.__sd` is the UI state, `window.__sdTest` has `playBot()`.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see the surface fleet's screen: never the submarine, its orders or its log until the game is over. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch-locked.js silent-deep`.

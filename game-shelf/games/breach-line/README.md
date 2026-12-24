@@ -174,3 +174,8 @@ and Venom, and leans on the mechs less (`mech` 0.2 → 0, its claw-target bonus 
 800 games: the Hunter **50%** (was 71% in that week's run), the Swarm **54%** (was 24%), the Brood 58%, the Siege 55%,
 the Tide 32%; defenders 50.5% overall. Easy (300): defenders 77%. Hard (300): defenders 23% (the unchanged game: 28% in
 250 games that day), because the Swarm is no longer the easy Hive there (45% → 82%). The Tide is now the weakest Hive.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see one player's screen, with every secret taken out until the game is over, and can switch player. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch.js breach-line`.

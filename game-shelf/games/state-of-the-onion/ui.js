@@ -1126,7 +1126,7 @@ html, body { margin: 0; background: #ece3cd; -webkit-text-size-adjust: 100%; }
     const inRoom = !!doc && doc.status === "lobby";
     return /* @__PURE__ */ React.createElement("div", { className: `wrap ${hidden ? "hidden" : ""}` }, /* @__PURE__ */ React.createElement("div", { ref: contRef }), introOpen ? /* @__PURE__ */ React.createElement(Splash, { onContinue: () => setIntroOpen(false) }) : /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center", marginTop: -6 } }, /* @__PURE__ */ React.createElement("button", { className: "linkish", onClick: () => setIntroOpen(true) }, "New here? Here's the idea.")), /* @__PURE__ */ React.createElement("div", { className: "card-panel" }, /* @__PURE__ */ React.createElement("label", { htmlFor: "sooName", style: { fontFamily: "'Anton', sans-serif", textTransform: "uppercase", letterSpacing: "0.03em" } }, "Your name"), /* @__PURE__ */ React.createElement("input", { id: "sooName", className: "input", placeholder: "Your name", maxLength: 16, value: name, onChange: (e) => setName(e.target.value), style: { marginTop: 4, marginBottom: 10 }, autoComplete: "nickname" }), /* @__PURE__ */ React.createElement("div", { className: "mode-tabs", role: "tablist" }, [["bots", "Vs bots"], ["pass", "Pass and play"], ["online", "Online"]].map(([k, l]) => /* @__PURE__ */ React.createElement("button", { key: k, role: "tab", "aria-selected": tab === k, onClick: () => setTab(k) }, l))), tab === "bots" && /* @__PURE__ */ React.createElement(LocalSetup, { kind: "bots", you: name, onStart: onLocal }), tab === "pass" && /* @__PURE__ */ React.createElement(LocalSetup, { kind: "pass", you: name, onStart: onLocal }), /* @__PURE__ */ React.createElement("div", { className: tab === "online" ? "" : "hidden" }, /* @__PURE__ */ React.createElement("div", { id: "onlineStart", className: inRoom ? "hidden" : "" }, /* @__PURE__ */ React.createElement("div", { className: "grid2" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { style: { marginTop: 4 } }, "Start a Caucus"), /* @__PURE__ */ React.createElement("p", { style: { fontSize: 14, opacity: 0.8 } }, "Found a new room for 5 players. Empty seats can be CPU candidates."), /* @__PURE__ */ React.createElement("button", { className: "btn", style: { width: "100%" }, id: "createRoom", disabled: busy, onClick: onCreate }, "Found Caucus")), /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement("h3", { style: { marginTop: 4 } }, "Join a Caucus"), /* @__PURE__ */ React.createElement("p", { style: { fontSize: 14, opacity: 0.8 } }, "Enter the 5-letter room code a friend gave you."), /* @__PURE__ */ React.createElement("div", { className: "row", style: { flexWrap: "nowrap" } }, /* @__PURE__ */ React.createElement("input", { id: "joinCode", className: "input mono", placeholder: "ROOM CODE", maxLength: 8, defaultValue: "", style: { textTransform: "uppercase", letterSpacing: "0.15em", flex: 1, minWidth: 0 }, onKeyDown: (e) => {
       if (e.key === "Enter") document.getElementById("joinRoom").click();
-    } }), /* @__PURE__ */ React.createElement("button", { className: "btn gold", id: "joinRoom", disabled: busy, onClick: () => onJoin(document.getElementById("joinCode").value) }, "Join")))), /* @__PURE__ */ React.createElement("p", { className: "netnote" }, adapter.kind === "supabase" ? "Online rooms are ready." : adapter.petWorld ? "You're playing inside Pet World." : adapter.kind === "local" ? "Online rooms aren't set up on this site yet, so room codes only work between tabs in this browser." : "Online rooms are ready.")), inRoom && /* @__PURE__ */ React.createElement(Lobby, { doc, onEdit: roomEdit, onBegin, onLeave: onLeaveLobby })), err && /* @__PURE__ */ React.createElement("p", { style: { color: "#a6362c", fontWeight: 700, marginBottom: 0 }, role: "alert" }, err)), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center" } }, /* @__PURE__ */ React.createElement("button", { className: "linkish", onClick: onSim }, "Balance lab: run simulations")));
+    } }), /* @__PURE__ */ React.createElement("button", { className: "btn gold", id: "joinRoom", disabled: busy, onClick: () => onJoin(document.getElementById("joinCode").value) }, "Join"), /* @__PURE__ */ React.createElement("button", { className: "btn", id: "watchRoom", title: "See a game without playing, even one that has already started", disabled: busy, onClick: () => Watch.start(document.getElementById("joinCode").value.trim().toUpperCase()) }, "Watch")))), /* @__PURE__ */ React.createElement("p", { className: "netnote" }, adapter.kind === "supabase" ? "Online rooms are ready." : adapter.petWorld ? "You're playing inside Pet World." : adapter.kind === "local" ? "Online rooms aren't set up on this site yet, so room codes only work between tabs in this browser." : "Online rooms are ready.")), inRoom && /* @__PURE__ */ React.createElement(Lobby, { doc, onEdit: roomEdit, onBegin, onLeave: onLeaveLobby })), err && /* @__PURE__ */ React.createElement("p", { style: { color: "#a6362c", fontWeight: 700, marginBottom: 0 }, role: "alert" }, err)), /* @__PURE__ */ React.createElement("div", { style: { textAlign: "center" } }, /* @__PURE__ */ React.createElement("button", { className: "linkish", onClick: onSim }, "Balance lab: run simulations")));
   }
   function adviceFor(game, viewerId, ctx) {
     var _a;
@@ -1324,7 +1324,7 @@ html, body { margin: 0; background: #ece3cd; -webkit-text-size-adjust: 100%; }
     const passMode = mode === "pass" && humans.length > 1;
     const stage = game ? O.stageOf(game) : null;
     const waitIds = game ? O.waiting(game) : [];
-    const isChair = mode !== "online" ? true : !!game && game.chair === ME;
+    const isChair = mode !== "online" ? true : !!game && game.chair === ME && !Watch.on;
     let viewer = mode === "online" ? ME : (_a = humans[0]) == null ? void 0 : _a.id;
     let curtainFor = null;
     if (game && mode === "pass") {
@@ -1521,6 +1521,7 @@ html, body { margin: 0; background: #ece3cd; -webkit-text-size-adjust: 100%; }
       toStart();
     } });
     const onDoc = useCallback((d) => {
+      d = Watch.look(d);
       if (!d) return;
       docRef.current = d;
       setDoc(d);
@@ -1537,7 +1538,7 @@ html, body { margin: 0; background: #ece3cd; -webkit-text-size-adjust: 100%; }
       }
       if (d.status === "play" && d.game) {
         if (!d.game.players.some((p) => p.id === ME)) {
-          say("That game has already started.");
+          say("That game has already started. Press Watch to see it.");
           leaveRoomQuiet();
           return;
         }
@@ -1576,6 +1577,34 @@ html, body { margin: 0; background: #ece3cd; -webkit-text-size-adjust: 100%; }
         if (el) el.closest(".card-panel").scrollIntoView({ block: "start" });
       }, 60);
     };
+    const enterRef = useRef(null);
+    enterRef.current = enterRoom;
+    useEffect(() => {
+      Watch.mount({
+        net: Net,
+        adapter,
+        me: ME,
+        toast: say,
+        name: () => profile.name() || store.get("name", "") || "Someone",
+        onDoc,
+        enter: (r) => enterRef.current(r),
+        players: (d) => d.game && d.game.players,
+        can: (p) => !p.isBot,
+        over: (d) => O.isOver(d.game),
+        again: () => {
+          gameRef.current = null;
+          onDoc(roomRef.current.doc);
+        },
+        mask: (d) => {
+          const v = d.game = O.view(d.game, null);
+          v.rng = 0;
+        },
+        sit: (d, seat) => {
+          const id = d.game.players[seat].id;
+          d.game = JSON.parse(JSON.stringify(d.game).split(JSON.stringify(id)).join(JSON.stringify(ME)));
+        }
+      });
+    }, []);
     const createRoom = async () => {
       if (!name.trim()) {
         setErr("Enter your name first.");
@@ -1626,7 +1655,7 @@ html, body { margin: 0; background: #ece3cd; -webkit-text-size-adjust: 100%; }
             return;
           }
           room.stop();
-          setErr("That caucus has already started.");
+          setErr("That caucus has already started. Press Watch to see it.");
           return;
         }
         if (!(d.seats || []).some((s) => s.cid === ME)) {

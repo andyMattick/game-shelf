@@ -482,6 +482,7 @@ function StartScreen({ hidden, name, setName, tab, setTab, contRef, onLocal, onC
                 <div className="row" style={{ flexWrap: "nowrap" }}>
                   <input id="joinCode" className="input mono" placeholder="ROOM CODE" maxLength={8} defaultValue="" style={{ textTransform: "uppercase", letterSpacing: "0.15em", flex: 1, minWidth: 0 }} onKeyDown={(e) => { if (e.key === "Enter") document.getElementById("joinRoom").click(); }} />
                   <button className="btn gold" id="joinRoom" disabled={busy} onClick={() => onJoin(document.getElementById("joinCode").value)}>Join</button>
+                  <button className="btn" id="watchRoom" title="See a game without playing, even one that has already started" disabled={busy} onClick={() => Watch.start(document.getElementById("joinCode").value.trim().toUpperCase())}>Watch</button>
                 </div>
               </div>
             </div>
@@ -630,7 +631,7 @@ function App() {
   const passMode = mode === "pass" && humans.length > 1;
   const stage = game ? O.stageOf(game) : null;
   const waitIds = game ? O.waiting(game) : [];
-  const isChair = mode !== "online" ? true : !!game && game.chair === ME;
+  const isChair = mode !== "online" ? true : !!game && game.chair === ME && !Watch.on;
   let viewer = mode === "online" ? ME : humans[0]?.id;
   let curtainFor = null; // pass and play: hand the device over before a private screen
   if (game && mode === "pass") {
@@ -764,12 +765,13 @@ function App() {
 
   // ---------- online rooms ----------
   const onDoc = useCallback((d) => {
+    d = Watch.look(d);
     if (!d) return;
     docRef.current = d; setDoc(d);
     if (d.status === "closed") { say("The Chair closed the room."); leaveRoomQuiet(); return; }
     if (d.status === "lobby") { if (!(d.seats || []).some((s) => s.cid === ME)) { leaveRoomQuiet(); } return; }
     if (d.status === "play" && d.game) {
-      if (!d.game.players.some((p) => p.id === ME)) { say("That game has already started."); leaveRoomQuiet(); return; }
+      if (!d.game.players.some((p) => p.id === ME)) { say("That game has already started. Press Watch to see it."); leaveRoomQuiet(); return; }
       if (O.isOver(d.game)) Saves.forgetRoom(d.code);
       else Saves.rememberRoom(d.code, { label: "Caucus of 5", detail: `Round ${d.game.round} of 5` });
       const prev = gameRef.current;
@@ -781,6 +783,14 @@ function App() {
   }, [say]);
   const leaveRoomQuiet = () => { if (roomRef.current) { roomRef.current.stop(); roomRef.current = null; } docRef.current = null; setDoc(null); };
   const enterRoom = (room) => { if (roomRef.current && roomRef.current !== room) roomRef.current.stop(); roomRef.current = room; room.start(1000); onDoc(room.doc); setIntroOpen(false); setTab("online"); setTimeout(() => { const el = document.getElementById("lobbyCode"); if (el) el.closest(".card-panel").scrollIntoView({ block: "start" }); }, 60); };
+  // somebody watching: every hand, played card and card still to come is taken out, and this screen sits in the watched player's chair
+  const enterRef = useRef(null); enterRef.current = enterRoom;
+  useEffect(() => {
+    Watch.mount({ net: Net, adapter, me: ME, toast: say, name: () => profile.name() || store.get("name", "") || "Someone", onDoc, enter: (r) => enterRef.current(r), players: (d) => d.game && d.game.players, can: (p) => !p.isBot, over: (d) => O.isOver(d.game),
+      again: () => { gameRef.current = null; onDoc(roomRef.current.doc); },
+      mask: (d) => { const v = d.game = O.view(d.game, null); v.rng = 0; },
+      sit: (d, seat) => { const id = d.game.players[seat].id; d.game = JSON.parse(JSON.stringify(d.game).split(JSON.stringify(id)).join(JSON.stringify(ME))); } });
+  }, []);
   const createRoom = async () => {
     if (!name.trim()) { setErr("Enter your name first."); return; }
     setErr(""); setBusy(true); unlockAudio();
@@ -805,7 +815,7 @@ function App() {
       if (!d) { room.stop(); setErr(room.offline ? "Couldn't reach the server." : "No room found with that code."); return; }
       if (d.status === "play") {
         if (d.game && d.game.players.some((p) => p.id === ME)) { enterRoom(room); return; }
-        room.stop(); setErr("That caucus has already started."); return;
+        room.stop(); setErr("That caucus has already started. Press Watch to see it."); return;
       }
       if (!(d.seats || []).some((s) => s.cid === ME)) {
         if (!name.trim()) { room.stop(); setErr("Enter your name first."); return; }

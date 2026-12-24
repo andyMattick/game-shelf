@@ -755,3 +755,8 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
   march a legion; the 2D board takes over when WebGL is missing. Screenshots in `tests/shots/` (before/after).
   Scripts (Playwright, against the static server on :8800): `tests/browser-save.js`, `browser-pick.js`,
   `browser-fallback.js`, `browser-context-lost.js`, `browser-leave.js`, and `tests/shots.js` for the screenshots.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see one player's screen, with every secret taken out until the game is over, and can switch player. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch.js legions-of-rome`.

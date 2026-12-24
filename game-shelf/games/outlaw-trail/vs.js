@@ -7,6 +7,8 @@
   const OT = window.OT, Sc = window.OTScene, C = window.OTContent, Rn = window.OTRender, Art = window.OTArt, Snd = window.OTSound, Saves = window.GameSave, Net = window.GameNet, VS = window.OTVs, Bots = window.OTBots;
   const V = C.VS, TS = Rn.TS, $ = q => document.querySelector(q), esc = Rn.esc, money = n => '$' + Math.round(n || 0).toLocaleString();
   const O = () => window.__ot;
+  const Watch = window.Watch, mem = {}; // somebody watching sits at a copy of the Marshal's table that never touches this device's saves
+  const memStore = { get: k => mem[k] || null, set: (k, v) => { mem[k] = v; } };
   const store = { get(k) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* full */ } } };
   const adapter = Net.detect();
   const U = { on: false, room: null, code: null, role: null, side: null, doc: null, gid: null, draft: null, liveT: 0, pauseLeft: V.pauseBudget, sceneSid: null, mKey: '', pushing: false, dirty: false, sheet: false,
@@ -51,11 +53,12 @@
     });
     await U.room.refresh();
     const d = U.room.doc;
-    if (!d || (!ok && !(d.seats || []).some(s => s.cid === me))) { toast(d ? 'That room is full.' : 'No room with that code.'); U.room.stop(); U.room = null; return; }
+    if (!d || (!ok && !(d.seats || []).some(s => s.cid === me))) { toast(d ? 'That room is full. Press Watch to see the match.' : 'No room with that code.'); U.room.stop(); U.room = null; return; }
     U.room.start(400);
     onDoc(U.room.doc);
   }
   function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc || !U.room) return;
     U.doc = doc;
     if (doc.status === 'lobby') return lobby(doc);
@@ -92,9 +95,9 @@
     if (!role) { toast('This match is between two other players.'); return; }
     if (!U.on || U.gid !== g.gid) {
       U.on = true; U.gid = g.gid; U.role = role; U.mKey = ''; U.cardsSeen = 0; U.sceneSid = null;
-      U.side = role === 'gang' ? VS.GangSide(store, g.gid) : VS.MarshalSide(store, g.gid, g.mchar);
+      U.side = role === 'gang' ? VS.GangSide(store, g.gid) : VS.MarshalSide(Watch.on ? memStore : store, g.gid, g.mchar);
       $('#title').classList.add('hidden');
-      if (!g.solo && !store.get('ot:vs:met:' + g.gid)) { store.set('ot:vs:met:' + g.gid, 1); setTimeout(() => meet(g, role), 400); }
+      if (!g.solo && !Watch.on && !store.get('ot:vs:met:' + g.gid)) { store.set('ot:vs:met:' + g.gid, 1); setTimeout(() => meet(g, role), 400); }
       if (role === 'gang') {
         if (!U.side.st) { if (g.pub) { notHere(); return; } U.side.start(g); }
         O().S.st = U.side.st; O().S.paused = !!U.side.st.scene; U.cardsSeen = U.side.st.vs.cards.length;
@@ -119,7 +122,7 @@
     U.on = false; U.room.stop(); U.room = null; O().title();
   }
   function remember() {
-    const g = game(); if (!g || !g.pub) return;
+    const g = game(); if (!g || !g.pub || Watch.on) return;
     if (U.room && U.room.solo) return; // solo saves on its own clock (soloRun)
     if (g.pub.result) { Saves.forgetRoom(U.code); return; }
     Saves.rememberRoom(U.code, { label: `1-v-1 as ${U.role === 'gang' ? 'the gang' : 'the Marshal'}`, detail: `day ${g.pub.day} · ${g.pub.jobsDone} jobs · vs ${U.role === 'gang' ? g.names.marshal : g.names.gang}` });
@@ -192,6 +195,7 @@
   // ---------- menu, online pause, leaving ----------
   function menu() {
     if (U.room && U.room.solo) return soloMenu();
+    if (Watch.on) return watchMenu();
     const o = O().overlay(`<h2>Menu</h2><p class="muted" style="margin-top:0">1-v-1 · room ${esc(U.code)} · you are ${U.role === 'gang' ? 'the gang' : 'the Marshal'}</p><div class="row" style="flex-direction:column;align-items:stretch">
       <button class="btn" id="vmS">${Snd.on ? 'Sound: on' : 'Sound: off'}</button>
       <button class="btn" id="vmH">How to play</button>
@@ -206,6 +210,12 @@
     o.querySelector('#vmP').onclick = () => { o.remove(); pauseMatch(); };
     o.querySelector('#vmQ').onclick = () => { o.remove(); leave(false); };
     o.querySelector('#vmE').onclick = () => { o.remove(); const c = O().overlay(`<h2>Leave for good?</h2><p>The match ends for you, and the other player is told.</p><div class="row"><span class="grow"></span><button class="btn" data-close>Stay</button><button class="btn go" id="lg">Leave for good</button></div>`); c.querySelector('#lg').onclick = () => { c.remove(); leave(true); }; };
+  }
+  function watchMenu() {
+    const o = O().overlay(`<h2>Menu</h2><p class="muted" style="margin-top:0">You're watching ${esc(game().names.marshal)}, the Marshal.</p><div class="row" style="flex-direction:column;align-items:stretch"><button class="btn" id="wmS">${Snd.on ? 'Sound: on' : 'Sound: off'}</button><button class="btn" id="wmH">How to play</button><button class="btn" id="wmQ">Stop watching</button><button class="btn" data-close>Back</button></div>`);
+    o.querySelector('#wmS').onclick = () => { Snd.toggle(); o.remove(); watchMenu(); };
+    o.querySelector('#wmH').onclick = () => { o.remove(); O().help(); };
+    o.querySelector('#wmQ').onclick = () => Watch.stop();
   }
   function soloMenu() {
     soloPause(true);
@@ -228,6 +238,7 @@
   }
   function leave(forGood) {
     if (U.room && U.room.solo) { soloSave(); Saves.flush(); soloStop(); U.solo = null; U.on = false; U.gid = null; U.room.stop(); U.room = null; stopM(); $('#mscene').classList.add('hidden'); O().S.st = null; O().title(); return; }
+    if (Watch.on) return Watch.stop();
     if (U.role === 'gang' && U.side && U.side.st) U.side.save();
     if (forGood) { Saves.forgetRoom(U.code); if (U.room) U.room.edit(d => { d.left = { cid: U.room.me, name: myName(), role: U.role }; }); }
     else remember();
@@ -319,9 +330,9 @@
 
   // ======================= the Marshal's screens =======================
   function marshalDoc(g) {
-    const fn = U.side.duty(g);
+    const fn = Watch.on ? null : U.side.duty(g);
     if (fn) U.room.edit(d => { if (!d.game || d.game.gid !== U.gid) return false; fn(d.game); });
-    if (g.pub) O().unlocked(window.OTCollection.checkMarshal(g.pub));
+    if (g.pub && !Watch.on) O().unlocked(window.OTCollection.checkMarshal(g.pub));
     const lv = g.live, scene = g.pub && g.pub.scene && lv && !U.replay;
     if (lv && (!U.lastFrame || lv.at !== U.lastFrame.at)) takeFrame(lv);
     if (scene) return showScene();
@@ -335,8 +346,8 @@
     const g = game(), pub = g.pub, M = g.mar, mm = pub.marshal;
     const taken = pub.jobs.reduce((a, j) => a + j.take, 0);
     $('#hud').innerHTML = `
-      <div class="stat"><small>Your purse</small><b>${money(U.side.funds())}</b></div>
-      <div class="stat"><small>Your men (pool ${pub.pool})</small><b>${menN(M.force)}${M.sharp ? ' + 🎯' : ''} / ${pub.pool}</b></div>
+      <div class="stat"><small>Your purse</small><b>${Watch.on ? '🔒' : money(U.side.funds())}</b></div>
+      <div class="stat"><small>Your men (pool ${pub.pool})</small><b>${Watch.on ? '🔒' : menN(M.force) + (M.sharp ? ' + 🎯' : '') + ' / ' + pub.pool}</b></div>
       <div class="stat"><small>Their notoriety · reward</small><b>${pub.notor} · ${money(pub.reward)}</b></div>
       <div class="stat"><small>Heat</small><b>${pub.heat}</b><div class="bar heat"><i style="width:${pub.heat}%"></i></div></div>
       <div class="stat"><small>Jobs · day</small><b>${pub.jobsDone} · ${pub.day}</b></div>
@@ -354,10 +365,18 @@
     const v = $('#view'), top = v.scrollTop, R = pub.round, M = g.mar;
     let h = '';
     if (pub.result) h = overHTML();
+    else if (Watch.on) h = (R && R.stage !== 'done' ? watchRound(R, M.round && M.round.n === R.n) : '') + newsBlock() + mapHTML();
     else if (R && R.stage === 'placing' && !(M.round && M.round.n === R.n)) h = placeHTML();
     else h = (R && R.stage !== 'done' && M.round && M.round.n === R.n ? sealedHTML() : '') + soloBanner() + newsBlock() + mapHTML();
     v.innerHTML = `<div class="panel">${h}</div>`; v.scrollTop = top;
     bindM();
+  }
+  // watching: the round everybody can see, never where the men stand
+  function watchRound(R, sealed) {
+    const spotted = R.spotted || [];
+    return `<div class="paper sheet vsSealed"><div class="row"><h2>${sealed ? '🔒' : '⭐'} ${esc(R.town)}: ${sealed ? 'orders sealed' : 'placing men'}</h2><span class="grow"></span><span class="pulseDot on"></span><small>${!sealed ? 'The gang waits' : R.rob != null ? 'They\'re riding in!' : 'They\'re scouting…'}</small></div>
+      <div class="row">${R.targets.map((t, i) => `<div class="mini"><b>${C.JOBS[t.type].icon} ${esc(C.JOBS[t.type].name)}</b><small>${spotted.includes(i) ? 'A stranger was seen here' : `${money(C.JOBS[t.type].loot[0])}–${money(C.JOBS[t.type].loot[1])} usually`}</small></div>`).join('')}</div>
+      <p class="muted" style="margin:6px 0 0">${sealed ? 'The gang\'s scouts can look at two of these three. Then they rob one, or ride on.' : 'The Marshal shares out the men over these three jobs before any scout looks. Guess right, and the gang rides into a trap.'}</p></div>`;
   }
   // solo: your turn on the map ends when you let them ride
   function soloBanner() {
@@ -375,7 +394,7 @@
       <h2>${esc(pub.news.headline)}</h2>
       <p>${j.take > 0 ? `Robbers made off with ${money(j.take)}` : 'The robbers got nothing'} at the ${esc(j.town)} ${esc((C.JOBS[j.type] || { name: 'job' }).name.toLowerCase())}.${j.alarm ? ' The alarm was raised.' : ' Nobody noticed until they were gone.'}${j.kills.guard + j.kills.law + j.kills.civ ? ` ${j.kills.guard + j.kills.law + j.kills.civ} dead.` : ''}${j.jailed ? ` ${j.jailed} of the gang ${j.jailed > 1 ? 'are' : 'is'} in your jail.` : ''}${j.lawDead.length ? ` You lost ${j.lawDead.length} ${j.lawDead.length > 1 ? 'men' : 'man'}.` : ''}</p>
       ${pub.news.lines.map(l => `<p>${esc(l)}</p>`).join('')}
-      <div class="hires">${ver.length ? ver.map(x => `${x.ok ? '✓' : '✗'} The ${x.mode === 'heist' ? 'heist' : 'getaway'} was re-run on your screen from its start and every order: ${x.ok ? 'it came out the same' : 'IT DID NOT MATCH'}.`).join(' ') : 'Checking the job on your screen…'}</div>
+      <div class="hires">${ver.length ? ver.map(x => `${x.ok ? '✓' : '✗'} The ${x.mode === 'heist' ? 'heist' : 'getaway'} was re-run on ${Watch.on ? 'the Marshal\'s' : 'your'} screen from its start and every order: ${x.ok ? 'it came out the same' : 'IT DID NOT MATCH'}.`).join(' ') : (Watch.on ? '' : 'Checking the job on your screen…')}</div>
       <div class="row" style="margin-top:8px">${(g.caps || []).length ? '<button class="btn small" id="mReplay">▶ Watch the job again (everything, from both sides)</button>' : ''}<span class="grow"></span><button class="btn small" id="mNewsOk">Put the paper down</button></div></div>
       <div class="poster"><div class="w">WANTED</div><div class="faces">${faces.map(o => `<div>${Art.portrait(o.look, { label: o.name, mask: true, bg: '#e3cc9c', bg2: '#b8935a' })}</div>`).join('')}</div><div>${esc(pub.gangName)}</div><div class="r">${money(pub.reward)}</div><small style="font-family:var(--body)">dead or alive</small></div></div>`;
   }
@@ -394,17 +413,17 @@
     return `<div class="cols"><div class="paper mapbox"><div class="row" style="padding:4px 8px"><h2 style="font-size:24px;color:var(--leather)">Your map of the territory</h2><span class="grow"></span><small>${last ? `Last seen at <b>${esc(pub.map.nodes[last.node].name)}</b>, day ${last.day}${ago ? `, ${ago} ride${ago > 1 ? 's' : ''} ago` : ''}.` : 'Nobody has seen them yet.'}</small></div>
       <div id="mmap">${mapSVG(pub)}</div>
       <div class="row" style="padding:4px 8px"><small>🔎 where they were seen · dashed rings: where they could be by now · the red wash is your front. If it reaches the gang, your posse attacks.</small></div>
-      <div class="row pushRow" style="padding:6px 8px"><b>Push your front hardest along:</b>${['north', 'middle', 'south', 'even'].map(b => `<button class="chip" data-push="${b}" aria-pressed="${L.push === b}">${{ north: '⬆ the north trail', middle: '➡ the middle', south: '⬇ the south trail', even: '≡ all evenly' }[b]}</button>`).join('')}<small>+${V.push} a day on that trail, −${V.pushOff} on the others. Sealed each ride: they only find out if it catches them.</small></div></div>
+      ${Watch.on ? '<p class="muted" style="padding:0 8px">Their men, money and cards, and the trail they push the front along, stay hidden while you watch.</p></div>' : `<div class="row pushRow" style="padding:6px 8px"><b>Push your front hardest along:</b>${['north', 'middle', 'south', 'even'].map(b => `<button class="chip" data-push="${b}" aria-pressed="${L.push === b}">${{ north: '⬆ the north trail', middle: '➡ the middle', south: '⬇ the south trail', even: '≡ all evenly' }[b]}</button>`).join('')}<small>+${V.push} a day on that trail, −${V.pushOff} on the others. Sealed each ride: they only find out if it catches them.</small></div></div>`}
       <div class="paper sheet"><h2>Your notebook</h2>
         <p><b>Last seen:</b></p><ul class="notes">${sightRows || '<li>Nowhere yet.</li>'}</ul>
         <p><b>Their habits:</b> ${habits.length ? habits.map(([k, n]) => `${C.JOBS[k].name} ×${n}`).join(', ') : 'none yet'}.</p>
         <p><b>Blood on their hands:</b> ${pub.kills.guard} guards, ${pub.kills.law} lawmen, ${pub.kills.civ} townsfolk.</p>
         <p><b>Riders on the poster:</b> ${pub.faces.length ? pub.faces.map(f => `${esc(f.name)}${f.status !== 'free' ? ` (${f.status})` : ''}`).join(', ') : 'no faces yet'}. ${pub.riders} still riding.</p>
         ${pub.hunter ? `<p><b>The railroad's man:</b> ${esc(pub.hunter.name)} ${pub.hunter.alive ? 'rides with every posse' : '(dead)'}.</p>` : ''}
-        <p><b>Your men:</b> ${kinds(M.force)}${M.sharp ? ', and your sharpshooter' : ''}.</p>
+        ${Watch.on ? '' : `<p><b>Your men:</b> ${kinds(M.force)}${M.sharp ? ', and your sharpshooter' : ''}.</p>`}
         <p class="muted">They win by crossing into Mexico with ${money(pub.goal)}. You win if they're all dead or in jail, or reach the border short.</p></div></div>
-      <div class="cols"><div class="paper sheet"><h2>Hire men</h2><p class="muted" style="margin:0 0 8px">Your pool grows with their notoriety and heat (${pub.pool} men now). Men you hire stay until they're killed. Money comes in every time the gang rides into a town (${money(V.income(pub.notor, pub.heat))} at their notoriety now).</p><div class="shop">${['deputy', 'pink', 'hunter', 'cav', 'sharp'].map(hireRow).join('')}</div></div>
-        <div class="paper sheet"><h2>Your hand</h2><p class="muted" style="margin:0 0 8px">${V.hand} cards a round, ${V.plays} plays at most (${played} played this round).</p>${cards || '<small>No cards yet: a new hand comes with every town they ride into.</small>'}</div></div>`;
+      ${Watch.on ? '' : `<div class="cols"><div class="paper sheet"><h2>Hire men</h2><p class="muted" style="margin:0 0 8px">Your pool grows with their notoriety and heat (${pub.pool} men now). Men you hire stay until they're killed. Money comes in every time the gang rides into a town (${money(V.income(pub.notor, pub.heat))} at their notoriety now).</p><div class="shop">${['deputy', 'pink', 'hunter', 'cav', 'sharp'].map(hireRow).join('')}</div></div>
+        <div class="paper sheet"><h2>Your hand</h2><p class="muted" style="margin:0 0 8px">${V.hand} cards a round, ${V.plays} plays at most (${played} played this round).</p>${cards || '<small>No cards yet: a new hand comes with every town they ride into.</small>'}</div></div>`}`;
   }
   // the territory as the Marshal knows it: all of it, but not where the gang is
   function mapSVG(pub) {
@@ -476,7 +495,7 @@
     const sub = r.won ? `${esc(pub.gangName)} crossed into Mexico with ${money(r.cash)}. Nobody ever caught them.` : r.why === 'broke' ? `They crossed with ${money(r.cash)}, short of the ${money(pub.goal)} they needed. You win.` : `Every one of ${esc(pub.gangName)} is dead or in your jail. You win.`;
     const ver = Object.values(U.side.local.verified || {}), bad = ver.filter(v => !v.ok).length;
     return `<div class="paper sheet"><h1 class="endTitle">${t}</h1><p style="text-align:center;font-size:19px">${sub}</p>
-      <div class="row" style="justify-content:center"><span class="tag">${pub.jobsDone} jobs</span><span class="tag">notoriety ${pub.notor}</span><span class="tag">${pub.kills.law} lawmen killed</span><span class="tag">${ver.length} scenes re-run on your screen: ${bad ? bad + ' did not match' : 'all matched ✓'}</span>${pub.fair.length ? `<span class="tag red">${pub.fair.length} seal problems</span>` : '<span class="tag green">every seal checked ✓</span>'}</div>
+      <div class="row" style="justify-content:center"><span class="tag">${pub.jobsDone} jobs</span><span class="tag">notoriety ${pub.notor}</span><span class="tag">${pub.kills.law} lawmen killed</span>${Watch.on ? '' : `<span class="tag">${ver.length} scenes re-run on your screen: ${bad ? bad + ' did not match' : 'all matched ✓'}</span>`}${pub.fair.length ? `<span class="tag red">${pub.fair.length} seal problems</span>` : '<span class="tag green">every seal checked ✓</span>'}</div>
       <div class="row" style="justify-content:center;margin-top:12px"><button class="btn go" id="mBack">Back to the title</button></div></div>` + huntedHTML() + mapHTML();
   }
   // the end: who you were hunting, everything that was hidden (their personality in solo, the whole crew)
@@ -501,7 +520,7 @@
       let extra = 2; for (const t of D.t) for (const side of ['in', 'out']) while (extra > 0 && avail(D).deputy < 0 && t[side].deputy > 0) { t[side].deputy--; extra--; } } U.mKey = ''; mShow(); };
     const auto = $('#mAuto'); if (auto) auto.onclick = () => { const p = VS.botPlace(game(), U.side), D = draftFor(R); D.deputize = p.some(x => x.deputize); p.forEach((x, i) => { D.t[i] = { in: {}, out: {}, card: x.card }; for (const m of x.men) { const s = m.inside ? 'in' : 'out'; D.t[i][s][m.k] = (D.t[i][s][m.k] || 0) + 1; } }); Snd.click(); U.mKey = ''; mShow(); };
     const sb = $('#mSeal'); if (sb) sb.onclick = () => sealNow();
-    const nk = $('#mNewsOk'); if (nk) nk.onclick = () => { U.newsSeen = game().pub.jobsDone; store.set('ot:vs:newsSeen', U.newsSeen); U.mKey = ''; mShow(); };
+    const nk = $('#mNewsOk'); if (nk) nk.onclick = () => { U.newsSeen = game().pub.jobsDone; if (!Watch.on) store.set('ot:vs:newsSeen', U.newsSeen); U.mKey = ''; mShow(); };
     const rp = $('#mReplay'); if (rp) rp.onclick = () => startReplay();
     const bk = $('#mBack'); if (bk) bk.onclick = () => leave(false);
     const ed2 = $('#mEndDay'); if (ed2) ed2.onclick = () => { endDay(); toast('They ride on.'); };
@@ -567,7 +586,7 @@
   function mTop() {
     const lv = U.lastFrame; if (!lv) return;
     const secs = Math.floor(lv.t / 20), clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-    const tok = `<div class="meter"><small>Your orders (one every ${V.tokens.every} s)</small><b class="tok">${Array.from({ length: V.tokens.max }, (_, i) => i < lv.tok ? '●' : '○').join(' ')}</b></div>`;
+    const tok = Watch.on ? '' : `<div class="meter"><small>Your orders (one every ${V.tokens.every} s)</small><b class="tok">${Array.from({ length: V.tokens.max }, (_, i) => i < lv.tok ? '●' : '○').join(' ')}</b></div>`;
     let mid;
     if (lv.mode === 'heist') { const wave = lv.alarm ? Math.max(0, Math.ceil((lv.nextWave - lv.t) / 20)) : null;
       mid = lv.alarm ? `<span class="alarmTag">ALARM</span><div class="meter"><small>Next wave in · waves left</small><b>${wave > 900 ? '—' : wave + ' s'} · ${lv.waveLeft}</b></div>` : `<div class="meter"><small>How uneasy your men are</small><div class="bar"><i style="width:${lv.susp}%"></i></div></div>`; }
@@ -576,7 +595,7 @@
     const topHtml = `${solo ? `<button class="sbtn" id="mpBtn" aria-label="${U.solo.paused ? 'Resume' : 'Pause'}" title="Space">${U.solo.paused ? '▶' : '⏸'}</button>` : ''}<h3>⭐ ${esc(lv.name)}</h3><small style="color:#d9b98a">${clock}${lv.paused && !solo ? ' · the gang has paused' + (lv.pauseLeft != null ? ` (${lv.pauseLeft} s of pause left)` : '') : ''}</small>${mid}${tok}<span class="grow" style="flex:1"></span><button class="sbtn" id="mfBtn" aria-label="Snap the camera back">🎯</button><button class="sbtn" id="mmBtn" aria-label="Menu">☰</button>`;
     if (topHtml !== U.topHtml || !$('#mfBtn')) { U.topHtml = topHtml; $('#mTop').innerHTML = topHtml; } // only when it changed, so the buttons stay put
     $('#mfBtn').onclick = () => U.mR.fit(true); $('#mmBtn').onclick = menu; const mp = $('#mpBtn'); if (mp) mp.onclick = () => { soloPause(); mTop(); };
-    const pb = $('#mPaused'); pb.classList.toggle('hidden', !lv.paused); pb.textContent = solo ? 'Paused: give your orders, Space to go' : 'The gang has paused: your orders still go in';
+    const pb = $('#mPaused'); pb.classList.toggle('hidden', !lv.paused); pb.textContent = solo ? 'Paused: give your orders, Space to go' : Watch.on ? 'The gang has paused' : 'The gang has paused: your orders still go in';
     const log = (lv.mlog || []).slice(-1)[0]; if (log && log.t !== U.lastLog) { U.lastLog = log.t; mTick('⭐ ' + log.text); }
     mBottom();
   }
@@ -585,6 +604,7 @@
     const b = (id, label, cls, dis) => `<button class="btn ${cls || 'dark'} ${U.armed === id ? 'armed' : ''}" data-m="${id}" ${dis ? 'disabled' : ''}>${label}</button>`;
     const sel = U.mSel && fsc && fsc.units.find(u => u.id === U.mSel);
     let h = '', hint = '';
+    if (Watch.on) { $('#mActs').innerHTML = ''; $('#mHint').textContent = 'You see what the Marshal\'s men see. The gang can see more.'; return; }
     if (lv.mode === 'heist') {
       h += `<span class="lbl">Next wave goes for:</span>${['fight', 'horses', 'vault'].map(a => `<button class="chip ${U.aim === a ? 'on' : ''}" data-aim="${a}" aria-pressed="${U.aim === a}">${{ fight: '🔫 the gang', horses: '🐎 their horses', vault: '💰 the money' }[a]}</button>`).join('')}`;
       h += b('wave', '⭐ Send it by a door…', 'go', lv.tok < 1 || !lv.alarm || !lv.waveLeft);
@@ -630,7 +650,7 @@
     });
   }
   function mClick(wx, wy) {
-    const lv = U.lastFrame; if (!lv) return;
+    const lv = U.lastFrame; if (!lv || Watch.on) return;
     if (U.armed === 'wave') { const e = lv.ents.map((e, i) => [Math.hypot(e[0] + 0.5 - wx, e[1] + 0.5 - wy), i]).sort((a, b) => a[0] - b[0])[0]; if (!e || e[0] > 2.5) return toast('Tap one of the ⭐ doors.'); return sendOrder({ t: 'm_wave', ent: e[1], aim: U.aim }); }
     if (U.armed === 'look') return sendOrder({ t: 'm_unit', id: U.mSel, cmd: 'look', x: Math.floor(wx), y: Math.floor(wy) });
     if (U.armed === 'road' || U.armed === 'rifle') { if (wx < lv.lead + V.roadAhead) return toast(`Farther ahead: at least ${V.roadAhead} squares past their lead rider.`); return sendOrder({ t: U.armed === 'road' ? 'm_road' : 'm_rifle', x: Math.floor(wx), y: Math.floor(wy) }); }
@@ -660,6 +680,9 @@
   GameSave.whoMoves = d => VS.waitingOn(d && d.game);
   window.OTVsUI = { on: () => U.on && U.role === 'gang', act: gangAct, save: () => { U.side.save(); remember(); }, decorate, frame, pauseOk, topExtra, menu, rejoin, startSolo, resumeSolo, picked: () => { if (U.doc && U.doc.status === 'lobby') lobby(U.doc); } };
   bindTitle();
+  Watch.mount({ net: Net, adapter, me: Net.clientId(adapter.kind === 'local'), toast, name: () => ($('#vsName').value.trim() || store.get('ot:vsName') || 'Someone'), onDoc,
+    enter: r => { U.room = r; U.code = r.code; U.newsSeen = 0; r.start(400); onDoc(r.doc); }, players: d => (d.game ? [{ cid: d.game.seats.marshal, name: d.game.names.marshal }] : null), again: () => { U.mKey = ''; U.room.refresh(); }, over: d => !!(d.game && d.game.pub && d.game.pub.result),
+    mask: d => { const g = d.game, M = g.mar; M.force = {}; M.sharp = 0; M.hires = []; M.orders = []; if (g.live) { g.live.tok = 0; g.live.sharp = 0; } }, sit: d => { d.game.seats.marshal = Net.clientId(adapter.kind === 'local'); } });
   // test hooks: a bot for either side, driving through the same paths as the screens
   const omem = {};
   window.__vs = {
