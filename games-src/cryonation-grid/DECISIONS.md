@@ -834,3 +834,19 @@ Same games as before: only the screen and that one tie changed.
 - Losing a seat opened two sheets, the second with the winner's reason. It is one now.
 - "Closer" was wrong when two leaders stood equally far; it says HALCYON broke the tie.
 - Buttons stay in reach when a sheet is long. The count says how votes are given, and that the shorter bar is closer.
+
+## People run for President, not leaders (2026-12-24, version 22)
+Andy: "the players should not be the one running for president... looking at our people and putting up our best blue, red, green, whatever";
+"I don't want you picking who's running for red. I want to be picking who's running for red. I might pick a more moderate to try to go
+across, or a more zealot"; "start with the 16 candidates... top 8... bottom 4... bottom 2... we could show the results"; "we're only
+allowed to be mean to people if they are the farthest away from us".
+- **You pick who runs**, one of your people for each side you have somebody on. Any of them, moderate or zealot. A side you have nobody on has nobody.
+- **The knockout** is shown as steps, the lowest first, with the votes each got. Both finalists can be one leader's; the map shows who voted for which.
+- **The screen does not say who would win.** An early build did, and then there was nothing to decide. It shows how many voters stand near.
+- **The winner's own side rules**, and the leader they live with does the President's jobs.
+- **A leader's own spot** decides whom they may hurt (never the closest leader) and who gets a tied Czar seat (the closest to the President).
+  This replaces the hidden "who the President likes". Two leaders to hit means exactly the two farthest, so nobody is asked.
+- **Who leads each side** is gone from the election sheet and the rules: it decided nothing, and people run now.
+- **A Czar seat's reason** was reworded on the sheet you see when you gain it. `regress-tell-why.js` caught that it no longer matched the reason
+  given at the time. The sheet now shows that reason itself, so they cannot differ.
+- **Balance:** @@BAL@@

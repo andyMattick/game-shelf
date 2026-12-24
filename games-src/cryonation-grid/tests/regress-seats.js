@@ -5,9 +5,8 @@
 //   1. every seat given out carries the table it was decided by; the winner is on top and beats the next one on the reason named
 //   2. what a leader is told to change is exactly enough: with it they fit, with one less they do not; the place in line is true
 //   3. a Czar who stops fitting loses the seat, and the screen says so
-//   4. on the dotted line, the leader further from the middle leads the side
-//   5. on screen (desk and phone): the seat's table and your to-do list, the grid of all seats, the seat you gain with its table,
-//      the election sheet as a picture with no "steps away"
+//   4. on screen (desk and phone): the seat's table and your to-do list, the grid of all seats, the seat you gain with its table
+//   (who leads a side is gone since version 22: people run now, not leaders, see regress-election.js)
 //   node tests/regress-seats.js            (rules only: --rules; needs CG_URL and Playwright for the rest)
 const { CG, D: X } = require('./volcano-lib'), Tl = CG.tell || require('../tell.js'), fails = [];
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
@@ -22,8 +21,8 @@ if (has) {
       if (!st.step) break; st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who));
       for (const e of st.ev || []) if (e.t === 'czar' && e.how === 'appointed' && !e._s) { e._s = 1; n++; by[e.by] = 1 + (by[e.by] || 0);
         const T = e.tbl, a = T && T[0], b = T && T[1]; if (!a || T.length !== 4 || a.s !== e.s || !a.ok) { bad.push('table'); continue; }
-        const w = !b.ok ? 'only' : a.seats !== b.seats ? 'seats' : a.like !== b.like ? 'like' : a.total !== b.total ? 'total' : 'order';
-        if (w !== e.by || (w === 'seats' && a.seats > b.seats) || (w === 'like' && a.like < b.like) || (w === 'total' && a.total > b.total)) bad.push(`${e.cz} ${w}/${e.by}`); }
+        const w = !b.ok ? 'only' : a.seats !== b.seats ? 'seats' : a.near !== b.near ? 'near' : a.total !== b.total ? 'total' : 'order';
+        if (w !== e.by || (w === 'seats' && a.seats > b.seats) || (w === 'near' && a.near > b.near) || (w === 'total' && a.total > b.total)) bad.push(`${e.cz} ${w}/${e.by}`); }
       if (st.round !== last && st.cz.president) { last = st.round; for (const cz of SE) for (const s of S) {
         const p = CG.seatPlan(st, cz, s); if (p.first && p.by === 'only') pbad.push(`${cz} ${s} no reason for the place`);
         { const u = cl(st); u.noHold[s] = Object.assign({}, u.noHold[s], { [cz]: u.round }); const q = CG.seatPlan(u, cz, s); if (q.first && q.by === 'only') pbad.push(`${cz} ${s} barred: no reason for the place`); }
@@ -38,11 +37,6 @@ if (has) {
   ok(pn > 100 && !pbad.length, `${pn} to-do lists are exactly enough ${pbad.slice(0, 4)}`);
   for (const cz of SE) ok(/lowest|highest/.test(Tl.slip ? Tl.slip(cz) : ''), `${X.czars[cz].name}: says that not fitting any more loses the seat`);
 }
-{ // the dotted line
-  const st = CG.newGame(3, {}), col = {}, put = (id, s, z, d) => { col[id] = Object.assign(cl(Object.values(st.col)[0]), { id, owner: s, state: 'awake', loyal: 'zenith', bel: { zenith: z, dusk: d, verdant: 0, forge: 0 } }); };
-  put('a', st.prio[0], 2, 2); put('b', st.prio[1], 4, 4); st.col = col;
-  ok(CG.candidates(st).zenith.s === st.prio[1] && CG.candidates(st).dusk.s === st.prio[1], 'two on the dotted line: the one further from the middle leads');
-}
 if (process.argv.includes('--rules')) done();
 (async () => {
   const H = require('./helpers'), b = await H.launch(), shot = process.env.SHOTS;
@@ -56,11 +50,10 @@ if (process.argv.includes('--rules')) done();
       // a solid line starts where that leader truly stands: inside the quarter it points to
       off: x.querySelector('.belmap .lead') && !x.querySelector('.belmap line.ln') ? 99 : [...x.querySelectorAll('.belmap line.ln')].filter(l => { const a = +l.getAttribute('x1'), b = +l.getAttribute('y1'), c = +l.getAttribute('x2'); return c ? Math.abs(a) <= Math.abs(b) || a * c < 0 : Math.abs(b) <= Math.abs(a); }).length, wide: x.scrollWidth > x.clientWidth + 1 || W > innerWidth }; });
     const t0 = Date.now();
-    while (Date.now() - t0 < 200000 && !(seen.el && seen.gain && seen.sheet)) {
+    while (Date.now() - t0 < 200000 && !(seen.gain && seen.sheet)) {
       const I = await H.info(pg); if (!I || I.over) break;
       if (I.modal) { const L = await look();
-        if (/^Election: who/.test(L.h) && !seen.el) { seen.el = 1; await pic('election'); ok(L.tags === 4 && L.off === 0 && !/steps away/.test(L.text) && !L.wide, `${t}: who leads each side is on the picture: ${L.tags} names, no "steps away", ${L.off} drawn in a quarter they are not in`); }
-        else if (/You are (?!President)/.test(L.h) && L.rows && !seen.gain) { seen.gain = 1; await pic('gain'); ok(L.rows === 5 && L.by === 1 && !/not lowest|appointed by/i.test(L.text) && !L.wide, `${t}: a seat you gain shows the table, with what decided it marked (${L.h})`); } }
+        if (/You are (?!President)/.test(L.h) && L.rows && !seen.gain) { seen.gain = 1; await pic('gain'); ok(L.rows === 5 && L.by === 1 && !/not lowest|appointed by/i.test(L.text) && !L.wide, `${t}: a seat you gain shows the table, with what decided it marked (${L.h})`); } }
       if (!I.modal && !I.busy && I.who === I.me && I.k === 'commit' && !seen.sheet) {
         seen.sheet = 1;
         for (const cz of ['energy', 'pitboss', 'admin', 'supply', 'president']) { await pg.evaluate(c => { const x = document.createElement('i'); x.dataset.a = 'czinfo'; x.dataset.cz = c; document.getElementById('app').appendChild(x); x.click(); x.remove(); }, cz); await pg.waitForTimeout(80); const L = await look(); await pic('seat-' + cz);
@@ -79,7 +72,7 @@ if (process.argv.includes('--rules')) done();
       }
       await H.move(pg, m && w <= 760); await pg.waitForTimeout(20);
     }
-    ok(seen.el && seen.sheet && seen.gain, `${t}: saw them all ${JSON.stringify(seen)}`); ok(!errs.length, `${t}: no page errors ${errs.slice(0, 2)}`);
+    ok(seen.sheet && seen.gain, `${t}: saw them all ${JSON.stringify(seen)}`); ok(!errs.length, `${t}: no page errors ${errs.slice(0, 2)}`);
   }));
   await b.close(); done();
 })();

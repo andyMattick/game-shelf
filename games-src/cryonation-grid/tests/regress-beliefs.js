@@ -1,12 +1,11 @@
 // Regression (Andy, 2026-12-22): people are not loyal to one leader for good. Each holds four beliefs (0 to 10), drawn
 // as a shape; the middle of the shape is where they fall. Good trips and friends pull them; hurting a side makes others
 // sorry for it; 5 or more is set for good. The nearest line is their side, the other axis where they lean next. In an
-// election (every 2 rounds) each votes for the leader closest to them, and you first see who leads each side and how far
-// they stand from you. The crew's average distance changes a trip's roll. Whoever picks who gets hurt sees how far each leader stands from them, and the game says why a
+// election (every 2 rounds) each votes for the closest of the people running (tests/regress-election.js has the rest). The crew's average distance changes a trip's roll. Whoever picks who gets hurt sees how far each leader stands from them, and the game says why a
 // belief moved.   node tests/regress-beliefs.js [--engine]
 const { CG, D, SEATS, play, checker } = require('./volcano-lib');
 const { ok, done } = checker(), X = D, TR = X.TR, T = CG.tell || require('../tell.js');
-const has = ['bel', 'centroid', 'pulled', 'votes', 'ballot', 'candidates', 'steps', 'mood', 'apart', 'hard'].every(k => typeof CG[k] === 'function');
+const has = ['bel', 'centroid', 'pulled', 'votes', 'ballot', 'ballotFor', 'steps', 'mood', 'apart', 'hard'].every(k => typeof CG[k] === 'function');
 ok(has, 'the engine knows beliefs'); if (!has) { done(); process.exit(1); }
 const mk = (id, loyal, bel, owner) => ({ id, name: id + ' X', owner: owner || SEATS[0], spec: 'farmer', skill: 1, xp: 0, health: 2, state: 'awake', loyal, bel, lk: true, trait: 'none', rest: 0 });
 const st0 = () => { const s = CG.newGame(3, {}); s.col = {}; s.ev = []; return s; }, B = (z, d, v, f) => ({ zenith: z, dusk: d, verdant: v, forge: f });
@@ -17,30 +16,25 @@ const st0 = () => { const s = CG.newGame(3, {}); s.col = {}; s.ev = []; return s
   ok(!bad.length, 'the middle is the true centroid of the drawn shape');
   const s = st0(), v = CG.votes(s, mk('a', 'zenith', B(6, 1, 0, 3))); ok(v.first === 'zenith' && v.second === 'forge', 'first vote the nearest line, second the other axis');
 }
-{ // the vote: 2 to the closest leader, 1 to the next; candidates; every 2 rounds
+{ // the vote: 2 to the closest person running, 1 to the next; every 2 rounds
   const s = st0(), [P, Q, R, Z] = SEATS; s.col = { a: mk('a', 'zenith', B(8, 0, 0, 0), P), b: mk('b', 'dusk', B(0, 8, 0, 0), Q), c: mk('c', 'verdant', B(0, 0, 8, 0), R), d: mk('d', 'forge', B(0, 0, 0, 8), Z), e: Object.assign(mk('e', 'dusk', B(0, 8, 0, 0), P), { state: 'dead' }) };
-  const k = CG.candidates(s); ok(k.zenith.s === P && k.dusk.s === Q && k.verdant.s === R && k.forge.s === Z, 'each side is led by the leader deepest in its quarter');
-  { const u = JSON.parse(JSON.stringify(s)); u.col.a.bel = B(2, 0, 0, 0); u.col.b.loyal = 'zenith'; u.col.b.bel = B(8, 7, 0, 0); ok(CG.candidates(u).zenith.s === P, 'far out but close to the diagonal does not lead: 2 along and none off beats 8 along and 7 off'); u.col.b.bel = B(8, 3, 0, 0); ok(CG.candidates(u).zenith.s === Q, 'further out leads when it is clear of the diagonal'); }
   ok(Math.abs(CG.steps(s.col.a.bel, s.col.c.bel) - 16) < 1e-9 && Math.abs(CG.steps(s.col.a.bel, s.col.b.bel) - Math.hypot(8, 8)) < 1e-9, 'distance is counted in steps: opposites 16, neighbours 11.3');
-  s.col.f = mk('f', 'forge', B(1, 0, 0, 7), P); // P's own person, but closest to Z
-  const b = CG.ballot(s), n = Object.values(b.votes).reduce((x, y) => x + y, 0); ok(b.who.f === Z && b.who.a === P, 'people vote for the closest leader, even against their own'); ok(n === 15 && b.votes[b.pres] === Math.max(...Object.values(b.votes)), `everyone awake gives 2 votes and 1, and the most votes wins (${JSON.stringify(b.votes)})`);
+  s.col.f = mk('f', 'forge', B(1, 0, 0, 7), P); // P's own person, but somebody of Z's runs closest to them
+  const b = CG.ballot(s, null, { [P]: { zenith: 'a' }, [Q]: { dusk: 'b' }, [R]: { verdant: 'c' }, [Z]: { forge: 'd' } }), g = b.stages[0], n = Object.values(g.votes).reduce((x, y) => x + y, 0), f = b.book.find(v => v.id === 'f').f;
+  ok(b.run.length === 4 && f === 'd', 'people vote for the closest person running, even against their own colony'); ok(n === 10 && b.stages.length === 2 && b.pres === b.run.find(c => c.cid === b.win).s, `everyone awake gives 2 votes, and 1 if there is a second they can stand (${JSON.stringify(g.votes)})`);
   ok(JSON.stringify(X.game.elections) === '[1,3,5,7,9]', 'an election every 2 rounds');
 }
 { // an audit: redo every ballot of real games by hand from the numbers on the sheet; same game, same result
   let bad = '', n = 0, ties = 0, away = 0, again = 0, set2 = 0; const N = x => Math.round(x * 10) / 10;
   for (let g = 1; g <= 6; g++) play(g * 53 + 9, { before(st) { for (const e of st.ev || []) if (e.t === 'election' && !e._x) {
-    e._x = 1; n++; const sum = Object.fromEntries(SEATS.map(x => [x, 0]));
-    const ai = (x, y) => e.at[y][0] - e.at[x][0]; // closer to Zenith; past that HALCYON's liking and the seat order
-    for (const v of e.book) {
-      for (const x of SEATS) if (v.d[x] !== N(Math.hypot(v.p[0] - e.at[x][0], v.p[1] - e.at[x][1]) + X.greed.step * (e.greed[x] || 0))) bad = 'a distance is off';
-      const ok1 = SEATS.filter(x => v.no.indexOf(x) < 0), l = ok1.slice().sort((x, y) => v.d[x] - v.d[y] || ai(x, y));
-      for (const i of [0, 1]) { if (!!v.v[i] !== !!l[i] || (v.v[i] && (v.d[v.v[i]] !== v.d[l[i]] || e.at[v.v[i]][0] !== e.at[l[i]][0]))) bad = 'a vote is not for the closest'; if (v.v[i]) sum[v.v[i]] += 2 - i; }
-      if (v.ai) ties++;
-    }
-    if (SEATS.some(x => sum[x] !== e.votes[x])) bad = 'the count is off'; if (e.votes[e.s] !== Math.max(...Object.values(e.votes))) bad = 'the most votes did not win';
+    e._x = 1; n++; // the last vote again, from the numbers on the sheet (every count is redone in regress-election.js)
+    const two = e.rank.slice(0, 2).map(id => e.run.find(c => c.cid === id)), g = e.stages[e.stages.length - 1], sum = { [two[0].cid]: 0, [two[1].cid]: 0 };
+    for (const v of e.book) { const l = two.filter(c => !X.beliefs.axes.some(([x, y], i) => (v.h.includes(x) && c.at[i] < 0) || (v.h.includes(y) && c.at[i] > 0))).map(c => ({ c, d: N(Math.hypot(v.p[0] - c.at[0], v.p[1] - c.at[1]) + X.greed.step * (e.greed[c.s] || 0)) })).sort((a, b) => a.d - b.d || b.c.at[0] - a.c.at[0]);
+      if ((l[0] ? l[0].d : null) !== (l.find(x => x.c.cid === v.v[0]) || { d: null }).d) bad = 'a vote is not for the closest'; if (l.length === 2 && l[0].d === l[1].d) ties++; v.v[0] && (sum[v.v[0]] += 2); const o = l.find(x => x.c.cid !== v.v[0]); if (o) sum[o.c.cid]++; }
+    if (two.some(c => sum[c.cid] !== g.votes[c.cid])) bad = 'the count is off'; if (e.win !== two[0].cid || g.votes[e.win] < g.votes[two[1].cid]) bad = 'the most votes did not win';
     if (e.moved.again) again++; away += e.moved.away;
   } } });
-  ok(!bad && n >= 25 && ties > 0, `every ballot adds up from the numbers shown (${n} elections, ${ties} ties broken by HALCYON${bad ? ': ' + bad : ''})`);
+  ok(!bad && n >= 25 && ties > 0, `every final adds up from the numbers shown (${n} elections, ${ties} people stood just as close to both${bad ? ': ' + bad : ''})`);
   ok(again > 0 && away > 0, `a side that wins again loses people (${again} times, ${away} people)`);
   const s = CG.newGame(12, {}), w = { rng: s.rng }; const a = JSON.stringify(CG.ballot(s)), t = JSON.parse(JSON.stringify(s)); t.rng = 12345; ok(a === JSON.stringify(CG.ballot(t)), 'no luck in a vote: other dice, same result');
 }
@@ -106,16 +100,16 @@ if (process.argv.includes('--engine')) done(); else (async () => {
       const I = await H.info(pg); if (!I || I.over) break;
       // whether the choice of who gets hurt falls to you is luck: hold every seat, so it does
       if (I.k === 'commit' && I.r >= 2 && !seen.stand) await pg.evaluate(() => { const s = window.__cg.st; for (const k of Object.keys(s.cz)) s.cz[k] = s.player; });
-      const f = await pg.evaluate(() => ({ cands: document.querySelectorAll('#mbox .belmap .lead').length === 4, book: document.querySelectorAll('#mbox .book tr').length > 15, shift: !!document.querySelector('#mbox .shift p') && !!document.querySelector('#mbox .belmap'), woke: !!document.querySelector('#mbox .woke .bel.big'), cap: !!document.querySelector('.belcap .bel.big animate'), stand: [...document.querySelectorAll('.stand')].some(e => e.getClientRects().length) }));
+      const f = await pg.evaluate(() => ({ cands: document.querySelectorAll('#mbox .runs .rn2').length >= 8 && !!document.querySelector('#mbox .belmap'), book: document.querySelectorAll('#mbox .book tr').length > 15, shift: !!document.querySelector('#mbox .shift p') && !!document.querySelector('#mbox .belmap'), woke: !!document.querySelector('#mbox .woke .bel.big'), cap: !!document.querySelector('.belcap .bel.big animate'), stand: [...document.querySelectorAll('.stand')].some(e => e.getClientRects().length) }));
       for (const k of Object.keys(f)) if (f[k]) seen[k] = 1;
       if (!I.modal && !I.busy && I.who === I.me && I.k === 'commit' && I.r >= 2 && !seen.sheet) {
         await pg.click('[data-a=belmap]'); const dots = await pg.evaluate(() => document.querySelectorAll('.belmap g[data-a=bel]').length); await pg.click('.belmap g[data-a=bel] circle', { force: true }); await pg.waitForTimeout(150); await close(); await pg.waitForTimeout(300);
-        const s = await pg.evaluate(() => { const e = document.querySelector('.belbox .bel.big'), r = e && e.getBoundingClientRect(), x = document.getElementById('mbox'); return e && { in: r.left >= 0 && r.right <= innerWidth, w: r.width, votes: /Would vote for (.* steps away|nobody)/.test(x.textContent) && /Mind made up|Torn between|Leans to/.test(x.textContent), why: !!x.querySelector('[data-a=why],.whyb'), text: x.textContent.slice(0, 200) }; });
+        const s = await pg.evaluate(() => { const e = document.querySelector('.belbox .bel.big'), r = e && e.getBoundingClientRect(), x = document.getElementById('mbox'); return e && { in: r.left >= 0 && r.right <= innerWidth, w: r.width, votes: /Would vote for (\w+ \(2 votes\)|nobody)/.test(x.textContent) && /Mind made up|Torn between|Leans to/.test(x.textContent), why: !!x.querySelector('[data-a=why],.whyb'), text: x.textContent.slice(0, 200) }; });
         seen.sheet = dots > 2 && s && s.in && s.w > 150 && s.votes && s.why ? 1 : 0; ok(seen.sheet, `${t}: the compass shows your people, and a tap opens one's shape, votes and Why? (${dots} dots, ${JSON.stringify(s)})`); if (!seen.sheet) seen.sheet = 2; await close();
       }
       await H.move(pg, m); await pg.waitForTimeout(30);
     }
-    ok(seen.cands, `${t}: before the count you see who leads each side, named on the compass`); ok(seen.book, `${t}: every ballot can be checked`); ok(seen.shift, `${t}: you see how the country shifts after a vote`); ok(seen.woke, `${t}: a shape shows when someone wakes`); ok(seen.cap, `${t}: changing sides is shown, the shape moving`); ok(seen.stand, `${t}: who gets hurt shows how far each leader stands`); ok(!errs.length, `${t}: no page errors ${errs.slice(0, 2).join(' | ')}`);
+    ok(seen.cands, `${t}: before the count you see everybody who runs, on the compass`); ok(seen.book, `${t}: every ballot can be checked`); ok(seen.shift, `${t}: you see how the country shifts after a vote`); ok(seen.woke, `${t}: a shape shows when someone wakes`); ok(seen.cap, `${t}: changing sides is shown, the shape moving`); ok(seen.stand, `${t}: who gets hurt shows how far each leader stands`); ok(!errs.length, `${t}: no page errors ${errs.slice(0, 2).join(' | ')}`);
   }));
   await b.close(); done();
 })();

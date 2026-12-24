@@ -294,7 +294,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   const nearPres = (st, s, viewer) => { if (st._near) return st._near[s] || 0; const c = st.pres && st.col[st.pres.cid]; return c ? tenth(steps(leaderBel(st, s, viewer), seenBel(st, c, viewer))) : 0; };
   // the President died: whoever came next in the vote and is still alive. Null: nobody died, or nobody is left
   const heir = st => { const p = st.pres, dead = x => !st.col[x.cid] || st.col[x.cid].state === 'dead'; return p && dead(p) ? (p.line || []).find(x => !dead(x)) || null : null; };
-  Object.assign(CG, { choices, runDist, foes, safeFrom, guessRun, nearPres, heir, seenBel, spot, steps, gap, leaderBel, apart, mood, bel, pulled, centroid, sidesOf, set, hard, judge, votes, friends, pull, company, sorry, tribeOf, ballot, OPP });
+  Object.assign(CG, { ballotFor: choices, runDist, foes, safeFrom, guessRun, nearPres, heir, seenBel, spot, steps, gap, leaderBel, apart, mood, bel, pulled, centroid, sidesOf, set, hard, judge, votes, friends, pull, company, sorry, tribeOf, ballot, OPP });
 
   // ---------- seats and standings ----------
   // lowest/highest on a track is one player; ties go by the seat order drawn at the start
@@ -765,22 +765,24 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
   PH.side = (st, s) => st.P[s].side ? null : { k: 'side', who: s, goal: st.P[s].goal, opts: ['ai', 'planet'] };
   PH.tower = st => {
     const H = st.hit;
-    if (H && H.r === st.round) { if (!H.who) return null; return H.done ? replyStep(st) : hitStep(st); }
+    if (H && H.r === st.round) { if (!H.who) return null; return H.done ? replyStep(st) : hitOrTake(st); }
     st.bag = st.bag || [];
     if (st.bag.length < X.bag.draw) return null;
     const ids = [], cubes = [];
     for (let i = 0; i < X.bag.draw; i++) { const c = st.bag.splice(Math.floor(rand(st) * st.bag.length), 1)[0]; ids.push(c.id); cubes.push(c.job); st.cubesOut[c.job] = (st.cubesOut[c.job] || 0) + 1; }
     const key = evKey(cubes[0], cubes[1]), E = X.events[key], ch = chooserOf(st);
     st.hit = { r: st.round, key, id: E.id, cubes, cols: { planet: strengthOf(st, 'planet') }, why: { planet: evCols(st).why.planet }, who: ch ? ch.s : null, cz: ch ? ch.cz : null, n: E.n };
-    ev(st, { t: 'draw', r: st.round, ids, cubes, key, id: E.id, name: E.name, doubt: st.doubt, seats: clone(st.cz), chooser: ch ? ch.s : null, cz: ch ? ch.cz : null, left: st.bag.length });
+    ev(st, { t: 'draw', r: st.round, ids, cubes, key, id: E.id, name: E.name, doubt: st.doubt, seats: clone(st.cz), chooser: ch ? ch.s : null, cz: ch ? ch.cz : null, far: ch && hitStep(st).opts.length < 2 ? 1 : 0, left: st.bag.length });
     log(st, `The tower draws ${cubes.map(j => X.jobs[j].icon).join(' ')}: ${E.name}. ${ch ? `The ${X.czars[ch.cz].name}, ${st.P[ch.s].name}, hands out what comes.` : ''}`, { big: 1 });
     if (!ch) { doHit(st, null, aimList(st).slice(0, E.n)); replyStep(st); return null; }
-    return hitStep(st);
+    return hitOrTake(st);
   };
+  // two leaders to hit and only two far enough away: nothing to choose, so it just lands on them
+  function hitOrTake(st) { const p = hitStep(st); if (p.opts.length > 1) return p; doHit(st, null, p.opts[0].split('.'), p.who); return replyStep(st); }
   // the chosen take the Aether effect, at the strength the colony's Aether gives it
-  function doHit(st, who, tos) {
+  function doHit(st, who, tos, far) {
     const H = st.hit, E = X.events[H.key]; H.done = 1; H.to = tos.slice();
-    ev(st, { t: 'tevent', id: H.id, key: H.key, name: E.planet.name, cubes: H.cubes.slice(), col: 'planet', str: H.cols.planet, why: H.why.planet, chooser: who, cz: H.cz, to: tos.slice() });
+    ev(st, { t: 'tevent', id: H.id, key: H.key, name: E.planet.name, cubes: H.cubes.slice(), col: 'planet', str: H.cols.planet, why: H.why.planet, chooser: who, far, cz: H.cz, to: tos.slice() });
     log(st, `${E.planet.name}: ${who ? st.P[who].name + ' hands it to ' : ''}${tos.map(x => st.P[x].name).join(' and ')}.`, { big: 1 });
     for (const x of tos) if (who) rel(st, x, who, -1, `handed them ${E.planet.name}`);
     evEffect(st, H.id, 'planet', H.cols.planet, tos);
@@ -799,9 +801,10 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     if (!H.who) { doReply(st, null, str, gift ? [SEATS.slice().sort((a, b) => st.P[b].meter - st.P[a].meter)[0]] : all.slice(0, E.n)); return null; }
     const who = gift ? SEATS.slice() : all.filter(s => foes(st, H.who).indexOf(s) >= 0), n = gift ? 1 : Math.min(E.n, who.length), opts = []; if (!n) { doReply(st, null, str, []); return null; }
     if (n >= 2) { for (let i = 0; i < who.length; i++) for (let j = i + 1; j < who.length; j++) opts.push(who[i] + '.' + who[j]); } else opts.push(...who);
+    if (!gift && opts.length === 1) { doReply(st, null, str, opts[0].split('.'), H.who); return null; }
     return { k: 'reply', who: H.who, cz: H.cz, key: H.key, id: H.id, cubes: H.cubes.slice(), gift, n, str, why: evCols(st).why.ai, opts };
   }
-  function doReply(st, who, str, tos) {
+  function doReply(st, who, str, tos, far) {
     const H = st.hit, E = X.events[H.key], why = evCols(st).why.ai; H.answered = 1;
     if (!tos.length) { ev(st, { t: 'answer2', none: 1, str, why }); return; }
     const by = who ? fname(st, who) + ' hands it to ' : '', names = tos.map(x => fname(st, x)).join(' and ');
@@ -810,7 +813,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
       stash(st, tos[0], 'metal', X.lean.reward, 'HALCYON\'s reward'); if (who && who !== tos[0]) rel(st, tos[0], who, 1, 'gave them HALCYON\'s reward'); if (who === tos[0]) greed(st, who, 'kept HALCYON\'s reward'); return;
     }
     H.cols.ai = str; H.aiTo = tos.slice();
-    ev(st, { t: 'answer2', id: H.id, key: H.key, name: E.ai.name, str, why, to: tos.slice(), chooser: who });
+    ev(st, { t: 'answer2', id: H.id, key: H.key, name: E.ai.name, str, why, to: tos.slice(), chooser: who, far });
     log(st, `HALCYON answers with ${E.ai.name}. ${by}${names}.`, { big: 1 });
     for (const x of tos) if (who) rel(st, x, who, -1, `handed them ${E.ai.name}`);
     evEffect(st, H.id, 'ai', str, tos);
@@ -892,7 +895,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     for (const v of B.book) { st.col[v.id].lk = true; st.col[v.id].guess = st.col[v.id].loyal; }
     const was = st.cz.president || null;
     st.ruling = fac; st.cz.president = pres; st.flags.elected = 1;
-st.ran = {}; for (const c of run) (st.ran[c.s] = st.ran[c.s] || {})[c.k] = c.cid;
+    st.ran = {}; for (const c of run) (st.ran[c.s] = st.ran[c.s] || {})[c.k] = c.cid;
     st.pres = B.win ? { cid: B.win, s: pres, name: jim, r: st.round, line: B.rank.map(id => { const c = run.find(x => x.cid === id); return { s: c.s, cid: id, name: c.name }; }) } : null;
     if (st.rel) for (const a of Object.keys(st.rel)) for (const b of Object.keys(st.rel[a])) st.rel[a][b] = Math.trunc(st.rel[a][b] / 2); // old grudges fade
     { const why = `${jim} won the election, with ${vt} votes in the final${tie ? '. ' + tie.text : ''}`;

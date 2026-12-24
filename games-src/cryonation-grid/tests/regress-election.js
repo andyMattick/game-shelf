@@ -27,6 +27,8 @@ const N = x => Math.round(x * 10) / 10, cl = o => JSON.parse(JSON.stringify(o));
       const near = three[0], clear = N(CG.gap(st, who, three[0], who)) < N(CG.gap(st, who, three[1], who));
       if (['hit', 'reply'].includes(sp.k) && !sp.gift) { mean++; if (sp.opts.length === 1) forced++; if (clear && sp.opts.some(o => o.split('.').includes(near))) mbad.push(`${sp.k} the closest`); if (!foe) mbad.push('no rule'); }
       if (sp.k === 'hurt' && clear && sp.pool.some(c => st.col[c].owner === near) && sp.pool.some(c => st.col[c].owner !== near)) mbad.push('hurt the closest');
+      if (sp.k === 'punish' && clear && sp[sp.opts[0]] === near && sp.opts.length < 2) mbad.push('blame the closest');
+      if (sp.k === 'punish' && clear && sp.opts.length > 1 && sp.opts.some(o => sp[o] === near) && !sp.opts.some(o => sp[o] === who || sp[o] === near && sp.low === sp.high)) mbad.push('may blame the closest');
       const a = CG.botAction(st, who);
       if (sp.k === 'sabotage' && clear) { const b = Object.values(st.B).find(b => b.owner === near); if (b) { const t = CG.apply(cl(st), who, { type: 'sabotage', iid: b.iid }); if (!t.lastRefused) mbad.push('sabotage the closest'); } }
       st = CG.apply(st, who, a); if (st.lastRefused) { bad.push('bot refused: ' + st.lastRefused.why); break; }
@@ -61,7 +63,7 @@ if (process.argv.includes('--rules')) done();
 (async () => {
   const H = require('./helpers'), b = await H.launch(), shot = process.env.SHOTS;
   await Promise.all([[390, 664, true], [1280, 800, false]].map(async ([w, h, m]) => {
-    const pg = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: m, hasTouch: m })).newPage(), errs = [], t = `${w}x${h}`, seen = {}; pg.on('pageerror', e => errs.push(e.message));
+    const pg = await (await b.newContext({ viewport: { width: w, height: h }, isMobile: m, hasTouch: m })).newPage(), errs = [], t = `${w}x${h}`, seen = {}; pg.on('pageerror', e => errs.push(e.message)); pg.on('console', q => { if (q.type() === 'error' && !/Failed to load/.test(q.text())) errs.push(q.text()); });
     await pg.goto(H.URL + '?seed=5'); await pg.evaluate(() => { localStorage.clear(); localStorage.setItem('cg:toured', '1'); localStorage.setItem('cg:guide', 'done'); localStorage.setItem('cg:speed', '4'); localStorage.setItem('cg:fast', 'on'); }); await pg.reload(); await pg.click('#tNew');
     const pic = async n => { if (shot) await pg.screenshot({ path: `${shot}/${n}-${t}.png` }); }, t0 = Date.now();
     while (Date.now() - t0 < 90000 && !(seen.pick && seen.run && seen.count && seen.safe)) {
