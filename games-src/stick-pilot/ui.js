@@ -178,6 +178,7 @@ const tank=()=>P().tank*(S.up.tank?1.5:1),full=f=>f.exam||f.en?100:tank(); // fu
 
 /* ---------- sound ---------- */
 let A=null,muted=false;
+const flight=()=>F;
 function audio(){if(A){A.c.resume();return}try{
  const c=new (window.AudioContext||window.webkitAudioContext)(),m=c.createGain();m.gain.value=.5;m.connect(c.destination);
  const o=c.createOscillator(),lp=c.createBiquadFilter(),eg=c.createGain();o.type='sawtooth';lp.frequency.value=380;eg.gain.value=0;o.connect(lp).connect(eg).connect(m);o.start();
@@ -186,7 +187,7 @@ function audio(){if(A){A.c.resume();return}try{
  const h=c.createOscillator(),hg=c.createGain();h.type='square';h.frequency.value=520;hg.gain.value=0;h.connect(hg).connect(m);h.start();
  A={c,m,o,eg,wg,bp,hg,b}}catch(e){A=null}}
 function burst(len,vol,f){if(!A)return;const s=A.c.createBufferSource(),q=A.c.createBiquadFilter(),g=A.c.createGain(),t=A.c.currentTime;s.buffer=A.b;q.frequency.value=f;g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(q).connect(g).connect(A.m);s.start(t,R(),len)}
-function hum(){if(!A)return;const t=A.c.currentTime,on=F&&!F.over&&!paused;
+function hum(){if(!A)return;const F=AX?AX.sound():flight(),t=A.c.currentTime,on=F&&!F.over&&!paused;
  A.m.gain.setTargetAtTime(muted?0:.5,t,.05);A.o.frequency.setTargetAtTime(on?38+F.rpm*62:30,t,.08);
  A.eg.gain.setTargetAtTime(on&&F.rpm>.02?.1+.16*F.rpm:0,t,.08);A.wg.gain.setTargetAtTime(on?cl(F.V/80,0,1)**2*.35+F.shake*.05:0,t,.1);
  A.hg.gain.setTargetAtTime(on&&F.warn&&(F.t*6%1<.5)?.05:0,t,.01)}
@@ -693,7 +694,7 @@ function camera(f,dt){const g=(ground(f.x)+ground(f.x+f.dir*70)*1+ground(f.x+f.d
 function draw(f,dt){const t=f.t;x.setTransform(dpr,0,0,dpr,0,0);camera(f,dt);
  const sh=calm?0:f.shake*(f.over?Math.max(0,1-f.overT):1);x.save();x.translate(gauss()*sh*1.6,gauss()*sh*1.6);scene(f,t);hoops(f,0);
  const k=f.fly?cl(W/52,9,15):Math.max(cam.s,W<560?4.1:5.4),g=Y(ground(f.x)),crashed=f.over&&f.over.kind==='crash';
- if(!crashed){x.fillStyle='rgba(20,30,40,.28)';x.beginPath();x.ellipse(X(f.x),g+2,k*4,k*.6,0,0,7);x.fill()}
+ if(!crashed&&!f.look){x.fillStyle='rgba(20,30,40,.28)';x.beginPath();x.ellipse(X(f.x),g+2,k*4,k*.6,0,0,7);x.fill()}
  // wind streaks
  if(f.wu!==undefined&&!f.onG){x.strokeStyle=f.wx.night?'rgba(255,255,255,.35)':'rgba(255,255,255,.75)';x.lineWidth=2;for(let i=0;i<14;i++){const p=((i*173+t*(f.wu*cam.s*1.4-f.vf*f.dc*cam.s))%(W+160)+W+160)%(W+160)-80,b=(i*61.7)%(H*.75),l=f.wu*2.6,v=f.wv*4;x.beginPath();x.moveTo(p,b);x.quadraticCurveTo(p+l*.5,b-v*.2,p+l,b-v);x.stroke()}}
  if(f.birds&&!f.birds.hit)for(let i=0;i<9;i++){const a=X(f.birds.x+(i%2?-1:1)*Math.ceil(i/2)*2.6),b=Y(f.birds.y+1.5+Math.ceil(i/2)*1.3-3+Math.sin(t*2+i)*.6),q=Math.sin(t*11+i)*4,s=Math.max(5,cam.s*1.4);line([[a-s,b-q],[a,b],[a+s,b-q]],2.6)}
@@ -705,7 +706,7 @@ function draw(f,dt){const t=f.t;x.setTransform(dpr,0,0,dpr,0,0);camera(f,dt);
  if(f.ufo)drawUfo(f.ufo,t);for(const c of f.chutes||[])if(c.t>0)chute(X(c.x),Y(Math.max(c.y,ground(c.x))),Math.max(9,cam.s*3),c.t);
  if(f.tanker)drawTanker(f.tanker,k,t);
  if(f.ghost&&!crashed){const g=raceG(f.ghost,f.air),a=X(g.x),b=Y(g.y);if(a>-60&&a<W+60){x.globalAlpha=.45;plane(a,b,k,{dc:Math.sign(STRIPS[f.to].x-STRIPS[f.from].x),th:g.th,rpm:g.home?0:1,t,kind:f.ghost.k,col:'#fff'});x.globalAlpha=.8;x.font='18px "Patrick Hand",cursive';x.textAlign='center';x.fillStyle=f.wx.night?'#fff':INK;x.fillText(f.ghost.p,a,b-4.6*k);x.globalAlpha=1}}
- if(!crashed)plane(X(f.x),Y(f.y),k,{dc:f.turn?f.dc:f.dir,th:f.th,rpm:f.rpm,t,kind:f.kind,col:NET?NET.col():undefined,party:f.party,elev:f.elev,pax:f.en?f.en.riders.length:(f.job||f.exam)&&!f.race&&!f.pdead&&aboard(f),sh:f.shake,noGear:f.noGear,rip:f.rip,ice:f.ice,door:f.door>0,night:f.wx.night});
+ if(f.look);else if(!crashed)plane(X(f.x),Y(f.y),k,{dc:f.turn?f.dc:f.dir,th:f.th,rpm:f.rpm,t,kind:f.kind,col:NET?NET.col():undefined,party:f.party,elev:f.elev,pax:f.en?f.en.riders.length:(f.job||f.exam)&&!f.race&&!f.pdead&&aboard(f),sh:f.shake,noGear:f.noGear,rip:f.rip,ice:f.ice,door:f.door>0,night:f.wx.night});
  else if(f.over.taken){const q=cl(f.overT/1.8,0,1),u=f.ufo;if(q<1)plane(mix(X(f.x),X(u.x),q),mix(Y(f.y),Y(u.y),q),k*(1-q*.8),{dc:f.dir,th:q*5,kind:f.kind,rpm:0});else{u.bye+=dt;u.y+=60*dt}}
  else if(f.over.wet)plane(X(f.x),Y(-1.5-f.overT*.5),k,{kind:f.kind,dc:f.dir,th:-.35,noGear:1});
  else plane(X(f.x),Y(ground(f.x)),k,{dc:f.dir,th:-.55+Math.atan(slope(f.x)*f.dir),noGear:1,rip:1,kind:f.kind,col:f.over.fire?'#54404a':undefined});
@@ -834,8 +835,8 @@ function signOff(){const k=S.check,B=Bench,rows=[],miss=[];let cost=0,waste=0,ri
  on('b1',()=>{S.cash-=c;bad.forEach(b=>S[b[0]]=100);broke()||hangar()});on('b2',hangar)}
 let demo;function backdrop(at,k='breezy',w=S.world){F=null;STRIPS.length=5;world(w);demo={demo:1,kind:S.plane,t:0,x:STRIPS[at].x,y:STRIPS[at].e,dir:1,th:0,rpm:0,vf:0,shake:0,ice:0,onG:true,wx:{...WX[k],k,cells:[]},obst:[],hoops:[],parts:[],dolls:[],closed:-1};cam.s=0}
 function title(){tab='jobs';NET=null;if($('online'))$('online').hidden=true;GS.flush();const old=saved();backdrop(1,'breezy');Object.assign(demo,{kind:0,fly:1,onG:false,rpm:1,x:900,y:150});
- show(`<h1>Stick Pilot</h1><p style="font-size:22px">One bad plane. Four worlds. A lot of weather.</p>${licensed()<3?`<p><b>Get paid to learn.</b> Three flying skills: ${money(PAY[1])}, ${money(PAY[2])} and ${money(PAY[3])}. That is ${money(bonus(3))} on top of the $600 you start your company with. Pass a skill once and you never take that test again.</p>`:''}<div id="cont"></div><p style="margin-top:28px"><button class="${old?'':'go'}" id="b1">${old?'Start a new company':licensed()>2?'Start flying':licensed()?'Next test':'Take the license test'}</button> <button id="net">Fly with friends or bots</button> <button id="far">Eternal flight</button></p>${location.pathname.includes('/games/')?'<a id="shelf" href="../../index.html" target="_top">Back to the shelf</a>':''}`,'bare');
- GS.mountContinue($('cont'),{local:v=>{S=load(v.payload.s);work()},room:c=>window.StickOnline&&StickOnline.join(c)});on('net',()=>window.StickOnline&&StickOnline.open());on('far',()=>ET&&ET.open());
+ show(`<h1>Stick Pilot</h1><p style="font-size:22px">One bad plane. Four worlds. A lot of weather.</p>${licensed()<3?`<p><b>Get paid to learn.</b> Three flying skills: ${money(PAY[1])}, ${money(PAY[2])} and ${money(PAY[3])}. That is ${money(bonus(3))} on top of the $600 you start your company with. Pass a skill once and you never take that test again.</p>`:''}<div id="cont"></div><p style="margin-top:28px"><button class="${old?'':'go'}" id="b1">${old?'Start a new company':licensed()>2?'Start flying':licensed()?'Next test':'Take the license test'}</button> <button id="net">Fly with friends or bots</button> <button id="far">Eternal flight</button> <button id="front">The Front: biplanes</button></p>${location.pathname.includes('/games/')?'<a id="shelf" href="../../index.html" target="_top">Back to the shelf</a>':''}`,'bare');
+ GS.mountContinue($('cont'),{local:v=>{S=load(v.payload.s);work()},room:c=>window.StickOnline&&StickOnline.join(c)});on('net',()=>window.StickOnline&&StickOnline.open());on('far',()=>ET&&ET.open());on('front',()=>window.StickFront&&StickFront.open());
  let sure=0;on('b1',()=>{if(saved()&&!sure){sure=1;$('b1').textContent=Object.keys(HG().own).length?'Lose the company, wreck the planes? Press again':'Lose the old one? Press again';return}wreckAll();S=fresh();save();work()})}
 const work=()=>S.exam>=3?hangar():exam();
 const EX={1:['Take off','Full power, wait for 60 knots, then ease the nose up. Pull too hard and the wings stop working. That is called a stall, and it is how most people meet the ground.','Reach 400 feet.'],
@@ -982,13 +983,13 @@ function pause(v=!paused){if(!F||F.over||v===paused)return;paused=v;for(const k 
  sheet=GS.pauseSheet({title:'Paused',text:'Your company is saved. This flight is not: leave now and you start again from the hangar, before takeoff.',resume(){sheet=null;pause(false)},quit(){sheet=null;paused=false;F=null;S=load(saved()||S);title()},quitLabel:'Leave this flight'})}
 $('pause').onclick=e=>{pause();e.target.blur()};$('mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'Sound off':'Sound on';e.target.blur()};
 addEventListener('blur',()=>{for(const k in keys)press(k,0)});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
-const DT=1/120;let last=0,acc=0,manual=false;
-function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(!manual){if(F){if(!paused){acc+=dt;while(acc>=DT&&F){acc-=DT;step(DT)}bits(dt);radio(dt)}draw(F,dt);dash();if(F.over&&F.overT>(F.en?3.4:F.over.kind==='crash'?5.5:2.8))finish()}
+const DT=1/120;let last=0,acc=0,manual=false,AX=null; // AX: the biplanes (aces.js) have the screen
+function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(AX)AX.frame(dt);else if(!manual){if(F){if(!paused){acc+=dt;while(acc>=DT&&F){acc-=DT;step(DT)}bits(dt);radio(dt)}draw(F,dt);dash();if(F.over&&F.overT>(F.en?3.4:F.over.kind==='crash'?5.5:2.8))finish()}
   else if(demo){demo.t+=dt;if(WORLD>1&&!demo.fly){bob(STRIPS,demo.t);demo.y=ground(demo.x)}if(demo.fly){demo.x+=38*dt;if(demo.x>12500)demo.x=900;demo.y=mix(demo.y,ground(demo.x+60)+30+12*Math.sin(demo.t*.7),dt);demo.th=.05+.07*Math.cos(demo.t*.7)}draw(demo,dt)}}hum();requestAnimationFrame(frame)}
 addEventListener('resize',fit);new ResizeObserver(fit).observe($('view'));
 // For tests and host pages: read or set StickPilot.state, listen for the "stickpilot:change" event.
 window.StickPilot={freshHangar(){hold=null},clue:()=>clue(F),SK,tests,aim,world,WORLDS,travel,drop,get WORLD(){return WORLD},get state(){return S},set state(v){S=load(v);save();title()},get flight(){return F},keys,step,press,begin,weather,ground,STRIPS,finish,hangar,exam,manual:v=>manual=v};
 // for online.js: the parts of the game it needs
-window.StickKit={raceRings,keepSplits,legText,ORD,meet,touch:TOUCH,set et(v){ET=v},EN,quit,breakIt,saucer,tanker,basket,done,crash,zoom,doll,burst,puff,line,shape,stick,cloud,chute,land,slope,cl,mix,sm,gauss,KT,FT,ICE,say,get S(){return S},set S(v){S=v},get F(){return F},set F(v){F=v},set net(v){NET=v},home(){NET=null;S=saved()?load(saved()):fresh();title()},fresh,begin,weather,hangar,show,on,title,backdrop,money,name,plane,dot,X,Y,STRIPS,WX,FARE,PLANES,P,comfy,high,ground,world,WORLDS,level,get WORLD(){return WORLD},INK,bury,GS,licensed,cam,cx:()=>x,W:()=>W,rand:R,pick,drawUfo};
+window.StickKit={pen(c){x=c},draw,get demo(){return demo},set ax(v){AX=v},get ax(){return AX},audio,fit,H:()=>H,dpr:()=>dpr,A:()=>A,get muted(){return muted},R,raceRings,keepSplits,legText,ORD,meet,touch:TOUCH,set et(v){ET=v},EN,quit,breakIt,saucer,tanker,basket,done,crash,zoom,doll,burst,puff,line,shape,stick,cloud,chute,land,slope,cl,mix,sm,gauss,KT,FT,ICE,say,get S(){return S},set S(v){S=v},get F(){return F},set F(v){F=v},set net(v){NET=v},home(){NET=null;S=saved()?load(saved()):fresh();title()},fresh,begin,weather,hangar,show,on,title,backdrop,money,name,plane,dot,X,Y,STRIPS,WX,FARE,PLANES,P,comfy,high,ground,world,WORLDS,level,get WORLD(){return WORLD},INK,bury,GS,licensed,cam,cx:()=>x,W:()=>W,rand:R,pick,drawUfo};
 fit();title();if(GS.wantsResume()&&saved())work();requestAnimationFrame(frame);
 }

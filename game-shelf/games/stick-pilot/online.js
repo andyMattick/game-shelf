@@ -9,7 +9,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } };
   const TICK = 900, PATIENCE = 60e3, DAYS = { taxi: [[4, 'Short'], [6, 'Normal'], [9, 'Long']], race: [[3, '3 races'], [5, '5 races'], [7, '7 races']] };
-  let room = null, doc = null, st = null, shown = '', seen = {}, opts = { mode: 'taxi', days: 6, world: 0 }, busy = false, reading = false;
+  let watching = false, follow = null, room = null, doc = null, st = null, shown = '', seen = {}, opts = { mode: 'taxi', days: 6, world: 0 }, busy = false, reading = false;
   const g = () => doc && doc.game, mine = () => N.who(g(), ME), list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]), nameOf = c => (c === ME ? 'you' : N.who(g(), c).name);
   function toast(t) { const o = $('ntoast'); if (o) o.remove(); const n = document.createElement('div'); n.id = 'ntoast'; n.setAttribute('role', 'status'); n.textContent = t; $('view').appendChild(n); setTimeout(() => n.remove(), 3200); }
 
@@ -107,7 +107,7 @@
   // ---------- the shared sky: my track out, theirs in ----------
   const near = new Map(), tracks = new Map(); let out = null, outRev = 0, lastSample = -1;
   const tkey = i => (window.GAME_CONFIG && window.GAME_CONFIG.prefix || 'sp') + '-room-' + room.code + 'ABCDEF'[i], idx = c => g().players.findIndex(p => p.cid === c);
-  const rivals = () => { if (!g() || g().phase !== 'fly') return []; const t = K.F ? K.F.t : (Date.now() - (seen[g().v] || Date.now())) / 1000 - 4; return g().players.filter(p => p.cid !== ME && !p.gone).map(p => (p.bot ? (p.fly && !p.ready.sit ? botNow(p, t) : null) : tracks.get(p.cid))).filter(r => r && r.day === g().day); };
+  const rivals = () => { if (!g() || g().phase !== 'fly') return []; const t = watching ? lookT() : K.F ? K.F.t : (Date.now() - (seen[g().v] || Date.now())) / 1000 - 4; return g().players.filter(p => p.cid !== ME && !p.gone).map(p => (p.bot ? (p.fly && !p.ready.sit ? botNow(p, t) : null) : tracks.get(p.cid))).filter(r => r && r.day === g().day); };
   function sample() { // four times a second while in the air
     const f = K.F; if (!f || !f.job || !room || f.over) return; const n = Math.floor(f.t * 4); if (n === lastSample || f.hold > 0) return; lastSample = n;
     const r = v => Math.round(v * 10) / 10; if (!out || out.day !== g().day) out = { day: g().day, s: [] };
@@ -131,7 +131,7 @@
     await Promise.all(g().players.map(async (p, i) => {
       if (p.cid === ME || p.bot || p.gone || p.res) { const t = tracks.get(p.cid); if (t) t.up = false; return; } let d = null; try { d = await adapter.get(tkey(i)); } catch (e) { return; }
       if (room !== me || !d || d.day !== day || !d.s || !d.s.length) return; const o = tracks.get(p.cid), r = o && o.day === day ? o : { day }; if (r.rev === d.rev) return;
-      Object.assign(r, { rev: d.rev, p, s: d.s, k: d.k || 0, u: d.u, w: d.w, h: d.h, sp: d.sp, left: d.left, up: d.w !== 'down', fresh: true }); tracks.set(p.cid, r);
+      Object.assign(r, { rev: d.rev, p, s: d.s, k: d.k || 0, u: d.u, w: d.w, h: d.h, sp: d.sp, left: d.left, up: d.w !== 'down', fresh: true, got: Date.now() }); tracks.set(p.cid, r);
     }));
     if (shown === 'wait') status();
   }
@@ -209,6 +209,7 @@
   function onDoc(d) {
     if (!d || !room || d.code !== room.code) return; doc = d;
     if (d.status === 'closed') { toast('The room was closed.'); return leave(); }
+    if (watching) return watch();
     if (d.status === 'lobby') { if (st) { st = null; K.F = null; K.net = null; } if (!d.seats.some(s => s.cid === ME)) return leave(); return lobby(); }
     if (d.status !== 'play' || !d.game) return; if (!N.who(d.game, ME) || N.who(d.game, ME).gone) { toast('That game started without you.'); return leave(); }
     if (!st) enterGame(); sync();
@@ -244,15 +245,17 @@
     }
     toast('Couldn\'t reach the server. Check your connection and try again.');
   };
-  async function join(code) {
+  async function join(code, look) {
     code = String(code || '').trim().toUpperCase(); if ($('online').hidden) open(); if (!/^[A-Z0-9]{4,5}$/.test(code) || code === 'BOTS') return toast('Type the 5-letter room code.');
     const r = Net.Room(adapter, code, onDoc), d = await r.refresh(); if (!d) { r.stop(); return toast(r.offline ? 'Couldn\'t reach the server.' : 'There\'s no room with code ' + code + '.'); }
     if (d.status === 'closed') { r.stop(); GS.forgetRoom(code); return toast('That room is closed.'); }
-    if (d.status === 'play') { const p = d.game && N.who(d.game, ME); if (p && !p.gone) return enter(r); r.stop(); return toast('That game has already started.'); }
+    if (d.front) { r.stop(); $('online').hidden = true; $('panel').hidden = false; return window.StickFrontNet && StickFrontNet.join(code, look); } // a biplane battle
+    if (look) { watching = true; follow = null; st = null; shown = ''; tracks.clear(); return enter(r); }
+    if (d.status === 'play') { const p = d.game && N.who(d.game, ME); if (p && !p.gone) return enter(r); r.stop(); return toast('That game has already started. Press Watch to look on.'); }
     if (!d.seats.some(s => s.cid === ME)) { const ok = await r.edit(x => { if (x.status !== 'lobby' || x.seats.length >= 6) return false; if (!x.seats.some(s => s.cid === ME)) x.seats.push({ cid: ME, name: myName(), bot: false }); }); if (!ok) { r.stop(); return toast('That room is full or already playing.'); } }
     enter(r);
   }
-  $('joinRoom').onclick = () => join($('joinCode').value); $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinRoom').click(); }); $('netBack').onclick = () => leave();
+  $('joinRoom').onclick = () => join($('joinCode').value); $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinRoom').click(); }); $('netBack').onclick = () => leave(); $('watchRoom').onclick = () => join($('joinCode').value, true);
   function lobby() {
     if ($('online').hidden) open(); $('onlineStart').hidden = true; const b = $('lobby'), host = doc.host === ME, o = doc.opts || opts; b.hidden = false;
     const alone = doc.code === 'BOTS';
@@ -263,7 +266,19 @@
     if ($('lcopy')) $('lcopy').onclick = async () => { const u = location.origin + location.pathname + '?room=' + doc.code + '&join=1'; try { await navigator.clipboard.writeText(u); toast('Link copied.'); } catch (e) { toast(u); } };
     if ($('lgo')) $('lgo').onclick = () => room.edit(d => { if (d.status !== 'lobby' || d.host !== ME || d.seats.length < 2) return false; d.status = 'play'; d.open = false; d.gid = Math.random().toString(36).slice(2, 8); d.game = N.newGame({ seats: d.seats, mode: d.opts.mode, days: d.opts.days, world: d.opts.world || 0 }, make); });
   }
+  // ---------- watching: you are nobody's rival, you fly nothing, and the camera goes along with one of them ----------
+  function lookT() { let T = null; for (const r of tracks.values()) if (r.s && r.day === g().day && r.up) T = Math.max(T || 0, r.s[r.s.length - 1][0] + (Date.now() - (r.got || Date.now())) / 1000); return T != null ? T : (Date.now() - (seen[g().v] || Date.now())) / 1000 - 4; }
+  function watch() {
+    const G = g(); $('online').hidden = true; if (!G || doc.status === 'lobby') { if (shown !== 'w-lobby') { shown = 'w-lobby'; K.ax = null; K.backdrop(1); K.show(`<h2>Watching room ${esc(doc.code)}</h2><p>They have not started yet. The game shows here when they do.</p><p id="wwho"></p><p class="row"><button id="wstop">Stop watching</button></p>`, 'mid'); K.on('wstop', leave); } $('wwho').textContent = 'In the room: ' + list(doc.seats.map(s => s.name)) + '.'; return; }
+    seen[G.v] = seen[G.v] || Date.now(); if (!beat || !watch.on) { watch.on = 1; loop(); } const k = G.phase + G.day; if (shown === 'w' + k) { if (G.phase !== 'fly') status(); return; } shown = 'w' + k; NET.t0 = 0; K.ax = null; K.F = null; K.world(G.today.world || 0); K.backdrop(G.today.field, G.today.wx, G.today.world || 0); const o = $('wbar'); if (o) o.remove();
+    if (G.phase === 'fly') { tracks.clear(); routes.clear(); K.net = NET; $('panel').hidden = true; $('panel').innerHTML = ''; const b = document.createElement('div'); b.id = 'wbar'; b.style.cssText = 'position:absolute;left:8px;right:8px;bottom:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap'; b.innerHTML = '<span id="wtext" style="background:var(--ink);color:#fff;border-radius:10px;padding:8px 12px"></span><button id="wnext">Next plane</button><button id="wstop">Stop watching</button>'; $('view').appendChild(b); $('wnext').onclick = () => { const l = rivals().filter(r => r.up), i = l.findIndex(r => r.p.cid === follow); follow = l.length ? l[(i + 1) % l.length].p.cid : null; }; $('wstop').onclick = leave; K.cam.s = 0; const f = Object.assign({}, K.demo, { demo: 0, look: 1, onG: false, wx: K.demo.wx, t: 0, ev: [], hoops: G.kind === 'race' ? T0(G) : [], pops: [], chutes: [], n: 1 }); K.ax = { sound: () => null, frame(dt) { lookAt(f, dt); } }; return; }
+    K.net = null; K.show(`<h2>${G.phase === 'over' ? esc(N.standings(G)[0].name) + ' wins' : G.phase === 'results' ? `${G.kind === 'race' ? 'Race' : 'Day'} ${G.day}: how everybody did` : `${G.kind === 'race' ? 'Race' : 'Day'} ${G.day} of ${G.days}: getting ready`}</h2><p>You are watching room ${esc(doc.code)}.</p>${G.phase === 'results' ? rows(G) : ''}<div id="nstat"></div><h3 class="sec">Companies</h3>${table(G)}<p class="row"><button id="wstop">Stop watching</button></p>`, 'mid'); K.on('wstop', leave); if (G.phase !== 'over') status(); }
+  const T0 = G => (G.today.rings || []).map(h => Object.assign({}, h, { ok: 0 }));
+  function lookAt(f, dt) {
+    const l = rivals(), up = l.filter(r => r.up && (r.bot || r.s)); let r = up.find(q => q.p.cid === follow); if (!r) { r = up.find(q => !q.bot) || up[0]; follow = r ? r.p.cid : null; } f.t = lookT(); if (r) { if (r.px == null) place(r, f.t, 0); const u = r.px - (f.lx == null ? r.px : f.lx); if (Math.abs(u) > 600) K.cam.s = 0; f.x = f.lx = r.px; f.y = r.py; f.dir = r.dir || 1; f.kind = r.k || 0; f.onG = false; }
+    const t = $('wtext'), s = r ? `Watching ${r.p.name}` : 'Nobody is in the air'; if (t && t.textContent !== s) t.textContent = s; K.draw(f, dt); }
   async function leave() {
+    const o = $('wbar'); if (o) o.remove(); if (watching) { watching = false; watch.on = 0; K.ax = null; const r = room; room = null; doc = null; shown = ''; clearInterval(beat); beat = null; tracks.clear(); if (r) r.stop(); K.net = null; return K.home(); }
     const r = room, d = doc; room = null; doc = null; const was = st; st = null; clearInterval(beat); if (was) { K.F = null; } K.net = null; K.home(); shown = '';
     if (r) { r.stop(); if (d && d.status === 'lobby') await r.edit(x => { if (x.status !== 'lobby' || !x.seats.some(s => s.cid === ME)) return false; x.seats = x.seats.filter(s => s.cid !== ME); if (x.host === ME) { const h = x.seats.find(s => !s.bot); if (h) x.host = h.cid; else x.status = 'closed'; } }); }
   }
