@@ -97,13 +97,16 @@
     const room = Net.Room(adapter, code, onDoc);
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
-    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That race has already started.'); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That race has already started. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= 4) return false; if (d.seats.some(s => s.cid === ME)) return; const used = d.seats.map(s => s.pet); d.seats.push({ cid: ME, name: myName(), pet: used.includes(prof.pet) ? PETS.find(k => !used.includes(k)) : prof.pet, bot: false }); });
       if (!ok) { room.stop(); return toast('That room is full or already racing.'); }
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); },
+    mask: d => { d.game = Help.view(d.game, -1); } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { resetExplain(); if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; S.paused = false; S.pauseShown = false; S.game = null; room.start(1000); onDoc(room.doc); }
   const updateSeat = () => S.room.edit(d => { const s = d.seats.find(q => q.cid === ME); if (!s || d.status !== 'lobby') return false; s.name = myName(); if (!d.seats.some(q => q !== s && q.pet === prof.pet)) s.pet = prof.pet; });
   $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= 4 || d.status !== 'lobby') return false; const used = d.seats.map(s => s.pet); const pet = PETS.find(k => !used.includes(k)); d.seats.push({ cid: 'bot-' + pet, name: RR.TEAMS[pet].name + ' (bot)', pet, bot: true }); });
@@ -126,11 +129,12 @@
     renderPets(doc.seats.filter(s => s.cid !== ME).map(s => s.pet));
   }
   function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
     if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { if (S.room) S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
     if (doc.status === 'play' && doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That race has already started.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That race has already started. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame();
       if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = doc.game; onState(); }
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online race', detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
@@ -200,7 +204,7 @@
   }
   function showTitle() { clearTimeout(S.botT); closeOverlay(); $('#curtain').classList.add('hidden'); $('#game').classList.add('hidden'); $('#title').classList.remove('hidden'); startTitle(); cont.render(); }
 
-  const mine = pid => pid != null && S.game.players[pid] && (S.mode === 'local' ? !S.game.players[pid].bot : S.game.players[pid].cid === ME);
+  const mine = pid => pid != null && S.game.players[pid] && (S.mode === 'local' ? !S.game.players[pid].bot : !Watch.on && S.game.players[pid].cid === ME);
   const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
   const curtainUp = () => !$('#curtain').classList.contains('hidden');
   const canPlan = () => { const st = S.game; return st && st.phase === 'plan' && S.viewer != null && mine(S.viewer) && RR.waitingFor(st).includes(S.viewer) && !S.acting && !R.busy() && !curtainUp() && !isPaused(); };
@@ -532,7 +536,7 @@
   }
 
   // ---- the 💡 line ----
-  const coachOn = () => store.get('rr:coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('rr:coach', true) !== false;
   function renderCoach() {
     const box = $('#coachLine'), st = S.game, pid = S.viewer;
     const show = coachOn() && st && st.phase === 'plan' && pid != null && mine(pid) && !curtainUp() && !R.busy() && !isPaused();
@@ -609,7 +613,7 @@
     const st = S.game; if (!st || S.tour || store.get('rr:tour', '') === 'done' || S.tourAsked === st.gid || !canPlan() || $('#overlayRoot').children.length) return;
     S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && canPlan()) { if ($('#overlayRoot').children.length) { S.tourAsked = null; return; } startTour(); } }, 700); // a sheet you opened stays open: the tour waits for it
   }
-  function startTour() { if (!S.game) return; closeOverlay(); hideCard(); S.tour = { i: 0 }; renderTour(); }
+  function startTour() { if (Watch.on) return; if (!S.game) return; closeOverlay(); hideCard(); S.tour = { i: 0 }; renderTour(); }
   function endTour(msg) { S.tour = null; store.set('rr:tour', 'done'); const c = $('#coach'); c.classList.add('hidden'); c.innerHTML = ''; tourHi(); if (msg) toast(msg); refresh(); }
   function renderTour() {
     const T = tourList(), t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach'), last = t.i === T.length - 1;

@@ -193,13 +193,17 @@
     const room = Net.Room(adapter, code, onDoc);
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
-    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That war has already begun.'); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That war has already begun. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= maxSeats(d.theater || 'eastern')) return false; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), bot: false, choose }); });
       if (!ok) { room.stop(); return toast('That room is full or already playing.'); }
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); },
+    mask: d => { const g = d.game, f = E.fog(g, -1); g.seed = 0; g.players.forEach(p => { p.persona = null; }); if (f.sig) Object.assign(g.sig, { orders: null, decoys: null, tel: null }); if (g.ev) { g.ev.deck = g.ev.deck.map(() => null); }
+      if (g.sr) { g.sr.intel = []; g.sr.leak = {}; if (g.sr.wait) { g.sr.wait.open = {}; for (const k in g.sr.wait.seal) g.sr.wait.seal[k] = true; } } } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; S.simPw = null; S.lostDraft = false; loadDrafts(); room.start(1000); onDoc(room.doc); }
   $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= maxSeats(d.theater) || d.status !== 'lobby') return false; d.seats.push({ cid: 'bot-' + d.seats.length + '-' + Math.random().toString(36).slice(2, 5), name: genNames(1, d.seats.map(q => q.name))[0], bot: true }); });
   $('#rotateRoles').onclick = () => S.room.edit(d => { if (d.status !== 'lobby' || d.host !== ME || d.seats.length < 2) return false; d.seats.push(d.seats.shift()); });
@@ -235,11 +239,12 @@
     $('#lobbyNote').textContent = host ? `${T.name}: ${Object.keys(T.seats).join(' or ')} players. Swap sides to rotate the seats; add bots or wait for friends, then start.` : 'Waiting for the host to start the war.';
   }
   function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
     if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
     if (doc.status === 'play' && doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame(doc.game.th);
       // (the same v from another writer: two screens' moves raced and only theirs was stored, so take it; ours is made again)
       const raced = S.game && doc.game.v === S.game.v && doc.game.gid === S.game.gid && S.gameFrom && doc.writer && doc.writer !== S.gameFrom && JSON.stringify(doc.game) !== JSON.stringify(S.game);
@@ -349,7 +354,7 @@
   $('#sitBtn').onclick = () => situation();
 
   const P = () => E.POW(S.game);
-  const mineSeat = i => i != null && S.game.players[i] && (S.mode === 'local' ? !S.game.players[i].bot : S.game.players[i].cid === ME);
+  const mineSeat = i => i != null && S.game.players[i] && (S.mode === 'local' ? !S.game.players[i].bot : !Watch.on && S.game.players[i].cid === ME);
   const humansHere = st => st.players.filter(p => (S.mode === 'local' ? !p.bot : p.cid === ME));
   const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
   const actorPw = () => E.actor(S.game);
@@ -1979,7 +1984,7 @@
   // ================= the game explains itself =================
   // the power the help is for: the one acting, if it is yours, else your first
   function myPw() { const st = S.game, vp = viewPowers(); if (!st || !vp.length) return null; if (st.sr && S.simPw != null && vp.includes(S.simPw)) return S.simPw; const a = actorPw(); if (vp.includes(a)) return a; if (vp.includes(st.turn)) return st.turn; return vp[0]; }
-  const coachOn = () => store.get('if:coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('if:coach', true) !== false;
   const intentsOn = () => store.get('if:intents', true) !== false;
   // the 💡 line: the most useful next move and why, from what your seat can see
   function renderCoach() {
@@ -2074,7 +2079,7 @@
     if (!canAct() || (st.step !== 'buy' && st.step !== 'sbuy')) return;
     S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && canAct()) startTour(); }, 900 * Math.max(0.05, window.IF_TEST_SPEED || 1));
   }
-  function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); }
+  function startTour() { if (Watch.on) return; if (!S.game) return; S.tour = { i: 0 }; renderTour(); }
   function endTour() { S.tour = null; store.set('if:tour', 'done'); const c = $('#coach'); c.classList.add('hidden'); c.innerHTML = ''; tourHi(); }
   function renderTour() {
     const T = tourList(), t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');

@@ -150,13 +150,16 @@
     const room = Net.Room(adapter, code, onDoc);
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
-    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That war has already begun.'); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That war has already begun. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= 6) return false; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), bot: false }); });
       if (!ok) { room.stop(); return toast('That room is full or already playing.'); }
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); },
+    mask: d => { d.game = Help.view(d.game, -1); } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; store.set('lr:lastRoom', { code: room.code, at: Date.now() }); room.start(1000); onDoc(room.doc); }
   $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= 6 || d.status !== 'lobby') return false; d.seats.push({ cid: 'bot-' + d.seats.length + '-' + Math.random().toString(36).slice(2, 5), name: romanNames(1, d.seats.map(q => q.name))[0], bot: true }); });
   $('#leaveRoom').onclick = () => leaveRoom();
@@ -184,11 +187,12 @@
     $('#lobbyNote').textContent = host ? 'Add bots or wait for friends, then start. The rules below are yours to set.' : 'Waiting for the host to start the war.';
   }
   function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
     if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
     if (doc.status === 'play' && doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That war has already begun. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if (LR.isOldSave(doc.game)) { toast(LR.OLD_SAVE); Saves.forgetRoom(doc.code); return leaveRoom(); } // a room from before every war had its own map
       if (needBabylon()) return withBoard(() => { if (S.doc && S.room) onDoc(S.doc); });
       // the war first, then the board: the board is built for the war's own map (Dec 7, 2026)
@@ -353,7 +357,7 @@
   $('#menuBtn').onclick = () => menu();
 
   const humans = st => st.players.filter(p => !p.bot);
-  const mine = pid => pid != null && S.game.players[pid] && (S.mode === 'local' ? !S.game.players[pid].bot : S.game.players[pid].cid === ME);
+  const mine = pid => pid != null && S.game.players[pid] && (S.mode === 'local' ? !S.game.players[pid].bot : !Watch.on && S.game.players[pid].cid === ME);
   const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
   // whose eyes the screen uses: yours online; on one device, whoever's turn it is (or the last person who played)
   function viewerPid() {
@@ -821,7 +825,7 @@
     renderAway(); renderCoach(); tourHi();
   }
   // ---------- the 💡 advice line: the most useful next move, and why, from what your seat can see ----------
-  const coachOn = () => store.get('lr:coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('lr:coach', true) !== false;
   function renderCoach() {
     const box = $('#coachLine'), st = S.game, me = S.viewer;
     if (!coachOn() || !st || me == null || !mine(me) || st.phase !== 'play' || (R && R.arena && R.arena()) || S.sel != null || !$('#away').classList.contains('hidden')) { box.classList.add('hidden'); return; } // a legion picked, or the recap: those speak instead
@@ -2339,7 +2343,7 @@
   }
   // ---------- the guided first game: coach cards on the real board (help.js TOUR) ----------
   const movedCount = () => { const st = S.game; return st ? st.leaders.filter(l => l.pid === st.turn && l.moved).length : 0; };
-  function startTour() { if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); }
+  function startTour() { if (Watch.on) return; if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); }
   function endTour() { S.tour = null; store.set('lr:tour', 'done'); clearInterval(S.spotT); $('#coach').classList.add('hidden'); $('#coach').innerHTML = ''; $('#coachSpot').classList.add('hidden'); tourHi(); }
   function renderTour() {
     const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach'), last = t.i === T.length - 1;
