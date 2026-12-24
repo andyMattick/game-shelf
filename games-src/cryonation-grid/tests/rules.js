@@ -43,12 +43,12 @@ for (const seed of [3, 4]) {
   r = CG.apply(st, 's0', { type: 'place', bid: 'hydro', x: 1, y: 1, rot: 0 });
   assert(r.lastRefused && /built/.test(r.lastRefused.why), 'cannot build on a building');
   st = CG.apply(st, 's0', { type: 'place', bid: 'hydro', x: 2, y: 1, rot: 0 });
-  while (!(st.step.who === 's0' && st.step.k === 'assign')) st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who));
+  while (!(st.step.who === 's0' && st.step.k === 'commit')) st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who));
   const other = Object.values(st.col).find(c => c.owner === 's1');
-  r = CG.apply(st, 's0', { type: 'assign', plan: { [other.id]: 'rest' } });
+  r = CG.apply(st, 's0', { type: 'commit', plan: { [other.id]: 'rest' } });
   assert(r.lastRefused, 'cannot send someone else\'s colonist');
   const mine = Object.values(st.col).filter(c => c.owner === 's0'), ex = Object.values(st.B).find(b => b.owner === 's0' && b.id === 'extractor');
-  r = CG.apply(st, 's0', { type: 'assign', plan: { [mine[0].id]: 'b:' + ex.iid, [mine[1].id]: 'b:' + ex.iid, [mine[2].id]: 'b:' + ex.iid } });
+  r = CG.apply(st, 's0', { type: 'commit', plan: { [mine[0].id]: 'b:' + ex.iid, [mine[1].id]: 'b:' + ex.iid, [mine[2].id]: 'b:' + ex.iid } });
   assert(r.lastRefused && /places/.test(r.lastRefused.why), 'a building holds only its places');
   while (!(st.step.who === 's0' && st.step.k === 'build')) st = CG.apply(st, st.step.who, CG.botAction(st, st.step.who));
   r = CG.apply(st, 's0', { type: 'build', bid: 'fcore', x: 1, y: 1, rot: 0 });
@@ -62,7 +62,7 @@ for (const seed of [3, 4]) {
     let st = CG.newGame(seed, { noPlayer: true });
     while (!st.over) {
       const w = st.step.who, k = st.step.k; let a = CG.botAction(st, w);
-      if (k === 'order') a = { type: 'order', choice: st.fear && st.fear.id === 'quiet' ? 'defy' : 'expose' };
+      if (k === 'order') a = { type: 'order', choice: 'expose' };
       if (k === 'find') a = { type: 'find', choice: 'share' };
       st = CG.apply(st, w, a); assert(!st.lastRefused, 'seeker refused ' + JSON.stringify(a) + (st.lastRefused && st.lastRefused.why));
       assert(!st.reckoned && !st.ending, 'the AI is never shut down');

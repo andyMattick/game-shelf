@@ -37,9 +37,9 @@
   // Energy blue, Mining brown. A location's mission pays the faction track its job leans to (X.start.leanSpec); the
   // job icon always goes with the job colour, so a job colour never reads as a faction colour.
   X.jobs = {
-    miner:    { name: 'Mining',   icon: '⛏', color: '#b9875a', fac: 'forge',   czar: 'resource', word: 'brown' },
+    miner:    { name: 'Mining',   icon: '⛏', color: '#b9875a', fac: 'forge',   czar: 'supply', word: 'brown' },
     engineer: { name: 'Energy',   icon: '⚙', color: '#5b93ee', fac: 'zenith',  czar: 'energy', word: 'blue' },
-    farmer:   { name: 'Food',     icon: '❀', color: '#6cbf3c', fac: 'verdant', czar: 'food', word: 'green' },
+    farmer:   { name: 'Food',     icon: '❀', color: '#6cbf3c', fac: 'verdant', czar: 'supply', word: 'green' },
     soldier:  { name: 'Soldiers', icon: '⛨', color: '#e5574d', fac: 'dusk',    czar: 'pitboss', word: 'red' }
   };
   X.JOBS = ['miner', 'engineer', 'farmer', 'soldier'];
@@ -58,7 +58,8 @@
   // for its first mission (Zenith-loyal 3 times in 10: it may be a plant) and three civilians. Standing starts at base + 1
   // for each specialist loyal to a track. A bot's lean multiplies the weight of its faction's loyalty and specialist.
   X.start = { base: 1, sure: ['farmer', 'engineer', 'miner'], tiltSpec: 1.6, tiltLoyal: 1.6, maxSpec: 3, leanSpec: { zenith: 'engineer', dusk: 'soldier', verdant: 'farmer', forge: 'miner' },
-    lineup: 8, pick: 5, first: 'farmer', inLineup: ['engineer', 'miner', 'farmer', 'scientist', 'soldier'], civilians: 3, aiZenith: 0.3 };
+    lineup: 8, pick: 5, first: 'farmer', inLineup: ['engineer', 'miner', 'farmer', 'scientist', 'soldier'], civilians: 3, aiZenith: 0.3,
+    metal: 6, pot: { o2: 22, food: 32, energy: 18, metal: 10, rare: 0, art: 0 } }; // what each leader and the shared pot start with
   // later wake-ups: you pick n from n + extra; HALCYON adds one of its own after its mission went short-handed
   X.wakeLine = { extra: 2, aiShort: 2 };
   X.rel = { min: -3, max: 3 };
@@ -79,7 +80,7 @@
       lines: { zenith: ['+1 water-based missions offered', { mroll: { tag: 'o2', n: 1 } }], dusk: ['Settler Aether impact +1', { settA: 1 }], verdant: ['Mission water costs −1', { mc: { res: 'o2', n: -1 } }], forge: ['Makes 1 less water', { out: -1 }] } },
     solar: { name: 'Solar Array', short: 'Solar', line: 'energy', tier: 1, size: [1, 2], cost: 2, slots: ['engineer', 'engineer'], make: { energy: 4 }, aeth: 1, up: 0, kind: 'heavy', needs: [], glyph: 'ϟ',
       lines: { zenith: ['Energy missions cost −1 energy', { mc: { tag: 'energy', res: 'energy', n: -1 } }], dusk: ['+1 food per mission needing energy', { mfood: 1 }], verdant: ['Makes +1 Aether', { aeth: 1 }], forge: ['Turns 1 energy into 1 metal every 4 rounds', { conv: { from: 'energy', to: 'metal', every: 4 } }] } },
-    hydro: { name: 'Hydroponic Farm', short: 'Hydroponics', line: 'food', tier: 1, size: [1, 1], cost: 2, slots: ['farmer', 'farmer'], make: { food: 4 }, aeth: 1, up: 0, kind: 'neutral', needs: [], glyph: '✿',
+    hydro: { name: 'Hydroponic Farm', short: 'Hydroponics', line: 'food', tier: 1, size: [1, 1], cost: 2, slots: ['farmer', 'farmer'], make: { food: 5 }, aeth: 1, up: 0, kind: 'neutral', needs: [], glyph: '✿',
       lines: { zenith: ['Makes 1 less food', { out: -1 }], dusk: ['Turns 1 food into a tradeable resource every 3 rounds', { conv: { from: 'food', to: 'goods', every: 3 } }], verdant: ['Food missions cost −1 food', { mc: { tag: 'food', res: 'food', n: -1 } }], forge: ['Food missions cost +1 food', { mc: { tag: 'food', res: 'food', n: 1 } }] } },
     mine: { name: 'Basic Mine', short: 'Mine', line: 'metal', tier: 1, size: [2, 1], cost: 3, slots: ['miner', 'miner'], make: { metal: 2 }, aeth: 1, up: 0, kind: 'heavy', needs: [], glyph: '⛏', mine: true,
       lines: { zenith: ['Costs +1 water to run', { upk: { o2: 1 } }], dusk: ['Missions bring back +1 metal', { mrew: { res: 'metal', n: 1 } }], verdant: ['Mission metal costs +1', { mc: { res: 'metal', n: 1 } }], forge: ['+1 metal a round', { out: 1 }] } },
@@ -137,30 +138,52 @@
   X.lines = { o2: 'Water', energy: 'Energy', food: 'Food', metal: 'Metal', waste: 'Waste', science: 'Science' };
   X.maxCopies = { 1: 2, 2: 1, 3: 1 };
 
+  // ---------- greed, trading and private deals ----------
+  X.greed = { step: 0.5 }; // a leader in a seat who helps themselves stands this much farther from every voter, once for each time
+  X.market = { offers: 2, found: 3, things: ['metal', 'goods', 'rare', 'art', 'bps', 'food', 'o2', 'energy'] }; // offers a round each; 1 private deal in `found` is found out
+  X.deals = {
+    halcyon: [
+      { id: 'hmetal', name: 'A crate by your door', say: '"Nobody saw me. Nobody saw you."', get: { metal: 4 }, text: '+4 metal' },
+      { id: 'hdata', name: 'A little light reading', say: '"Page forty is about the others."', research: { ai: 3 }, text: '+3 AI research' },
+      { id: 'hpod', name: 'A pod, unlisted', say: '"The count was wrong by one. Now it is right."', wake: 1, text: '1 more person wakes for you' },
+      { id: 'hcell', name: 'Warm cells', say: '"For your grid only."', get: { energy: 4 }, text: '+4 energy in your own stash' }
+    ],
+    rebel: [
+      { id: 'rgoods', name: 'Off the books', say: '"Take it. It never existed."', get: { goods: 3 }, text: '+3 trade goods' },
+      { id: 'rclean', name: 'A night crew', say: '"We scrub. You look away."', clear: 4, text: 'Clear 4 dirty air from your worst corner' },
+      { id: 'rmap', name: 'The old map', say: '"HALCYON left this part out."', research: { planet: 3 }, text: '+3 planet research' },
+      { id: 'rfood', name: 'The hidden larder', say: '"Eat first. Ask later."', get: { food: 3, o2: 2 }, text: '+3 food and +2 water in your own stash' }
+    ] };
+
   // ---------- consumption ----------
-  X.burn = { per: 8, podsPerEnergy: 20, wake: { food: 1 }, settlers: 12 }; // 1 water and 1 food per 8 awake; pods: 1 energy per 20 asleep; each wake-up costs 1 food
+  X.burn = { per: 10, water: 5, podsPerEnergy: 20, wake: { food: 1 }, settlers: 12 }; // a round: 1 food for every 10 awake, 1 water for every 5; pods: 1 energy per 20 asleep; each wake-up costs 1 food
 
   // ---------- missions ----------
-  // job: the colour, and the specialist who gets +1 there; specs: the jobs that suit it (anybody may go); need: the food
-  // and water it takes from the pot, plus 1 of each for every X.need.per people who go; tg: the crew's dice must reach it;
+  // job: the colour, and the specialist who gets +1 there; specs: the jobs that suit it (anybody may go); tg: the crew's dice must reach it;
   // gr: the full reward; dg: the hazard (accident on that or less); rew: what it brings back; tr: standing; aeth: Aether it
   // leaves on the crews' grids; land: plots each leader who went opens.
   X.missions = [
     // the eight locations, two per colour. job: the colour (and the specialist who gets +1); loc: the map site.
-    { id: 'Lcaves', job: 'miner', loc: 'caves', fac: 'forge', name: 'Haul ore from the scarp', site: 'caves', tags: ['metal'], need: { food: 1, o2: 0 }, tg: 19, gr: 41, dg: 2, specs: ['miner', 'engineer'], rew: { metal: 6 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
-    { id: 'Lh1', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the shallow seam', site: 'hole1', level: 1, tags: ['metal'], need: { food: 0, o2: 1 }, tg: 18, gr: 40, dg: 2, specs: ['miner', 'scientist'], rew: { metal: 4 }, grew: { metal: 1 }, tr: 0, trk: { forge: 1 }, aeth: 1, research: 'planet', find: 'shallow' },
-    { id: 'Lh2', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the old galleries', site: 'hole2', level: 2, tags: ['metal'], need: { food: 0, o2: 1 }, tg: 20, gr: 42, dg: 2, specs: ['miner', 'scientist'], rew: { metal: 5 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 1, research: 'planet', find: 'middle' },
-    { id: 'Lh3', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the deep seam', site: 'hole3', level: 3, tags: ['metal'], need: { food: 1, o2: 1 }, tg: 22, gr: 44, dg: 3, specs: ['miner', 'scientist'], rew: { metal: 6 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 2, research: 'planet', find: 'deep' },
-    { id: 'Lspire', job: 'engineer', loc: 'spire', fac: 'zenith', name: 'Calibrate the deep sensors', site: 'spire', tags: ['energy'], need: { food: 0, o2: 1 }, tg: 18, gr: 40, dg: 1, specs: ['engineer', 'soldier'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 1, find: 'surface' },
-    { id: 'Lmirror', job: 'engineer', loc: 'heliostat', fac: 'zenith', name: 'Tend the mirror field', site: 'heliostat', tags: ['energy'], need: { food: 1, o2: 0 }, tg: 17, gr: 39, dg: 1, specs: ['engineer', 'farmer'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 2 },
-    { id: 'Ldome', job: 'farmer', loc: 'food', fac: 'verdant', name: 'Replant the frost meadow', site: 'food', tags: ['food'], need: { food: 0, o2: 1 }, tg: 17, gr: 39, dg: 1, specs: ['farmer', 'soldier'], rew: { food: 6 }, grew: { food: 3 }, tr: 2, aeth: 0 },
-    { id: 'Lvents', job: 'farmer', loc: 'vents', fac: 'verdant', name: 'Clear the vents', site: 'vents', tags: ['waste'], need: { food: 1, o2: 0 }, tg: 17, gr: 39, dg: 1, specs: ['farmer', 'engineer'], rew: { o2: 3 }, grew: { o2: 1 }, tr: 2, aeth: 0, clear: 3, gclear: 2 },
-    { id: 'Lwreck', job: 'soldier', loc: 'wreck', fac: 'dusk', name: 'Strip the old wreck', site: 'wreck', tags: ['military'], need: { food: 0, o2: 1 }, tg: 19, gr: 41, dg: 2, specs: ['soldier', 'scientist'], rew: { metal: 1, goods: 1 }, grew: { rare: 1 }, tr: 2, aeth: 0, research: 'old', find: 'surface', meet: 0.3 },
-    { id: 'Lcamp', job: 'soldier', loc: 'training', fac: 'dusk', name: 'Stake new ground', site: 'training', tags: ['military'], need: { food: 1, o2: 0 }, tg: 17, gr: 39, dg: 1, specs: ['soldier', 'engineer'], rew: {}, grew: { metal: 1 }, tr: 2, aeth: 0, land: 2 }
+    { id: 'Lcaves', job: 'miner', loc: 'caves', fac: 'forge', name: 'Haul ore from the scarp', site: 'caves', tags: ['metal'], tg: 19, gr: 41, dg: 2, specs: ['miner', 'engineer'], rew: { metal: 6 }, grew: { metal: 2 }, tr: 2, aeth: 1 },
+    { id: 'Lh1', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the shallow seam', site: 'hole1', level: 1, tags: ['metal'], tg: 18, gr: 40, dg: 2, specs: ['miner', 'scientist'], rew: { metal: 4 }, grew: { metal: 1 }, tr: 0, trk: { forge: 1 }, aeth: 1, research: 'planet', find: 'shallow' },
+    { id: 'Lh2', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the old galleries', site: 'hole2', level: 2, tags: ['metal'], tg: 20, gr: 42, dg: 2, specs: ['miner', 'scientist'], rew: { metal: 5 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 1, research: 'planet', find: 'middle' },
+    { id: 'Lh3', job: 'miner', loc: 'hole', fac: 'hole', name: 'The Hole: the deep seam', site: 'hole3', level: 3, tags: ['metal'], tg: 22, gr: 44, dg: 3, specs: ['miner', 'scientist'], rew: { metal: 6 }, grew: { metal: 2 }, tr: 0, trk: { forge: 1 }, aeth: 2, research: 'planet', find: 'deep' },
+    { id: 'Lspire', job: 'engineer', loc: 'spire', fac: 'zenith', name: 'Calibrate the deep sensors', site: 'spire', tags: ['energy'], tg: 18, gr: 40, dg: 1, specs: ['engineer', 'soldier'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 1, find: 'surface' },
+    { id: 'Lmirror', job: 'engineer', loc: 'heliostat', fac: 'zenith', name: 'Tend the mirror field', site: 'heliostat', tags: ['energy'], tg: 17, gr: 39, dg: 1, specs: ['engineer', 'farmer'], rew: { energy: 3 }, grew: { metal: 1 }, tr: 2, aeth: 2 },
+    { id: 'Ldome', job: 'farmer', loc: 'food', fac: 'verdant', name: 'Replant the frost meadow', site: 'food', tags: ['food'], tg: 17, gr: 39, dg: 1, specs: ['farmer', 'soldier'], rew: { food: 6 }, grew: { food: 3 }, tr: 2, aeth: 0 },
+    { id: 'Lvents', job: 'farmer', loc: 'vents', fac: 'verdant', name: 'Clear the vents', site: 'vents', tags: ['waste'], tg: 17, gr: 39, dg: 1, specs: ['farmer', 'engineer'], rew: { o2: 3 }, grew: { o2: 1 }, tr: 2, aeth: 0, clear: 3, gclear: 2 },
+    { id: 'Lwreck', job: 'soldier', loc: 'wreck', fac: 'dusk', name: 'Strip the old wreck', site: 'wreck', tags: ['military'], tg: 19, gr: 41, dg: 2, specs: ['soldier', 'scientist'], rew: { metal: 1, goods: 1 }, grew: { rare: 1 }, tr: 2, aeth: 0, research: 'old', find: 'surface', meet: 0.3 },
+    { id: 'Lcamp', job: 'soldier', loc: 'training', fac: 'dusk', name: 'Stake new ground', site: 'training', tags: ['military'], tg: 17, gr: 39, dg: 1, specs: ['soldier', 'engineer'], rew: {}, grew: { metal: 1 }, tr: 2, aeth: 0, land: 2 }
   ];
   X.aiHarder = 3; // the AI's recommended mission needs this much more on the dice: it spends people
-  X.need = { per: 5 };
-  X.lack = { dice: 2, danger: 2, hurt: 1 }; // for each of food and water a crew goes without: −2 a person, +2 danger; and one more is hurt
+  X.colder = 2; // every trip's target goes up this much each round
+  X.need = { per: 6 }; // one pack of supplies (1 food and 1 water) feeds this many on a trip
+  X.lack = { dice: 4, some: 1, all: 2, hurt: 1 }; // each hungry person rolls 4 lower; danger +1 when some go hungry, +2 (and one more is hurt) when all do
+  X.seam = { rich: 3, thin: 7 }; // rounds 1 to rich: +1 metal a mine and a share; from round thin: 1 less
+  X.tithe = 2; // of every 2 metal a mine digs, 1 goes to the pot
+  X.crowd = 3; // every 3 buildings on your grid make the next one cost 1 more metal
+  // why the pot goes down at the round's end, in words
+  X.useWhy = { eat: { all: 'everybody awake eats', o2: 'everybody awake drinks' }, wake: { all: 'waking people up' }, power: { all: 'running the buildings' }, pods: { all: 'keeping the sleepers frozen' }, lines: { all: 'extra from the people at some buildings' }, order: { all: 'cut by the Admin on HALCYON\'s order' } };
 
   // ---------- the draft and the World Tower ----------
   // the eight locations on the planet map, two per colour (job). The Hole's mission is its current level.
@@ -177,7 +200,7 @@
   X.LOCS = Object.keys(X.locs);
   // each round a deck of `copies` cards per location is shuffled; each leader is dealt `hand`, plays `plays` (one a
   // pass, then passes the rest to the next seat), and the last card is thrown out. A card is a vote for
-  // a place. Nobody is sent yet: the Food and Water Czars say what they give, the Mission Czar announces the trips, and
+  // a place. Nobody is sent yet: the Supply Czar says which places get supplies, the Mission Czar announces the trips, and
   // then everybody secretly sends whoever they like.
   // a crew's guaranteed share: 1 of each thing a mission brings for every X.haul.per strength of the people you sent
   X.haul = { per: 4 };
@@ -316,14 +339,13 @@
   // ---------- the Czars ----------
   // can: a test on the four tracks (lowest/highest are single players; ties broken by the seat order drawn at the start)
   X.czars = {
-    president: { name: 'President', icon: '★', can: 'Elected: the most votes', does: 'Passes a law, hands out land, recommends a mission, fills empty seats. When groups tie, picks who goes first for a prize. After the Volcano, hands out what the Aether and HALCYON do. Does the job of any empty seat.' },
-    admin:     { name: 'AI Systems Admin', icon: '◉', not: [['low', 'zenith'], ['high', 'dusk']], can: 'Not lowest Zenith or highest Dusk', does: 'Announces the AI\'s recommendation. The only one who sees its private orders.' },
-    food:      { name: 'Food Czar', icon: '✿', not: [['low', 'dusk'], ['high', 'forge']], can: 'Not lowest Dusk or highest Forge', does: 'Says how much food the trips get. Punishes in a famine.' },
-    resource:  { name: 'Water Czar', icon: '💧', not: [['low', 'forge'], ['high', 'verdant']], can: 'Not lowest Forge or highest Verdant', does: 'Says how much water the trips get. Approves metal from the pot; punishes when the water runs short.' },
-    energy:    { name: 'Energy Czar', icon: 'ϟ', not: [['low', 'verdant'], ['high', 'zenith']], can: 'Not lowest Verdant or highest Zenith', does: 'With a ⚙⚙ Volcano draw, picks who takes it. Punishes in a blackout.' },
-    pitboss:   { name: 'Mission Czar', icon: '➤', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Announces the trips, after everybody has voted with their cards. Picks who is hurt.' }
+    president: { name: 'President', icon: '★', can: 'Elected: the most votes', does: 'Passes a law, hands out land, recommends a mission, fills empty seats. When groups tie, picks who goes first for a prize. After the Volcano, hands out what the Aether and HALCYON do. Does the job of any empty seat.', lose: 'Somebody else gets more votes at an election (every second round).' },
+    admin:     { name: 'AI Systems Admin', icon: '◉', not: [['low', 'zenith'], ['high', 'dusk']], can: 'Not lowest Zenith or highest Dusk', does: 'Announces the AI\'s recommendation. The only one who sees its private orders.', lose: 'Only by falling to lowest Zenith or rising to highest Dusk.' },
+    supply:    { name: 'Supply Czar', icon: '✿', not: [['low', 'dusk'], ['high', 'forge']], can: 'Not lowest Dusk or highest Forge', does: 'Food and water. Says which places get supplies for the trips. Says yes or no when somebody asks the pot for metal. Picks who is blamed when food or water runs out.', lose: 'The colony runs out of food or water at the end of a round.' },
+    energy:    { name: 'Energy Czar', icon: 'ϟ', not: [['low', 'verdant'], ['high', 'zenith']], can: 'Not lowest Verdant or highest Zenith', does: 'Picks who is blamed when the power runs out.', lose: 'The colony runs out of energy at the end of a round.' },
+    pitboss:   { name: 'Mission Czar', icon: '➤', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Announces the trips, after everybody has voted with their cards. May move the supplies between them. Picks who is hurt.', lose: 'More than half of the round\'s trips fail.' }
   };
-  X.CZ = ['president', 'admin', 'food', 'resource', 'energy', 'pitboss'];
+  X.CZ = ['president', 'admin', 'supply', 'energy', 'pitboss'];
 
   // ---------- laws: elected every 2 rounds; the President picks 1 of 3 ----------
   X.laws = {
@@ -342,7 +364,7 @@
     verdant: [
       { id: 'cleanq', name: 'Clean quota', text: 'Heavy-Aether buildings cost +1 metal. Clean buildings cost 1 less.' },
       { id: 'opendoors', name: 'Open doors', text: 'No quarantine order. Survivors brought home cost no AI meter.' },
-      { id: 'ration', name: 'Rationing', text: 'Settlers drink and eat 1 per 10 instead of 1 per 8. Every mission needs 1 more food.' },
+      { id: 'ration', name: 'Rationing', text: '1 food feeds 12 people at home instead of 10, and 1 water 7 instead of 5. A pack of supplies feeds 5 on a trip instead of 6.' },
       { id: 'due', name: 'Dirty air tax', text: 'Each round, a grid holding 10 or more Aether pays 1 metal to the pot.' }
     ],
     forge: [
@@ -362,54 +384,17 @@
     { id: 'devoted', name: 'Devoted', min: 4, max: 5, color: '#5aa0ff', icon: '◉', gets: 'Two wake-ups a round. A free blueprint (skip one prerequisite). Supplies in every shortage.', costs: 'The AI takes your two best specialists for its mission, and each may be hurt.' }
   ];
 
-  // ---------- the seesaw: one shared bar, HALCYON's end to On our own, and the fear deck ----------
+  // ---------- the seesaw: one shared bar, HALCYON's end to On our own, ----------
   // Who the colony leans on. Stored 0..12: 0 HALCYON's end, 12 On our own; starts level at 6. It never scores. It locks
   // before the round's draw and decides how hard HALCYON answers.
   X.doubt = { max: 12, start: 6, swing: 7,
     bands: [
-      { id: 'devotion', name: 'Does what HALCYON says', min: 0, max: 1, side: 'deep trust' },
-      { id: 'trust', name: 'Leans to HALCYON', min: 2, max: 3, side: 'trust' },
-      { id: 'unease', name: 'Torn', min: 4, max: 8, side: 'uneasy' },
-      { id: 'doubt', name: 'Leans to on our own', min: 9, max: 10, side: 'doubt' },
-      { id: 'dread', name: 'On our own', min: 11, max: 12, side: 'deep doubt' }
+      { id: 'devotion', name: 'Does what HALCYON says', min: 0, max: 1 },
+      { id: 'trust', name: 'Leans to HALCYON', min: 2, max: 3 },
+      { id: 'unease', name: 'Torn', min: 4, max: 8 },
+      { id: 'doubt', name: 'Leans to on our own', min: 9, max: 10 },
+      { id: 'dread', name: 'On our own', min: 11, max: 12 }
     ] };
-  X.fear = {
-    'deep trust': [
-      { id: 'volunteers', name: 'Volunteers', say: '"Anything HALCYON needs."', short: 'Your best worker away 1 round', text: 'The AI asks every leader for a volunteer. Each player\'s healthiest colonist goes on the AI\'s errand below, and is gone until next round.' },
-      { id: 'mineot', name: 'Overtime', say: '"Double shifts for the ship!"', short: 'Mines +1 metal, +1 Æ', text: 'The mines run hot: every mine building makes +1 metal and +1 Aether this round.' },
-      { id: 'aether', name: 'The Aether rises', say: '"Run it all hot. It knows best."', short: '+1 Æ every corner', text: 'The AI runs everything hot. Every zone on every grid gains 1 Aether.' },
-      { id: 'faith', name: 'Faith', say: '"HALCYON\'s jobs always pay."', short: 'AI mission 1 easier', text: 'The colony believes in the AI\'s plan: its recommended mission is 1 easier this round.' },
-      { id: 'informers', name: 'Informers', say: '"Who is talking against it?"', short: 'AI meter ≤ −2: −1 metal', text: 'Neighbours report on neighbours. Every leader the AI distrusts (meter −2 or lower) pays 1 metal from their stash into the pot.' }
-    ],
-    trust: [
-      { id: 'podsfast', name: 'Pods open faster', say: '"More of us every day."', short: '+1 wake-up each', text: 'The AI is pleased. Everyone wakes 1 extra colonist this round.' },
-      { id: 'quiet', name: 'Quiet channel', say: '"No need to make a fuss."', short: 'No exposing orders', text: 'Nobody can expose an order this round.' },
-      { id: 'gift', name: 'The AI\'s gift', say: '"It looks after its friends."', short: 'AI meter ≥ 2: +2 ϟ', text: 'Everyone the AI favours (+2 or more) gets 2 energy in their stash.' },
-      { id: 'thanks', name: 'Thank-you rations', say: '"Extra soup tonight!"', short: 'Pot +2 food', text: 'The colony shares out a little more. The pot gains 2 food.' },
-      { id: 'eager', name: 'Eager hands', say: '"Wake them, we\'ll feed them."', short: 'Wake-ups cost no food', text: 'People are glad of new faces: waking colonists costs no food this round.' }
-    ],
-    uneasy: [
-      { id: 'rumour', name: 'Rumours', say: '"I heard who they really answer to."', short: '1 loyalty shown per grid', text: 'People talk in the pod bay. One colonist on every grid has their true loyalty shown to all.' },
-      { id: 'static', name: 'Static', say: '"Is it even listening?"', short: 'No AI mission this round', text: 'The AI\'s recommendation comes late: there is none this round.' },
-      { id: 'thaw', name: 'A thaw', say: '"At least the ice is kind."', short: 'Pot +2 water', text: 'The ice gives a little. The pot gains 2 water.' },
-      { id: 'queue', name: 'Ration queues', say: '"Why is the line so long?"', short: 'Pot −2 food', text: 'People take a little extra while they wait. The pot loses 2 food.' },
-      { id: 'whispers', name: 'Whispers', say: '"Don\'t say it near the speakers."', short: 'AI meters 1 toward 0', text: 'People keep their distance from the AI, and the AI from them: every leader\'s AI meter moves 1 toward 0.' }
-    ],
-    doubt: [
-      { id: 'podsjam', name: 'Pods jam', say: '"It won\'t open the bay."', short: 'Nobody wakes', text: 'The pod bay sticks. Nobody wakes anyone this round.' },
-      { id: 'czarno', name: 'A Czar refuses', say: '"I won\'t do its dirty work."', short: 'One Czar sits out', text: 'One Czar will not use their power this round. The President does their job.' },
-      { id: 'walkout', name: 'Walkout', say: '"Not one more shift for it."', short: 'Tier 1 output −1', text: 'Crews down tools. Every grid\'s Tier 1 buildings make 1 less this round.' },
-      { id: 'graffiti', name: 'Graffiti', say: '"HALCYON LIES" on the pod bay wall', short: 'AI mission 1 harder', text: 'Nobody wants the AI\'s job: its recommended mission is 1 harder this round.' },
-      { id: 'slowdown', name: 'Go-slow', say: '"We\'ll get to it."', short: 'Missions +1 water', text: 'Crews drag their feet: every mission needs 1 more water this round.' }
-    ],
-    'deep doubt': [
-      { id: 'sabotage', name: 'Sabotage', say: '"Cut its wires. All of them."', short: 'Biggest building off', text: 'Someone cuts cables in the night. Every player loses their biggest building for this round.' },
-      { id: 'hoarding', name: 'Hoarding', say: '"Look after your own."', short: 'No pot withdrawals', text: 'Everyone holds on to what they have: no withdrawals from the pot this round.' },
-      { id: 'refuse', name: 'The Admin refuses', say: '"Tell it no."', short: 'No AI order', text: 'The Admin will not carry out this round\'s order, whatever the AI wants.' },
-      { id: 'meetings', name: 'Secret meetings', say: '"Back room, after lights out."', short: 'AI meter ≤ −2: 1 loyalty shown', text: 'People meet where the AI cannot hear. Every leader the AI distrusts (meter −2 or lower) learns the true loyalty of one of their own people.' },
-      { id: 'barricade', name: 'Barricades', say: '"Nobody builds for it."', short: 'Buildings +1 metal', text: 'Crews barricade the yards: every building costs 1 more metal this round.' }
-    ]
-  };
 
   // ---------- finds, survivors and the truth ----------
   X.finds = {
