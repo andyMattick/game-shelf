@@ -56,8 +56,8 @@ for (let g = 1; g <= N; g++) {
   }
   if (!e) { tieBad.push(g + ': no election in round 1'); continue; }
   winner[e.fac] = (winner[e.fac] || 0) + 1;
-  if (e.votes) { // votes go to leaders now (Dec 22), not to sides
-    const mx = Math.max(...Object.values(e.votes)), top = Object.keys(e.votes).filter(s => e.votes[s] === mx);
+  if (e.stages && e.stages.length) { // people run now (version 22), so a tie is one in the final (it was: leaders level in the only count)
+    const V = e.stages[e.stages.length - 1].votes, mx = Math.max(...Object.values(V)), top = Object.keys(V).filter(s => V[s] === mx);
     if (top.length > 1) {
       ties++;
       if (!e.tie || !e.tie.rule || !e.tie.text) tieBad.push(`${g}: tie between ${top.join('/')} with no rule on the event`);

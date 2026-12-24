@@ -921,7 +921,7 @@ const a = bel(st, c), b = Object.assign({}, a); if (a[OPP[k]] >= BL.hard) return
     // three of that side's laws: the ones passed least so far, in the book's order
     { const n = id => st.stats.laws.filter(x => x === id).length, l = X.laws[fac].map(x => x.id); st.flags.lawOpts = l.slice().sort((a, b) => n(a) - n(b) || l.indexOf(a) - l.indexOf(b)).slice(0, 3); }
     const moved = aftermath(st, B, old); for (const s of SEATS) { st.P[s].greed = 0; st.P[s].greedWhy = []; }
-    ev(st, Object.assign({ t: 'election', fac, s: pres, votes: B.votes, run, stages: B.stages, rank: B.rank, win: B.win, name: jim, book: B.book, greed: B.greed, moved }, tie ? { tie } : {}));
+    ev(st, Object.assign({ t: 'election', why: (st.czWhy.president || {}).why, fac, s: pres, votes: B.votes, run, stages: B.stages, rank: B.rank, win: B.win, name: jim, book: B.book, greed: B.greed, moved }, tie ? { tie } : {}));
     log(st, `Election: ${jim}, from ${st.P[pres].name}'s colony, wins the final with ${vt} votes (${run.length} people ran${tie ? '; ' + tie.text : ''}) and becomes President. ${X.tracks[fac].name} rules.`, { big: 1, s: pres });
     return { k: 'law', who: pres, opts: st.flags.lawOpts };
   };

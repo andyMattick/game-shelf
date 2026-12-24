@@ -76,17 +76,19 @@ for (let g = 1; g <= 30; g++) {
       // 4. the Aether first, then HALCYON's answer to the same cubes, each at its own strength
       // (Andy, 2026-12-23: "the double cube gets the ai response and the aether build up response after the volcano blows.
       // Penalties distributed by President. Or ai rewards"): two steps now, both the President's
-      { const T = evs.find(e => e.t === 'tevent'), R = evs.find(e => e.t === 'answer2'), pres = before.cz.president, id = `g${g} r${before.round}`;
+      // (version 22: with one way only, the closest leader being safe, a bite lands by itself, `far` naming the President's leader, in the same step as
+      // whatever came before it. So the seesaw is read where it locked, and an automatic bite has no picker)
+      { const lk = evs.find(e => e.t === 'lock'), lockAt = lk ? lk.doubt : before.lockAt, by = e => e.chooser || e.far, quiet = s => CG.tech(before, s, 'quiet'); const T = evs.find(e => e.t === 'tevent'), R = evs.find(e => e.t === 'answer2'), pres = ((evs.find(e => e.t === 'draw') || {}).seats || before.cz).president, id = `g${g} r${before.round}`;
         if (T) {
-          const A = CG.SEATS.reduce((a, s) => a + before.zA[s].reduce((x, y) => x + y, 0), 0), wa = A >= D.aether.angry ? 'angry' : A >= D.aether.restless ? 'restless' : 'mild';
-          if (before.step.k !== 'hit' || T.str !== wa) b4.push(`${id}: ${A} Aether bit ${T.str} at ${before.step.k}, want ${wa}`);
-          if (T.chooser !== pres || T.to.indexOf(pres) >= 0) b5.push(`${id}: the Aether handed out by ${T.chooser} to ${T.to}`);
+          const A = T.far ? +/^\d+/.exec(T.why)[0] : CG.SEATS.reduce((a, s) => a + before.zA[s].reduce((x, y) => x + y, 0), 0), /* (by itself: the round's work in the same step moved it, so it is the number the card shows) */ wa = A >= D.aether.angry ? 'angry' : A >= D.aether.restless ? 'restless' : 'mild';
+          if ((before.step.k !== 'hit' && !T.far) || T.str !== wa) b4.push(`${id}: ${A} Aether bit ${T.str} at ${before.step.k}, want ${wa}`);
+          if (by(T) !== pres || (!T.to.length && CG.SEATS.filter(quiet).length < 2) || T.to.indexOf(pres) >= 0) b5.push(`${id}: the Aether handed out by ${by(T)} to ${T.to}`);
           if (!R && (!n1.step || n1.step.k !== 'reply' || n1.step.who !== pres)) b4.push(`${id}: no HALCYON after the Aether`);
         }
         if (R) {
-          const lean = before.lockAt - D.doubt.max / 2, wh = lean >= D.lean.angry ? 'angry' : lean >= D.lean.restless ? 'restless' : lean <= -D.lean.gift ? 'gift' : 'mild';
+          const lean = lockAt - D.doubt.max / 2, wh = lean >= D.lean.angry ? 'angry' : lean >= D.lean.restless ? 'restless' : lean <= -D.lean.gift ? 'gift' : 'mild';
           if (R.str !== wh) b4.push(`${id}: lean ${lean}: HALCYON ${R.str}, want ${wh}`);
-          if (!R.none && (before.step.k !== 'reply' || R.chooser !== pres)) b5.push(`${id}: HALCYON's part handed out by ${R.chooser}`);
+          if (!R.none && ((before.step.k !== 'reply' && !R.far) || by(R) !== pres)) b5.push(`${id}: HALCYON's part handed out by ${by(R)}`);
           if (wh === 'gift') { const x = evs.find(e => e.t === 'stash' && e.s === R.to[0] && e.k === 'metal' && e.n === D.lean.reward); if (!R.gift || !x || before.step.opts.length !== 4) b4.push(`${id}: reward ${JSON.stringify(R)}`); }
           else for (const s of R.to || []) if (CG.tech(before, s, 'lockout') || s === pres) b4.push(`${id}: HALCYON hit ${s}`);
           fired[R.none ? 'none' : R.str]++;
@@ -95,7 +97,7 @@ for (let g = 1; g <= 30; g++) {
       for (const e0 of evs.filter(e => e.t === 'tevent' || (e.t === 'answer2' && e.to && !e.gift))) {
         const e = Object.assign({}, e0, { cols: { [e0.t === 'tevent' ? 'planet' : 'ai']: e0.str } });
         events++;
-        const to = e.to || []; if (!to.length) { b6.push(`g${g}: ${e.id} with nobody hit`); continue; }
+        const to = e.to || []; if (!to.length && e.far) continue; if (!to.length) { b6.push(`g${g}: ${e.id} with nobody hit`); continue; }
         for (const s of to) {
           const fx = evs.filter(x => x.t === 'hitfx' && x.s === s && x.col === (e.cols.ai ? 'ai' : 'planet'));
           if (!fx.length) b6.push(`g${g} r${before.round} ${e.id}: ${s} chosen, no effect`);

@@ -31,6 +31,7 @@ const PART = process.env.PART, SH = process.env.SHOTS; if (SH) fs.mkdirSync(SH, 
     for (const s of Object.keys(st.P)) { const g = X.goals[st.P[s].goal]; if (g && new RegExp('\\b' + g.name + ' goal\\b').test(document.body.innerText)) out.push('goal of ' + s); }
     for (const c of Object.values(raw.col)) if (!c.lk && window.CG.knows(st, c, U.me())) out.push('unread ' + c.id);
     if (document.querySelector('#pbody .opt, #pbody .dcard, #pbody .go')) out.push('a choice');
+    { const m = U.modal && document.getElementById('mbox').innerText.match(/.{0,20}\b(Your people|your colony|you do|You do|happened to you|You picked)\b.{0,20}/); if (m) out.push('a sheet says you: ' + m[0]); }
     { const you = (document.getElementById('app') || document.body).innerText.replace(/You are watching\.?/g, '').match(/.{0,20}\b([Yy]ou lead|[Yy]ou are|Yours)\b.{0,20}|^You$/m); if (you && !U.modal) out.push('says you: ' + you[0].replace(/\s+/g, ' ')); const w = document.querySelector('[data-a="watchsee"]'), r = w && w.getBoundingClientRect(); if (!U.modal && (!r || !r.width || r.bottom > innerHeight)) out.push('no way to look at another colony in sight'); }
     if (st.step && st.step.who === U.me()) out.push('a move'); return out; });
   for (const [name, size] of [['desk', { width: 1280, height: 800 }], ['phone', { width: 390, height: 664 }]].filter(x => !PART || PART === x[0] || (PART === 'end' && x[0] === 'desk'))) {
