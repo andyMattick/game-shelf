@@ -88,3 +88,10 @@ button.go{background:var(--red);color:#fff;font-size:22px}button.go:hover{backgr
 .worlds img{width:100%;display:block;border-bottom:3px solid var(--ink)}.worlds button{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;height:auto;opacity:1!important}.worlds button:disabled img{filter:grayscale(.8);opacity:.6}.worlds small{padding:4px 10px 10px;font-size:16px;line-height:1.25;white-space:normal}.worlds span{padding:8px 10px 0!important}
 #drop{background:var(--sun)}
 @media(max-width:560px){.worlds{grid-template-columns:1fr}}
+/* eternal flight: a row with your miles and the state of the plane sits under the map */
+.endless #radio,.endless #top{top:98px}
+/* a phone on its side: the radio moves off the plane */
+@media(max-height:480px){.endless #radio{left:auto;right:108px;width:min(360px,calc(60% - 108px))}}
+#farName{font:inherit;color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:6px 12px;min-height:44px;width:min(200px,100%)}
+.big{font:clamp(46px,13vw,72px)/1 "Gochi Hand",cursive;margin:4px 0}
+.rules{margin:8px 0;padding:0;list-style:none}.rules li{border-top:2px solid #cfd8df;padding:6px 0;line-height:1.3}
