@@ -1,0 +1,17 @@
+# The 15 steps (pipeline/STEPS.md): Dead Reckoning, by Sam Mattick. On the shelf as dead-reckoning, version 2. The map version was made on 2026-12-19, before this list existed; written 2026-12-25 from what the files and git show.
+
+1. Questions: done 2026-12-19, Andy's answers are in DESIGN.md, "Andy's words": a map you walk across, places as choices with side quests, zombies with an old-map feel, grim, people you get attached to. One player, so nobody chooses at the same time as anybody; that question is not written down
+2. Design: done 2026-12-19, every rule with its number in DESIGN.md (306 lines: a day step by step, the odds, supplies, the Tide, the balance targets). Calls made later are in DECISIONS.md
+3. Build: done 2026-12-19, one player by design (DESIGN.md, "Shelf rules": no online rooms), six test players, saving after every choice, pause and Continue. tests/smoke.js plays it on a phone upright and sideways; no test plays it at computer size
+4. Balance: done 2026-12-21, 1,000 runs for each of six styles of play (DESIGN.md, "Measured balance"): a good ending for Careful 37%, Loyal 31%, Rusher 31%, Greedy 25%, Hard 22%, Explorer 21%; no errors, 94 endings seen. Rushing was the best way to play (38 to 40%) until a shortcut became a hard push
+5. Looks: not done: nobody is recorded as judging the finished pictures, and there are no before and after pictures. What there is: Andy saw the map mockup on 2026-12-19, before the build ("I'm fine for this for now")
+6. Explains itself: not done: a "How it works" sheet, a hint line and place cards with the odds are there, but the tour planned in DESIGN.md was not built and there is no test. The explain check finds 0 of 8 (it looks for the words "How to play")
+7. Less waiting: not done: no "Waiting" in README.md. One player, so nobody waits, but the step asks for that to be written there
+8. Why, why, why: not done: no Why? on choices. The cost of a hard push is shown before and after (DECISIONS.md), which is one choice, not all
+9. Fresh eyes: not done: no first-time player is recorded. tests/phone.js, "the older phone playtest", is a script
+10. Fix: done 2026-12-21, what the weekly report of 2026-12-20 found was fixed: rushing as the best way to play, with a failing check first (tests/regress-rusher.js, then the hard push), and the three failed gates (unity: a top-level api.js; kit: the shared files and the turn hook; tests: tests/nopeek.js and tests/smoke.js). There was no fresh-eyes list
+11. Every test: not done: pipeline/checks/run-all.mjs fails today (2026-12-25) on waiting, and nothing written down says all of tests/ ran on version 2
+12. Ship: done 2026-12-21, version 2 (first on the shelf 2026-12-19). The shelf copy has the same files as this folder
+13. Andy plays: not done: nothing written down says Andy played the shipped game or corrected anything, and pipeline/LESSONS.md has no line from his play of it. His words of 2026-12-19 came before the build. If he has not played it yet, this line is "next"
+14. Weekly report: done 2026-12-20, in the weekly report of that day (1,200 runs, no errors, 81 endings, fun 17 of 25; it found the Rusher at 40%). That report is on the branch report/2026-12-20, which is not merged, so reports/ in this checkout does not have it
+15. Unity-ready: done 2026-12-21, the unity check passes (also today): a top-level api.js over the game's own engine, exact replay, saves that carry on exactly, test players that give the same game twice. No recorded games have been exported
