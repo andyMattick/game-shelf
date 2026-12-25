@@ -54,6 +54,11 @@
   const poss = s => s === you() ? 'your' : P(s).name + '\'s';
   const nmL = s => s === you() ? 'you' : P(s).name;
   const phone = () => G.innerWidth <= 760;
+  // a computer screen grows with the window: 1280x800 is the base, never smaller, at most twice as big
+  function fitZoom() {
+    const z = phone() ? 1 : Math.floor(Math.max(1, Math.min(2, G.innerWidth / 1280, G.innerHeight / 800)) * 100) / 100, b = document.body.classList;
+    U.z = z; document.documentElement.style.setProperty('--z', z); b.toggle('ew', G.innerWidth / z <= 1560); b.toggle('eh', G.innerHeight / z <= 860);
+  }
   // points if the game ended now: what the colours you control would pay, plus your own goal (a rival's goal is hidden)
   const proj = s => { const C = CG.control(U.st, me()); return X.JOBS.reduce((a, j) => a + (C.pay[s][j] || 0), 0) + (s === you() ? CG.goalProgress(U.st, s).pts : 0); };
   const trI = k => `<b style="color:${X.tracks[k].color}">${X.tracks[k].icon} ${X.tracks[k].name}</b>`;
@@ -488,7 +493,7 @@
     let h = goalHtml() + `<h3 title="Standing picks the Czars and the President, and breaks ties in control. It is not points.">Standing <small>tap a line: where it comes from</small></h3>`;
     for (const k of TR) {
       const v = p.tr[k], d = U.trk[k] || 0;
-      h += `<div class="trk${d ? ' pop' : ''}" data-a="why" data-t="parts" data-v="${k}" title="${esc(X.tracks[k].what)}: ${esc(X.tracks[k].up)}"><span>${trI(k)}</span><span class="bar"><i style="width:${100 * clamp(v, 0, mx) / mx}%;background:${X.tracks[k].color}"></i></span><b>${nu(v)}${d ? `<small style="color:${d > 0 ? '#9be39b' : '#ff9a7a'};font-size:11px">${wo(d > 0 ? '▲' : '▼')}${nu(` ${d > 0 ? '+' : ''}${d}`)}</small>` : ''}</b></div>`;
+      h += `<div class="trk${d ? ' pop' : ''}" data-a="why" data-t="parts" data-v="${k}" title="${esc(X.tracks[k].what)}: ${esc(X.tracks[k].up)}"><span>${trI(k)}</span><span class="bar"><i style="width:${100 * clamp(v, 0, mx) / mx}%;background:${X.tracks[k].color}"></i></span><b>${nu(v)}${d ? `<small style="color:${d > 0 ? '#9be39b' : '#ff9a7a'};font-size:max(11px,var(--tx))">${wo(d > 0 ? '▲' : '▼')}${nu(` ${d > 0 ? '+' : ''}${d}`)}</small>` : ''}</b></div>`;
     }
     if (!st.reckoned) {
       const z = CG.zoneAt(p.meter), zd = X.zones.find(x => x.id === z);
@@ -806,7 +811,7 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
       d.gh = document.createElement('div'); d.gh.id = 'dragp'; d.gh.innerHTML = faceSvg(c, kn(c) ? X.tracks[c.loyal].color : '#7f8b92') + `<b>${esc(c.name.split(' ')[0])}</b>`; document.body.appendChild(d.gh);
       document.body.classList.add('dragging'); renderGrid();
     }
-    d.gh.style.transform = `translate(${e.clientX}px,${e.clientY}px)`;
+    d.gh.style.transform = `translate(${e.clientX / (U.z || 1)}px,${e.clientY / (U.z || 1)}px)`;
     const t = dropAt(e.clientX, e.clientY), at = t && t.el; if (at !== d.at) { if (d.at) d.at.classList.remove('over'); if (at) at.classList.add('over'); d.at = at; }
   });
   document.addEventListener('pointerup', e => dragEnd(e)); document.addEventListener('pointercancel', e => dragEnd(e, 1));
@@ -1577,7 +1582,7 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
       case 'techinfo': { const T = X.techs[el.dataset.id], w = CG.techWhy(st, me(), el.dataset.id); caption(`<b>${esc(T.name)}</b>: ${esc(T.text)} ${w ? `<span class="muted">(${esc(w)})</span>` : '<span class="muted">(learn it in the Build step)</span>'}`, '', 4); return; }
       case 'rival': showCard('r', el.dataset.s); return;
       case 'own': ownSheet(); return;
-      case 'wjobs': { const e = $('wjobs'), b = e && (e.closest('.pscroll').scrollHeight > e.closest('.pscroll').clientHeight + 4 ? e.closest('.pscroll') : $('pbody')); if (e) b.scrollTop += e.getBoundingClientRect().top - b.getBoundingClientRect().top - 4; return; }
+      case 'wjobs': { const e = $('wjobs'), b = e && (e.closest('.pscroll').scrollHeight > e.closest('.pscroll').clientHeight + 4 ? e.closest('.pscroll') : $('pbody')); if (e) b.scrollTop += (e.getBoundingClientRect().top - b.getBoundingClientRect().top) / (U.z || 1) - 4; return; }
       case 'log': logSheet(); return;
       case 'skip': U.speed = 4; skipBeats(); caption('Skipping ahead at 4×. Tap the speed button to slow down.'); try { localStorage.setItem('cg:speed', '4'); } catch (er) { /* blocked */ } render(); return;
       case 'endsheet': U.ended = false; endGame(); return;
@@ -1945,7 +1950,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   const MV = { sw: 0, sh: 0, dpr: 1, sc: 1, ox: 0, oy: 0, layerScale: 1 };
   U.crowd = new CM.Crowd();
   function mapResize() {
-    const r = $('mid').getBoundingClientRect(); MV.dpr = Math.min(2, G.devicePixelRatio || 1); MV.sw = Math.round(r.width); MV.sh = Math.round(r.height);
+    const r = $('mid').getBoundingClientRect(), z = U.z || 1; MV.dpr = Math.min(2, (G.devicePixelRatio || 1) * z); MV.sw = Math.round(r.width / z); MV.sh = Math.round(r.height / z);
     if (!MV.sw) return; mcv.width = MV.sw * MV.dpr; mcv.height = MV.sh * MV.dpr;
     MV.sc = Math.min(MV.sw / CM.W, MV.sh / CM.H); MV.ox = (MV.sw - CM.W * MV.sc) / 2; MV.oy = (MV.sh - CM.H * MV.sc) * (phone() ? 1 : .72); // low, so the dice have the space above it
     MV.layerScale = Math.min(1.6, Math.max(0.5, Math.round(MV.sc * MV.dpr * 20) / 10));
@@ -1979,7 +1984,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
     const W = $('mapView').clientWidth || 600, clampX = (p, m) => ({ x: Math.max(m, Math.min(W - m, p.x)), y: p.y });
     $('mapMarks').innerHTML = ms.map(mid => { const m = CG.mdef(mid), p = clampX(toScreen(CM.SITES[m.site]), 64); const n = sent ? ((st.crews || {})[mid] || []).length : 0, vn = !sent && st.draft && st.draft.r === st.round ? (st.tower || []).filter(t => t.loc === m.loc).length : 0; return `<div class="mtag" style="left:${p.x}px;top:${p.y - 6}px;--c:${m.job ? X.jobs[m.job].color : X.tracks[m.fac] ? X.tracks[m.fac].color : '#c9a24f'}">${m.job ? X.jobs[m.job].icon + ' ' : ''}${st.recAI === mid && !st.reckoned ? '◉ ' : ''}${st.recPres === mid ? '★ ' : ''}${esc(m.job && m.loc ? X.locs[m.loc].name : m.name.replace('The Hole: ', 'Hole: '))}${n ? ' · ' + n : vn ? ` · ${vn} vote${vn === 1 ? '' : 's'}` : ''}</div>`; }).join('') + U.dice.map(d => d.html).join('');
     // each name whole on the map, and none on top of another
-    const M = $('mapView').getBoundingClientRect(), db = $('mapMarks').querySelector('.dicebox'), dr = db && db.getBoundingClientRect(), at = dr ? [{ l: dr.left, r: dr.right, t: dr.top, b: dr.bottom }] : []; for (const el of $('mapMarks').querySelectorAll('.mtag')) { let r = el.getBoundingClientRect(), dx = Math.max(0, M.left + 4 - r.left) - Math.max(0, r.right - M.right + 4), dy = 0; const hit = () => at.find(q => q.l < r.right + dx && q.r > r.left + dx && q.t < r.bottom + dy && q.b > r.top + dy); for (let i = 0; i < 8 && hit(); i++) dy = hit().b - r.top + 2; if (r.bottom + dy > M.bottom) dy = 0; if (dx || dy) { el.style.marginLeft = dx + 'px'; el.style.marginTop = dy + 'px'; } at.push({ l: r.left + dx, r: r.right + dx, t: r.top + dy, b: r.bottom + dy }); }
+    const M = $('mapView').getBoundingClientRect(), db = $('mapMarks').querySelector('.dicebox'), dr = db && db.getBoundingClientRect(), at = dr ? [{ l: dr.left, r: dr.right, t: dr.top, b: dr.bottom }] : []; for (const el of $('mapMarks').querySelectorAll('.mtag')) { let r = el.getBoundingClientRect(), dx = Math.max(0, M.left + 4 - r.left) - Math.max(0, r.right - M.right + 4), dy = 0; const hit = () => at.find(q => q.l < r.right + dx && q.r > r.left + dx && q.t < r.bottom + dy && q.b > r.top + dy); for (let i = 0; i < 8 && hit(); i++) dy = hit().b - r.top + 2; if (r.bottom + dy > M.bottom) dy = 0; if (dx || dy) { el.style.marginLeft = dx / (U.z || 1) + 'px'; el.style.marginTop = dy / (U.z || 1) + 'px'; } at.push({ l: r.left + dx, r: r.right + dx, t: r.top + dy, b: r.bottom + dy }); }
   }
   // how each trip went, why, and whose fault it was; and what it did to the Mission Czar's seat
   function reportModal(e) {
@@ -2426,7 +2431,7 @@ const who = cs.map(c => `<span title="${esc(X.specs[c.spec].name)}, loyal to ${X
   }
   // the float layer over the grid
   const gfx = document.createElement('div'); gfx.id = 'gfx'; gfx.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:20'; $('gridWrap').appendChild(gfx);
-  addEventListener('resize', () => { if (U.st) { if (U.map) mapResize(); render(); } });
+  fitZoom(); addEventListener('resize', () => { fitZoom(); if (U.st) { if (U.map) mapResize(); render(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   requestAnimationFrame(loop);
   if (qs.get('resume') === '1' && GS) { const sv = GS.loadLocal(); if (sv) resume(sv); }

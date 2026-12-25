@@ -907,3 +907,12 @@ a phone, and handed the design calls on this game over. Display, layout and word
   - Water is always the drop. "Leans to on our own" now reads "Leans our own way".
 - **Left as they are, and why:** numbers stay off until you ask (Andy's call, version 21); the opening page (Andy put changes to it on hold); the number of
   sheets before round 1 (each tells one thing the player has to know, and joining them is a change to how the game is taught).
+
+## Bigger text on a computer (Andy, 2026-12-25: "do the bigger text on the computer for cryo")
+Version 24. Two picture judges had held the computer at 7 out of 10 for its small text. Display only: no rule, balance, bot or engine change, and a phone is as it was.
+- **What was wrong:** at 1280x800 most words in the build panel were under 12px. On a bigger screen nothing grew: at 1920x1080 the same small words, a small board and empty space.
+- **No word under 13px** on a computer (`--tx` in index.html). Side panels are wider, out of the empty space beside the board.
+- **The screen grows with the window** (`--z`, set by `fitZoom` in ui.js): 1280x800 is the base, never smaller, at most twice as big. At 1920x1080 everything is 1.35 times as big.
+- **A short window** (a laptop with the browser's bars): the board gets smaller so all of it can be seen; its top and bottom used to be cut off. There a small building shows its first number only; its card has the rest.
+- Small buildings: the picture stands in the lower corner, off the name, and both numbers are whole.
+- `tests/regress-text.js` failed first, and checks five window sizes: words, the board, dragging, the map, pop-ups.
