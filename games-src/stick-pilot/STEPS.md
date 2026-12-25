@@ -12,7 +12,7 @@ The older parts of Stick Pilot were made before this list. These lines are about
 9. Fresh eyes: done 2026-12-24, two people who had never seen it each played a whole battle from the screen alone (29 to 18 and 50 to 16). 17 "I got lost" written down. Both would play the second day
 10. Fix: done 2026-12-24, a failing check first for the rules and the buttons: photos lost when choosing the next load, left and right swapped on the way home, the nose pushed when the view changed under a held button, "look down now" too late or past the targets, no word about ground guns on the way home, a burst balloon that filled the sky for 30 seconds. For next time: the quiet minute out and back is still long, and Left stands above Right
 11. Every test: done 2026-12-24, all of tests/ on the finished version. pipeline/checks/run-all.mjs (not on the shelf yet) still says no to two older things: no standard engine API (this is a flying game, not turns), and no no-peek test (nothing is hidden in it)
-12. Ship: done 2026-12-24 (version 16)
+12. Ship: done 2026-12-24, version 16, and version 17 (cars on the road) the same day; the live files were compared with the tested ones byte for byte
 13. Andy plays: next
 14. Weekly report: next
 15. Unity-ready: done 2026-12-24, aces-rules.js has no page, clock or network in it; the same seed gives the same battle, and one saved in the middle goes on exactly the same (both tested)
