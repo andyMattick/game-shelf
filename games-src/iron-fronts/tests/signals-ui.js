@@ -1,4 +1,4 @@
-// NODE_PATH=$(npm root -g) node tests/signals-ui.js [w] [h]: Signals in the browser, local games.
+// NODE_PATH=$(npm root -g) node tests/signals-ui.js [w] [h]: Signals in the browser, local games taking turns.
 // (a) vs bots as the Soviets: the telegram opens in the reaction step; pause and Save and quit mid-reaction, Continue:
 //     the same reaction step comes back (telegram again); react with the buttons and the map; then the Soviets' own
 //     orders: pause and Save and quit mid-orders, Continue: the draft orders are still there; seal.
@@ -11,7 +11,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   const b = await launch(), errs = [];
   const p = await b.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: VW < 600 ? 2 : 1 }); watch(p, errs, TAG);
   const prep = async () => p.evaluate(() => { window.IF_TEST_SPEED = 0.05; });
-  await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', '"eastern"'); localStorage.setItem('if:side', '"allies"'); localStorage.setItem('if:fast', 'true'); });
+  await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', '"eastern"'); localStorage.setItem('if:opts', JSON.stringify({ turns: true })); localStorage.setItem('if:side', '"allies"'); localStorage.setItem('if:fast', 'true'); });
   await p.reload(); await prep();
   await p.click('#startBots');
   ok(await waitFor(p, () => { const I = window.__if, st = I.S.game; return st && st.step === 'react' && I.canAct(); }, null, 400000), 'the Soviets react to Germany\'s first orders');
@@ -47,7 +47,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   ok(await p.evaluate(() => window.__if.S.game.step === 'react'), 'sealed: the German bot reacts');
   // ---- (b) pass-and-play: the curtain
   await p.evaluate(() => clearInterval(window.__ap));
-  await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', '"eastern"'); localStorage.setItem('if:seats', JSON.stringify([{ name: 'Ann', bot: false }, { name: 'Ben', bot: false }])); localStorage.setItem('if:passN', '2'); }); await p.reload(); await prep();
+  await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', '"eastern"'); localStorage.setItem('if:opts', JSON.stringify({ turns: true })); localStorage.setItem('if:seats', JSON.stringify([{ name: 'Ann', bot: false }, { name: 'Ben', bot: false }])); localStorage.setItem('if:passN', '2'); }); await p.reload(); await prep();
   await p.click('.tabs [data-mode=pass]'); await p.click('#startPass'); await sleep(2500);
   ok(await p.evaluate(() => !document.querySelector('.curtainO')), 'no curtain for the first player');
   await p.evaluate(() => window.__if.commit(0, { t: 'next' })); await sleep(600);

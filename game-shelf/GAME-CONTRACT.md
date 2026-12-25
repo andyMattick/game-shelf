@@ -7,7 +7,8 @@
    lowercase letters or digits. For the open games list, load `lobby.js` after `ui.js`: it needs `#onlineStart`
    (hidden once you're in a room), `#joinCode` and `#joinRoom`, and it handles `?room=CODE&join=1` links.
 4. **Player:** start from `localStorage['arcade:profile']` (`{name, pet}`), and write it back when the player changes it.
-   Use `localStorage['arcade:cid']` as the device id.
+   Use `localStorage['arcade:cid']` as the device id. Load `config.js` before any code that reads storage, and keep
+   progress in `localStorage` (not IndexedDB or cookies), so profiles on one device stay apart (`profiles.js`).
 5. **Result:** when a match ends, post once per device to the parent window (and fire a `window` `CustomEvent`
    named `arcade:result` with the same detail):
    ```js

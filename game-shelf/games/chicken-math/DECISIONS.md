@@ -1,118 +1,652 @@
-# Chicken Math: judgement calls
+# Chicken Math: design calls
 
-Every place where the board game notes were vague, would be slow on a screen, or needed a number, and what the game
-does instead. All numbers live at the top of `engine.js`, so each can be changed in one place.
+The game was rebuilt in December 2026 around one picture: a small chicken farm on a lot beside a field, seen from
+above, where you know every bird. Below is each design call and the reason for it. All numbers live at the top
+of `engine.js`, so each can be changed in one place.
 
-## The game as a whole
-
-| Call | Why |
-|---|---|
-| 1 player against 2 or 3 bot farms (player's choice) | The market, predators moving between farms and buying from other farms need rivals. |
-| Seasons in years: Short 2 years, Standard 3, Long 4 (8, 12 or 16 seasons) | A season is about 2 to 3 minutes of decisions plus about half a minute of news, so Standard lands near 30 minutes. |
-| The loop each season: Home (look after the farm), Market (buy), Sell (orders and spot sales), with the county fair once a year | The owner's description of the feel (Dec 20): home, then market, then the fair. Tabs are named for it. |
-| Winner: the farm worth the most at the end = cash + birds, eggs and meat at today's prices | The notes have two goals (most money, most prizes). Fair ribbons pay cash prizes, so both goals feed one number and nobody has to sell out the flock in the last season. Ribbons are also counted and shown, and break ties. |
-| Money is meant to stay tight | Owner, Dec 20: you keep running low and have to sell to afford feed and repairs. Feed is due every season, improvements wear down every Spring, rats and disease punish skipped cleaning. Measured: careful bot farms start 10 to 36% of seasons short of next season's feed plus $10; a careless farm loses money and 1 in 6 end broke. A header warning and a to-do line appear when cash is below next feed plus $10. |
-| Start: $120, one coop (door, roof), one flock of 10 laying hens with a rooster, 4 seasons old | Enough to buy chick training or a second coop in Spring, not both and chicks too. Old enough to lay at once and to become pets in year 3 (for the fair). |
-| The turn order rotates every season | Rival orders and the shared chick supply would otherwise always favour the same farm. |
-| Eggs are counted singly but sold by the dozen; loose eggs spoil | Keeps the dice-per-hen rule and makes the "math" visible; prices read naturally per dozen. |
-
-## Flocks and birds
+## The lot
 
 | Call | Why |
 |---|---|
-| Flock limit counts hens only: 10, 15 with a rooster, 20 with a mother hen (20 if both) | As written; the specials are extra. |
-| Over the limit at the start of a season: roll a die, lose that many, but never below the limit | "Survival roll each season until under the max" with a cap so a single bad roll is not worse than being at the limit. |
-| Merging rolls a die: lose (roll minus 1) birds and take a danger token; no roll if either flock has a mother hen | "Dice roll to determine survivors." A 1 means nobody lost. |
-| Adding a rooster or broody hen: roll a die, lose half the roll in hens (round down), danger token if any lost. Mother hens join with no roll | The notes give a roll for roosters and broody hens and say mother hens make merging free. |
-| One of each special per flock; extras wait in a "spare pen" and must be placed, sold live or processed during the season, or they go for nothing at the end of it | "Must be moved to another flock, sold or processed", "unsold removed for no profit". The checklist warns before you end the season. |
-| Age is tracked per flock in seasons; a merged flock takes the oldest age | As written. Chicks can join in any season (bought, hatched in the incubator, hatched by a broody hen) and their own flock keeps its own age, which answers "add chicks in any season and still track their growth". Chicks merged into an older flock take its age (a simplification). |
-| Laying: from the 3rd season of life; each hen rolls a die and lays 2 eggs per pip | One die per hen as written; doubled so a hen pays for her feed (about 7 eggs a season against $1 of feed). |
-| Laying modifiers: Winter halves (lights: 3/4); hens 9 to 12 seasons old lay half; 13+ seasons are pets (no eggs, a survival roll each season: lose a fifth on 1 or 2); each danger token halves again; water +10% / +25% | "After age 4" read as the hen's 4th year of laying life would never happen in a 3-year game, so the ages are in seasons, scaled so old hens and pets appear in a 3-year game. |
-| Straight-run chicks are half roosters, revealed when the flock starts laying (2 seasons); one stays as the flock's rooster, the rest go to the spare pen | The notes' "determine sex (pay extra)" is the chick-training option to find out sooner. |
-| Meat chickens: their own meat coop, one flock of up to 20, lay once at 4 seasons, then are processed automatically into processed birds | As written. Cockerels revealed in a meat flock are processed with them. |
-| Broody hen: sits on up to 10 fertilized eggs (yours or bought); they hatch next season (each egg hatches on 3+) into her flock with no roll | As written; the hatch roll is the "survival roll". |
+| Every farm is a grid 6 tiles wide and 6 deep. The road runs along the bottom and an open field along the top. | The lot has to fill a phone screen with tiles big enough to tap and to show birds in, and it has to run out. Space is the limit you can see, next to money. |
+| A back strip of 2 more rows costs $50 | It gives a farm that has filled its lot somewhere to go, at a price that competes with a coop and its runs. (Open question: nobody buys it, see below.) |
+| A coop holds 2 birds, and each run joined to it adds 2, up to 4 runs | Room is what you built, tile by tile. At 4 a run the lot never got tight in play, so it is 2. A full home (coop and 4 runs) holds 10 birds and takes 5 tiles. |
+| Runs must touch their coop or one of its runs | The shape of a home matters, and runs compete with fences, gardens and the shed for the same tiles. |
+| Garden: feeds 6 birds of the coop next to it (not in Winter). Feed shed: holds 8 bags. Coops hold 2 bags each. | Placement matters: buildings help the coop they touch, and feed storage has to go somewhere on the lot. |
+| Brooder (10 chicks) and incubator (10 eggs) are buildings on the lot | Hatching and raising chicks takes room you can see, not a menu. |
+| Crowded homes lay half and lose a heart. Badly crowded homes lose a bird in the crush. | Overcrowding has to hurt, and the bird lost has a name. Chicks leaving a full brooder make the pinch happen without warning, so advice warns a season ahead. |
+| Every invisible system was cut or put on the lot: danger tokens, flock ages and spare pens are gone | If you can't see it on the lot or on a bird, you can't care about it. |
 
-## Chick training, incubator, heaters
+## Predators you can see coming
 
 | Call | Why |
 |---|---|
-| Chick training ($30) is one brooder for up to 20 chicks; they stay at least 1 season and must leave by 2 (if you don't move them, they go to the first pen with room, else join the smallest flock) | Keeps chicks from piling up in the brooder forever. |
-| Training options: sex them ($1 a chick: cockerels go to the spare pen), vaccinate ($1 a chick, once: immune to disease), train specials once per brood ($5: a 5 is a broody, a 6 a mother hen; special feed $10: pick one, succeeds on 4+) | "Develop mother hen, broody hen with dice rolls"; "special feed allows choice in specialization rolls". |
-| Heater: a flock under 4 seasons old in a pen without a heater rolls every season: up to all lost at 0 to 2 seasons, up to half at 3 | As written ("up to all in the first and second season, up to half in the 3rd and 4th"); the brooder needs no heater. The pasture can't have one, so chicks belong in coops. |
-| Incubator ($25): up to 24 fertilized eggs, hatch next season (3+ on a die) into the brooder or a new flock | Simple and visible. |
+| Fox, raccoon, possum and snake come in on the ground, from the field (raccoons and possums also from the road), down one column. Hawks and owls drop on runs without netting. (Dec 21: now from four sides, with the way in hidden; see "Predators from four sides" below.) | A column is a simple rule you can read on the grid, and it makes where you put fences and traps the defence decision. |
+| A threats list shows each danger, how far off it is (tonight, next season, by season) and what stops it | You plan for something you can see coming. Every row names its fix. |
+| Tonight's ground threats are drawn on the lot: a dashed path down their column to the first thing they reach, labelled FENCED, TRAP SET, LOCKED, SAFE or OPEN! in green or red. (Dec 21: now a mark on every way in from tonight's side, red or green.) Sky threats circle over the field. | The forecast becomes a picture. `wouldMeet` works out the result with no dice, so the label never lies, except for the fox's dig, which is shown as "FENCE 5/6". |
+| A fox digs under a fence on a 6 | Careful farms never lost a bird, so losses never got personal. One chance in six keeps the fence worth building but not a guarantee. A trap is the sure answer. |
+| A predator that gets a meal makes a den (at most 1) and comes back down the same column (Dec 21: the same way in, from the same side) | Losses repeat if you don't fix them, and you know exactly where to put the fix. |
+| A rooster may fight a predator off, and the news says so by name | It gives the rooster a job and a moment. |
 
-## Housing and improvements
-
-| Call | Why |
-|---|---|
-| Coop $40 holds 1 flock; extension $30 makes it 3; pasture $50 holds 10 flocks (one per farm); meat coop $35; up to 6 coops | As written, with prices chosen so growth competes with feed and repairs. "Bigger coops allow more chickens" is the extension. |
-| Improvements are per pen: door/lock, dig guard/buried mesh, fence/strong fence, roof/reinforced roof, feeder/sealed feeder, waterer/water station (basic $4-5, advanced $8-10); heater $6, lights $5, mobile grazing $8 (pasture), trap $4 (up to 2), cleaning $2 | The notes' list. |
-| Every Spring advanced drops to basic and basic wears out; heaters, lights and grazing are gone; traps stay until used | "Must be replaced at the start of every new year (advanced turns to regular; regular is removed)." |
-| Cleaning is bought each season and protects the next season (no disease roll, no rats, snakes do half) | "Cleaning must be done each season." |
-| Rats: a pen with flocks, no feeder and no cleaning adds $3 to the season's feed bill | "Feed containers reduce rats." |
-| Disease: an unvaccinated flock in a pen not cleaned last season loses a quarter on a 1 (water station: never) | "Cleaning reduces disease", "water reduces disease", "vaccinations protect against basic disease". |
-| Lights: Winter laying at 3/4 instead of 1/2, and each flock in that coop takes a danger token | As written ("medium level", "earn a danger token"). |
-
-## Predators and danger tokens
+## Every bird is someone
 
 | Call | Why |
 |---|---|
-| One new predator each season (from the first Spring); its kind is weighted by season (hawks in Spring/Summer, owls in Fall/Winter, foxes in Winter/Spring, snakes in Summer) | "Draw for a new one each season." |
-| A predator that eats (birds or eggs) stays and attacks again next season; one that gets nothing leaves; at most 3 about | "They remain until they stop eating chickens." The cap stops a pile-up. |
-| Which farm: roll a die over the farms; if that farm has no danger token and another does, roll once more and take it. A returning predator looks for tokens of its own kind | The notes' reroll rule, applied once. |
-| Which flock: any flock it can reach, at random (hawks: pasture flocks and coops without a reinforced roof; snakes: young flocks or farms with eggs) | "Roll to determine which coop." |
-| Kills: hawk up to half (half × roll/6), owl and fox up to the whole flock (roll/6), raccoon up to 10 (10 × roll/6), possum 1 or 2 birds and 2 eggs, snake up to half the stored eggs and up to half a young flock | The notes' maximums, scaled by one die. |
-| Order of defence: trap catches 4 (ground predators) and is used up; rooster fights off 5, mother hen 3, broody hen 2 (not against owls, which come at night); then each improvement that works on that predator halves what is left, and an advanced one keeps it out | The notes' order (traps, roosters 5, mother 3, broody 2, then improvements). "Halve, or stop if advanced" makes the levels matter and is easy to read in the news. |
-| Danger tokens are on flocks, at most 3 each; one for any bird lost to a roll (predator, cold, disease, crowding, merging, adding a special, hunger) or eggs eaten; one comes off at the end of a season in which the flock lost nothing and never rolled to survive | Combines "removed if no chickens killed that season" and "1 removed when the flock didn't roll for survival" into one gentle rule; removing all at once made tokens meaningless. |
-| Snakes also eat from the eggs gathered that evening at a farm they raided | "Will eat up to half the eggs every time you gather." |
+| Every bird has a name, a breed, a look (comb, markings, colour), one or two quirks, hearts, a mother and father, a life log and a ribbon shelf | Every loss or gain should be personal. The card answers "who is she?" |
+| Names never repeat on a farm, not even after a bird dies, and you can rename any bird | A new Pepper would cheapen the first one. |
+| Quirks: bossy, broody, escape artist, early riser, show-off, timid. Each does one visible thing. | Quirks give birds personality and make the news about someone. Each changes play a little, so you notice it. |
+| Hearts 0 to 5. A fed, roomy coop brings a bird up to 3. Above 3 takes petting: up to 3 pets a season (a timid bird counts double). Hearts raise laying and fair scores. | A bond you build by choosing whom to spend time with. Capped at 3 a season so it is a choice, not a chore for everyone. |
+| Chicks take looks and a quirk from their mother and father, and the card shows the family tree | Bloodlines: you watch Bramble's daughter grow up and win. |
+| Each bird is drawn on the lot in its own home, in its own colours | You see who is where. The side list on desktop names every bird by home. |
 
-## Feed
+## Losses and old age
 
 | Call | Why |
 |---|---|
-| Feed is paid at the start of every season (including Spring) from cash: store $1 a bird, organic $2 a bird, feed crops $6 a flock (the "crop cards"); chicks in training eat free | Paying a year up front in Spring was a big hidden lump; per season keeps the pressure steady. |
-| Organic feed makes every egg organic (+$3 a dozen at the market, organic orders); feed crops make eggs from pasture flocks free range (+$2, free-range orders) | As written. |
-| Short of money for feed: pay what you have; about half the unfed birds starve (largest flocks first) | "Run out of food, lose chickens." |
+| A lost bird leaves a grave on the lot with her name and how she died. The end screen lists them "In memory". | Losses should stay visible. |
+| The morning after a loss the flock is "quiet today, they miss X". Birds that shared her home lose a heart, unless an old pet hen lives with them. | Mourning makes a loss cost something beyond the bird. |
+| The morning report shows the birds lost with their portraits, the good news (eggs, top layer, fights won), the chicks born by name, and the mood of the flock | The morning is when you find out what happened to whom. |
+| A hen stops laying at 12 seasons. You choose: keep her as a pet (she eats but calms the coop and stops bossing), sell her, or process her. | The old-hen dilemma: sentiment against the books, every time. |
+| Pet hens die of old age (a 1 on a die from 16 seasons) | A pet is not forever, and her grave says she lived a long life. |
 
-## Market, orders, money
-
-| Call | Why |
-|---|---|
-| Shared supply each season: hatchery chicks 60/30/10/0 (60% straight run, 40% pullets), feed store straight run 20/20/0/0, farmers market fertilized eggs 36/24/12/0 | The notes' "most / medium / low / none". |
-| Prices (start, low to high): eggs $8 a dozen ($5-14), fertilized $14 ($9-20), straight-run chick $3, pullet $5, laying hen $9, rooster $11, mother hen $30, broody hen $22, processed bird $6 | Chosen so a hen pays about $4 a season over feed and a careful farm grows slowly. |
-| Prices move once a season: eggs up when every egg order was filled, down when 2 or more expired or the market was flooded with spot sales; chicks and fertilized eggs up when sold out, down when lots were left; meat with its orders | The notes' supply-and-demand rules. |
-| Orders: 5 or 6 open at a time, each lasts 2 seasons, first farm to fill it gets it: supermarket (8-16 dozen at the egg price), restaurant (4-7 dozen, +$2), farmers market (2-4 dozen, +$4), organic and free-range buyers, backyard hatchers (fertilized), restaurants (processed birds), private buyers (roosters) | "Supermarkets pay less but take larger orders; restaurants medium; farmers markets more money, smaller orders." |
-| Spot sales at the market any time, at the market price; processed birds keep (freezer); eggs keep one season | "Eggs last until the end of the next season." |
-| Private sellers: 2 or 3 offers a season (a rooster, a mother hen, a broody hen, or 4-8 laying hens) | "Roosters only bought and sold by private sellers"; "special chicks" became these special birds. |
-| Selling live: the birds are listed; farms later in the turn order can buy them; at the end of the season a die decides if an outside buyer comes (2+ in Spring, 3+ Summer and Fall, 4+ Winter). Unsold hens go back to their flock if it has room, unsold specials to a flock without one; otherwise they are gone | "Selling pays more than processing but if no one buys them it is a loss"; "take the animals back if you can". |
-| No haggling with private sellers | Negotiation doesn't work well against bots on a phone. Fixed prices that move with the market stand in for it. |
-
-## The county fair
+## The season
 
 | Call | Why |
 |---|---|
-| One fair a year, at the end of Summer or Fall (chosen at random at the start), announced on screen from the start of the game | "Happens at random times." Known a season ahead so you can prepare. |
-| Six of the eight categories each fair: 3 public from the start, 3 secret until the show | "3 achievements are public knowledge, 3 revealed at time of show." |
-| Categories: oldest flock, most chicks (first-year birds), safest farm (fewest birds lost since the last fair), most chickens, most fertilized eggs in storage, most roosters, oldest pet flock, most pets | The notes' list. A category nobody has any of gives no ribbons (except safest farm). |
-| Ribbons: 1st (blue) $25, 2nd (red) $10; with 2 farms only 1st; ties share | With 3 ribbons and 4 farms nearly everyone placed every time; fewer ribbons make them count, and keep prize money from undoing the money pressure. |
-| The fair is a big moment on screen: ribbons, every category's winners, secret categories revealed | Owner: the fair is a highlight, about the animals. |
+| Each season: work the lot (build, move, pet), take one trip off the lot (the market, or the county fair in Summer), then pay the bills and the night comes | Market and fair are trips away from the lot, as asked. One trip a season keeps the choice sharp. |
+| Bills are a list you can skip line by line, and each line says who pays if you skip it: feed from the neighbour (named birds starve), vet for a named bird, bedding per coop, and the land payment (owed, with a late fee) | A skipped bill lands on named birds. You see whose hunger you are choosing. |
+| The fair is in the day, before the night. Three classes (best hen, best rooster, best young bird) and Best in Show. Each entry gets a judge's comment. | Judging before the night means a chick hatched that night can't win. The comments make the show about the bird. |
+| Ribbons go on the bird's shelf and on her coop on the lot | Wins stay visible. |
+| Seasons change the lot: blossom in Spring, long grass in Summer, leaves in Fall, snow in Winter | The year should feel like it passes on the land you farm. |
+| The night plays out on the lot: predators walk in from their side, stop at a fence or get in, birds are taken by name | Watching it happen is what makes it personal. The screen shows the night before the new season, and the morning card waits for a tap. |
 
-## Bots and pacing
+## The economy
 
 | Call | Why |
 |---|---|
-| Three hidden bot styles: grower (more chicks, a pasture, a meat coop), guard (locks, fences, cleaning, vaccines), showman (organic feed, specials, roosters, chases the fair). Styles are dealt at random and never shown | Different rivals each game. Measured win rates in all-bot games: guard about 45%, grower 35%, showman 20% of the games they play. |
-| A rival plays its whole turn, then the news plays it back a step at a time (about 0.9 s a line, 2.4 s for big moments). Runs of small purchases read as one line | The shelf rule that bots are watchable, without a minute of waiting per rival. Skip jumps to your turn; Fast bots (menu) shortens the beats. |
-| No online play, no pass-and-play | One player against bots was the brief. |
+| Start: $70, 2 bags of feed, 36 fresh eggs, a coop with three runs, 6 red hens and a rooster | Enough to build a little and buy a few birds in the first Spring, and a lot that is already a third used. |
+| Eggs: $6, $6, $7, $8 a dozen by season. The stall takes 14 dozen a farm a season at full price, then $2. | Laying more than you can sell doesn't pay, so you can't just fill the lot with layers. 14 is where careful farms grow but don't run away. |
+| Bills: land $5, bedding $1 a coop, vet $4, feed $6 a bag (neighbour's feed $8 when you run short) | Small sums you can still miss. Feed is the big one. |
+| Prizes: 1st $20, 2nd $8, Best in Show $10 | The fair pays enough to be worth a trip in place of market. |
+| Winner: the farm worth most at the end: cash, birds at market price, half what the buildings cost, less what is owed | Growing a good flock counts, not just cash, so nobody sells out the flock in the last season. |
+| A careless farm can go broke, and a careful one rarely does | Measured over 300 seeded games: careless farms end at about −$6; careful bot farms broke 7 times in 900. |
 
-## Open questions for you
+## Rivals
 
-1. **Score:** is "worth at the end" (cash plus birds at today's prices) right, or should ribbons count separately (for example, the most blue ribbons wins outright, money breaks ties)?
-2. **How tight should money be?** Right now a careful farm roughly triples its worth over 3 years and a careless one goes backwards. Tighter means fewer chicks and more selling; looser means bigger flocks.
-3. **"After age 4":** did that mean 4 years, 4 seasons, or something else? The game uses seasons: half eggs from 9 seasons, pets from 13.
-4. **Feed timing:** pay every season (now) or buy a year of feed in Spring as in the notes?
-5. **Negotiating with private sellers:** worth adding (offer a price, the seller rolls to accept)?
-6. **Danger tokens:** one off per quiet season (now) or all off after a season with no kills?
-7. **Heaters:** should first-year chicks in the pasture be allowed at all? Right now they can go there but always roll against the cold.
-8. **Pets:** should pets earn anything (petting zoo money, fair entries) besides the fair categories?
-9. **Two-player or family mode:** pass-and-play for 2 to 4 people on one device would fit the board game. Wanted?
+| Call | Why |
+|---|---|
+| 1 player against 1 to 3 bot farms, each with a style: grower, guard or showman | The fair and the market stall need rivals. A style gives each a lean you can read. |
+| Bots act one step at a time and never see the dice ahead | Tested: the bots' choices don't change when the hidden dice do. |
+| Bots keep room for chicks before buying birds, and keep $4 to $6 over a building's price | Without this the bots crowded themselves and lost birds every season. |
+
+## Open questions
+
+- The showman bot wins only 17% of games (grower 52%, guard 32%). The fair may not pay enough to make showing a strategy on its own.
+- Nobody buys the back strip, bots or me. Either it needs to be cheaper or the lot needs to fill faster.
+- Every starting hen retires in year 2. The keep, sell or process choice is good once and repetitive six times running. Staggering the starting ages would help.
+- Flock size against knowing every bird: by year 3 a flock is about 16 birds and most of the red hens look alike. I knew 5 or 6 by name. A smaller cap or stronger looks may be needed.
+- Petting 3 birds a season through their cards is busywork once the bonds are built.
+
+
+## Starting flock (Dec 21, 2026)
+The six starting hens are a mix of breeds (3 Red, 2 Barred Rock, 1 Silkie) and ages (2 to 8 seasons). Before, all six were Red hens of nearly the same age: they looked alike and all stopped laying in the same year, so the keep, sell or process choice came six times in a row. Now each hen is easier to tell apart, and retirements arrive one at a time. Sims: careful farms going broke rose from about 1% to about 2%, still rare.
+
+## Fertile eggs, crosses and the real mother (Dec 21, 2026)
+Andy: "[fertile eggs] should be worth more, and if we are tracking family tree, a different rooster breed from hen breed would give a different fertilized egg." Built red first: `tests/regress-fertile-eggs.js` failed on the old game (every chick took its father's breed; a broody hen was recorded as the mother of eggs another hen laid; the incubator credited every chick to the coop's best-scoring hen; no way to sell hatching eggs), then passed.
+
+| Call | Why |
+|---|---|
+| Fertile eggs are batches that remember the hen who laid them and the rooster who fathered them (and their parents, for the tree). Plain eggs stay a count. Both spoil overnight. | Each chick ends up with its real mother and father. |
+| The father of a coop's eggs is its best grown rooster (show score, then the oldest bird). The coop card and the rooster's card say so. | A coop with two roosters still has one clear father; it is the bird you would pick for the fair. |
+| Same pure breed: that breed. Red × Barred: Sex-link (lays 13, show 1). Red × Silkie: Red Silkie cross (8, 2). Barred × Silkie: Barred Silkie cross (7, 2). A cross or mix parent: Barnyard mix (9, 0). Either way round. | As asked. My call: two crosses of the same kind (Sex-link × Sex-link) also give a Barnyard mix, because hybrids don't breed true, and "anything with a cross parent" reads that way. |
+| Crosses sell as birds for a little less than the pure breeds they come from (Sex-link hen $7, rooster $4; Silkie crosses $7–8; Barnyard mix $5, rooster $4) and are never stocked at market. | A Sex-link is the best layer but nobody shows one; a mix is worth the least. Keeping crosses out of the market makes them something you breed. |
+| Crosses look like both parents: a Sex-link is red with its Barred parent's bars and a pale neck; the Silkie crosses have the Silkie's fluff in the other parent's colours; a Barnyard mix is patched. | You can tell a cross on the lot without opening a card. |
+| A broody hen hatching another hen's eggs is the foster mother (`fam.fo`): "Raised by Bea" on the card and the tree, "hatched here to Alice and Rex, raised by Bea" in the story. Chicks stay with the hen that hatched them. | The tree is true, and the foster mother still gets her moment. |
+| Hatching eggs: a dozen of one kind (by the chicks they hatch into) at Red $10, Barred $12, Silkie $18, Sex-link $11, Silkie crosses $9; Barnyard mix sells only to eat. 2 dozen a farm a season, then they sell at the eating price. | As asked. The 2 dozen is per farm (not shared between farms like eating eggs), so a rival can't use up your share. |
+| Selling eating eggs takes plain eggs first, then the fertile eggs worth least for hatching. | So "Sell all" never throws away your Silkie eggs at $6 before you see the hatching stall. |
+| The player picks which lot of eggs a broody hen or the incubator gets ("Sex-link chicks: 12 Barred × Red eggs from coop A, laid by Dottie and Goldie, father Bruno"), with a picture of the grown bird. Without a lot (old tests, bots that don't care) the biggest lots go first. | You choose the chicks before committing. |
+| A nest gets one egg from each hen in turn, so a clutch from a lot has every hen's eggs. | Chicks of one clutch are half-siblings, which makes a better family tree. |
+| The 36 starting eggs come from the starting hens and the Red rooster: 21 Red, 12 Barred × Red (Sex-link) and 3 Silkie × Red. | Crosses show up from the first season, and a full dozen of Sex-link eggs is ready to sell or hatch. |
+| Bots sell up to their 2 dozen hatching eggs while they pay more than eating eggs (dearest first), keep the rest for broody hens, and hatch the lot that suits them: growers want layers (Sex-link), showmen show birds (Silkie), guards a balance. No randomness, and nothing hidden is read. | They play the new rule like a farmer would; no-peek still passes. |
+| Saves are version 4; a version 3 save is refused with the "old version" message. | The egg state changed shape. |
+| Toasts show one at a time (the newest). | Brief 12: one message at a time. Building two things in a row stacked two toasts over the card. |
+
+Balance (1000 sims, 3 years): average farm worth went from $279 to about $393, careful farms broke 57 of 2999 → 9 of 2999, eggs laid per farm 766 → 949, birds at the end 12 → 17. Hatching eggs add about $8–12 a season per farm and the Sex-link is the best layer, so the whole economy is richer. Grower wins 52% (same), guard 31 → 37%, showman 17 → 11%. If this is too generous, the lever is `HATCH_DZ` (1 dozen a season) or the prices in `HATCH_P`.
+
+## Roosters are written as roosters (Dec 21, 2026)
+Andy, from Bruno's card: a rooster was "Bossy ... unless she is content", with "Eggs in her life" and "Laying this season". Red first: `tests/regress-rooster-words.js` plays seeded games and reads every news line, life story, bird card, sell and process sheet, memorial card, flock row and fair result, and fails on a rooster called she/her/hen or given eggs, laying, broody or sitting, and on a hen called he/him/his. On the old game it caught: the bird card (egg lines; Bossy, Timid, Escape artist, Early riser and Broody quirk text), the flock list ("Broody" on a rooster), the news (a sick rooster "off her feed. She needs the vet", a bossy rooster "Time with her", an escaped rooster "pleased with herself") and the fair ("A sound, honest working hen" for a Red rooster; "The judge can't take her eyes off him", which read as if he were the judge's).
+
+| Call | Why |
+|---|---|
+| Each quirk has his words: Bossy and Escape artist with he/himself, Timid "Jumps at shadows. Petting him counts double", Early riser "His daughters may take after him and lay 2 extra eggs a season", and Broody becomes "Family man" (his daughters may take after his side). | The rule is the same; a rooster's only egg-related effect is what his chicks inherit. |
+| A rooster's card shows what he does: which coop's eggs he fathers and what his chicks will be, how many chicks he has fathered, and that foxes and raccoons take one bird fewer from his coop. No egg lines for roosters, cockerels or chicks. | What a rooster is for should be on his card. |
+| A hen's card adds "Her eggs: fertile, by Bruno: Sex-link chicks" (or plain) and how many chicks came from her eggs or she raised for others. | Ties the egg work to the bird. |
+| The judge "can't look away from him"; a rooster with nothing else to say gets "A fine, upstanding rooster." Chicks' cards say "Its story". | |
+
+## The graveyard under the old apple tree (Dec 21, 2026)
+Andy: "can we setup a mini graveyard for the chickens lost? and their stories?" Before this a farm kept the last 12 lost birds (the oldest fell off), each as a line of numbers; her life story, family and who missed her were thrown away at death; the little markers on the tile where she died sat under the tile's tap area, so a real tap opened the tile, not her; and opening her by name said "Mabel is gone." Red first: `tests/regress-graveyard.js` starves a 20-bird coop until more than 12 die and checks every grave, then taps the headstones on a phone and a desktop.
+
+| Call | Why |
+|---|---|
+| The graveyard is a strip beyond the field, at the top of the lot: an old apple tree, a low picket fence and a row of small headstones, each with the bird's initial. It appears with the first loss; until then the lot is as it was. | It takes no building square and changes nothing in play (the sims are unchanged). At the top it is on screen as soon as the lot is, on a phone too. Appearing with the first loss makes that moment visible without a graveyard waiting from day one. |
+| One stone per lost bird, oldest first; the newest has fresh flowers. Up to 14 a row and 3 rows; past 42 the oldest share one "+N" stone and all of them are in the list. Each stone is a 20×26 tap target. | Every bird has her own stone you can tap; a careless farm (about 15 losses in a game) still fits in one or two rows. |
+| Tap a stone: her story. Tap the tree (or "Everyone under the apple tree"): the list of everyone, newest first. The flock page's "In memory" rows, the morning's "We lost" rows and the end screen's list open the same story. | One story card, reachable from wherever her name shows. |
+| The story: her portrait (faded a little), "In memory of Mabel", breed, sex and age, where she came from, her quirks; a line for her headstone; when and how she died; who missed her; eggs laid, ribbons, her hearts at the end; mother, father, foster mother, her chicks and the chicks she raised; her life log. | As asked. Every name of a bird we know is a link: to her card if she is alive, to her story if she is not (with a small candle). The living bird's card now links its family the same way. |
+| The headstone line is built from her own record, at most three short sentences, in this order: fair (Best in Show, 1st, ribbons), eggs laid (hens), "Mother of Pip and Clover" / "Father of ...", "Raised Fern as her own", "Stood up to a fox to save the coop" (a rooster who fought one off), "She adored you" (4 hearts or "became your friend"), "Kept the coop calm in her old age" (a pet), surviving a predator, pulling through an illness, then a line from a quirk ("Always up before the sun", "Bossy to the end", "A born mother"), then where she came from. | True lines, not filler; the fair and her chicks are what a player remembers. |
+| How she died is said gently: "was taken by a fox", "went hungry when the feed ran out" (the record still says "starved"), "was lost in a crowded coop", "slipped away in the cold snap", "died of an illness", "died of old age". The morning's "We lost" uses the same words. | Bittersweet, never grim. |
+| A grave keeps: her quirks, hearts, ribbons, family (`fam`), her life log, the names of her chicks (`kids`) and of the chicks she raised (`raised`), who missed her (`miss`), or the old pet who kept the coop calm (`calm`). Chicks hatched after she died (from eggs she laid) are found when the card opens. | The story has to survive the bird. Nothing in play reads a grave. |
+| Every lost named bird is kept. Past 40 graves on a farm, the oldest keep the first line and last two lines of their story ("3 older lines faded"). | Trim the stories, not the birds. A grave with its story is about half a kilobyte; bots lose about one bird a game, so a save grows by a few kilobytes at most. |
+| Graves from older saves (no story fields) still open: whatever they have, and "Her story from before was not written down." | Old saves still load. |
+| The markers on the tile where a bird died are gone. | They couldn't be tapped, and with every bird kept they would cover the lot. |
+| Birds sold or processed are not in the graveyard; opening one by name says "That bird has left the farm." | They weren't lost. |
+| How to play has a line about the apple tree, and the morning after a loss says where she rests and to tap her name. | |
+
+## The first expansion: chick school, four breeds, ducks, the market stall (Dec 21, 2026)
+Andy: "I think we need to imagine new ways to expand it (maybe other animals, equipment to buy, things only sold at the
+market, etc)? also, more breeds would be great. I think we only have 3 right now...and most of my chicks come out as
+roosters. Do we still have the chick training facility?" Four parts, each red first: a failing test committed alone
+(`tests/regress-chick-school.js`, `regress-new-breeds.js`, `regress-ducks.js`, `regress-market-stall.js`), then the
+build until it passed.
+
+### Chick school
+
+| Call | Why |
+|---|---|
+| A lot building ($20), not a menu. On a chick's card, the brooder's card and the school's own card: vent-sex ($1), vaccinate ($1), and once sexed a lesson ($2). | It comes back as the "training facility" Andy remembered, and it has to earn its square. |
+| Vent-sexing tells you now, at an honest 50/50. It never changes the odds. | "Most of my chicks come out as roosters" was bad luck (and the start rooster's chicks): the fix is knowing early and having good things to do with cockerels, not loading the dice. |
+| A pullet's lesson makes her Motherly (broody twice as often). A cockerel's makes him a Guard: foxes and raccoons take 2 fewer from his coop (a plain rooster 1), and he keeps the peace with a second rooster. | Two real jobs for extra roosters. The guard quirk is taught, never inherited. |
+| Vaccinated chicks never fall ill. | A cheap, visible insurance. |
+| Sex-link chicks show their sex at hatch (pullets red, cockerels pale), free. | That is what a sex-link is for. |
+| At market a known pullet chick sells for $3, a known cockerel chick $2, an unknown chick as before. The swap meet (below) takes roosters too. | Ways to handle extra roosters: sell young, keep one as a guard, swap him. |
+| Chick school takes chicks only, not ducklings. | Lessons are about chickens; keeps the duck rules simple. |
+
+### Four new breeds and egg colours
+
+| Call | Why |
+|---|---|
+| White Leghorn: lays 14, white eggs, flighty (gets out of runs without netting now and then). Easter Egger: 10, blue eggs, muffs and beard. Copper Marans: 8, dark chocolate eggs, feathered legs, sold only by the travelling trader. Buff Orpington: 9, big (eats 1½ shares), calm (shrugs off a bossy hen), often broody, a good mother (eggs under her hatch on a 2+). | Each has one thing it is for, visible in its art and card. |
+| An Easter Egger with a Red, Barred, Marans or Orpington hatches an Olive Egger (olive eggs). Other new pairs hatch Barnyard mix. `crossOf` is total and symmetric. | One new cross that teaches "blue × brown = olive"; the rest stay simple. |
+| Blue and olive eggs sell for the eating price + $4 a dozen, chocolate + $5, a rainbow dozen (3 each of 4 colours) + $8; 2 colour dozens a season per farm, then the eating price. The market shows each price as a sum: "$6 + $4 = $10". | The arithmetic is the game's name; the cap keeps colour eggs a bonus, not a money machine. |
+| Each breed has its own colours, comb, muffs, feathered legs or size in portraits and on the lot; eggs are drawn in their colour (chocolate speckled). | You should tell a Marans from an Orpington at a glance. |
+
+### Ducks
+
+| Call | Why |
+|---|---|
+| A pond ($15) holds 4 Pekin ducks. The market sells laying ducks, drakes and ducklings. Ducks live only at a pond, chickens never. | A second animal with its own home, small enough to fit on the lot. |
+| Duck eggs sell for the eating price + $4 a dozen, 2 dozen a season (tuned down from + $5 and 3 dozen, see balance). | Worth having, not a replacement for hens. |
+| The pond needs clean water: a $2 bill each season. Skip it and the pond turns to mud (drawn brown), its ducks lose a heart and may fall ill, until you pay. | "Messy fun cost": ducks are a chore you can see. |
+| Foxes love ducks: a fox whose way in reaches the pond takes some. Hawks and owls never take a duck, snakes never a grown duck. | Their own predator story, using the same forecast and fences. |
+| A drake makes duck eggs fertile; no hen will sit on them, so they hatch only in the incubator, and take 2 nights. Ducklings grow up in the brooder and move to the pond (or go to a neighbour if it is full). Ducks never cross with chickens. | Slower and different from chicks; keeps broody hens for chickens. |
+| Ducks have names, quirks in pond words ("Quacks before dawn"), stories and graves like everyone else; a drake is "he". Ducks are not shown at the fair. | Every bird is someone. |
+
+### The special stall at market
+
+| Call | Why |
+|---|---|
+| Each season one special stall: the travelling trader (Marans pullets, $14, and boxes of 6 Marans or Easter Egger hatching eggs, $8, to set that night), chick days (Spring and Summer: sexed pullet chicks, $2 more than plain), the swap meet (a spare rooster for a pullet of the day's breed), the feed mill (feed $5 a bag instead of $6, and a $8 sack of heritage grain: that night each hen who lays lays 2 more eggs), the show-grooming kit (Spring and Summer: $4, +1 show score until the fair). | Things only sold at market, and a reason to look every trip. |
+| Never the same stall two seasons running. The market's front page names today's stall before you drive. | Worth checking, and you can plan the trip. |
+| One stall for every farm with one stock: what a rival buys, you can't. | Rivals see the same stall; it is a small race. |
+| Bots use it: they swap spare roosters, buy mill feed and grain when enough hens lay, Marans pullets and chick-day pullets when they have room and money, and showmen groom their fair birds. | The rivals should play the same game you do. |
+| Old saves (no stall) load and play; the next dawn sets one up. | Old saves still load. |
+
+### Test corrections after the red commits
+Only one: `regress-market-stall.js` set up its farm with 2 bags of feed and room to store 2, so the mill test could
+never buy feed. The farm now gets a feed shed, as the ducks test's farm does. The expectation (mill feed costs less than
+a usual bag) is unchanged.
+
+### Two word fixes found by the rooster-words test
+A chick with the Escape artist quirk could get out of a run and be "very pleased with herself", then grow into a
+cockerel: chicks now stay close and only grown birds escape. The trip summary listed a swap-meet pullet by name right
+after "1 barred rooster"; it now says "a Barred pullet from the swap meet" and the news names her in her own sentence.
+
+### Balance (300 all-bot games, 3 years)
+Before: average worth $390 (10th $234, 90th $535), careful farms broke 5 of 900, showman wins 11%, guard 40%, grower
+52%. After the four parts and tuning: average $411 (10th $250, 90th $576), broke 2 of 900, showman 17%, guard 35%,
+grower 50%. Before tuning it was $425: duck eggs went from + $5 to + $4 and 3 to 2 dozen a season, the trader's pullet
+$12 to $14 and heritage grain $6 to $8. The game is about 5% richer with the new options, and the showman (who now
+grooms and keeps Orpingtons) wins more often, which evens the styles.
+
+## Motherly hens, smarter bots, and the market's birds in tabs (Dec 21, 2026)
+Andy asked how Motherly hens differ from broody ones, and suggested broody hens sit on eggs while Motherly hens take
+chicks and protect them, maybe instead of a brooder. He also asked for bots that hatch ducklings and buy rare eggs, and
+said the market's bird list was "terrible": it should be in categories and tabs, each with a picture of what's in it.
+
+### Broody and Motherly are two different jobs
+- **Broody** stays as it was. She sits on up to 6 eggs (yours, or the trader's box), or adopts incubator chicks when her
+  nest is empty.
+- **Motherly** is the hen quirk that used to say only "goes broody often". Now a grown, healthy Motherly hen raises
+  up to 6 chicks in her own coop, in any season, instead of a brooder:
+  - bought chicks (the market and chick days ask "Bought chicks go to: the brooder or Clover");
+  - chicks from the brooder (her card has "Give her chicks"; a brooder chick's card offers her);
+  - chicks hatched in the incubator when the brooder is full.
+- Her chicks start a heart happier. Snakes and cold snaps pass them by: the news says she "puffed up and drove it
+  off". She lays half while she has chicks.
+- Each chick takes half a place in her coop. That is the real cost: a coop full of chicks is a coop not full of
+  layers. Grown chicks stay if there is room, and otherwise move to the coop with the most room (the news says so).
+- Ducks are never mothered, and no hen mothers ducklings: ducklings need a brooder, then a pond.
+- Motherly still means she wants to sit on eggs twice as often. A Motherly hen in the incubator's or broody hen's path
+  can do both jobs, one at a time.
+- On screen her card says "Mothering 3 chicks: Peep, Bean, Sprout, with her in coop A, safe from snakes and the
+  cold. She lays half while she has chicks." A broody hen's card talks about eggs.
+
+### Bots
+- Growers and guards start a pond with a drake. They hatch ducklings in the incubator, but only as many as the pond
+  will hold.
+- With the trader at market, a farm that wants his eggs does two things:
+  - before the trip, it keeps 6 incubator places, or one broody hen's nest, empty;
+  - at the stall, it buys a box when it has room for the chicks, or can add a run or a coop. It sets the box that night.
+  - Who wants a box: showmen and growers always; guards when they have more than $40.
+- Chick days: the grower always buys, the guard when it has cash, and the showman for a show breed.
+- Motherly hens:
+  - an old pet, or a showman's low-laying Motherly hen, takes the brooder's chicks;
+  - when the brooder is full, bots buy chicks for a Motherly hen.
+- 300 all-bot games, counted by the new `tests/regress-bots-new-stuff.js`. Before → after:
+  - ducklings hatched: 0 → 639 (in 159 of 300 games);
+  - rare boxes bought: 0 of 2878 trader visits → 446 (38% of the 1176 visits with incubator room or an empty broody
+    nest); 338.5 boxes' worth were set to hatch;
+  - chick-day buys: 77 → 296;
+  - chicks given to Motherly hens: 0 → 876 (in 183 games).
+
+### The market's birds, in tabs
+- Four tabs: Hens (pullets and laying hens), Roosters, Chicks and Ducks. Each tab shows how many are for sale, and
+  the picked tab stays picked for the trip.
+- On top of each tab is a picture drawn from the birds in stock: hens by the fence and the coop, a rooster up on a
+  post, chicks under a heat lamp in straw, ducks on a pond with ducklings on the bank.
+- Rows are grouped by breed. Each group has one line about the breed; tap ⓘ for the whole description. A row is a
+  portrait, then "Pullet / $7 each · 6 left · lays next season", then +1 and +3 (44px tall), all on one line.
+- The rooster rows no longer read "Red chicks: a great layer ... plain at the fair". The Roosters tab says once what a
+  rooster does.
+- Three breed descriptions had a lowercase word after a colon (Leghorn, Orpington, Pekin) and now use a comma or a
+  full stop.
+- The "Bought chicks go to" choice is in the Chicks tab. The room line at the top also counts places with Motherly
+  hens. Hens in one coop share its room, so two of them are not counted twice.
+
+### Test corrections after the red commits
+- `regress-motherly.js`:
+  - The browser setup now removes three of the starting hens. Coop A was full (8.5 of 8), so Clover had no room for
+    chicks, and the test was checking a farm where the rule says no.
+  - The quirk text check accepts "sit on eggs" as well as "broody". The older broody-picker test forbids the word
+    "broody" on a hen who isn't broody, and both rules hold.
+  - Screenshots scroll to the control they show.
+  - Selector update after part C: the test taps the market's Chicks tab before looking for the chick choice.
+- `regress-bots-new-stuff.js`:
+  - The rare-box bar was "1 box in 5 trader visits", counted over every farm. The request was to buy "when they have
+    incubator space or a broody hen", so it now counts only visits where the farm has incubator room or an empty
+    broody nest.
+  - The bar on those visits went up from 1 in 5 to 1 in 3.
+
+### A word fix found once bots bought rare boxes
+Chicks from the trader's box said "hatched here to the trader's hen and the trader's rooster". The rooster-words test
+read "hen" in a cockerel's story and "rooster" in a pullet's, 9 kinds of it, once bots set boxes often. A chick from a
+box now says "hatched here from the travelling trader's eggs". The news says "(the travelling trader's eggs: Marans
+chicks)", and the family tree shows "♀ the trader's Marans ♂ the trader's Marans".
+
+### Balance (300 all-bot games, 3 years)
+Before: average worth $411, careful farms broke 2 of 900, wins showman 17%, guard 35%, grower 50%. With Motherly
+hens only: $403, 2 of 900, 15/37/50. With the bots' new habits: $394 (10th $242, 90th $541), 5 of 900, 20/34/48.
+
+The bots are about 4% poorer, which makes the game a little easier for you. The money goes on boxes, coops for their
+chicks, and ponds with drakes.
+
+Tuning:
+- Coops built for a box's chicks need $25 to spare.
+- Hatches are capped by the coop room the chicks will grow into.
+- Ducklings are capped by the pond's room.
+- Bots no longer keep a pond place empty for a drake.
+
+Without that tuning, average worth was $383 with 6 of 900 farms broke.
+
+## Farmhands batch, phase 1 (Dec 21, 2026)
+Andy: "I like the reminders at the beginning of the season, but once they disappear, i can't remember what they are";
+"chick school seems to only teach mothering and guarding"; "having to click every chick at the training school";
+"we should be able to hire people to help us care for our pets"; "mark birds in our flock for sale at market...and no
+more than 1 pet per coop"; "it's kind of dumb we always start with the same names for the birds".
+
+| Decision | Why |
+|---|---|
+| A to-do row under the threats lists the season's jobs (`CM.reminders`: broody hens, feed, an open way in, birds overhead, a chick for school, mud, a sprung trap, a sick bird, an old hen to decide on, eggs to sell). A line opens the bird, square or tab it is about, and ticks itself off (struck through) when done; ticks stay for the season. | The morning's lines vanish with the toast; a list that stays and ticks off is a plan you can see. |
+| ☀️ Morning reopens the season's report; 🕑 Just now keeps the last 8 toasts. | "I can't remember what they were." |
+| Chick school opens one screen with every chick, ticked by default: "Sex all: 7 chicks × $1 = $7", vaccinate all, and each lesson for the ticked pullets or cockerels, cost shown first. The screen stays open after each job. | One tap for the group, and the sum before you pay. |
+| Seven lessons, one a bird. Pullets: Motherly, Show manners (the judge's 1 or 2 counts as 3), Good forager (half feed outside Winter), Brave (never Timid, never bolts from a run). Cockerels: Guard, Gentle (a grown Gentle rooster stops the bossing in his coop), Show strut (+1 show score). Taught quirks are never inherited. | Each lesson changes something you can see: the fair, the feed bill, the run, the bossing. |
+| Time with the birds is a sheet with everyone's hearts and "Pick for me" (fewest-hearts-a-coop-can't-lift first; the fair birds before Summer). | 9 taps a season became 2. |
+| The flock list has Select: tick birds, then "Move to coop B" or "Mark n for sale". At market, "Buy what tonight needs: n bags". | Moving 3 birds took 6 taps, now 5 (and 2 more birds cost 2 taps, not 4); feed for the night is 1 tap. |
+| Hired help: a farm kid ($3: a heart each for the 2 birds with fewest hearts, every night), a chore hand ($4: bedding, pond water and sprung traps done, those bills gone), a night watch ($5: scares off the first ground predator that would get in each night). Wages are lines on the bills; skip one and that helper leaves. They stand by the road on the lot; tap one for what they did last night. Bots hire when they can afford 4 seasons of wages and the job fits their style, and let help go when cash runs low and in the last season. | "Hire people to help care for our pets": each job is one you can watch happen. |
+| Mark for sale: a toggle on the bird's card and in the flock's Select; a price tag on the lot and in the flock list; at market "Your birds for sale" and "Sell all marked" in one tap. | Decide at home, sell in one tap. |
+| One pet a coop: keeping a second pet in a coop is refused with the reason and the coops without a pet to move her to (or mark her for sale). Old saves with two pets keep them; no new ones join. | Andy's rule; old farms aren't punished. |
+| Names start from a hash of the game's seed, the farm and the bird's id; pools are 168 hen, 75 rooster, 50 chick, 40 duck and 40 drake names (old ones kept). The dice are untouched, so the sim is unchanged. | Every game began with Pepper, Bramble, Olive, Dottie, Goldie, Agnes and Bruno. |
+
+Test corrections after the red commits (none loosened):
+- `regress-farmhands.js`: the kid check now strips Bossy from the test flock (a random bossy hen took the heart the kid
+  gave, so the check depended on the seed), and wants 3 hearts, not 2 (a fed coop gives the +1 on its own, so 2 passed
+  without the kid). The night-watch news check reads only predator lines (it matched the hiring line before).
+- `regress-group-chores.js`: it used `CM` in Node without loading the engine (a ReferenceError in the test itself).
+
+A bug the old tests caught: the night watch's variable shadowed the lot width (`W`), so no ground predator ever ate
+(chick-school, ducks and motherly tests failed, and the careless farmer got richer in the sim). Renamed.
+
+Balance (300 all-bot games, 3 years): before $394 (10th $242, 90th $541), careful broke 5 of 900, wins
+showman 20% / guard 34% / grower 48%; careless $3, broke 296 of 300. After phase 1: $393 ($245, $538), 5 of 900,
+20 / 33 / 49; careless $3, 296 of 300. No tuning needed.
+
+## Farmhands batch, phase 2: a market between the farms (Dec 21, 2026)
+Andy: "the only things I can buy at the market are things other farms are selling...and if I offer to sell, if they
+aren't sold, they are warned, then processed...we can still have the travelling guy come around with rare things";
+"marketplace logic so the prices aren't always the same...supply and demand...with graphs"; "I'm not sure where all
+the $ values come from"; "mousing over chickens at the market should give info as well".
+
+| Decision | Why |
+|---|---|
+| Birds at market are the other farms' listings (`CM.forSale`): each keeps its name, age, hearts, quirks and life story, and its card says where it was bred. Buying one moves the bird itself; the seller is paid and told. | A bird from a neighbour is somebody, not stock. |
+| The travelling trader is the only outside seller: ducks and drakes always, the special stall as before, and a breed's birds only while the farms list too few of that kind (`market.gap`: fewer hens than farms, fewer roosters than farms less one, no chicks in Spring). A note says why he has them. | Farms can always get birds (the sim's broke rate held at 5 of 900), but most birds now come from farms. |
+| Listing: mark a bird for sale and pick an asking price from a suggested one that shows its working ("Red rooster: usual $5 × 90% (roosters are down) + $1 for ribbons = $6"). Unsold after one night: warned, in the morning report and on the listing, with Lower the price and Take off sale. Unsold after a second night: processed at the lower of the process and base value. Bots live by the same rule: they cut a warned price to 3/4, or process the bird at home. | Andy's rule; the warning is the chance to act. |
+| "Sell all to the dealer now" stays: half today's value, at once. | A way out the same day when cash is short. |
+| Prices move each night with what the farms did: eggs against the 3 dozen a farm the town usually buys (cheaper over 2×, dearer under 0.6×, ±$2 at most, drifting back otherwise); feed against 15 grown birds a farm (+$2 / −$1 at most); hens, roosters, chicks and ducks by listed against bought (±8% a season, 70%–140%). A warned listing a farm takes home and processes counts as listed and unsold. | Supply and demand you can read; bounds keep a run of bad luck from ruining a farm. |
+| A Prices board on the market page: each price with a sparkline, an arrow against last season and, on tap, a bigger chart with the one-line reason (the egg reason splits the season's usual price from supply and demand). Sell rows carry arrows; the news names the farm whose eggs flooded the stall. | "With graphs", and "where the $ values come from". |
+| Worth is shown as its parts on Rivals (tap ⓘ by "Farm worth now") and on the end screen for every farm ("$412 = $150 cash + $140 birds + $122 buildings − $0 owed"). Birds count at today's prices. | Same. |
+| Hover (or tap ⓘ, or focus) a bird at market, in the scene or a row: a card with eggs a season, egg colour, show score, feed, what its chicks will be, the seller and the price. | Andy's request; tap works on a phone. |
+| Hired help is a table of jobs (`CM.HELP`): id, wage, icon, card line, names, a look for the lot (shirt, legs, size, a prop drawn in draw.js), when it works (dawn, chores or night) and `work(st, F, x)`, which does the job and returns the season report's line. | Two more jobs (an egg collector, a coop cleaner) are planned: each is a new entry plus its effect. |
+
+Bots: list spares (extra roosters, old hens, cockerel chicks, young Barnyard mixes, chicks beyond grow room, the youngest
+of a crowded coop, and near-retired hens when hens are dear); buy from farms first (a rooster for a coop with none,
+hens, chicks when chick days has none, ducks) within a cap that drops when eggs are cheap; never buy grown birds on a
+day they bought a box of the trader's eggs (the chicks need the room).
+
+Test corrections after the red commits (none loosened):
+- `regress-prices.js`: the bird check valued farm 0's rooster from the flock at the end; bots now process a warned
+  listing, so he could be gone. It now values the same rooster, as he was, before and after.
+
+Balance (300 all-bot games, 3 years): after phase 1 $393 (10th $245, 90th $538), careful broke 5 of 900, wins
+showman 20% / guard 33% / grower 49%, careless $3 (296 of 300 broke). Phase 2 first build (150 games): $364; tuning:
+bots process warned spares at home, the trader fills a gap with full stock, the egg and feed baselines were re-centred
+(3 dozen and 15 birds a farm; the egg glut line moved from 1.5× to 2×): $383. Counting processed listings as unsold
+brought it to $372 (10th $234, 90th $509), careful broke 5 of 900, wins showman 25% / guard 32% / grower 44%,
+careless $5 (295 of 300 broke). Worth is a little lower because the market now takes a cut (the dealer's half price,
+processed listings, birds at today's prices); nobody goes broke more often, so it was left there.
+
+## Sound (Dec 21, 2026)
+
+The game had no sound; it needs it to go on itch.io. The aim: warm, cosy and farmyard, never annoying, with the night a
+little tense.
+
+| Call | Why |
+|---|---|
+| Every sound is made by Web Audio as it plays, in `sound.js`: no sound files, nothing from the network | Nothing to load or license, it works offline, and each cue can vary a little each time (a cluck is never quite the same twice). |
+| It starts on the first tap, and does nothing at all when the browser has no Web Audio | Browsers block sound until the player touches the page. A missing AudioContext must never break the game. |
+| Menu (☰): Sound on/off and a volume slider, saved as `cm:sound`. Default on, at 50% | Sound helps a first game feel alive, so it starts on, but one tap turns it off and the setting sticks. |
+| The yard is very quiet: a breeze and a bird every few seconds by day; in Winter only the wind and a rare bird; while the night plays, crickets and a low, slightly uneasy hum | The ambience should be felt, not heard. The night is when you lose birds, so its bed is the only one with tension in it. |
+| Cues for what you do and what happens to your farm: a hen clucks when you tap her (a rooster half-crows, ducks quack, a drake rasps, chicks peep); the rooster crows each season; coins when you sell (a step lower when you buy); the market's bustle as you drive in; a hammer when you build | Your own taps answer you, and each bird kind sounds like itself. |
+| A predator calls as it comes onto the lot (fox yip, owl hoot, hawk screech, snake hiss, raccoon chitter, a lower chitter for a possum), then, as it reaches the end of its walk: a thud for a fence or netting, a rattle for a lock, a snap for a trap, or two low falling notes for a bird lost | The call tells you what is coming before you read it; the second sound tells you how it went. Short and stylised, not realistic, so it never gets grim. A rival's predator calls at half volume: it is down the road. |
+| The morning's eggs are one tally (one to five soft plops, however many eggs); a hatch is cracks then peeps; a broody hen churrs; the fair claps, with a fanfare only when you took a ribbon; the end has a short tune, brighter if you won | Big moments get a sound; small repeated ones never stack. |
+| No pile-ups: each cue has a minimum gap (a tally at most every 1.5 s, coins 0.09 s) and at most 4 cues sound at once; extra calls are dropped, never queued. A soft limiter sits on the master | Twenty eggs or a run of rival news must never make a racket. |
+| Rivals' builds, sales and other daytime news make no sound | Watching rivals take their turns should stay calm; only their predators are news worth hearing. |
+| `sound.js` only listens: `ui.js` passes it each new state and each news line it shows, and it hears taps on birds itself. The engine is unchanged | Sound can never change a game, and replays and bot sims are exactly as before. |
+
+Levels, rendered offline at full volume (the default is half): every cue peaks between 0.09 and 0.28 (-21 to -11 dB
+full scale), none clips, and none lasts over 1.7 s. The ambience peaks at 0.01 to 0.02.
+
+## Chores: collecting the eggs and a clean coop (Dec 21, 2026)
+
+Andy: "I want a mini game where I click the coop and have to tap to collect the eggs. Or hire someone to do that." and
+"I also want an annual fee to clean out my coop or a mini game where I sweep, wash, etc and how good I do will affect
+how [clean] it is. Or pay someone." (He wrote "foam"; we read it as "clean".)
+
+### Collecting the eggs
+
+| Decision | Why |
+|---|---|
+| The night's eggs no longer go straight into the egg box: they wait in the coop's (or pond's) nest boxes (`F.nest`), shown as a basket with a count on the lot, a line on the coop card and a to-do line. | Something to collect, where the hens are. |
+| By hand (`chores.js`): a pile per hen in her nest box, tap each into the basket; fertile eggs (red dot) go to the hatching tray; with 3 or more piles a hen sits on one and must be shooed. From 8 s (a little later for a big haul) an egg wobbles every 2.2 s and cracks 1.7 s later unless tapped. Done by hand well, nothing cracks. About 10 to 20 seconds. | Short, tap-only, works on a phone; the wobble gives it a little urgency without punishing a slow first try much. |
+| All at once (one tap, from the to-do list, the coop card or Skip in the game): about 1 egg in 10 cracks, shown before you tap ("2 crack"). Driving to market collects all at once first. A menu setting collects all at once at the start of each turn. | The quick way costs a little; nobody has to play the mini game. |
+| A hired **Egg collector** ($2 a season) collects at dawn, 1 in 20 cracking. | "Or hire someone". |
+| Eggs left until the next night are lost (the morning report says how many). | Collecting has to matter, but it is one tap to avoid. |
+| Bots collect at dawn at their own care (1 in 20 for the grower, 15 the guard, 10 the showman, 5 the careless farmer). | Their egg counts stay about as before. |
+| Old saves: eggs already in the egg box stay collected; a save with no `nest` starts empty. | Old saves must load. |
+
+### A clean coop
+
+| Decision | Why |
+|---|---|
+| Each coop has a cleanliness from 0 to 5 in halves, with a word: Filthy, Dirty, Grubby, Fine, Clean, Spotless. It drops every night it has birds: 0.5, plus 0.5 each in wet Spring and Fall, when crowded, beside a pond with ducks, and 1 when its bedding was skipped. | Dirt comes from what you do (crowding, ducks, skipped bedding), so it is a choice, not a tax. |
+| Clean (4 or more): hens lay 10% more, birds settle a heart higher, illness halves. Dirty (under 2): hens lay 25% less, a heart lost a night, illness triples, flies and grime on the coop. In between, nothing. | Worth keeping up, visible on the lot, and in between is safe. |
+| The **yearly clean-out**: every coop needs one by the end of Fall (from Summer the to-do list says so). Missed, the coop gets dirty twice as fast until cleaned. A clean-out counts only if it leaves the coop Fine (3) or better, so a token sweep doesn't tick it off. | Andy's "annual fee": a yearly job with a fee as one way to do it. |
+| **Clean it out yourself** (coop card, or the to-do line): four jobs of 6 to 8 seconds each: sweep (drag across the old bedding, or tap each clump), scrub (rub the brush back and forth over each spot of grime), wash (tap the waterer 5 times), fresh straw (tap each bare patch). The score is the average of the four; the new level is score × 5 in halves, never lower than before. A perfect job is Spotless and sparkles: no dirt that night. A job done early moves straight on; one stroke can't run into the next job. | "Sweep, wash, etc and how good I do will affect how clean it is". Each job is a different gesture, short enough to repeat. |
+| **Pay the crew** $3 for a Clean (4): on the spot (coop card, or Skip in the game) or on the season's bills (ticked when the coop is dirty, overdue or due in Fall; untick to skip, with what that costs). | "Or pay someone", once. |
+| A hired **Coop cleaner** ($3 a season) keeps every coop at Clean (4) whenever it drops below Fine (3), and does every yearly clean-out. | "Or pay someone", for good. |
+| Once a coop has been cleaned out this season, it can't be again; a clean coop whose yearly clean-out is done can't be. | No farming the mini game. |
+| Bots clean when a coop reaches 2.5, is overdue or is due from Summer: the grower by hand (a good job, 4), the showman by hand (a perfect job), the guard by hand but paying the crew for the yearly clean-out. The careless farmer never cleans. | Every style keeps its coops at about 3 to 4 (`regress-coop-clean`). |
+| Old saves: coops with no cleanliness start Clean (4), this year's clean-out done. A new game's first coop starts Fine (3), its clean-out due. A built coop starts Spotless. | Old saves must load without a sudden chore. |
+| Sounds: an egg plips into the basket, a wobbling egg cracks, a broom or scrub or straw swishes, the waterer splashes, a perfect job sparkles. | Each job sounds like itself. |
+
+Sim, 300 games, before → after: average worth $372 → $366 (10th $234 → $221, 90th $509 → $517), careful farms
+broke 5 → 4 of 900, wins showman 25% → 26%, guard 32% → 27%, grower 44% → 48%, eggs a farm 882 → 939, fell ill 1.1 → 0.8.
+Tuned on the way: the guard first paid the crew for every clean ($340 average, 22% of wins), so it now cleans by hand
+and pays only for the yearly clean-out; the showman first cleaned at 3 instead of 2.5 and won 37%, so all bots clean
+at 2.5.
+
+## The county fair: tips and fair-day games; an easier first game (Dec 21, 2026)
+
+Andy: "I'm not sure how I can get better at the fair... so maybe we get tips on that as well?" and "If we're adding mini
+games, let's add some for the fair? Best guess for rooster, find the most eggs for broody, chicken hide and seek, etc?
+These don't decide the winner, but they go toward the decision." And: a first game should not show everything at once.
+Red first, three tests, each committed alone and run red on the old game: `tests/regress-fair-tips.js` (no breakdown,
+no "what would raise it", no reasons after judging), `tests/regress-fair-games.js` (no games, no bonus, no bot scores),
+`tests/regress-first-game.js` (Spring of year 1 showed 536 to 563 words and 15 things to do, no notes, no way to turn
+guidance off).
+
+### Fair tips
+
+| Decision | Why |
+|---|---|
+| `CM.showParts(b)` splits a show score into its parts: breed, hearts, show stock ★, Show-off, the grooming kit, Show strut. They always add up to `showScore` (the test checks 1,500 birds). | One source for the numbers the tips show, next to the formula, so they can't drift apart. |
+| The Fair tab, in every season, shows each class's likely entry as chips (🐔 Silkie 3 + ❤️ 4 + 🧴 kit 1 = 8 + 🎲 1–6, 3–6 with Show manners, + 🎪 0–2 on fair day). The Summer morning card shows the same chips, smaller. | Numbers and icons, not prose. Seen before the fair, when you can still do something. |
+| "To raise it": up to 4 lines, each starting with what it adds: +N ❤️ visits (with the visits left this season; out of season, "in Spring and Summer"), +1 🧴 the grooming kit (today's stall, or when it comes), +0–2 🎪 the fair game, +2 a Silkie or Orpington over a Red, +1 🎓 Show strut / +0–2 Show manners at chick school, +1 ★ show stock. | Every way to do better that the game has, in the order that is quickest to act on. |
+| The rivals' likely entries are chosen and scored only from what anyone can see: breed, show stock, and the show score the bird had at an earlier fair; hearts are guessed at 3 ("breed 3 + ~3❤️"). Each says "you lead", "close: the die decides" or "they lead". | No peeking: the test changes every rival's hearts and style and the tab must not change. |
+| After the judging, each of your placings says why: "Blanche placed 2nd of 3: 9 + roll 3 = 12; Maple Hollow's Hazel had 13." The winner's says who came next. A die lifted by Show manners says so ("a 1, steadied"). | The fair stops being a black box: you see the margin and what it came down to. |
+
+### Fair-day games
+
+| Decision | Why |
+|---|---|
+| Three games, one for each class (`CM.FAIR_GAMES`): **Guess the rooster** (the rooster entry), **Egg hunt for the broody hen** (the hen), **Chicken hide and seek** (the young bird). Each is played once a fair, from the Fair tab in Summer (and a to-do line), in 10 to 20 seconds, by tap or mouse. | One game each keeps it short and makes each entry's bonus its own. |
+| Each scores 0, 1 or 2 (`FAIRG_MAX`), added to that entry's ring score. The engine clamps whatever it is sent. | The ring score (show 3 to 12 + a die of 1 to 6) still decides; 2 is less than half the die's spread, so a good game tips a close class but never wins a lopsided one. |
+| Skip (before or during a game) records the game as skipped: 0, and no second go. Closing mid-game counts what you had. | "Skipping forfeits the bonus." No replaying for a better score. |
+| Guess the rooster: your rooster entry on a scale beside a sack of feed; the slider starts at 7 lb; three hints come as the clock runs (the breed's usual range, heavier or lighter than the sack, and the judge's 2 lb window). Within ½ lb: +2; within 1½ lb: +1. 20 s. | Waiting for hints is the choice; putting the hints together is the skill. |
+| Egg hunt: 6 small eggs in a fair pen of bales, a bucket, a crate and grass tufts, some tucked under a tuft, with feathers and pebbles to fool you. A miss costs a second. 5 or more in 15 s: +2; 3 or more: +1. | A looking game: tapping everywhere costs time. |
+| Hide and seek: 12 bales, crates, buckets and barrels; the young bird hides behind one. An empty spot clucks how near: CLUCK! next door, cluck two away, faint farther. After 9 s a tail peeks out. Found in 2 taps: +2; in 4: +1. 8 looks, 20 s. | Warmer and colder as sound and words; the peeking tail stops it from dragging. |
+| Each game ends on a score card: the points (a big +0, +1 or +2), what it was ("Found Pip in 3 taps"), what would have scored more, and the rivals' points at the same game. | A short, clear result. |
+| The judge's sheet shows the points on their own line ("🥚 +2 from the egg hunt", "skipped: +0") and in the sum ("Show 9 + judge 🎲3 + 🎪 2 = 14"). | The bonus is visible where the result is. |
+| Bots play by style, rolled at Summer's dawn from a hash of the seed, the season and the farm, so the game's own dice are untouched: the showman scores 0/1/2 with 15/45/40% (1.25 on average), the guard 25/50/25 (1.0), the grower 30/50/20 (0.9). | The showman is the farm that practises, a little better, not a lot; the sims stay comparable with the old dice. |
+| Sounds (`sound.js`): a fairground organ's run as a game starts, a pop and chime for a find, a soft thud for a miss, a ta-da at the end (brighter for +2). | Each game sounds like the fair. |
+
+### First-game easing
+
+| Decision | Why |
+|---|---|
+| A game is a first game when the tour had not been seen when it began (`S.first`, kept in the save with the notes seen, `gseen`). The menu has "First-game guide notes: on/off" (`cm.guide`); off shows everything at once and no notes. | Experienced players are never slowed down; a new player gets it without asking. |
+| `guide.js`: one short note at a time, under the to-do row, with "Got it"; the next comes when it is due. Spring Y1: time with the birds, collecting eggs (when there are any), the market (on the Market tab), ending the season. From Summer Y1: the fair (its tips and games), the special stall, the price board, hired help, chick school (when there are chicks), hatching fertile eggs, a dirty coop, more land (from Fall). | "One short note at a time, at the moment it matters." |
+| Held until pointed out: the Hired help button, Just now, the fertile-egg lots (a count instead), and before the first drive the special stall's preview and the price board (Spring Y1 only); the back strip until Fall Y1. Nothing else is hidden and nothing for good. | They are noise in the first season: the prices have no history yet, help costs wages a new farm can't spare, and the strip costs $50. |
+| The tour keeps its 4 steps at half the words (191 → 94). The details it dropped (Motherly hens, flies, price charts, the stall) come as notes when they matter, and all are in How to play. | Less to read before the first tap. |
+| Measured by `regress-first-game.js` (words on the first morning card, the tour, the notes, the Lot and the Market tab; distinct things to do): Spring Y1 went from 536–563 words and 15 things to about 350–380 words and 12. The test caps it at 420 and 13. | A number to hold the line. |
+| How to play has a section on the county fair (the score, the tips, the games) and a line on the guide. | |
+
+A trip's news line lists named birds before counted ones ("bought Truffle (from Maple Hollow), 1 easter egger hen"): the old
+order ("1 easter egger hen, Truffle (from ...)") read as if Truffle was the hen; the rooster-words check caught it once the
+dice changed.
+
+Sim, 300 games, before → after: average worth $366 → $366 (10th $221 → $222, 90th $517 → $518), careful farms broke 4 → 4
+of 900, wins showman 26% → 27%, guard 27% → 27%, grower 48% → 47%, prize money a farm $75 → $74. Tuned on the way: the
+bots' games first took their rolls from the game's dice, which reshuffled every later die (average $359, broke 6 of
+900: noise, not the games), so they now come from a hash; then the showman scored 0/1/2 at 5/35/60% and won 33% of
+games, so it is 15/45/40%.
+
+## Predators from four sides, repairs, and new animals (Dec 21, 2026)
+
+Andy: "I think it's too easy to stop them when they say which columns they are coming through." "If they are stopped by
+something, I have to repair it the next day." "And let's add rats / etc." "Just the animal and the direction? And
+let's add east/west if we can."
+
+### Sides, not columns
+
+| Decision | Why |
+|---|---|
+| The lot has four sides: the north field (top), the south road (bottom), the west woods (left) and the east hedge (right), drawn and labelled. A ground predator comes from one side and walks one way in: a column from the field or road, a row from the woods or hedge (`F.next = {type, edge, lane}`). | "Add east/west". Four sides make the whole fence line matter, not just the top row. |
+| The forecast names the animal and its side, never its way in. Each animal has its own sides: fox the woods or field, raccoon the road or hedge, possum the hedge, snake the field or woods, weasel the woods or hedge, stray dog the road. | "Just the animal and the direction". Covering a whole side costs more than covering one column, so a night can go wrong for a careful farm. Knowing the animal still tells you a lot (a snake only fears traps, a stray dog digs). |
+| Looking for tracks costs a visit (one of the 3 a season you also spend petting) and tells you which half of the side (the half nearer the road or the field, the woods or the hedge). | A trade between hearts and safety, and a way to narrow a side you can't afford to cover. |
+| On the lot, every way in from tonight's side gets a mark at its edge: a red ! with a dashed path to what it would reach, a green ✓ where a fence, trap, lock or the dog stops it, a grey dot where it would find nothing. Outside the tracks' half they are dimmed. The threat badge sits on that side. Column numbers are gone. | The forecast is still a picture you can act on, and the red marks show exactly what is left to cover. `wouldMeet` still has no dice in it, so a green mark never lies (except the fox's and stray dog's dig, which the card names). |
+| A den keeps its way in (it was seen last night), from the same side. A stray dog never dens: it roams. | Repeat visits stay fixable. A stray dog that came back down the road every night killed far too many birds (sim: 390 deaths in 150 games). |
+| Old saves: a den or forecast that names a column (`col`) is read as that column from the field or road. | Old saves must load and play. |
+
+### Repairs
+
+| Decision | Why |
+|---|---|
+| Whatever stops a predator takes a knock: a fence breaks, run netting tears, a lock bends the first time and breaks the second. A sprung trap stays sprung as before. Broken, it stops nothing until repaired; a bent lock still holds once (a weasel slips through it). | "If they are stopped by something, I have to repair it the next day." A night you won still costs something, and the next night is tenser. |
+| A repair is $2 and one tap (the tile card, or the to-do list's line naming it: "The fence by the west woods is broken: repair $2"). The chore hand mends everything at dawn. | Cheap enough not to be a tax, one more thing to remember; hired help keeps its value. |
+| Broken things are drawn on the lot (a snapped fence, a red badge), and the morning report's "Last night" list says what broke. | You see the damage where it is. |
+| Bots repair what is broken every season, and a bent lock only when a weasel is coming. | They play the same rules; the guard style spends most on it. |
+
+### Rats, weasels and stray dogs
+
+| Decision | Why |
+|---|---|
+| **Rats** live inside a coop (up to 3), drawn as rats on it. A dirty coop or eggs left in its nest boxes draws one in a night; a clean coop with nothing left out drives one off. Each rat takes 2 eggs from the nest boxes; 2 or more take a bag of feed (not from a locked feed shed); 3 take a chick. Fences never stop them. | They tie into the chores already in the game: collect your eggs and clean your coop, or pay for it in eggs. "Dirt draws rats" is on the to-do line. |
+| Rat traps ($3, on a coop) catch one a night. | A fix you buy, like a lock. |
+| **Weasel**: small, from the woods or hedge, stopped by fences, traps and whole locks, but it slips through a bent latch and broken things. It takes up to 3 chicks, or a bird if there are none. | Makes the bent lock matter and threatens the brooder, which nothing else did much. |
+| **Stray dog**: off the road, goes for runs and open coops and takes one bird. It digs under a plain fence a third of the time (a 5 or 6) unless the fence has a dig guard ($3 of buried wire). Roosters don't fight it. Rare (Summer and Winter only). | A big, scary, rare visitor with its own fix. Taking one bird and never denning keeps it from wrecking a farm (it did, first). |
+| The fox digs under a plain fence on a 6 as before; a dig guard stops that too. The dig now shows in the same night line ("dug under the fence by the west woods (a 6) and broke it"). | One fix for both diggers; one line, so the morning report doesn't show it twice. |
+
+### The barn cat, the farm dog and the chicken tractor
+
+| Decision | Why |
+|---|---|
+| The travelling trader at market always has a **barn cat** ($8) and a **farm dog** pup ($10). One of each a farm, each named, each eating a bag a season like a bird. They show on the lot (the cat on the coop with the most rats, the dog at his kennel) and on the Flock tab. | Andy remembered cats and dogs; they were never built. Named animals on the lot, like the birds. |
+| The cat catches 2 rats a night. Hungry, she may catch a chick. | The rat answer that needs no tapping, with a cost if you neglect her. |
+| The dog needs a **kennel** ($6). A pup chases the hens until trained: 2 lessons, a visit each. Trained and fed, he chases off the first ground predator a night that comes onto the 8 squares round his kennel; it shows as a green mark and a bark. | Where you put the kennel is the decision, the same kind of decision as fences. Training costs visits, like the tracks. |
+| A **chicken tractor** ($14) is a pen on wheels: a home for 3 birds, no runs, no lock. Move it once a season (not in Winter) to an empty square: it is spotless again, its rats and damage are left behind, and its birds forage (half feed, not in Winter). Flimsy: a predator that reaches it gets in unless a fence on its way, or the dog, stops it. | A cheap home with an upkeep chore and a risk, and a reason to look at where the fences are. |
+| Bots: the guard style trains a dog and builds a kennel where most homes are; every bot buys a cat once rats come or it has 3 coops; the grower builds a tractor once it has 6 grown birds and moves it each season; guards look for tracks when a side has 3 or more open ways in, and fence the field and woods. | The rivals use what you can use. |
+
+### Other words
+
+- The coop card, threat card, advice and to-do lines name places in words ("the fence by the west woods", "the coop
+  nearer the road") and never a column number.
+- The night plays from the side: the animal walks in from its edge to what it reaches. Each new animal has its own sound
+  (a rat's squeak, a weasel's chitter, a stray's deep barks, the farm dog's bark, the cat's meow, a creak when something breaks, a
+  hammer when it's mended).
+
+### Balance
+
+Sim, 300 games, before → after: average worth $366 → $319 (10th $221 → $172, 90th $517 → $462), careful farms broke
+4 → 18 of 900 (2%), birds lost to predators 0.9 → 1.6 a farm, predator visits that ate something 7% → 18%, predators
+stopped 10.0 → 9.1, wins showman 26% → 27%, guard 27% → 27%, grower 48% → 47% (the guard's average worth $361 → $315).
+Nights are meant to be harder: the forecast no longer hands you the column. Tuned on the way: the first stray dog
+denned on the road and came back every night (a farm lost 390 birds in 150 games to it), so it roams, takes one bird,
+skips ponds, doesn't fight roosters and comes only in Summer and Winter; the first version broke 50 of 900 careful
+farms, mostly cash spirals where a bot spent everything on fences and nets in its first season and then couldn't pay
+for repairs, so bots now keep a repair fund ($8 over their feed money) before building defences for later nights;
+the farm dog and kennel were cut to $10 and $6 so a guard farm does not lose money on them.
+
+## Contracts: other ways to make money (Dec 21, 2026)
+
+Andy: "It might be cool to have other ways to make money if you meet certain benchmarks? Like school trips, corn maze,
+movie filming, etc? Maybe put out the contracts at the start of the year and award to farm that meets the requirements
+the best?" And, on words: "Not more words, just better info."
+
+| Decision | Why |
+|---|---|
+| Each Spring a **contract board** goes up (`st.ctr`): 3 contracts (4 with 4 farms) from a pool of 8, the same board for every farm. Each card: an icon and name, a deadline season, 🏆 prize · fee, and its requirements as chips. | Andy's "put out the contracts at the start of the year". One board for all makes it a race you can watch. |
+| The pool: 🚌 **School trip** (Summer: 3+ happy birds with 4+ hearts, a duck, none lost since Spring), 🐣 **Petting zoo** (Summer: 4+ chicks or young birds, 2+ of them tame), 💐 **Wedding photos** (Summer: 3+ white birds, Leghorns and Pekins, and a tidy lot: nothing broken, no dirty coop), 🌽 **Corn maze** (Fall: the back strip, 6+ of its squares left empty), 🎬 **Movie filming** (Fall: 3+ show birds, a calm rooster with 4+ hearts, every coop Clean), 🍳 **Restaurant** (Fall: 2+ dozen colour or duck eggs sold at the premium since Spring), 🧺 **Market stand** (Winter: eggs sold all 4 seasons, 15+ dozen this year), 🦉 **Wildlife survey** (Winter: 2+ predators stopped since Spring, none lost). | Every requirement is measured from what is already on the farm or at market; nothing new to track by hand. They pull different ways: the maze wants empty land, the zoo chicks, the wedding Leghorns and ducks, the film show birds and clean coops, the restaurant blue eggs, the stand a steady egg trade, the school trip and the survey safety. The survey came second: with the stand the only Winter contract, every board had it and every style signed it. |
+| **Sign up** for at most 2 contracts a year, free (the ✍️ button on the card; `{ t: 'sign', k }`). Only signed farms are scored. | Signing is the choice: which two fit my farm this year? It also tells the player what to work on, puts the contract on the to-do list, and shows a rival's intent (✍️ on their row). |
+| **Scored openly.** Points = each count times its ×, up to a cap; "none lost", "every coop Clean" and "tidy lot" are a flat +3 when met. At the end of the deadline season, before the night (like the fair), the signed farm with the most points among those meeting every minimum wins the prize (a tie splits it); every other signed farm that meets it gets the fee. Nobody meets it: nobody is paid. | "Award to the farm that meets the requirements the best". The minimum is the benchmark, the points rank the farms that clear it, and the fee rewards clearing it. |
+| Prizes $16 to $24, fees $5 or $6; the corn maze pays most ($24) because it needs the $50 back strip, the school trip $22 because a duck needs a pond. | Worth chasing next to the fair's $20 ribbons, without swamping egg money. |
+| **Year 1 has no Summer deadline**, and the board is drawn to spread its deadlines over the year (one Summer, one Fall, one Winter where it can). Its own dice are a hash of the seed and year, so the game's dice are untouched. Last year's contracts are left out when there are enough others. | A first-time farmer gets a season to learn before anything is due; deadlines spread out give something to aim at every season. |
+| **What you see of a rival**: every number except hearts, shown as ? until the judging (`CM.ctrSeen`). | The no-peek rule. Hearts are hidden everywhere else too (the fair tips). The judging then shows every farm's real numbers. |
+| On screen: the board is at the top of the **Rivals** tab (one card a contract: chips, a row for every farm with green or red numbers and points, Sign up). A **📋 Contracts** button beside the lot says how many you signed and lead. The **to-do** list has a signed contract that is still short when it is due this season or next ("🎬 Movie filming, tonight: need 1 show bird, 1 calm rooster") and, in Spring and Summer, "📋 Contracts: sign up for 2 (free)". The **morning** after a judging opens with each result: the winner and every signed farm's points and numbers; Spring mornings list the new board. Judged cards stay on the board with 🏆 and each farm's pay. | Chips and numbers, not paragraphs. A card is 30 to 42 words with 4 farms. "Why the winner won" is the row of numbers beside yours. |
+| First game: the board, its button and its to-do lines wait until Summer of year 1 (`HOLD.contracts`), when a guide note points to it ("Contracts pay cash to the farm that meets them best. Sign up for 2, free."). | Spring of year 1 keeps its word budget (the first-game test); nothing on the year 1 board is due before Fall. |
+| **Bots** sign up in Spring by style, from what they can reach: the showman goes for the film, the wedding and the zoo; the guard for the survey, the school trip and the maze; the grower for the restaurant, the stand and the zoo. Then they work at it where it is visible: the maze bot buys the back strip and builds nothing on it; school-trip bots build a pond; wedding bots mend bent latches too; film bots clean every coop to Clean on the deadline season and spend visits on the rooster; zoo bots build a brooder and visit the young; while a contract is short they buy its breed first (Leghorns, Easter Eggers; show breeds only the showman). Rival sign-ups show in the news ("Maple Hollow signed up for the 🎬 Movie filming (Fall)"). | The rivals race you on the same board, and you can see them do it. They read only the board and their own farm (`tests/nopeek.js`: 0 peeks). |
+| Old saves: no board until the next Spring; everything plays on. New counters on a farm (`F.es` dozens sold by season, `F.cx` premium dozens) start at 0. | Nothing breaks mid-game. |
+
+### Balance
+
+Sim, 300 games, before → after: average worth $316 → $370 (10th $177 → $207, 90th $453 → $532), contract money $42 a
+farm a game (about even across styles: $41 to $45), careful farms broke 21 → 20 of 900 (broke farms are ones that signed
+the stand and the survey and met neither, not ones that overspent on a contract), birds lost 1.7 → 1.7, wins showman
+26% → 28%, guard 30% → 32%, grower 45% → 41%. Tuned on the way: the first pool had the zoo count only chicks (in Summer almost no farm has any:
+met 10 of 241), so it counts young birds too; the film was too easy (3.8 show birds on average), so it needs 3 and
+every coop Clean, not just no dirty one; bots signed contracts they couldn't reach (the restaurant with no blue-egg
+hens), so each style signs only what its farm can reach; buying a contract's breed is only while it is short, because
+bots that kept buying Silkies for the film lost $25 to $40 of egg money a game (with that, the guard won 24%), so only the showman buys show breeds for it.
+
+## Eternal mode, milestones and run-down farms (Dec 21, 2026)
+
+Andy: "this was actually kind of sad. lets make an eternal mode that just let's me raise my chickens? expand into other
+existing farms (buy them out)"; "i like the milestones...let's come up with about 50 of them with hints when we are
+getting close to 1"; "let's not make the rival farms up for sale, let's buyout other poorly-run farms for different
+reasons (no protection, too much water, disease, etc and try to fix it."
+
+| Decision | Why |
+|---|---|
+| **Eternal** is a fourth choice on the new-game screen ("Eternal · no last season"); `CM.newGame(seed, { eternal: true })` sets `st.eternal`, `years: 0` and an end so far off it never comes. The season game (2, 3 or 4 years) is the default and is untouched. | "Just let me raise my chickens": no final season, no winner, no end screen. Keeping season mode exactly as it was keeps its balance and every old test. |
+| The year goes round as before: a contract board every Spring, the fair every Summer, prices, stalls, predators; the rival farms keep farming (they read `st.end - st.t`, which stays large). The top bar says "Year 7", not "Year 7 of 3". | Nothing new to learn; the world simply keeps going. |
+| **📖 Our story** in the menu (both modes; `CM.story`): the year, birds, worth, eggs, chicks, ribbons and Best in Show, contracts, milestones, farms fixed, birds lost, the best birds (most ribbons, most eggs, oldest; gone ones with 🕯️), and the lot. | In Eternal there is no end screen to tell the story, so it is there whenever you want it. Save and quit and Continue work as before. |
+| **Saves stay small.** Each Spring of an Eternal game (`trimYears`): graves keep the last 60 (older ones are counted), the used-names list the last 400, egg-sale history 1 year, ribbons the last 60 (older ones counted for the story), fairs the last 12 with only the last 4 in full (older ones keep placings only). Season games never reach these caps. | Without it a save grows every year. With it, a 4-farm game levels off around 300 KB (soak below); the news log was already 400 lines. |
+| **Run-down farms for sale**: Eternal only, from Spring of year 2, two each Spring with two different troubles and names that are not a rival's. Each comes with a coop, runs, 5 to 9 birds and its trouble laid out on its lot. Price: its birds + its land ($15) + its buildings, about $60 to $120. | Andy: "not the rival farms... poorly-run farms for different reasons". Year 2, so a new farmer has a year first. Not in season mode: a short game has no time to fix one, and its balance stays the same. |
+| Six troubles, each visible and each with its own fix: 🚪 **no protection** (broken lock, bare runs, a fox den: lock, net and 3 fences or traps), 💧 **waterlogged** (wet squares: drain each, $3; a pond on one drains it too; a coop on one gets dirty faster), 🤒 **disease** (3 sick, a dirty coop: pay the vet and get every coop Clean; sickness spreads in a coop below Clean), 🐀 **rats** (rat traps or a cat and a clean coop till none are left), 🐔 **overcrowded** (9 birds in a 2-run coop: build runs or haul birds home), 🟫 **worn-out ground** (bare squares: hens whose coop or run stands on one lay 3/4; reseed, $2, or leave an empty one a night and it grows back). | Each is something the game already has (locks, nets, the vet, cleaning, rats, crowding), so fixing one teaches and uses what the player knows. Every trouble is on the lot to see. |
+| **Fixing is the goal**, counted on a bar over the second lot ("💧 Waterlogged: 2 of 6 fixed. 4 wet squares to drain ($3 each)") and on the to-do. Fixed: a card with the fanfare, the milestone, and its land is worth $70 instead of $15 (in worth and in its sale price). | "Try to fix it" needs a visible finish line and a reward. |
+| **Two lots, one farm.** Buying adds a second lot; tabs above the lot switch between them (`{ t: 'farm' }`). Cash, feed, the egg basket, hired help, time with the birds, the books and the ribbons are shared; each lot has its own coops, birds, nests, predators, graveyard and night. Bills for the second lot are named for it. The fair and contracts are the home farm's (entering and marking for the fair from the second lot are refused with a reason). A bird's card can take her to the other farm (`haul`, up to 9 at once; not chicks, broody hens or mothers). The night always ends on the home farm. | One farmer, two places: shared money and feed keeps it simple; separate lots keep each farm's trouble its own. Haul makes overcrowding fixable and lets the second farm feed the home flock. |
+| **One extra farm at a time**; sell it (its land, half its buildings, its birds) to buy another. The bots never buy. | Keeps it a project, not an empire to manage; rivals buying would race the player for a fun thing. Buy, fix and sell makes about $40 to $70 a farm: a reward, not a money machine (Eternal has no winner anyway). |
+| **52 milestones** in 8 groups, both modes, all measured from the state (a few new counters in `F.mc`: dozens sold, colour eggs, hatching dozens, chicks raised, lessons, contracts won and their kinds, farms bought and fixed, a safe year). Each: an icon, a name of 5 words or fewer, a goal. The list is below. | Andy liked the milestones; about 50, from the first season (100 eggs) to the long game (10 years, Every kind of trouble fixed). |
+| **Earned once**, kept in `F.ms` (the season earned). Several at once make one event. Earned from your own tap: a toast with the fanfare (out of the way). Earned overnight or on a rival's turn: a small card with the fanfare when the season is yours again (it waits through Skip). The list (🏅 beside the lot and in the menu) shows done ones ticked with their season and the rest with a bar and "n of goal". | "Not more words, just better info": a card is an icon, a name and "n of 52 done". Toasts mid-season don't block taps. |
+| **Hints**: the to-do list has at most one milestone line, the closest one at 75% of its goal or one step away ("🎂 Almost: A bird 5 years old, 19 of 20"); none in the very first season. | "Hints when we are getting close to 1": one at a time, so the to-do stays a to-do. |
+| First game: the Milestones button waits until Summer of year 1 (`HOLD.milestones`). Old saves: the first dawn counts what the farm already has, quietly ("Milestones so far: 9."), no flood of cards. | Spring of year 1 keeps its word budget. Old farmers aren't buried in cards. |
+
+The milestones:
+
+- **🥚 Eggs** (9): 100 eggs laid, 1,000 eggs laid, 5,000 eggs laid, 50 dozen sold, 300 dozen sold, Colour eggs sold, A rainbow dozen, Hatching eggs sold, A hen lays 100 eggs
+- **🐔 The flock** (9): 20 birds at once, 40 birds at once, 4 breeds at once, All 7 pure breeds, A duck on the farm, A bird with 5 hearts, 5 birds with 5 hearts, A bird 5 years old, A pet hen
+- **🐣 Chicks** (7): 10 chicks hatched, 100 chicks hatched, 20 chicks raised, A Sex-link hatched, 3 kinds of cross, Three generations, 10 chick-school lessons
+- **🎀 The fair** (8): First ribbon, A blue ribbon, 10 ribbons, Best in Show, Best in Show 3 times, Ribbons in every class, A bird with 3 ribbons, Full marks, fair games
+- **📋 Contracts** (3): A contract won, 5 contracts won, 4 kinds of contract won
+- **🛡️ Safe and sound** (5): 10 predators stopped, 50 predators stopped, A year with none lost, A trained farm dog, A barn cat
+- **🏡 The farm** (7): A full acre, The back strip, A spotless clean-out, Worth $500, Worth $1,000, 3 years farming, 10 years farming
+- **🏚️ Run-down farms** (4): A run-down farm bought, A run-down farm fixed, 3 farms fixed, Every kind of trouble fixed
+
+### Balance
+
+Season games, sim 300 games before → after: identical ($370, 10th $207, 90th $532, max $785; broke 20 of 900; wins
+showman 28%, guard 32%, grower 41%): nothing new reaches a season game but the milestones, which pay nothing.
+Eternal, all-bot: a farm earns about 40 of 52 milestones in 10 years (the bots never buy a farm, play the fair games
+perfectly or fill the acre). Run-down farms: price $60 to $120; each trouble takes 0 to 2 nights and $10 to $40 to fix
+with the cash to hand; sold fixed for about $150 to $170.
+
+## Growing up slowly, families, and who buys (Dec 22, 2026)
+
+Andy, playing on a phone: "early on I keep having over population issues and all I'm doing is selling chicks... maybe keep
+them smaller longer?"; "move the mother to her own area with her chicks"; "the goal of my farm is selling eggs and chicks,
+I don't intend on making my own flock"; "I'm spending most of my time selling chickens that no one wants and processing
+them a season later"; "it's hard to find contracts and the new properties for sale."
+
+Measured first, as a new player following the advice (`tests/new-player.js`, 40 farms, 6 seasons): crowded in 40% of games
+in seasons 4 and 5; 13 chicks sold at $1; 6 birds listed and 4 of them processed; the contracts button 1,113px down on a
+672px screen.
+
+| Call | Why |
+|---|---|
+| **Places grow with the bird** (`PLACE`): a chick takes ¼ of a place (was ½), a pullet or cockerel ½ (was 1), a grown bird 1. A home counts part places and rounds up. | Three seasons from hatch to a productive hen, and you see each step coming. |
+| **The stage is on the bird**: a tag on her row ("chick · ¼ place"), three steps on her card with this season's marked, pullets drawn smaller. Each home says what its young will need and when ("9½ needed in Fall"); the advice line and a to-do warn a season ahead. | Crowding was a surprise at dawn. Now it is a plan. |
+| **Brood pen**: $12, one square, 4 places, only for a mother and her young; it can be locked, takes no runs. One tap on the family builds it and moves everyone. Any coop with room is offered the same way, with the reason first. | "An easier option." Moving the mother used to leave you to build, then move her, then find her chicks. |
+| **A family stays a family** (`b.fm`) for the season after the chicks grow, so the group can be settled or sold in one tap. Moving a mother checks that all of them fit. | The job ends as easily as it began. |
+| **The town wants chicks** hatched on your farm: 10, 8, 4 and 3 a season (Spring to Winter, `CHICK_WANT`) at $2 to $5 by breed, $1 more for a known pullet. Bought-in chicks don't count. | Selling chicks is now a business with a known demand. Reselling the hatchery's chicks can't be one. |
+| **Not hatching is a choice**: one switch on the Flock tab (hens are lifted off the nest and lay on), and "Not hatching: lift her off the nest" on a broody hen's card. Nothing hatches that you didn't set. | An egg farm should not have to keep saying no. |
+| **Who's buying** (`market.wants`): each dawn the other farms post what they need and can pay for. It tops the Market tab before you drive, and a bird's card and price sheet say who wants her. A wanted bird sells on the spot at today's full price. | Demand before listing. The sign makes the same check as the sale, so it is always true. |
+| An unwanted bird can still be listed, with honest odds on the card (measured: about 1 hen in 4 and 1 rooster in 10 sell in a season). | A gamble is fine when you know it is one. |
+| **The dealer pays two thirds** of today's price (was half), any bird, any time; a bird unsold two nights running goes to him instead of being processed. Processing by hand pays $3, an old hen $2 (was $5 and $4). | A sure quick sale, and no list, wait, process loop. Processing stays as a choice, no longer the best-paid one. |
+| **Groups in one tap** (`sellBest`): chicks, spare roosters, old hens, a family, or any birds picked in the Flock tab, with the total on the button, each to whoever pays most. From home the button drives to market and sells. | Fewer taps. |
+| **The Board** is a sixth tab on the bottom bar: contracts, farms for sale, and a way to who's buying. "New" when something goes up, then a count of what is open. It always says when farms for sale come (Eternal, each Spring from year 2). In a first game the tab is there from Spring; the guide's note still waits for Summer. | An obvious home that is on screen everywhere. |
+| **A phone inside the shelf is 393x672**: the lot fits between the bars, the advice line is two lines (one on the smallest phones; a tap opens the rest), and on a 505px screen the lot opens with your first coop in view. Birds picked take one line and one sliding row. | Your coop started below the fold. |
+| **Bots** plan for grown birds (a pullet counts as a full place), sell to whoever is looking first, and keep room for chicks on chick days. | They play the new market without gaining from room they would lose later. |
+
+New player, same test, after: crowded 0% in every season; 0 birds processed; an egg-and-chick farm sells 21 chicks for
+$47 and is worth $253 after 6 seasons (was $211), eggs only $245 (was $233), following all the advice $256 (was $219).
+Sim, 300 games before → after: worth $370 → $381 (10th $207 → $214, 90th $532 → $539), careful
+farms broke 20 → 15 of 900, errors 0 → 0; wins showman 28% → 28%, guard 32% → 29%, grower 41% → 44%.

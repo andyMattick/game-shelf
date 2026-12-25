@@ -9,6 +9,7 @@
   const reduce = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const onShelf = /\/games\//.test(location.pathname);
   const U = { sel: null, walking: null, lastDieKey: '', setup: { bg: null, len: 'standard' }, posted: '' };
+  if (window.GameSave) GameSave.whoMoves = () => []; // one player on one device: nobody to alert
 
   /* ---------- icons ---------- */
   const IC = {
@@ -248,7 +249,7 @@
         const skulls = cd.danger ? '<span style="color:#8e2b1e">' + '☠'.repeat(cd.danger) + '</span>' : 'none seen';
         h += `<div class="row"><h2 style="flex:1">${esc(cd.name)}</h2><span class="tag ${cd.tag}">${esc(tagWord({ tag: cd.tag }).toUpperCase())}</span></div>
           <div class="hint" style="margin:0 0 4px">${esc(cd.line || '')}${cd.fac ? ' · held by ' + esc(cd.fac) + ' (' + esc(repWord(repOf(S.map.places[cd.id].fac))) + ')' : ''}</div>
-          <div class="facts"><span><b>Inside:</b> ${loot}</span><span><b>Danger:</b> ${skulls}</span><span><b>Roof:</b> ${esc(cd.roof)}</span><span><b>${cd.days >= 2 ? '2 days' : '1 day'}</b>${cd.jump ? ' · skips a leg' : ''}</span></div>
+          <div class="facts"><span><b>Inside:</b> ${loot}</span><span><b>Danger:</b> ${skulls}</span><span><b>Roof:</b> ${esc(cd.roof)}</span><span><b>${cd.days >= 2 ? '2 days' : '1 day'}</b>${cd.jump ? ' · skips a leg' : ''}</span>${cd.push ? `<span class="push"><b>Hard push:</b> if you get across, everyone eats and drinks 2 days' share, ends sore (−8 to −12 health, more for the old and young), and has 2 days on their feet</span>` : ''}</div>
           <div class="row"><button class="btn go" data-i="${selC.i}" data-walk="${cd.id}" type="button" ${selC.off ? 'disabled' : ''}>Walk there</button><button class="btn ghost" data-a="unsel" type="button">Back</button></div>`;
       } else if (selC && selC.quest) {
         const q = S.map.side.find(x => x.id === selC.quest);
@@ -375,7 +376,7 @@
   }
   function helpSheet() {
     openSheet(`<button class="btn small ghost close" data-a="close" type="button">Close</button><h2>How it works</h2>
-      <h3>The map</h3><p>Each morning, tap a place on the map ahead of you. The card says what is likely inside, how dangerous it looks, whether there is a roof, and how far it is. Walk there and it happens. A shortcut skips a leg, if you get across.</p>
+      <h3>The map</h3><p>Each morning, tap a place on the map ahead of you. The card says what is likely inside, how dangerous it looks, whether there is a roof, and how far it is. Walk there and it happens. A shortcut skips a leg, if you get across, but it is a hard push: two days of food and water, sore legs, and two days on your feet.</p>
       <h3>Supplies</h3><p>Food and water are counted in days for your whole band. Everyone eats every day. You can only carry what your people can carry: lose a person and you lose their arms too.</p>
       <h3>Who goes</h3><p>At a building, choose who goes in. You go with the band's help; someone sent alone uses their own skills, takes the risk, and earns the credit. The odds are shown before you choose.</p>
       <h3>The Tide</h3><p>The dead follow, about half a leg a day, faster when you are loud. Each day you stay somewhere, it gains. If it reaches you, the night is a horde, and in the morning you must move.</p>

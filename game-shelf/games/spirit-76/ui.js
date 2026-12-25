@@ -125,10 +125,13 @@
     if (!/^[A-Z0-9]{4,8}$/.test(code)) return toast('Type the 5-letter room code.');
     const room = Net.Room(adapter, code, onDoc), doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
-    if (doc.status !== 'lobby') { if (doc.seats.some(s => s.cid === ME)) return enterRoom(room); room.stop(); return toast('That battle has already started.'); }
+    if (doc.status !== 'lobby') { if (doc.seats.some(s => s.cid === ME)) return enterRoom(room); room.stop(); return toast('That battle has already started. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) { const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= 2) return false; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), bot: false }); }); if (!ok) { room.stop(); return toast('That room is full.'); } }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); },
+    mask: d => { d.game = Help.view(d.game, -1); } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; store.set('sv:lastRoom', { code: room.code, at: Date.now() }); room.start(1000); onDoc(room.doc); }
   $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= 2 || d.status !== 'lobby') return false; d.seats.push({ cid: 'bot-' + Math.random().toString(36).slice(2, 6), name: botName(d.seats.length), bot: true }); });
   $('#swapSides').onclick = () => S.room.edit(d => { if (d.status !== 'lobby' || d.host !== ME) return false; d.seats.reverse(); });
@@ -155,15 +158,16 @@
     $('#lobbyWait').textContent = host ? `${war === 'campaign' ? (doc.campaign && doc.campaign.i ? `Campaign: next is battle ${doc.campaign.i + 1}, ${SCN[doc.campaign.i].name}.` : 'A 10-battle campaign (the room keeps it between sessions).') : 'Single battle: ' + SCN[battle].name + '.'} Pick War and Battle above before you start.` : 'Waiting for the host to start.';
   }
   function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
     if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
     if (doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That battle has already started.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That battle has already started. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       S.camp = doc.campaign || null;
       if ($('#game').classList.contains('hidden')) showGame();
       const fresh = !S.game || doc.game.gid !== S.game.gid;
-      if (fresh || doc.game.v !== S.game.v) { if (fresh) { S.overShown = false; S.reported = false; closeOverlay(); } else noteFlows(S.game, doc.game); S.game = doc.game; onState(); if (fresh) { briefing(); setTimeout(() => R && R.fit(), 30); } }
+      if (fresh || doc.game.v !== S.game.v) { if (fresh) { S.overShown = false; S.reported = false; closeOverlay(); } else noteFlows(S.game, doc.game); S.game = doc.game; onState(); if (fresh) { if (!Watch.on || !S.told) briefing(); S.told = 1; setTimeout(() => R && R.fit(), 30); } }
       if (doc.status === 'between' && S.overShown && S.betweenSeen !== doc.campaign.history.length) { S.betweenSeen = doc.campaign.history.length; gameOver(); }
       const goesOn = doc.game.phase !== 'over' || (doc.campaign && !doc.campaign.over);
       if (goesOn) Saves.rememberRoom(doc.code, { label: doc.campaign ? 'Online campaign' : 'Online battle', detail: saveDetail(doc.game, doc.campaign) }); else Saves.forgetRoom(doc.code);
@@ -236,7 +240,7 @@
   $('#rotL').onclick = () => R && R.rotate && R.rotate(Math.PI / 4); $('#rotR').onclick = () => R && R.rotate && R.rotate(-Math.PI / 4);
   $('#viewBtn').onclick = () => { if (!R) return; const a = (R.angle + 1) % 3; R.setAngle(a); toast(['Low view: down among the troops. Drag to turn the field.', 'Raised view. Drag to turn the field.', 'High view: the whole field.'][a]); };
 
-  const mine = side => side != null && S.game.players[side] && (S.mode === 'local' ? !S.game.players[side].bot : S.game.players[side].cid === ME);
+  const mine = side => side != null && S.game.players[side] && (S.mode === 'local' ? !S.game.players[side].bot : !Watch.on && S.game.players[side].cid === ME);
   const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
   const humans = st => st.players.filter(p => mine(p.id));
   function viewerSide() { const st = S.game; if (S.mode === 'online') return st.players.findIndex(p => p.cid === ME); if (!st.players[st.turn].bot) return st.turn; if (S.viewer != null && !st.players[S.viewer].bot) return S.viewer; return st.players.find(p => !p.bot).id; }
@@ -444,7 +448,7 @@
     box.classList.remove('hidden');
   }
   // ---------- the 💡 advice line: the most useful next order, and why, from what your side can see ----------
-  const coachOn = () => store.get('sv:coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('sv:coach', true) !== false;
   function renderCoach() {
     const box = $('#coachLine'), st = S.game, me = S.viewer;
     $('#dock').classList.remove('hasCoach');
@@ -492,7 +496,7 @@
     if (!canAct() || st.turn !== S.viewer || $('#overlayRoot').children.length || !mine(S.viewer)) return;
     S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && canAct() && !$('#overlayRoot').children.length) startTour(); else S.tourAsked = null; }, 700);
   }
-  function startTour() { if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); }
+  function startTour() { if (Watch.on) return; if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); }
   function endTour() { const flew = S.tour && Help.TOUR.some(t => t.fly); S.tour = null; store.set('sv:tour', 'done'); clearInterval(S.spotT); if (flew && R && R.fit) R.fit(); $('#coach').classList.add('hidden'); $('#coach').innerHTML = ''; $('#coachSpot').classList.add('hidden'); tourHi(); }
   // the hex a step is about: your officer, ground that ends a move, or an objective
   function tourHex(step) {

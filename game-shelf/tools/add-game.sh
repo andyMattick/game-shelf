@@ -13,7 +13,7 @@ cat > "$DEST/config.js" <<CFG
 window.GAME_PREFIX = '$PREFIX';
 document.write('<script src="../../config.js"><\/script>');
 CFG
-# save results to the score pad when the game is opened on its own (invite links)
-grep -q 'arcade-report.js' "$DEST/index.html" || sed -i 's#<script src="ui.js"></script>#<script src="ui.js"></script>\n<script src="../../arcade-report.js"></script>#' "$DEST/index.html"
+# save results to the score pad when the game is opened on its own (invite links); ui.js may carry a ?v= cache-bust
+grep -q 'arcade-report.js' "$DEST/index.html" || sed -i -E 's#(<script src="([^"]*/)?ui\.js(\?[^"]*)?"></script>)#\1\n<script src="../../arcade-report.js"></script>#' "$DEST/index.html"
 [ -f "$DEST/save.js" ] || echo "warning: $ID has no save.js (pause, save and come back)"
 echo "added $ID"

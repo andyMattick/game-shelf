@@ -129,3 +129,8 @@ with these rules.
 - **Budget.** Static geometry is built once per battle; units reuse cached meshes and only their matrices change each
   frame. Keep the per-battle world under about 60k triangles and avoid canvas `shadowBlur` in per-unit drawing.
   The unit key's icons are rendered from the same 3D models (`icon3d`), falling back to the 2D sprites in `render.js`.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see one player's screen, with every secret taken out until the game is over, and can switch player. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch.js spirit-76`.

@@ -85,6 +85,10 @@ repo README, and the first run of the pipeline's checks (Dec 1, 2026).
 - **Every node test is green before a rules change merges.** Weekly report, Dec 20, 2026: on main, Jesse James' `tests/traps.js` still checks the Dec 19 job sizes and `tests/gang-explain.js` crashes in `gang-help.js` (`orderFlow` on an order with no `legs`). (Could be a check: run-all runs every `tests/*.js` that needs no browser and FAILs tests on a red one.)
 - **A rebuild replaces a shelf game only when its gates are at least as good as the game it replaces.** Weekly report, Dec 20, 2026: the old CryoNation passed unity and kit with 7/7 explain items; the rebuild now on the shelf fails unity (a bot reads the game's dice) and kit (no pause sheet, no `lobby.js`), with 1/7. (Could be a check: `tools/add-game.sh` runs `run-all.mjs` on the folder and refuses a FAIL.)
 
+- **Red first: reproduce a reported problem as a failing `tests/regress-*.js` before fixing it, show it red, then green, and never loosen the test to fit.** Andy, Dec 21, 2026. The harvest and pot-metal fixes in CryoNation shipped with no test, and nothing stopped them coming back (`briefs/13-red-first.md`).
+
+- **Fix games in `games-src`, then ship with `tools/add-game.sh`; never edit only the shelf copy. Check with `game-shelf/tools/check-sync.sh`.** Iron Fronts, Dec 21, 2026: weeks of fixes went into the shelf copy only, so the source (and its tests) stayed on an early-December game, and a balance fix had to be made twice.
+
 ## First attempts (Andy, Dec 10–11, 2026: "I expect much better in first attempts")
 
 Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once and cost a second build:
@@ -102,6 +106,8 @@ Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once 
 - **On a phone held sideways the panel is a side column:** a bottom panel at half the height left Legions of Rome's map a 120 px strip (Dec 12).
 - **Showpiece screens need art direction, not placeholders.** Lanternmoor kingdom map, Dec 11: "5 squares on an island is bad... I expect more." The lead approved it because the zoom worked; function is not approval.
 - **A simulation is not a game until the player has a goal, a score they can see, and an obvious thing to tap next.** CryoNation, Dec 19, 2026: Andy played the doctrine slice and said "I don't know what to do"; "we're missing the actual game on top of all the layers". The Colony put his own board game on top (send people to places, Czars, a score), with the sim as the world underneath. Before shipping, ask: what is the player trying to do, how do they know they're winning, and what do they tap now?
+- **Tell the player what is happening, what will happen and why, tied to their own things and their place in the game.** CryoNation, Dec 22, 2026: "I look at cards that have events, but I don't get a clear tie in to my resources or standing"; explain it like to "a 5 year old who can't stop asking why, why, why". See `briefs/14-why-why-why.md`. [explain: Why?]
+- **If the rules name a big thing, the player must see it, drawn and named.** CryoNation, Dec 22, 2026: "Is the volcano visible?" It was a row of dots 11 px high with no name. [CryoNation tests/regress-volcano-look.js]
 - **The reason you went somewhere is the first, biggest button when you get there, above the fold on a phone,** and it says what happened afterwards in a card, not only a toast. Chasing Jesse James Gang v Gang, Dec 13, 2026: "I go there, but I can't tell I did a job": the gold "and rob it" button sat under the plain ride button, in the iPhone's hidden bottom band, so he rode to jobs without robbing them.
 
 - **When a rule changes, its words come from one place.** Chasing Jesse James, Dec 19, 2026 (traps spring once, catch part of a crew): the die rule was written out by hand in a dozen places (help, How to play, button tips, cards, the Caught screen), so the rule text now lives in `JJ.dieRule` and every screen reads it. (Could be a check: grep for the old wording after a rule change.)
@@ -131,3 +137,11 @@ Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once 
 - **A tap-twice confirm is keyed by the button's job, never by its label:** a label with a live price changes between taps, so the second tap looks like a new button. Pinwheel, Dec 5, 2026 (Coach Spare's Buy never confirmed). (Could be a check: a browser test that taps twice while the label changes.)
 - **A check that keys on a file name must also check what the file is:** four games (Last Stand, Legions of Rome, Midnight Manor, Rust Runners) have their own code-drawn `art.js`, and the kit check took it for the picture hook and asked for a manifest; recopying the kit file, as it suggested, would have wiped their art. Weekly report follow-up, Dec 6, 2026. [kit: art hook marker]
 - **Keep `api.js` at the top of the game's folder, even when the engine lives in `src/`.** Weekly report, Dec 20, 2026: Dead Reckoning's `src/api.js` is invisible to the unity check, so the gate reports "no api.js" and skips every engine check. (Could be a check: look for `api.js` in the folders `index.html` loads scripts from.)
+
+## Working with helpers (Dec 24 and 25, 2026; the rules are in `AGENTS.md`)
+
+- **A helper's report is a claim: read the diff and rerun the tests before shipping.** Old-tests cleanup, Dec 25: one helper made a length check pass by measuring shorter names than the screen showed (Legions of Rome); one test passed for its helper and failed for the lead (Jesse James `ux.js`).
+- **Delete only what you made, by its full path.** Dec 24: a helper cleaning a shared scratch folder by name pattern removed another agent's files and a checkout.
+- **Four processors, three helpers at most, one browser test each.** Dec 24: load 50, and tests that pass failed on timing.
+- **An old test that fails is often a wrong test hiding a real fault.** Bringing 19 old tests up to date found a pause that did not pause, a countdown one round short, a ride never shown, and a card that said 5 where the rule pays 6.
+- **A limit in a brief comes with its reason, or is left out.** Dec 24: "at most 110 commands" for a first-time player of a six-minute battle; the job needed 200.

@@ -128,7 +128,7 @@ function placeCard(p) {
   return {
     id: p.id, level: 2, name: p.name, tag: p.tag, lane: p.lane, leg: p.leg, kind: p.kind, key: p.key, line: kindLine,
     loot: lootHint(p), danger: dangerOf(p), roof: p.kind === 'site' ? (p.shelter >= 2 ? 'good' : 'some') : 'none',
-    days: p.days, jump: p.jump || 0, fac: p.fac ? FACTIONS[p.fac].n : '', visited: !!p.visited
+    days: p.days, jump: p.jump || 0, push: !!(p.jump && !canDrive()), fac: p.fac ? FACTIONS[p.fac].n : '', visited: !!p.visited
   };
 }
 
@@ -175,6 +175,7 @@ function arriveDay(p, driving) {
   if (p.kind !== 'goal' && chance(0.42)) list.push(roadThunk);
   list.push(() => { if (S.crew.length && chance(0.16)) crewEventTick('day'); });
   list.push(() => placeScene(p));
+  if (p.jump && !driving) list.push(() => hardPush(p));
   list.push(arrivalCheck);
   queueFront(list);
   genLeg(S.map.leg + 1); genLeg(S.map.leg + 2); genLeg(S.map.leg + 3);
@@ -257,6 +258,22 @@ function crossScene(p) {
   ch.push({ t: 'Turn back and take the long way', sub: 'safe · no shortcut', do: () => back('You look at it a long time.') });
   scene(`${p.name}: ${CROSS[k].what}. Across it, you would save a day.`, ch, p.name);
   heatUp(CROSS[k].noise);
+}
+
+// a shortcut covers two legs in one day on foot. If you get across, the band pays for that speed in food, water and legs.
+// (Dec 20, 2026: rushing every shortcut was the best way to play; see DECISIONS.md.)
+const PUSH_NOTE = 'a hard push: 2 days of food & water, sore legs';
+function hardPush(p) {
+  if (S.over || S.map.leg < p.leg + (p.jump || 0)) return;   // turned back: no push
+  if (S.tmp) S.tmp.doer = null;
+  const fN = foodNeed(), wN = waterNeed();
+  const short = S.res.food < fN || S.res.water < wN;
+  consume(); if (S.over) return;
+  S.map.march = (S.map.march || 0) + 1;
+  const sore = ri(8, 12);
+  S.crew.slice().forEach(c => { if (!isDog(c)) hurtC(c, sore + (c.age === 'elder' || c.age === 'child' ? 3 : 0), 'exhaust'); });
+  S.tmp.noShield = true; hurt(sore, 'exhaust'); S.tmp.noShield = false; if (S.over) return;
+  say(`Two legs since dawn, without stopping. Everyone eats and drinks a second day's share tonight${short ? ', and there was not enough to go round' : ''}, and nobody's legs want to stand.`, null, null, 'A Hard Push');
 }
 
 /* ---------- side quests ---------- */

@@ -196,7 +196,9 @@ export const EXPLAIN = [
   { k: 'cards', what: 'hover/tap info cards on pieces and spaces', re: /showCard|hoverCard|infoCard|tipCard/, file: 'tests/hover.js' },
   // "intents" (plural) or a "Next <side> turn:" card line; a single "intent" is usually a bot's pacing beat, not this
   { k: 'intents', what: 'intents (hover a piece to see what it will do next)', re: /\bintents\b|Next [A-Z][\w ]{0,20} turn:/ },
-  { k: 'checklist', what: 'checklists or reasons for blocked actions', re: /[Cc]hecklist|whyNot|why[A-Z]\w*\(|blockedReason/ }
+  { k: 'checklist', what: 'checklists or reasons for blocked actions', re: /[Cc]hecklist|whyNot|why[A-Z]\w*\(|blockedReason/ },
+  // a Why? button that keeps answering until it reaches how you win (briefs/14-why-why-why.md)
+  { k: 'why', what: 'Why? on choices and numbers (only games with layers need it)', re: /\bWhy\?/ }
 ];
 // code without its comments (a comment that names a feature isn't the feature); keeps "https://" in strings
 const uncomment = t => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:\\'"`])\/\/[^\n]*/g, '$1');

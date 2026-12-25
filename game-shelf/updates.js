@@ -1,6 +1,77 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
+ "stick-pilot": [
+  {"date": "2026-12-24", "text": "The Front: something to do on the way out and home. Cars drive down the road at the other side's field, a point each. Dive, shoot, pull up. The camera pulls back as you climb, so you always see the ground. And the landing line is clearer: slow just above your own grass, keep the nose level."},
+  {"date": "2026-12-24", "text": "New: The Front. Biplanes, two squadrons, six minutes. Bomb their targets from a view straight down, bring photos home, burst the balloon, shoot planes down, and keep turning, because stick men on the ground guns aim at where you will be. Eight days on your own against the bots, or up to six friends on either side. And anybody with a room code can now watch, even in the middle."},
+  {"date": "2026-12-24", "text": "The planes you buy are yours for good: crash one and it is a wreck you can earn back. A plane jar the bank cannot touch. When the bank closes your company, you see everything you lost. Flying left, the controls trade sides."},
+  {"date": "2026-12-24", "text": "The Corkscrew, a trick plane that flies loops. Buy it and enter air races: everybody at once, checkpoint to checkpoint, loops on the way, and do not hit each other. Online, air races take the place of ring races."},
+  {"date": "2026-12-24", "text": "Rings on every flight now, from takeoff to the runway. They show the ideal way there. Fly through one and your passenger calms down. Miss one and they get more nervous. The meter over the plane shows how they feel."},
+  {"date": "2026-12-24", "text": "New: Eternal flight. No runways. Fill up from tankers, grab passengers with a giant hook so they can fix the plane, and get through storms, night, geese and planes coming at you. One record for the farthest anybody has flown. Land or crash and you start over."},
+  {"date": "2026-12-24", "text": "Better brakes! With the power at zero, every plane now stops on the runway in about two thirds of the time it used to take."},
+  {"date": "2026-12-23", "text": "The bottom line now tells you what to do and when: start down, how much power, what speed, too high, too low, and a countdown to each crate. Follow the dotted line to the runway. And nobody hits another plane on takeoff."},
+  {"date": "2026-12-23", "text": "Other planes are solid now, online too. Fly into the back of one or meet one head on and you crash. A faster plane behind you goes over or under. You get a warning first, so look at the map."},
+  {"date": "2026-12-23", "text": "The ships at sea now rise and fall slowly on the swell. Land as the deck drops and it is soft. Land as it comes up and it is not. The line at the bottom tells you which way it is going. They look like ships now too, with a bridge, a radar and a flag."},
+  {"date": "2026-12-23", "text": "Each new world has three tests of its own: land on an island, a ship or a sky ship, take off from a deck, cross the volcano, stay clear of other pilots, drop crates and refill in the air. Pass one once and it is yours for good. Ships now have a net at the end of the deck. It catches you if you miss the wires, and you pay for it. Go through it and you pay more."},
+  {"date": "2026-12-23", "text": "Three new worlds: island hopping with a volcano, aircraft carriers at sea, and carriers in the sky. Drop crates on targets, or buy a helicopter and rescue people. Fly against bots, alone or in online rooms, and hold the level mission command gives you when the sky is busy. Fixed: an online game no longer gets stuck when somebody is deep in debt."},
+  {"date": "2026-12-23", "text": "Play online with 2 to 6 pilots: everybody plans at the same time, flies in the same sky and sees who did best. Ring races every third day. And watch your passengers: fly too rough and they jump out with a parachute. Something round is also looking for your plane."},
+  {"date": "2026-12-23", "text": "Things to do in the air. Fly through rings laid out the way your customer likes to travel, for extra cash. Learn to refuel from a tanker and it meets you on long fares at half price. And your fastest flight on each route now flies beside you as a ghost: beat it and get paid."},
+  {"date": "2026-12-23", "text": "Eight new skill missions pay extra cash: take off and land in a wild headwind, in a wild tailwind, on a very short runway and on top of a mountain. Storm and night ratings are now yours for good once you pass. After that, your reputation decides which storm and night customers book you."},
+  {"date": "2026-12-23", "text": "A and D now move the nose on a keyboard, with W and S for power. Each license test pays you: $100, $150 and $250. Pass a test once and you never take it again, even with a new company. After a crash, the replacement plane comes in working order."},
+  {
+   "date": "2026-12-22",
+   "text": "Added to the shelf: pass your pilot's license, then run an air taxi through wind, ice, storms and bad advice from the tower"
+  }
+ ],
  "chicken-math": [
+    {"date": "2026-12-22", "text": "Chicks grow up over three seasons and take much less room while they are small, so your coops fill up more slowly. One tap moves a mother hen and all her chicks to a pen of their own. The market shows who wants your birds before you list them, birds somebody wants sell on the spot, and the town buys the chicks you hatch. Contracts and farms for sale have their own Board tab."},
+  {
+   "date": "2026-12-21",
+   "text": "Eternal mode: choose it at New game and the farm never ends. Each Spring from year 2, two run-down farms come up for sale, each with one problem to fix: no protection, waterlogged, disease, rats, overcrowding or worn-out ground. Buy one and switch between the farms with tabs above the lot. Fix it and its land is worth much more. 52 milestones in both modes, with a to-do line when you're close to one. 'Our story' in the menu shows your best birds and years so far"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Contracts: each Spring a board on the Rivals tab offers 3 or 4 jobs, such as a school trip, a petting zoo, wedding photos, a corn maze, movie filming, a restaurant, a market stand or a wildlife survey. Sign up for up to 2 a year, free. Each shows what it needs, its deadline and its prize, with every farm's points in plain numbers. The farm that does it best wins the prize; others that meet it get a smaller fee. The other farms go after them too, and you can see which ones"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Predators now come from four sides: the north field, the south road, the west woods and the east hedge. You're told the animal and its side, not the exact way in, so cover the side or spend a visit looking for tracks. Whatever stops a predator gets damaged and needs a $2 repair. New trouble: rats in dirty coops, weasels and a stray dog. New help: a barn cat, a farm dog you train, and a chicken tractor you move to fresh grass. The Fair tab now shows what makes up each entry's score, how to raise it, and the rivals' likely entries. Fair day has three quick games (guess the rooster's weight, an egg hunt, hide and seek) that add a little to your entries. A first game brings things in one at a time"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Chores. Each morning the eggs wait in the nest boxes: tap a coop and collect them by hand (shoo the hen sitting on them, and be quick before they crack), collect them all at once and lose about 1 in 10, or hire an egg collector. Coops get dirty: a clean coop lays more, keeps its birds happier and falls ill less, and a filthy one lays less and gets sick. Clean it out yourself (sweep, scrub, wash the waterer, fresh straw; how well you do sets how clean it gets), pay the crew, or hire a coop cleaner. Every coop needs its clean-out once a year by the end of Fall"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "The market is now between the farms: you buy only birds the other farms list (named, with their stories), and birds you mark for sale are listed at a price you pick. A bird nobody buys gets a warning, then is processed the next season. The travelling trader still brings ducks and rare things. Prices move with what every farm sold and bought, with charts and a reason for each change, and the end screen shows how each farm's worth adds up. Reminders stay on screen as a to-do list, with This morning and Just now buttons. Chick school works on all your chicks at once and teaches seven lessons. Hire a farm kid, a chore hand or a night watch. One pet per coop. Hover or tap any bird at market for its card. And every game names its birds differently"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Chicken Math has sound: clucks and peeps when you tap a bird, a crow at the start of each season, birdsong by day and crickets at night, a fox's yip or an owl's hoot when something comes for the flock, a thud when your fence holds, coins at market, a hatch, and applause at the fair. Turn it off or set the volume in the menu"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Motherly hens now raise chicks: give one up to 6 chicks and they live in her coop with no brooder, safe from snakes and the cold, and start happier. She lays half while she has them. Broody hens still sit on eggs. At market the birds are sorted into tabs (Hens, Roosters, Chicks, Ducks), each with a picture of what's for sale, and you choose whether bought chicks go to the brooder or a Motherly hen. Rival farms now hatch ducklings, buy the trader's rare eggs and shop on chick days"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Chicken Math grows. Chick school is back: vent-sex your chicks early, vaccinate them, and teach a pullet to mother or a cockerel to guard (a guard rooster saves 2 birds from a fox). Sex-link chicks show their sex at hatch. Four new breeds: Leghorn (white eggs, the best layer), Easter Egger (blue eggs), Marans (chocolate eggs, only from the travelling trader) and Orpington (big, calm, a born mother), and Easter Eggers cross into Olive Eggers. Colour eggs and rainbow dozens sell for more. Dig a pond for Pekin ducks: duck eggs sell high, but keep the water clean. And the market has a new stall every season: the travelling trader, chick days, a swap meet, the feed mill or a grooming kit for the fair"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "A little graveyard under the old apple tree, at the top of your lot. Every bird you lose gets a headstone. Tap one to read her story: how she lived, her family, the eggs and ribbons, who missed her, and a line for her headstone. Tap the tree to see everyone who rests there"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Broody hens adopt incubator chicks: if her nest is empty when the incubator hatches, she takes up to 6 chicks into her coop. A hen's card now says Broody now, and whether she is sitting on eggs or waiting for chicks. The born-mother quirk is called Motherly, so it no longer looks like she is broody today. On the market trip her card tells you to drive home to give her eggs"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Fertile eggs remember their mother and father. Mix breeds for new chicks: Red and Barred make Sex-links (the best layers), Silkie crosses, and Barnyard mixes. Pick which eggs to hatch, sell fertile eggs as hatching eggs for more, and a broody hen raising another hen's eggs is now her foster mother. Roosters have their own card: the eggs they father, their chicks, and the guard they keep"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Chicken Math rebuilt around your one-acre lot: every bird has a name and a story, predators come down from the field where you can see them, bills land on named birds, and the county fair is a show"
+  },
   {
    "date": "2026-12-20",
    "text": "New on the shelf: raise chickens against rival farms, sell to get by, and win ribbons at the county fair"
@@ -14,11 +85,50 @@ window.ARCADE_UPDATES = {
  ],
  "dead-reckoning": [
   {
+   "date": "2026-12-21",
+   "text": "Dead Reckoning: taking a shortcut on foot is now a hard push, costing a second day of food and water and some health, so rushing is a gamble"
+  },
+  {
    "date": "2026-12-19",
    "text": "New on the shelf. Walk a band of survivors across a parchment map with the dead following"
   }
  ],
  "cryonation": [
+  {"date": "2026-12-24", "text": "You pick which of your people run for President, one for each side, and everyone votes for whoever stands closest. You can only hurt the two leaders farthest from you, and hurting your own side turns that person away. Accidents list the top 3 reactions. Friends can now watch an online game, even one in progress."},
+  {"date": "2026-12-24", "text": "The Mission Czar can no longer move supplies, and the report names who was at fault when a trip fails. Far fewer numbers on screen: tap 123 to see them all. Dice now add up in front of you, and The math shows every part."},
+  {"date": "2026-12-24", "text": "One Supply Czar now looks after food and water and says which trips get supplies. The Mission Czar can move them, and the report says whose fault a failure was. Send people to trips, buildings and lessons in one step, all at the same time. New: trading, private deals, three advisors, and a card that explains every Czar's seat."},
+  {"date": "2026-12-23", "text": "A new round! Your cards are votes for where the colony goes. The Food and Water Czars say what they give, the Mission Czar announces the trips, and everyone sends people in secret. The strongest group picks a prize first, up to 3 a trip. After the Volcano the President hands out the Aether and HALCYON's answer, penalty or reward. A game saved before this update can't go on."},
+  {"date": "2026-12-23", "text": "Scientists bring research home from the Hole, the wrecks and HALCYON's trips, and it buys tech. Cards say who can go and you pick them. The Food and Water Czars choose which trips get supplies. You start with 10 people, up to 25, and Civilians can learn a job."},
+  {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
+    {"date": "2026-12-22", "text": "Your people have beliefs now, not one fixed loyalty. Each person believes in all four sides, from 0 to 10, and it shows as a glowing shape. A wide shape is a strong believer. The middle of the shape is where they stand, and it moves. Good trips and friends pull people. Seeing a side get hurt makes others feel sorry for it. At 5 their mind is made up for good, and you get a warning one push before. Zealots judge everything you choose, and two from opposite sides will never work together. The distance between people is counted in steps: a crew that stands far apart argues on a trip and can sink it, and a close crew does better. There is an election every 2 rounds now. First you see who leads each side and how far each of them stands from you, then people vote for the leader who stands closest to them. There is no luck in it: you can check every vote, and HALCYON breaks every tie. After that the whole country shifts. When you pick who gets hurt, you see how far each leader stands from you. Tap a shape, then Why?, to see what changed someone's mind."},
+    {"date": "2026-12-22", "text": "The cards look like cards now, with a picture of each place, and there are 24 new ones with two colours. A two-colour card has two ends, each with its own place and its own cube. Tap the end you want to play. When everyone has played, the four cards are laid out so you can see what each leader chose."},
+    {"date": "2026-12-22", "text": "Your people have faces now, and sending them is drag and drop. Everyone you can send sits in one row with their job, their strength and whose side they are on. Drag them to a building or a place, from one job to another, or back out. Tapping still works. While they sleep you see only their job and strength: you find out whose side they are on when they wake up. The other leaders can no longer peek either."},
+    {"date": "2026-12-22", "text": "The Volcano is now a real volcano. It has its name on it, it fills up with every cube you play, and at the end of the round it erupts and throws out the two that count. On phones it used to be a thin row of dots."},
+    {"date": "2026-12-22", "text": "The game now explains itself. Every move opens with what is happening. Every choice says what it does to you and to the others: what each leader would lose, what they have, and who is winning. Every card says what its colour pays you. Tap Why? on anything, and keep asking why until you reach how you win. Each round starts with what happened to you and what comes next, and your place is always on screen. The pop-up tutorial is gone."},
+    {"date": "2026-12-22", "text": "Fixed on phones: the bottom of the screen was cut off, so your choices had no room. The board now shrinks to fit when you need it and steps aside when you don't, the top bar is one row, and the tabs are always on screen."},
+    {"date": "2026-12-22", "text": "The Volcano: a new way to win. Every card you play drops a cube in the Volcano, and after 10 rounds the three biggest colours pay the leaders with the most people and buildings of that colour. The smallest pays nothing. There are 24 different cards, and their extras add up when people go to the same place. Each round 2 cubes come out and the President or a Czar picks who to please, the AI or the planet; the other one bites. Everyone has a secret goal. A table shows who holds each colour and who is ahead. Colonies saved before this update can't be continued."},
+    {"date": "2026-12-22", "text": "Play online with 2, 3 or 4 people, each on their own phone or computer. Create a room, share the code or the invite link, and bots take the empty seats. You can refresh or leave and come back, and if someone leaves for good a bot takes over. Playing alone against three bots works as before."},
+    {"date": "2026-12-22", "text": "Missions are now a card draft: you are dealt 4 cards, play 3 to send people to 8 places, and everyone who goes to the same place works together. Your own crew always brings home its share; the Czars only split the bonus. Every card drops a coloured cube in the World Tower, and 2 are drawn each round for one of 10 events, from Iron Curfew to Overload. The AI and the planet decide how bad it is; a Czar or the President picks who takes it."},
+  {
+   "date": "2026-12-21",
+   "text": "CryoNation shows more and says less. You pick 3 of 6 colonists to wake, seeing each one's loyalty and job, and HALCYON adds one for its mission. Every choice has +/- chips showing what it does. The Seats box forecasts the next Czars and President as you plan. Mission crews add up, then the Czar or President splits the haul: fairly, to a favourite or all for themselves, and colonists remember. A mood box shows how the colony feels about the AI. Building tiles show output, upkeep and who works them, with a chart for each. Cards stay up longer"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "CryoNation starts differently every game. Each leader wakes a different crew of five, and your starting standing comes from who is loyal to what (the opening tells you). The first vote is no longer always Zenith: each faction wins it about a quarter of the time, and a tie is settled by a runoff, then HALCYON's vote, then lots, all shown on the election screen. Colonists get new names each game"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "CryoNation tells you what happened and why, at the moment it happens. Every point you gain or lose comes with its reason, and a Latest list keeps them. Czar seats say who got them and why, and the vote says why the President won. Colonists who wake are named, with why (or why none woke). Your stash sits beside the shared pot. Scrap a building for half its metal back, or Replace it with a new one on the same spot. The placement preview names the corner and what the buildings next door do. The end screen breaks down your score"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "CryoNation: full Trust can now be reached. Heavy buildings and the AI's missions pull the colony toward Trust, and the seesaw is shorter (Trust +6 to Doubt −6). Pot metal has a job: with 3 or more in the pot, the colony braces and a planet strike comes to nothing. Mines put 1 metal a round into the pot, and the bots leave some there"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "CryoNation rebuilt as a building game: a 6 by 6 colony grid, a five-line tech tree of 21 buildings, colonist loyalty that decides who gets each building's bonus, a planet threats board with countdowns, a Trust and Doubt seesaw that changes what the fear cards do, laws set by the strongest faction with elections every four rounds, and bots with their own leans"
+  },
   {
    "date": "2026-12-20",
    "text": "CryoNation rebuilt: four factions, colonists with hidden traits and loyalties, private orders from the AI, ruins and survivors on the surface and down the Hole, and four endings set by when the colony finds out what the AI is doing"
@@ -65,6 +175,11 @@ window.ARCADE_UPDATES = {
   }
  ],
  "state-of-the-onion": [
+  {"date": "2026-12-25", "text": "One sentence in Tell me is shorter."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
+  {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
+  {"date": "2026-12-22", "text": "Three event cards now count. Regional Spotlight: the State in that Region counts as 2 toward its Region bonus. Landslide Watch: the State with the most cards counts as 2. Media Frenzy: the party with the fewest votes wins every tie that round. The game tells you what each one means for you, and who won it."},
+  {"date": "2026-12-22", "text": "The game explains itself. Under each card, tap a State to play it there: you see the most votes it can win and how good your odds are. Your votes and place are always on screen, with what tokens and Regions will add at the end. Results say what you won and why. Nudges and Debate moves show what they do to you before you pay. Tap any Why? and keep asking until it reaches how you win."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -131,6 +246,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "breach-line": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -145,6 +261,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "outlaw-trail": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -159,6 +276,9 @@ window.ARCADE_UPDATES = {
   }
  ],
  "jesse-james": [
+  {"date": "2026-12-25", "text": "Against bots as the outlaws, you now see your gang's last ride of the round, its ticket and what the job paid, before the screen turns to the other gang."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
+  {"date": "2026-12-22", "text": "Every choice says what it does to you before you make it. Tap Why? and ask the next question, down to how you win. Each turn opens with what changed since your last one."},
   {
    "date": "2026-12-20",
    "text": "Gang v Gang only, in dollars: crews of 3 for banks and trains, quick-cash jobs, a getaway fund at the safehouse, bribes for witnesses and false stories, and the Border Gazette front page"
@@ -197,6 +317,13 @@ window.ARCADE_UPDATES = {
   }
  ],
  "iron-fronts": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
+  {"date": "2026-12-23", "text": "Eastern Front, both sides moving at once: Germany now has to win cities, not just sit on them. It needs 8 of 14 (it starts with 6), and it begins with 15 more units on the border to make that fair. Wars you already saved keep their old target."},
+  {"date": "2026-12-22", "text": "Every choice says what it does to you: an attack, a new unit or a move shows how your ★ cities, money and safety change. Tap Why? and the next button is the question you'd ask next, down to how you win. Each round opens with what changed since your last one. The tour no longer starts by itself: it is in the menu."},
+  {
+   "date": "2026-12-21",
+   "text": "Eastern Front: the Anvil commander stops piling on once an attack is about 86% sure, so the Axis now wins about half its wars instead of six in ten"
+  },
   {
    "date": "2026-12-12",
    "text": "No order cap, coward's roll to pull back, ships reinforce, artillery bombard, Codebreaker school lesson"
@@ -215,6 +342,8 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-stand": [
+  {"date": "2026-12-25", "text": "Fixed: Pause now really holds the round, so no battle goes by behind it. The countdown for captured people says the same number everywhere. Skip stays on the screen on a phone. Two tabs of one browser no longer freeze. Tidier wording, and How to play explains Skip and Fast bots."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-13",
    "text": "The attack card no longer vanishes when the mouse moves onto it"
@@ -249,6 +378,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "rebels-redcoats": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -263,6 +393,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "spirit-76": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -277,6 +408,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "iron-veil": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -291,6 +423,11 @@ window.ARCADE_UPDATES = {
   }
  ],
  "legions-of-rome": [
+  {"date": "2026-12-25", "text": "The advice line calls a province what the board calls it, so it is shorter and easier to find. It now warns of an attack before it suggests taking a rich province. The province card says what a city really pays: 6."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
+  {"date": "2026-12-22", "text": "Marches you plan while a rival moves now show what each one does to you, with a Why?. Next idle unit skips generals who have no troops to lead."},
+  {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
+  {"date": "2026-12-22", "text": "Every choice says what it does to you. A march shows the talents it pays and how your points and place change, and an attack adds your odds. So do battles, the shop, mercenaries, peace, deals and the Games. Each turn opens with what changed since your last one. Tap any Why? and keep asking until it reaches how you win. The tour no longer starts by itself: it is in the menu."},
   {
    "date": "2026-12-12",
    "text": "No shaking or camera jumps while rivals decide, tap a general to move, worker orders, bigger pieces, autosave"
@@ -301,6 +438,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "silent-deep": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -315,6 +453,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "sky-aces": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -329,6 +468,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "midnight-manor": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Rooms twice as big on phones, 44 px tap targets, a chooser instead of guessing, touch-friendly camera"
@@ -347,6 +487,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "rust-runners": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -361,6 +502,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "strata-strike": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -375,6 +517,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "end-of-track": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -389,6 +532,8 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-fleet": [
+  {"date": "2026-12-25", "text": "Two buttons are a little taller, easier to tap on a phone."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -444,4 +589,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"chicken-math":1,"unconventional-thief":1,"dead-reckoning":1,"cryonation":4,"treasure-chase":3,"frame-job":2,"state-of-the-onion":2,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":10,"iron-fronts":4,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":2,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":13,"iron-fronts":8,"last-stand":13,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};

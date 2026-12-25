@@ -105,7 +105,7 @@
     if (!doc) { room.stop(); toast(room.offline ? 'Could not reach the server.' : 'No room with code ' + code + '.'); return; }
     if (doc.status === 'play') {
       if (doc.game && doc.game.players.some(p => p.cid === ME)) { enterRoom(room); return; }
-      room.stop(); toast('That game has already started.'); return;
+      room.stop(); toast('That game has already started. Press Watch to see it.'); return;
     }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => {
@@ -119,6 +119,9 @@
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); },
+    mask: d => { const v = Help.view(d.game, -1); d.game.seed = 0; d.game.players.forEach((p, i) => { p.hand = v.players[i].hand; p.clues = v.players[i].clues; }); d.game.chests = d.game.chests.map(c => MM.publicChest(c)); d.game.pile = d.game.pile.map(() => null); } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) {
     if (S.room && S.room !== room) S.room.stop();
     S.room = room; S.mode = 'online';
@@ -159,6 +162,7 @@
   }
 
   function onDoc(doc, prev) {
+    doc = Watch.look(doc);
     if (!doc || !S.room || doc.code !== S.room.code) return;
     S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); leaveRoom(); return; }
@@ -168,7 +172,7 @@
       renderLobby(doc); return;
     }
     if (doc.status === 'play' && doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already started.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already started. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) { showGame(); S.lastFx = doc.game.fx ? doc.game.fx.seq : 0; } // don't replay moves made before this screen came in
       if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.lastFx = 0; S.overShown = false; S.logSeen = 0; S.reported = false; resetHelp(); } S.game = doc.game; onState(); }
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online game', detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
@@ -246,7 +250,7 @@
   }
 
   const humans = () => S.game.players.filter(p => !p.bot);
-  const mine = pid => S.mode === 'local' ? !S.game.players[pid].bot : S.game.players[pid].cid === ME;
+  const mine = pid => S.mode === 'local' ? !S.game.players[pid].bot : !Watch.on && S.game.players[pid].cid === ME;
   const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
 
   function computeViewer() {
@@ -418,6 +422,7 @@
     const cls = 'card' + (big ? ' bigCard' : '');
     if (k === 'o:') return `<div class="${cls}"><img src="${Art.cardArt('o', c.slice(2), big ? 236 : 128)}" alt=""><div class="nm">${MM.OBJECTS[c.slice(2)]}</div></div>`;
     if (k === 's:') { const em = { magnifier: '🔍', swap: '🔄', pounce: '🐾', pickpocket: '🧤', sprint: '⚡' }[c.slice(2)]; return `<div class="${cls} special"><div class="em">${em}</div><div class="nm">${MM.SPECIALS[c.slice(2)].name}</div></div>`; }
+    if (c === '?') return `<div class="${cls}"><div class="em">🂠</div><div class="nm">Hidden</div></div>`; // somebody watching sees how many, not which
     const kind = MM.clueKind(c);
     if (kind === 'key') return `<div class="${cls} key"><img src="${Art.cardArt('key', 'k', big ? 236 : 128)}" alt="" style="opacity:.55"><div class="num">${MM.keyNum(c)}</div><div class="nm">Key #${MM.keyNum(c)}</div></div>`;
     if (kind === 'chest') return `<div class="${cls} key"><img src="${Art.cardArt('chest', 'c', big ? 236 : 128)}" alt=""><div class="nm">Treasure Chest!</div></div>`;
@@ -455,7 +460,7 @@
     return ['•', a.t, ''];
   }
 
-  function openCard(c) {
+  function openCard(c) { if (c === '?') return;
     Snd.card();
     const st = S.game, v = S.viewer;
     const L = st.turn === v && st.phase === 'play' && mine(v) && !st.pending ? MM.legal(st, v).filter(a => a.card === c) : [];
@@ -861,7 +866,7 @@
   function chkToast(w, short) { toast(`<b>${esc(w.title)}:</b> ${(short ? w.items.filter(i => !i.ok) : w.items).map(i => `<span class="${i.ok ? 'y' : 'n'}">${esc(i.text)}</span>`).join(' ')}`, 'chk', true); }
 
   // ---------- the 💡 advice line ----------
-  const coachOn = () => store.get('coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('coach', true) !== false;
   function renderCoach() {
     const box = $('#coachLine'), st = S.game, v = S.viewer;
     const show = coachOn() && st && st.phase === 'play' && v != null && mine(v) && st.turn === v && !(R && R.busy()) && !st.pending && !S.select; // picking a passage room: the hint line has Cancel
@@ -1019,7 +1024,7 @@
     S.tourAsked = st.gid;
     setTimeout(() => { if (S.game && !S.tour && canAct() && !$('#overlayRoot').children.length && !document.getElementById('passCover')) startTour(); else S.tourAsked = null; }, 700);
   }
-  function startTour() { if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); clearInterval(S.spotT); S.spotT = setInterval(placeSpot, 120); }
+  function startTour() { if (Watch.on) return; if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); clearInterval(S.spotT); S.spotT = setInterval(placeSpot, 120); }
   function endTour() { S.tour = null; store.set('tour', 'done'); clearInterval(S.spotT); const c = $('#coach'); c.classList.add('hidden'); c.innerHTML = ''; $('#coachSpot').classList.add('hidden'); tourHi(); }
   const spotRoom = step => { if (!step || !step.spot || !S.game) return null; if (step.spot === 'foyer') return 0; const p = S.game.players[S.viewer]; return p && p.room !== 'out' ? p.room : 0; };
   function renderTour() {

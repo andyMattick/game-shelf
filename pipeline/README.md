@@ -19,6 +19,7 @@ can stick them in a repo and start sharpening them with each check, positive fee
 | **Fresh reviewer** | A **new** agent that has never seen the build or its conversation. Used for the graphics review (5) and the fresh-eyes playtest (7), and to check a builder's claims. A builder never reviews its own work. |
 | **Tempo reviewer** | Hired Dec 4, 2026. Looks only at waiting: how long everyone else watches one player, and what they could be doing meanwhile (`briefs/11-less-waiting.md`). |
 | **Everyone** | Follows `briefs/12-first-attempt-bar.md` on every task: phone playtest as a stranger, look at every screenshot, the screen checklist, art direction for showpiece screens. Andy, Dec 11, 2026: "make sure future builders don't have to do it twice." |
+| **Helpers** | Agents the lead starts for one job each. How they are briefed and checked: `AGENTS.md`. |
 | **Scripts** | `checks/run-all.mjs` and the game's own tests. They run at every stage and cost no tokens. |
 
 ## The stages
@@ -77,6 +78,14 @@ Measure how much of a game one player spends only watching, then cut it by letti
 skipping or fast-forwarding what others do.
 **Gate:** the README's "Waiting" numbers before and after; tests for every overlapping action; pacing and no-peek pass.
 
+### 6c. Why, why, why
+Brief: `briefs/14-why-why-why.md`. Who: builder. Asked for by Andy on Dec 22, 2026.
+For any game with layers (several resources, rivals or event cards): every choice says what it does to **you** and to
+your place in the game, and every choice, number and piece of news has a **Why?** that keeps answering until it reaches
+how you win. As if to a 5 year old who can't stop asking.
+**Gate:** `tests/regress-tell-me.js` passes; a fresh player can say what each option would have done to them. The
+explain check notes a game with no Why? (a warning: short simple games don't need one).
+
 ### 7. Fresh-eyes playtest
 Brief: `briefs/07-fresh-eyes-playtest.md`. Who: fresh reviewer.
 A new agent that never saw the build plays one whole game in the browser as a first-timer, using only what the screen
@@ -85,8 +94,8 @@ says, and lists every place it got lost, with screenshots. Then one fix round by
 any problem a script could have caught has a new check (see "Get smarter" below).
 
 ### 8. Ship to the shelf
-Brief: `briefs/08-ship.md`. Who: lead (Andy pushes).
-Shelf entry and blurb, cover, `add-game.sh`, every check run, one commit, Andy pushes, deploy check on Cloudflare.
+Brief: `briefs/08-ship.md`. Who: lead.
+Shelf entry and blurb, cover, `add-game.sh`, every check run, a pull request the lead merges when the tests pass (the repo README says what only Andy merges), deploy check on Cloudflare.
 **Gate:** the game opens from https://game-shelf.mattick-family3.workers.dev/ on desktop and phone, starts a vs-bot
 game, and saves and continues. Then **Andy plays it**: his corrections start the next loop (back to stage 2, 3 or 6)
 and go into `LESSONS.md`.
@@ -118,6 +127,9 @@ The rule from the school team, for games:
 5. **Get smarter.** When a fresh reviewer or Andy finds a problem a script could have caught, add a pattern for it to
    `checks/run-all.mjs` **and** a self-test case to `checks/selftest/run.mjs` that proves the check catches it. Then
    add the lesson to `LESSONS.md`. Never weaken a check to make room.
+6. **Red first.** Every bug, balance problem or "feels wrong" report becomes a `tests/regress-*.js` that fails on the
+   code as it is, before the fix; then the fix turns it green, and the test is never loosened to fit
+   (`briefs/13-red-first.md`).
 
 ## Feedback in, lessons out
 
@@ -132,6 +144,8 @@ The weekly report collects the week's lessons into its pull request.
 | Path | What it is |
 |---|---|
 | `README.md` | This file |
+| `AGENTS.md` | How the lead uses helper agents: who does what, how a brief is written, how a report is checked |
+| `briefs/00-environment.md` | The machine: folders, browser, servers, what an agent may stop or delete |
 | `LESSONS.md` | Every rule Andy taught us, one line each |
 | `UNITY.md` | How a prototype drops into Unity, the standard each game meets, and where each game stands |
 | `AUDIT.md` | The first run of the gates on all 17 games, and the walkthrough audit |
@@ -147,10 +161,11 @@ The weekly report collects the week's lessons into its pull request.
 ## Running the checks
 
 ```sh
-cd /home/claude/shelf-repo
+cd <the repo>
 node pipeline/checks/selftest/run.mjs                 # the checks check themselves (a few seconds)
 node pipeline/checks/run-all.mjs games-src/last-fleet  # one game: PASS / WARN / FAIL per check, with reasons
 node pipeline/checks/run-all.mjs --all games-src       # every game, then a summary table (about a minute)
 node pipeline/checks/export-golden.mjs games-src/last-fleet 3   # golden replays for the Unity port
+(cd game-shelf && sh tools/check-sync.sh ../games-src/last-fleet last-fleet)  # the shelf copy is what add-game.sh makes from games-src
 ```
 Plain Node 18+, no packages, no browser, no network. Exit code 1 when any check FAILs.

@@ -1,0 +1,35 @@
+{
+ "desk": {
+  "opening": 208,
+  "wait": 523,
+  "place": 310,
+  "election": 123,
+  "assign": 470,
+  "build": 437,
+  "perk": 356,
+  "foodcut": 339,
+  "hurt": 402,
+  "punish": 350,
+  "aim": 348,
+  "rep": 342
+ },
+ "phone": {
+  "opening": 213,
+  "place": 119,
+  "election": 123,
+  "order": 179,
+  "wait": 152,
+  "assign": 144,
+  "build": 172,
+  "perk": 160,
+  "energycut": 130,
+  "punish": 145,
+  "rep": 146,
+  "law": 132,
+  "recommend": 148,
+  "pitboss": 146,
+  "grant": 197,
+  "hurt": 208,
+  "find": 194
+ }
+}

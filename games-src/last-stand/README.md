@@ -1,256 +1,454 @@
-# Last Stand: 1999
+# Last Stand
 
-A remake of the 1986 area-map game of an America invaded on three fronts, for 2 to 4 players: online, on one device,
-or against bots. One side defends the United States with its army, laser towers and partisans; the other leads three
-invading powers that land from the Pacific, cross the Mexican border and come ashore from the Atlantic. The invaders
-need 18 of the 30 cities; America needs to hold out for ten rounds.
+**Good news: you discovered alien life three times. Bad news: they all want you dead.**
 
-All names, card wording, art and rules text are original. The invading powers are the **Pacific Dominion** (west),
-the **Sierra Madre Union** (south) and the **Atlantic Concord** (east).
+One player leads the human resistance in three cities. Up to three players each run one alien race, one race per
+city; bots take any empty seat. Every round everyone plans at the same time, in secret, and then it all happens at
+once. A war takes about 45 to 60 minutes (about 15 rounds).
+
+Online by room code, on one device (pass it between seats), or against bots. Phone first, desktop too.
+
+## What a round is like
+
+1. **Cards**, face up: an alien landing for each race, two guerrilla cards for you, an event in each city.
+2. **Place**, in secret: everyone places new units at once. Rally troops go to any city whose radio tower you hold.
+3. **Plan**, in secret: every unit gets its orders: move, attack, dig in, barricade, rig a space to blow, collapse a
+   tunnel, knock down a wall, blow a tower or a gateway, take the highway or the rail line to another city, call a
+   summit.
+4. **Reveal**: every order shows at once (arrows on the map) and everything moves together.
+5. **Contact**: where your troops walked in or looked, the aliens must show what is there.
+6. **Fight**: battles one at a time with dice, in an order everyone sees. Then missions, the city check and the win
+   check.
+
+Nobody can peek. Each side seals its plan as a code that only matches that exact plan, before anyone opens theirs.
+
+## The cities
+
+Five cities are built and each war draws 3 of them: **Atlanta**, **Chicago**, **San Francisco**, **Washington D.C.**
+and **San Antonio**. Each has 15 spaces in six districts; a space
+is named by its district and a letter ("4B"), so a roll card reads straight off the map: one die for the district,
+one for the letter. Every city has big buildings, neighborhoods, strongholds, the underground, a radio tower and two
+gateways (a highway exit and a rail yard), joined by roads, tunnels and, in San Francisco, a ferry to the island
+prison.
+
+- **Atlanta**: a rail and interstate hub in the hills, ringed by an old armory, an old fort and a bunker.
+- **Chicago**: towers and rail yards on a lake, with lower streets and freight tunnels underneath.
+- **San Francisco**: hills over the bay, an island prison, coastal guns and one long bridge out.
+- **Washington D.C.**: white monuments and wide lawns between two rivers (the great domed hall, the museums on the
+  lawn), rowhouses on the hill, an old navy yard, a fort on the bluff, the radio tower on the heights, the grand rail
+  station and the beltway ramp, and long bridges: one out to the airfield across the river.
+- **San Antonio**: built around the old mission chapel. A river walk winds through downtown (a hiding place below the
+  streets), the observation tower carries the radio, an old army post to the north, the stadium dome, the flood
+  tunnel, and the stone missions to the south.
+
+**The city changes for good. Nobody rebuilds.** A space can become rubble (fighters hide and strike first there,
+trucks crawl, nobody can hold it), burn for a round, be gutted to an open shell, be walled into a pen, be overgrown by
+alien growth, grow a cluster pod, or cave in (no more tunnel). Roads can be walled shut. Roads can be cratered, which changes the map. The end screen shows each city
+before and after.
+
+## The races
+
+Each war deals the races to the cities in secret. You don't know who you are fighting: every alien is a silhouette with
+marks (a signature mark for its species, one for its type), dealt fresh each war.
+
+| Race | What it wants | Units | It takes the city when | It fights by | Its weakness, once mastered |
+|---|---|---|---|---|---|
+| **The Takers** | To capture people and turn them | Snatchers, Cage-haulers, Harvester drones | It holds 9 people | Stunning and capturing (your losses become prisoners; it lets the losers fall back) | Break a pen open: every prisoner joins you, and it costs them twice |
+| **The Annihilators** | To wipe out every human stronghold | Shock troops, Siege walkers, Bombers | Every stronghold and safe house is rubble | No quarter (ignores walls, fires on anyone falling back) | Rubble mazes: fighters there hit them on 3 |
+| **The Unseen** | To take the city unseen | Stalkers, Phase tanks, Shade flyers | It holds the radio tower and 3 strongholds | Striking first from hiding | Their signal: scouts see 2 spaces, every node counts twice |
+| **The Architects** | To raise a Spire from salvage | Engineers, Shield crawlers, Builder drones | 6 loads of salvage reach its build site | Shields up, then taking a block apart | Their haulers: an ambush counts twice and arms two fighters |
+| **The Swarm** | To cover the city in nests | Broodlings, Brutes, Wing swarms | 7 spaces are nests | Numbers: every nest breeds one a round | Fire: a burning nest spreads to the nests next to it |
+| **The Chorus** (a machine mind) | To run your network for you | Relay shells, Hub shells, Sky shells (almost no bodies) | It holds the radio tower and 2 more of your units or gateways, at least one your own hijacked gear | Turning your gear against you; listening to your radio | Silence: going dark costs you nothing there |
+| **The Grapes** | To take people away, for good (never to turn them) | Pickers, Vat walkers, Drift bunches | 8 people have been shipped off | Taking people alive and sealing them into pods | Their pods: every countdown runs a round longer, and a burst pod counts twice |
+| **The Reef** (a colony) | To wall your city in | Tenders, Bulwarks, Lantern drifters | Every road into the radio tower and both gateways is walled | Calm until provoked: break their walls and they come for you | Their walls: one breach brings down all their walls on that space's roads, and never hurts your crew |
+
+How each reshapes the city: the Architects strip spaces into **stripped shells** and haul the parts by road to a build
+site that rises into a **Spire**, stage by stage; the Swarm overgrows spaces into **hive ground** (nests), and a burned
+nest leaves **scorched ground** that never nests again; the Chorus turns blocks into **wired blocks** (nobody hides
+there); the Takers wall big buildings into **pens**; the Annihilators turn what they hit into
+**rubble**, set what they bomb **burning** and **crater** roads (a city they've hit hard becomes a maze of rubble,
+good for ambushes); the Unseen spread **tech-infested ground** from their hidden signal nodes, and a destroyed node
+leaves a **burnt-out shell** and lifts the fog around it for good; the Grapes grow glossy **cluster pods** onto buildings
+(a burst pod is an empty husk); the Reef builds pale ridged **walls** across roads.
+
+### Fighting the stage-2 races
+
+- **The Architects** lay out a build site once, then strip spaces for parts: a crew that holds a space takes it apart
+  (a stripped shell) and a hauler loads the salvage (big buildings and strongholds give 2 loads, neighborhoods 2, the
+  underground and gateways 1). Haulers drive along the roads, 2 a round, never through tunnels, steering around your
+  troops when they can. **Ambush a hauler**: troops on its space with no aliens there wreck it, its parts make one of
+  your fighters a veteran, and it is a mission. **Wreck the site**: stand on it alone at the end of a round to tear 3
+  salvage off the Spire (a mission). The Spire rises in four stages on the map and in 3D.
+- **The Swarm** grow a nest a round (hive ground) where they stand, on ground they hold or next to a nest. Every nest
+  breeds a Broodling each round (at most 2 a round). **Burn a nest**: hold it alone at the end of a round. It burns
+  (a mission) and becomes scorched ground, which never nests again.
+- **The Chorus** has almost no bodies: a few smooth shells. It wires blocks (nobody can hide on a wired block, and it
+  reaches your gear from there; never a stronghold or the underground). In secret it reaches your Technicals and
+  Scouts (a **sleeper**: sealed as a code, like every other secret), and in a later round it can **spring** one: your
+  truck stops answering you and follows its orders, still in your colours, with a **tell** (a flickering radio light,
+  the wrong radio-light colour, or answering a beat too fast). A sleeper shows its tell now and then too, so watch the
+  radio log. **Free your gear** by cutting every signal that reaches it: destroy the shells next to it, a power cut, or
+  **go dark**. It also listens to your radio and summits in its city, and the round after it overhears you it may
+  whisper a false sighting into your Field Guide.
+- **Going dark** is an order for a whole city (one unit carries the word; the same order lights it up again). While a
+  city is dark nothing there can be hijacked, hijacked gear there is freed at the end of the round and sleepers are
+  lost, but the city shares no intel and its tower carries no radio: no Rally troops and no shared notes. It is not
+  "cut off" (the clock doesn't move for it).
+
+### Fighting the stage-3 races
+
+- **The Grapes** take people from neighborhoods (and your fighters alive in battle) and seal them into their nearest
+  **cluster pod** with a **countdown** (3 rounds) that everyone sees on the map (⏳). Hold that space alone at the end of
+  a round before it runs out and the pod bursts open: everyone comes back (your fighters rejoin you, civilians go home),
+  it is a mission and their meter falls. When the countdown runs out the captives are **shipped off: gone for good**.
+  That is their goal (8 people). Their meter counts a person held once and a person shipped twice. Their bot keeps up
+  to 3 pods spread out, near the neighborhoods, and guards the full ones. Triage: which pod to hit first.
+- **Walls** are a skill **every** alien race has: a wall shuts its road for everyone but the race that built it (your
+  scouts too). Most races build one now and then (at most 1 a round and 3 a war), to shield a node, a nest or a pod from
+  your troops right next to it. **The Reef** builds them all war long, up to 2 a round, across the roads into your
+  radio tower and both gateways. The map shows "🧱 walls up: 5 / 9 needed" (the roads into the tower and the
+  gateways; fewer in Last city standing). **Knock a wall down** with the 🔨 Breach order: 2 fighters, or a Technical, at
+  one end of the walled road; it comes down at the end of the round if they still stand there and no aliens do (the
+  rubble takes one of them about one time in six).
+- **Calm until provoked.** The Reef avoids fights while it builds. Every wall you knock down raises its **provoked
+  meter**: while it is up the Reef is **enraged** (it hits one better, lands one more a round, and its bot goes after
+  the crews that broke the walls). It cools a point a round when no more walls fall. Tear walls down and face its fury,
+  or let it build and lose the city.
+
+### Witnesses: rescues pay twice
+
+People you recover may have seen the aliens up close: captives freed from a pod or a pen, prisoners escaping a wreck,
+the crew of gear freed from a hijack, fighters falling back from a lost battle, refugees, and survivors found with the
+new **Search for survivors** order (fighters or a scout in rubble or a gutted shell, once a space). A witness gives a
+clue on the traits a battle rarely shows (Senses, Night, Lure, Morale break, Teamwork, Rewarded by, Provoked by), and 1
+in 4 also glimpsed a link node. About 1 in 6 are muddled: their tip is an unconfirmed tip that crosses nothing out. The
+Field Guide lists them: *Witness: Maria (freed from a pod): "After dark? Not 'Fights better'. I watched them all
+night."* At most one witness a city a round. Data: `R.WITNESS` (docs/ADDING-CONTENT.md).
+
+### "Provoked by" (a trait any race can draw)
+
+A new Field Guide trait in the shared pool, rolled per war like the others: **Provoked by**, one of walls broken, its
+works attacked (a nest, a pod, a pen, a wired block, a build site), a heavy unit killed, losing the tower, night
+raids, its link cut, people rescued, or never. Each time its trigger happens (a public fact) its provoked meter rises;
+while it is up the race is enraged. You see the rage ("😠 The aliens in Chicago are enraged!"), never the reason, until
+the trait is verified; then your planner warns you ("careful: breaking walls will enrage them"). The Reef always has it,
+always "walls broken": that is its signature. Every race says each round whether it was provoked; the audit checks it.
+
+The Unseen's units and orders never reach your device. You see only traces where they struck, and what the fog lifts
+from: spaces next to your scouts, sensor posts (strongholds) you hold, and spaces around signal nodes you destroyed.
+
+### Combined attacks (one for each of the 28 pairs)
+
+Two races can strike together only while both their link nodes stand, from round 3, once every 3 rounds a pair. Each
+strikes in one of the two races' cities.
+
+| Pair | Name | What happens |
+|---|---|---|
+| Takers + Annihilators | **Cage barrage** | Bombers pound a neighborhood in the Takers' city (hidden fighters too), then the cages take two people. |
+| Takers + Unseen | **Veiled snatch** | The invisible ones walk the snatchers past your lines: two people taken, no fight. |
+| Annihilators + Unseen | **Marked targets** | Spotters mark a space in the Annihilators' city; the bombers hit it, hidden or not, and flatten it if it empties. |
+| Architects + Takers | **Salvage cages** | Builder drones peel the roofs off a neighborhood in the Takers' city; the snatchers take two people. |
+| Architects + Annihilators | **Salvage strike** | Bombers pound a block in the Architects' city; if it empties, it is stripped and the wreck hauled off. |
+| Architects + Unseen | **Ghost haul** | A strip crew walks past your lines in the Architects' city: a block stripped and hauled off, no fight. |
+| Architects + Swarm | **Chewed bare** | Wing swarms chew through a block in the Swarm's city (hidden fighters too); if it empties, it becomes a nest. |
+| Architects + Chorus | **Switched signals** | Every road into a gateway or the tower in the Chorus's city torn up, and no radio there next round. |
+| Swarm + Takers | **Brood pens** | In the Swarm's city: two people taken from a neighborhood, and it becomes a nest. |
+| Swarm + Annihilators | **Flushed out** | Wing swarms drive your fighters out of hiding in the Annihilators' city; the bombers flatten what is left. |
+| Swarm + Unseen | **Hidden brood** | A nest planted under your feet in the Swarm's city, and two hatch at once. |
+| Swarm + Chorus | **Swarm signal** | A block in the Chorus's city lit up like a beacon: wing swarms hit it (hidden or not) and it stays wired. |
+| Chorus + Takers | **Kind voices** | A kind voice calls people out into the street in the Takers' city: two taken, and no radio there next round. |
+| Chorus + Annihilators | **Guided bombs** | The bombers come in on your own radio beacons in the Annihilators' city: they hit on 3 or more. |
+| Chorus + Unseen | **Blind spot** | Your sensors and radio blinded at a stronghold, gateway or the tower in the Unseen's city; they strike in the dark. |
+| Grapes + Takers | **Two harvests** | Cages and tendrils work the same street in the Grapes' city: three people sealed into a pod. |
+| Grapes + Annihilators | **Shaken loose** | Bombers shake a block in the Grapes' city (hidden fighters too); two caught on the way out. |
+| Grapes + Unseen | **Quiet picking** | Two people led out past your lines and into a pod, in the Grapes' city. No fight. |
+| Grapes + Architects | **Pod scaffold** | A fresh pod grows on a building in the Grapes' city, with someone already inside. |
+| Grapes + Swarm | **Tangle and brood** | Tendrils hold your people still while a block in the Swarm's city becomes a nest. |
+| Grapes + Chorus | **Lullaby** | A sleepy hum on your radio walks two people into a pod; no radio there next round. |
+| Reef + Takers | **Walled street** | Two walls close a neighborhood in the Takers' city; two people taken. |
+| Reef + Annihilators | **Killing ground** | Two walls around a stronghold in the Annihilators' city, then the bombers. |
+| Reef + Unseen | **Night masons** | Three walls go up around a space in the Reef's city, right past your lines. |
+| Reef + Architects | **Quarry wall** | A block in the Reef's city stripped for stone and walled around. |
+| Reef + Swarm | **Hive wall** | A block in the Swarm's city walled in and overgrown into a nest. |
+| Reef + Chorus | **Closed circuit** | Two walls around the tower or a gateway in the Reef's city; no radio there next round. |
+| Reef + Grapes | **Pod garden** | Two walls ring a block in the Grapes' city, and a tendril takes one person. |
+
+A combined attack is a clue too: how it rolls shows each race's Teamwork.
+
+## Between the cities: two networks
+
+**Yours** (everyone sees it): a highway or rail line between each pair of cities, from a gateway space at each end.
+Troops cross on an intact line from a gateway you hold; the trip takes a round. Each city's **radio tower** carries your
+radio: shared Field Guide notes, and Rally troops. A city is **cut off** when its lines are cut (no troop moves) and/or
+its tower is lost (no shared notes and no Rally). The aliens there land more each round, and the survival clock moves a
+round further away.
+
+**Theirs** (you can't see it): **the Hum**. Each race plants 1 to 3 link nodes in its city in secret. You find nodes
+with your troops (standing on one), your scouts (next to one, with your tower up to report it), intel cards and live
+captives. Destroy all of a race's nodes and it **goes quiet**: "The Takers in Chicago have gone quiet: they can no
+longer reach the other aliens." From then on no combined attacks with it. The overview shows the links you can't see
+as dotted guesses.
+
+## The Field Guide
+
+A case file, one per city, with one card per alien race met there. Every war, each race draws **10 traits** from a
+shared pool of 20 (Marks and Motive always; the other 8 drawn, weighted by race) and rolls a secret value for each.
+The card shows the 10 trait names from the start; the values are what you work out, and they change every war, so
+knowing the Takers from last game doesn't tell you how they fight in this one.
+
+Each trait is a dropdown (a list of big dropdowns on a phone, a compact grid on a wide screen). Clues strike values
+out, 1 to 3 at a time: how they fought in each battle (did they strike first, take prisoners, fall back, hit harder?),
+their **progress meter** (a visible bar per city whose reason stays hidden: it rises as they near their goal and
+falls when you undo it, such as freeing prisoners, retaking a stronghold or destroying a node), their bonuses
+("gained a bonus", never why), their rage ("enraged!", never why), combined attacks, studied wrecks, captives, scouts and intel. A disguised race can plant
+a false clue, marked *single sighting*. Your picks are kept on your device.
+
+**Share intel** checks your picks. It needs at least 5 traits filled in (picks plus those already verified) and costs
+that city's round: your troops there hold still. All right: they're **verified** ✓, locked, and spread by radio to every
+city whose tower you hold. Any wrong: you're told how many, not which, and pay for it: 3 more of them land there next
+round, or your people there fight at −1 for 2 rounds.
+
+With **5 verified**, each verified trait's counter works (you strike first when they would, nobody is taken alive, you
+fire on them as they pull back, their fury is wasted, and so on). Strongest and weakest against, Teamwork, Motive and
+Rewarded by feed your planner: it flags bad and good matchups, warns when a plan would feed their reward, shows their
+likely targets, and the overview says "cut this link: they're weaker alone" where that's true. All **10 verified**:
+**fully known**, "the tide turns": you strike first and hit them one better in that city, and their weakness opens up.
+
+Each city keeps its own guide; radio and **summits** share what is verified, and a cut-off city keeps its knowledge to
+itself. Alien players see how many of their traits the humans have verified.
+
+## Cards
+
+**Control and surprise.** The guerrilla deck has 23 cards: 7 Rally, about 30% (5 "Rally": 3 fighters and a technical;
+2 "Battle cry": 4 fighters, a technical and a scout), 12 pop-ups, about 52% (4 city cards: a resistance cell or a veteran leader in a named
+city, you pick the space, even in a cut-off city; 3 zone cards: a weapons cache or a drone drop at a named space; 5 roll
+cards: guerrillas pop up or an uprising, wherever the dice say, and if aliens hold that space they ambush them at once)
+and 4 tactics (an ambush, an intercepted signal). Two are drawn a round. Rally troops are capped each round by
+difficulty (6 easy, 5 medium and hard), so where they go is a real choice. City events come the same three ways (city,
+zone, roll), good and bad: storms, power cuts, quiet nights, patrols, refugees, a crashed ship, a gas main, fires,
+aftershocks, supply drops.
+
+## Winning
+
+A city **falls** when its race reaches its goal; it is **freed** when you drive its race out (missions and won-back
+strongholds loosen their grip). The **survival clock** starts at round 17: each mission (a pen broken open, a gathering
+point routed, a signal node destroyed, a salvage run ambushed, the build site wrecked, a nest burned) brings it a round
+closer (a pod burst open counts too); each city cut off pushes it a round further away. A war runs about 15 rounds.
+
+| Result | What happened |
+|---|---|
+| Total annihilation | All 3 cities fell |
+| Alien victory | 2 cities fell |
+| Stalemate | Neither side got what it came for (Total war) |
+| Human victory | No more fell than the war mode allows |
+| Complete repudiation | All three races driven out |
+
+**War modes**: Hold the line (the default: you win if no more than 1 city falls), Last city standing (keep 1 of 3; the
+aliens land 1 more each round and every goal is 25% smaller, so cities fall fast), Total war (the aliens win only by total annihilation, and you must free at least 2 cities; their grip starts
+looser; with Tighter movement, the default, the clock is 16, their grip looser still and they land 1 more a round;
+with Open movement the clock is 20). **Difficulty** sets how many aliens land each round (1, 2 or 3 a race, plus their first wave) and how firm their
+grip is. Each result is an achievement.
+
+## Fair play and secrets
+
+- Plans: sealed as a hash with a secret salt; the room and the saves hold only the hash until everyone is done.
+- Races, link nodes, the Unseen's units, the Chorus's sleepers (which gear it has reached) and what it overheard: kept in
+  each alien seat's **vault** on the device that plays that seat. Every alien seat seals a gear tap every round (most
+  seal nothing), so even the number of sleepers gives nothing away.
+  The shared game state (and so every save and every online room) holds only hashes, one per race and one per trait.
+  A Share intel that is all right opens those traits' seals; the Field Guide is how the human learns everything else.
+- Online, each remote alien player's vault is sealed for their device only (ECDH and AES-GCM in the browser).
+- At the end, every alien opens its vault and the game checks that nobody used an act its race doesn't have, struck out
+  its own value, fought against its values, moved its meter or took a bonus wrongly, miscounted a Share intel, or hid a
+  node the humans were looking at. The end screen shows the result.
+- Limits, said plainly: on one device the bots' vaults are on that device (it plays them), kept scrambled in the save,
+  not encrypted. Online, the host's device deals the races and keeps the bots' vaults, so a resistance player who hosts
+  a game against alien bots could dig them out with developer tools; for a fully blind deal, let an alien player host.
+  The Unseen's secret moves are checked where they matter (every space the humans walk into is sealed and opened), but
+  their route between spaces isn't replayed by the audit.
+
+## The screen: plain words, one step at a time (docs/CLARITY.md)
+
+- **First game? Start here**: an easy war in which you lead one city and a partner runs the other two.
+- The top bar: the round, **Hold out N rounds**, one alert badge, the cities and the menu. Tap a city again for its
+  panel; tap any dotted word for its meaning (Menu → Glossary for all of them).
+- The map is an illustrated city (Menu → Simple map for the old view; Menu → 3D view).
+- The map zooms on its own (the page never does): pinch around your fingers, drag with one finger, double-tap to zoom in,
+  or the + / − / fit buttons at its edge (the mouse wheel on a computer). Your own units are round blue badges with a
+  white rim (aliens stay dark shapes in their colours), one per space with a count when zoomed out; **Mine** jumps to
+  your units one stack at a time (and picks them while you give orders).
+- One instruction and one main button a step; this round's cards as a small stack; the radio log as a one-line ticker.
+- **Five advisors** (alien expert, military, supply chief, communications, and the field scientist) suggest moves with a
+  reason: Do it, Show me, Not now. They read only the public game state.
+- After each round, a short summary per city with what to do next. **Learn as you go** tips the first time things
+  happen.
+
+## Seeing what happens (the legibility pass, Dec 12, 2026; docs/CLARITY.md)
+
+Andy, after a phone game: *"I am confused as to what I am doing, how troops move, how they fight… I would like to see
+the battles and understand the strength of units."* The rules didn't change; the screen now shows them:
+
+- **Movement**: pick your troops and the spaces they can reach this round light up (red: a fight); a dashed ring means
+  only some of the group can get there; everything else is dimmed, and tapping a dimmed space says why (too far, a wall,
+  aliens in the way, burning, a storm, a cut road, trucks and tunnels, rubble).
+- **Strength ⚔**: the die faces that hit times health (a fighter 2, a technical 6, a scout 1), added up on every map
+  stack, in the selection line, on the unit cards (ℹ Units: to hit, health, moves, good and weak at) and in battles.
+- **Attacks ask first**: tapping a red space shows your ⚔ against theirs and a verdict (likely win, close, likely
+  loss), then ⚔ Attack or Cancel.
+- **The attack question stays put** (Andy, Dec 12, 2026: "when i scroll to attack, i lose it and it starts over"): ⚔ Attack
+  and Cancel sit at the top of the card; scrolling the card or the bottom panel, dragging or pinching the map, a long
+  press elsewhere, and other seats sealing their plans in the background no longer close it (that last one was the
+  cause: the screen cleared itself for effects the player never sees). Only ✕, Cancel or a tap elsewhere closes it.
+- **Warnings before Done**: "⚠ The radio mast looks exposed: 2 alien groups (about ⚔14) can reach your ⚔6", with a
+  marker on the map.
+- **The battle panel**: who attacked and why ("The Swarm attacked the ballpark: they moved onto your troops there"),
+  each side's units with their number to hit and what changed it (walls, rubble, digging in, their tactics), every die
+  by volley, and a result that explains itself. Skip it, or ▶ Replay it from the radio log.
+- **Cards**: the deal at the start of a round (you play Reinforcements; the rest play themselves), each card shown big
+  when it plays, and a "Cards played" list in the radio log.
+- **Search for survivors**: where your fighters or a scout stand in rubble, the orders panel says what searching does,
+  the risk, and has one 🔎 button; a 🔎 marks those spaces on the map.
+- **Advisors** always say why, offer "Idea 1 of 4 ▸", and step aside while you have troops picked.
+- **A first-turn tutorial**: four "Try it" steps in the instruction line (place, pick, move, Done) and a word on the
+  first battle; Skip tutorial, or replay it from the menu.
+- **The Field Guide explains itself**: what it is for (first open, and a line on top), the clue behind every ✗
+  ("At North beach (round 2) they took your fighters alive: ✗ Never (but they did it)"), unconfirmed tips marked as
+  such, 🔎 New clue toasts and pulsing traits, and what each confirmed trait unlocks (and whether it works now).
+
+## Tighter movement (on by default since Dec 12, 2026)
+
+Andy found movement meaningless: a fighter reached about half a city each round, a scout most of it. **Tighter
+movement** is now the rule in every war (Easy start too): **roads cost 1 move, tunnels and bridges 2, and your troops
+stop when they step next to aliens.** The aliens pay 2 for tunnels and bridges too; any unit can always take one step
+(so 1-move aliens still use them). To play the old way, pick **Open movement** under Movement on the title screen. The
+choice is stored in each war (`st.opts.tight`), so saves and online rooms keep what they started with. The numbers are
+data: `R.TIGHT` in `content/core.js`; Total war has its own settings for it (`R.MODES.total.tight`: a looser grip, 1 more landing a round, clock 16). With Open movement the
+game is byte-for-byte the game it was. The engine's default (`E.newWar` without `tight`) is still Open movement, so
+older replays, the pipeline's API wars and its goldens are unchanged; the screens pass `tight: true` unless Open is picked.
+
+- The Reveal banner is cleared when a battle starts, so it never fades on behind the battle panel.
+- On the map, while troops are picked: the reach glow is worked out on move cost; a parchment **"2 moves"** tag on every
+  tunnel and bridge they could use (the way traced in parchment); a **✋** on spaces where they would have to stop. The
+  instruction line says what both mean; tapping a dimmed space gives the new reasons ("Too far: tunnels and bridges cost
+  2 moves, so the way there costs 3…", "Your troops stop when they step next to aliens: the way runs through Metro
+  center…"). The unit cards and How to play say it too.
+- The bots, the advisors, the reach lighting, the warnings and "why dimmed" all use the engine's own `E.pathFor`, so
+  they follow the costs. With the option on, the resistance bot also closes in on targets over two rounds (idle troops
+  that together could beat a target out of reach step towards it).
+- The measurements (on vs off) are in docs/CLARITY.md. `node tests/sim.js` takes `LS_TIGHT=1` (option on) and
+  `LS_MOVE=1` (also measure reach and whether position decides fights).
+
+## What they are NOT, and the field scientist (Dec 12, 2026)
+
+Andy: *"I like the likely why hint for spinebacks, but also emphasize things they AREN'T as well."* And: *"I think we need
+an advisor that helps us figure out HOW to determine traits, like if you attack them in rubble, we can see if they get
+an advantage."*
+
+- **✗ lines in the battle panel** (every race), under the "why": *"✗ This battle rules out: Prisoners: not "Never" or
+  "When it attacks""* (crossed-out values this very battle contradicts, by the same test as the Field Guide's "why?") and,
+  on their attacks, *"✗ Not after (crossed out): capture people, build a Spire"* (goals your Field Guide has crossed
+  out). At most 3 items, "+N more in the Field Guide"; tap the line to open the Field Guide at that trait. A space's card
+  shows the crossed-out goals too, and the clue toast names what was crossed out. Only your own Field Guide's crossed-out
+  values: never a tip, never a confirmed trait, never the true value (`H.notWhat`, tested in tests/legibility.js).
+- **Prof. Lena Marsh, field scientist** (a fifth advisor, with a magnifying glass): *"🔬 Test: attack the Ringed ones
+  at the stadium with 1 technical."* *Tests:* the trait she leads with, how many more it tests, and the
+  risk said plainly (about 3 lines on a phone; the situation, such as rubble or night, is under More); *What each outcome tells you* opens the rest: what each outcome would
+  cross out, the other traits, the strength numbers. Built on the engine's own clue rule (a battle
+  crosses values out of a trait when the values still open would have shown different things in that situation, up to
+  4 traits a battle, picked by a public hash), so she knows exactly which traits a planned attack tests, from the public
+  board and your Field Guide alone. Safe fights first (2 to 1, and never emptying a threatened stronghold, tower or
+  gateway); only those get a one-tap Do it. A close or risky test (said plainly: "Risk: you're outnumbered there") gets
+  Show me only. At most 2. Taking every Do it still wins at the old rate (tests/advisors.js: 48% vs 50% before, 60 wars).
+  When a test you took gives its clue, the toast says *"🔬 Your rubble test worked: crossed out …"*.
+- **🔬 How to find out**, under every unconfirmed trait in the Field Guide: the kinds of events that cross it out
+  (battles in the situations still open; only night battles for Night; troop types, rubble and strongholds for
+  Strongest/Weakest; the progress bar for Motive; bonuses; rage; witnesses; wrecks, scouts, crashed ships, intercepted
+  signals).
+
+## Cards that explain themselves, and advisors for alien players (Dec 12, 2026)
+
+Andy: *"are the cards in play for last stand? i see 8 cards there, but not sure what they do. are there advisors for
+alien players?"*
+
+- **Every card says what it means for you.** Each round deals 8 cards face up (a landing for each race, an event in each
+  city, 2 guerrilla cards). Every card in the deal at the start of the round and in the card stack opens when tapped (a
+  title tooltip on desktop) and shows a tag, **"Your move: place 3 fighters and 1 technical"** or **"Plays itself:
+  nothing to do"**, **when** it plays (now, when everyone has placed, at the battles, the end of the round), whom it
+  **helps or hurts**, and its space **lit on the map** (📍). **This round** lists all 8; tap an entry to open its card again,
+  and a played card says what it changed (from the radio log). A Learn-as-you-go tip explains the deal the first time.
+  Alien players see the same, from their side ("Your move: land 4 ground units", "The resistance's card: nothing for you
+  to do"). `H.cardFacts`, `H.cardChanged`; checked for every card from every seat in tests/legibility.js.
+- **Each alien race has a council of three** (a Strategist, a Warleader and a Veil-keeper, with names and faces of their
+  own: Mother Harrow of the Takers, Marshal Cinder of the Annihilators, the Pale Count of the Unseen, and so on). For an
+  alien player (vs bots, one device or online) they take the advisors' place: where to land and why, whom to strike or
+  avoid, when to pull back, what to build (nests, pods, the build site, walls), where to hide the link nodes, and the
+  Veil-keeper's warnings ("Careful at Midtown: this fight would show them you strike first when you attack"). Each has a
+  reason and, where it is a move, a one-tap Do it. They explain the alien bot's own choices one piece at a time, from
+  what that player may see (the public state and its own vault): following every Do it builds the bot's plan exactly.
+  `ADV.alienCouncil`; tests/alien-advisors.js and tests/advisors.js (no peeking).
 
 ## Files
-- `map.js`: the continental US (coasts, the Great Lakes, the borders), 64 territories (30 cities, 13 mountain
-  territories, 21 open ones) and 18 invasion zones (6 Pacific, 6 across the Mexican border, 6 Atlantic), grown from
-  seeds over a lon/lat grid. Adjacency comes from shared edges.
-- `engine.js`: the rules, the fog of war and the bots (pure JS, runs in node). `tests/sim.js` plays all-bot wars.
-- `render3d.js`: the board in real 3D (WebGL 1, no libraries) and all animation, replayed from the engine's event list
-  (`fxq`). See "Visual style" below.
-- `art.js`: the painted 2D sprites still used by the title screen and the small unit pictures in the HUD.
-- `ui.js`, `index.html`: title and setup, online rooms (`net.js`, `lobby.js`), the orders dock, the curtain, results.
-- `help.js`: the game explains itself (see below): pure functions over one seat's view, shared by the UI and
-  `tests/explain.js`.
-- `sound.js`: synthesized sounds (`LSSound`, stored under `ls:sound`). `config.js`: online settings, prefix `ls`.
-- `tests/cover.html` draws `cover.jpg` (a laser tower firing, taken mid-beam); `tests/shots/` holds the before and
-  after screenshots of the 3D rebuild.
-- For browser tests, `window.LS_TEST_SPEED = 0.08` speeds every animation up; `window.__ls` exposes the UI state.
-- **Watching the others** (Andy's rule, Nov 29, 2026): every bot or other player's action replays from `fxq` as
-  "what it picked" (the stack lights up, or the attackers ring the target), "where it's going" (a dashed route and a
-  pin), then the move or the battle's dice, about 0.8-1 s a beat, with a caption under the map and the camera bringing
-  it into view. Your own moves skip the extra beats. A tap on the map skips a step, **Skip** the rest of the turn,
-  **Fast bots** (menu, `ls:fast`) drops the beats; ⏸️ freezes the sequence. `tests/pacing-test.js` checks all of it
-  (desktop, phone, two tabs online) and takes the `tests/shots/pacing-*` pictures.
 
-## The game explains itself
-Stage 6 of the shelf pipeline (Dec 2, 2026). The audit found a long first watch: three invaders move before
-America's first turn, and laser towers, partisan cards and supply are new to most players. `help.js` holds pure
-functions over one seat's view (`LSHelp.view(st, seat)` is the engine's own `fog`, the same no-peek rule as the bots),
-and the UI shows them:
-- **Guided first-war tour** (`LSHelp.TOUR`, 8 coach cards a side on the real board, remembered under `ls:tour`). It
-  starts by itself in your first war, so the defender learns the goal and the turn order while the invaders move.
-  Defender: hold out (the cities counter), they move first (the power chips), while you were away (and the cards),
-  laser towers (**Try it now**: the step moves on once you build one), partisan cards, move and fight, advance and
-  supply, the 💡 line. Invader: take 18 cities, three fronts, land your wave (**Try it now**: land a unit), first
-  movement, battles, advance, supply lines, the 💡 line. Back, Next, Skip tour and Done; replay it from ☰ or How to
-  play. The card never covers the thing it points at (it drops to the bottom of the map if they meet).
-- **💡 advice line** in the dock (`LSHelp.advice`): the most useful next move and why, with numbers ("Build a laser
-  tower in Atlanta (12 of 12 left): 1 territory from the invaders, 2 guards", "Attack Washington with 10 units against
-  4: about 78% to clear it", "⚠ 6 units in Sierra Nevada are cut off from your zones: they surrender at the end of your
-  turn"). It asks the engine's own bot on your view, then says why. Tap it to fly there, open the card and set up the
-  order (you still confirm). ✕ or the ☰ menu turns it off (`ls:coach`). While another side's moves are still playing
-  on the map it says only that, so it never gives a result away early.
-- **Cards and intents:** hover, tap or long-press (look without acting) any territory: who holds it, its units, a
-  status line ("🏙 5 units · ⚠ 14 invader units next door", "cut off from its zones: surrenders at the end of its
-  turn"), what it can do, and what the other side will likely do there next turn ("Next Pacific turn: likely attacks
-  Las Vegas from Salt Lake City and Mojave (8 against 5, about 15% to clear it)"), with dashed arrows on the map.
-  Intents come from the engine's battle bot run on what your seat can see (the rivals' personalities are hidden, so the
-  default one stands in).
-- **Checklists:** a tap that tries an order the rules won't take says why ("Can't attack Maine Woods: no fresh units
-  of yours next to it"), and the card lists every requirement with ✓ and ✗ and the numbers. Attack! with no attackers
-  picked explains itself. `LSHelp.checklist` agrees with `LS.check` on every order (tested over 60 wars).
-- **Resource flows:** every gain and loss is a beat where it happens: the flag goes up and a toast says "🗽 Denver is
-  free! +1 card next turn (invaders hold 8 of 18)" or "🏙 Seattle falls to the Pacific: invaders hold 9 of 18", the
-  cities counter ticks with a pulse; "📻 +3 cards: 2 a turn + 1 for 1 city retaken (hand 5)" ticks the 📻 counter;
-  towers rise ("1 of 12 built"), reinforcements land ("+20 Pacific units ... (40 still in reserve)"), cut-off units
-  surrender, laser shots hit or miss. The counters follow the map on screen, so they change when the beat plays.
-- **While you were away:** when your turn starts, a box sums up the others' turns: cities lost or retaken, towers lost,
-  surrenders, battle losses, landings, laser fire, cards played.
-- **Real choices:** the battle step lists every target side by side (chance to clear, the odds, hits on 5+ or 6+);
-  the tower step lists the best sites with distance to the front, guards and invaders next door.
-- Tests: `node tests/explain.js` (no browser) and `NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]`
-  (screenshots `tests/shots/ux-*.jpg`). For browser tests, `window.LS_TOAST_MS` / `window.LS_CARD_MS` hold toasts and
-  tapped cards longer for slow screenshots.
+| File | What it is |
+|---|---|
+| `index.html` | The page and its styles |
+| `content/core.js` | The content registry: space kinds, terrain, marks, acts, the Field Guide's trait pool, cards, difficulty, war modes, victory levels |
+| `content/cities/*.js` | One file per city |
+| `content/races/*.js` | One file per race (Takers, Annihilators, Unseen, Architects, Swarm, the Chorus, the Grapes, the Reef) |
+| `engine.js` | The rules: pure and deterministic, JSON state, never names a city or a race |
+| `bots.js` | The human bot and one alien bot that plays any race from its data |
+| `help.js` | How to play, the 💡 advice line (alien seats), the tour, likely targets, checklists |
+| `words.js` | Plain words: the glossary, the engine's text in plain words, short map labels, the end-of-round summary, Learn-as-you-go tips |
+| `advisors.js` | The five advisors and their portraits (the field scientist's tests too), and each alien race's council of three; suggestions from the public state (and an alien seat's own vault) only |
+| `mapart.js` | The illustrated city map: blocks, streets, water, the city's fabric, terrain on the blocks |
+| `ui.js` | The screens |
+| `render3d.js` | The 3D city view (WebGL, no libraries) |
+| `glyphs.js` | Units, marks, space icons and nodes, drawn in code (the game's own; named so the shelf kit's `art.js` can never overwrite it) |
+| `api.js` | The standard engine API for the Game Shelf pipeline |
+| `net.js`, `lobby.js`, `save.js`, `config.js`, `supabase/` | The shelf's shared online and save kit, unchanged |
+| `docs/ADDING-CONTENT.md` | How to add a city, a race, a card, terrain or a combined attack |
 
-## Players and seats
-Seat 1 commands the United States. The rest share the invaders: with 2 players one person runs all three invaders,
-with 3 players one runs the Pacific and Atlantic powers and the other the Sierra Madre Union, and with 4 each invader
-has its own commander. The invaders win or lose together.
-- **Vs bots:** pick "Defend America" or "Lead the invasion", and 1 to 3 invading commanders.
-- **One device:** any mix of people and bots. When the US is a person, has a secret hand and shares the device with
-  another person, a curtain goes up between turns.
-- **Online:** the shared room kit. The first seat defends; the host's "Swap sides" rotates the seats. The host's
-  device runs the bots (another player's takes over if the host goes quiet). The whole game, the US hand and the bots'
-  personalities included, lives in the shared room document: the game never shows them, but a determined player with
-  developer tools could read them (the usual trade-off for a serverless game).
-
-## Rules (the 1986 classic)
-- **Setup:** the US has 60 units (24 infantry, 12 hovertanks, 9 mobile units, 9 helicopters, 6 bombers), two in each
-  city, dealt at random (never two bombers together). Each invader has 60 units in reserve.
-- **Round:** West, South, East, then the US. Each power finishes its whole turn before the next.
-- **Invader turn:** (1) land reinforcements in your zones, at most 5 a zone: 20 units in round 1 (8 infantry, 4
-  hovertanks, 3 mobile units, 3 helicopters, 2 bombers), then 8 a turn until the reserve is empty; (2) first movement;
-  (3) battles; (4) advance (second movement); (5) supply check.
-- **US turn:** (1) build one laser tower in a US city and play partisan cards; (2) first movement; (3) fire lasers;
-  (4) battles; (5) advance.
-- **Units:** infantry and partisans (foot, d6, move 0 then 1), mobile units (mechanized, d6, 1 and 1, each carries one
-  foot unit in the first movement), hovertanks (mechanized, d8, 1 and 1), helicopters (air, d8, 2 and 2), bombers (air,
-  d10, 4 and 4). Partisans roll a d8 when they are the only units on their side of a battle.
-- **Stacking:** 5 units in a territory or zone at the end of every move.
-- **Movement:** first movement only through your own land. In the advance, any group except bombers alone may end
-  its move in an empty enemy territory, which takes it (and smashes any laser tower there).
-- **Battles:** attack an enemy territory with fresh units in your neighbouring territories and zones (they stay put;
-  they move in during the advance). Each territory is attacked at most once a turn and each unit attacks once a turn.
-  The defender fires first, then the surviving attackers. 5 or more hits; attacking a city or mountain territory
-  without combined arms (foot, mechanized and air units together) needs 6. A defender's 1 makes one attacker disengage
-  (it stops firing and can't advance); an attacker's 1 makes one defender fall back to a neighbouring friendly
-  territory with room, or be destroyed if there is none.
-- **Lasers:** one new tower a US turn (12 in all), never two in a city. Each fires once a turn at any invader unit on
-  the map, one tower per target territory: 5+ on a d10 destroys it. A tower falls with its city.
-- **Cards:** 32 original partisan cards. The US draws 2 a turn plus one for each city it retook the turn before. A card
-  places its units in a named city, next to a city, in a sector (Pacific, Rockies, Plains, South, East), in any
-  mountains, or anywhere: in US territory with room, or in an empty enemy territory that isn't a city (the two airlift
-  cards may also drop into an empty occupied city), which is retaken. Partisans come from a pool of 24; regular units
-  only come back from the ones America has lost. A card asking for a unit that isn't available gives a partisan instead.
-- **Supply:** at the end of an invader's turn its units that can't trace a chain of its own territories to one of its
-  zones surrender.
-- **Victory:** the invaders win if they hold 18 cities at the end of a US turn. America wins at the end of round 10, or
-  at once if every invader unit is gone.
-
-### What I had to decide (guesses and simplifications)
-- **The ten-round limit.** The 1986 rulebook I could read gives no turn limit (the invaders simply run out of
-  reinforcements after round 6); the brief asked for the classic 10 turns, so it is on by default ("Ten-round war").
-  Off, the war runs until one side wins, with a 25-round safety net that counts as an American win.
-- **Invaders are allies.** In the classic the three invaders may fight each other. Here they never attack each other
-  and can't enter each other's land, because they win or lose together; it keeps the bots and the shared win simple.
-- **Casualties are picked by the rules, not the firer:** foot fire kills foot first, mechanized fire mechanized first,
-  air fire aircraft first, always the cheapest unit of that class. The unit that disengages or falls back is the
-  side's strongest one. Lasers hit the strongest unit in the target territory.
-- **Battles are one exchange of fire per attack**, as in the classic; there are no further rounds in the same turn.
-- **Helicopter landings** in the first movement are left out; helicopters take empty land in the advance instead.
-  Bombers can't hover over an enemy territory: they attack from next door like everyone else.
-- **US setup** is dealt automatically (the classic lets the US arrange its 60 units two per city).
-- **Resource territories and individual invader scoring** are left out. The results screen shows each power's cities.
-- **The cards** are my own: their mix (mostly partisans, some returning regulars, two airlifts) follows the spirit of
-  the classic deck, not its contents.
-- **Laser range** "anywhere on the board" excludes the invasion zones out at sea and across the border.
-
-## Updates (optional, chosen on the title screen)
-- **Secret hand** (on): the US keeps up to 4 cards hidden and plays them in any later reinforce step. Off: classic,
-  every card is played at once or lost.
-- **Supply lines** (on, classic).
-- **Ten-round war** (on).
-- **Short-range lasers** (off): towers only reach targets up to 3 territories away.
-
-## Bots
-Every bot gets a secret personality at random and a neutral name ("Gen. Kessler", "Adm. Sato"). The results screen
-reveals "Who you fought". Invaders: **the Blitz** (attacks everywhere at slim odds), **the Anvil** (huge stacks, only
-crushing odds), **the Raider** (helicopters and armour grab empty land deep behind the lines), **the Tower Hunter**
-(laser towers and big cities first). Defenders: **the Fortress** (packs threatened cities), **the Hammer** (counterattacks
-and retakes), **the Guerrilla** (partisans behind the lines to cut supply).
-- **Fair bots:** `botAction` hands a bot `fog(state, power)`: the deck order is blanked for everyone, the US hand is
-  blanked for the invaders, the dice seed is zeroed and other bots' personalities are hidden. Bots never touch the
-  game's dice: their "what if" battles use a private seeded sequence. `tests/sim.js` checks this: every 23rd move it
-  shuffles the deck, the hidden hand, the future dice and the rivals' personalities and fails if the bot's move changes.
-- **How they think:** battles are scored by a quick simulation (chance to clear, expected losses, the prize). The US
-  models each city's chance to fall next turn from the invader units that can reach it, and moves units, places cards
-  and aims lasers where that chance drops the most. Invaders land and move next to the best prizes for their force.
-
-## Design plan
-**Subject:** a bunker situation table at night. **Audience:** family and friends, on phones and laptops.
-**Primary job:** make the continent feel like a real place under attack, show at a glance who holds what, and make the
-next order obvious.
-
-| Name | Hex | Role |
-|---|---|---|
-| Bunker navy | `#0B111B` | The dock, sheets, title |
-| Steel | `#C9D3DF` | The status strip, text on dark |
-| Signal amber | `#F2B33D` | Edges, the primary action, highlights |
-| Union blue | `#2F6FD6` | The United States |
-| Pacific red | `#C8323A` | The Pacific Dominion, attacks |
-| Sierra amber | `#E0921C` | The Sierra Madre Union |
-| Atlantic violet | `#8A4FC8` | The Atlantic Concord |
-| Laser cyan | `#78E6FF` | Towers, tower targets |
-
-- **Type:** Saira Stencil One (the title and headings, like stencilled crates), Barlow Condensed (plates, orders,
-  numbers), Barlow (sentences). System fallbacks are set.
-- **3D:** a relief model of the continent on a steel situation table (see "Visual style").
-- **Whose is it:** invader land is tinted in its colour, every frontline is drawn in both sides' colours, invasion
-  zones are striped, a captured city flies its occupier's flag, darkens and smoulders, every stack stands on a base in
-  its owner's colour, and your own stacks have a gold ring and a ★ on their badge.
-- **Nothing teleports:** landing craft come in from offshore, units drive and fly along their path, battles trade
-  volleys (tracers from the defenders first, then the attackers, with explosions), defenders fall back, laser beams
-  flash from tower to target, cards drop partisans by parachute, flags drop on captured land, towers rise. Moves from
-  other screens replay the same way.
-- **Taps:** tap a stack, then a gold territory. Red territories are attack targets, cyan ones tower targets. Hover (or
-  tap) any territory for a card with its contents. Drag to rotate and tilt, pinch or scroll to zoom, two fingers or
-  right-drag (or shift-drag) to pan, ⤢ for the whole map.
-- **Plain words:** "Done moving", "Attack!", "Land the rest for me", "Fire them all for me".
-
-## Visual style
-The bar is a polished indie strategy game: a model of America you want to lean over, with every piece readable at a
-glance. `render3d.js` follows the house style of the sister games (Rebels & Redcoats, Spirit of '76): hand-written
-WebGL 1, no libraries, a 2D layer on top for words and effects.
-- **The board:** one height field built from the game's own coastline raster (so coasts, the Great Lakes and every
-  territory line up exactly with the rules), with purely visual relief added in the renderer: the Rockies (with the
-  Canadian Rockies, the San Juans, the Wasatch, Wind River, Bighorns), the Sierra Nevada, the Cascades with their
-  volcanoes, the Coast Ranges, the Basin and Range, the Colorado Plateau, the Great Plains climbing west, the folded
-  Appalachians, the Ozarks, the Adirondacks, the Sierra Madres. Rivers (the Mississippi, Missouri, Ohio, Colorado,
-  Columbia, Snake, Rio Grande, Arkansas, Tennessee, Red, Hudson, Sacramento, St. Lawrence) carve their valleys and run
-  as water. Chesapeake, Delaware and San Francisco bays are cut in. Interstates link the cities.
-- **Land cover:** colour comes from moisture and height: short grass on the high plains, sage in the Great Basin, red
-  rock on the plateau, sand in the deserts, prairie and a township grid of fields in the corn belt and the Central
-  Valley, centre pivots on the high plains, deciduous woods in the East, pines in the South, conifers in the
-  Northwest and up the mountains, wetlands in the Everglades and the delta, rock and snow on the peaks. About 7,500
-  low-poly trees (3,600 on a phone). Canada and Mexico are muted: they are out of play.
-- **Light:** a key sun from the north-west (classic hillshade), a cool sky fill, exaggerated relief normals, baked
-  cavity shading, fine rock detail in the shader on mountains, a rim light on pieces, planar stencil shadows under
-  every unit, tower and aircraft, and a faint haze with distance. The sea has depth colour, small waves, sun glints
-  and surf on every coast; the board's edges are cut away to show earth strata on a steel table with an amber trim.
-- **Territories:** smooth border lines traced from the raster (thin and dark between US territories, dashed and light
-  between invasion zones, white along the Mexican border); owner tint; each frontline in both sides' colours; zones
-  striped in their power's colour. Highlights (destinations, targets, tower spots, the selection, the battle) are fills
-  plus glowing outlines drawn over everything, with pins (➜ ⚑ ⚔ ✸ ▲ ✚) above the territory.
-- **Cities:** 3D skylines with glass and lit windows, sized by the city (New York tallest), on a patch of streets, with
-  a flag on a pole: stripes for the US, the occupier's emblem otherwise. Landmarks: the Capitol and the Monument, the
-  Space Needle, the Gateway Arch, the Golden Gate.
-- **Units:** low-poly miniatures (each unit is one model, up to 5 on a base in the owner's colour): infantry squads in
-  helmets, partisans in caps and berets, eight-wheeled mobile units, hovertanks floating on glowing pads, helicopters
-  with spinning main and tail rotors, flying-wing bombers with glowing engines. Zone stacks at sea stand on the flight
-  deck of an assault ship; fleets of destroyers wait offshore and staging camps sit across the border. Laser towers
-  are tall emitters with a pulsing cyan crystal; they rise when built.
-- **Animation:** landing craft cross the sea with a wake (trucks come up from Mexico), units drive along the terrain or
-  fly arcs, battles open with a red outline and trade tracer volleys (defenders first), hits explode with a fireball,
-  shockwave, smoke and debris and shake the camera, defenders fall back, laser beams lance from the crystal, cards
-  drop partisans by parachute, flags are planted on taken land.
-- **Words:** labels and badges are drawn flat on top and never overlap: stack badges first (owner colour, count, ★ for
-  yours, a dashed gold halo for stacks that can act), then city names, then territory and zone names when you zoom in,
-  then the seas. Floating words ("Battle!", "Denver falls") rise from the spot.
-- **Camera:** the default framing fits the whole board; on a tall screen it turns the continent on its side (east at
-  the top), which doubles its size on a phone. Each turn starts from that overview; invasion waves pan to their zones,
-  battles come close, and the camera leaves you alone for a few seconds after you touch it.
-- **Phones:** the canvas is capped at 2× pixels, the terrain grid is coarser and there are half the trees; desktops with
-  32-bit indices get a finer grid. The scene builds in about half a second.
+Old saves of Last Stand: 1999 can't carry over: the game shows a short note and starts fresh. The content version is in
+every save and online room (now 7, for witnesses); stage-1 (4), stage-2 (5) and stage-3 (6) saves and rooms load and
+carry on.
 
 ## Tests
-- `node tests/sim.js 500 0` and `node tests/sim.js 500 500`: 1,000 all-bot wars with mixed seats (2, 3 and 4 players)
-  and mixed options. Rules are checked after every action (stacks of 5, no negative counts, zones never change hands,
-  towers only in US cities, partisans only with the US, every invader's 60 units accounted for), every war ends, and
-  the peek check runs every 23rd move. Options can be forced as JSON: `node tests/sim.js 100 0 '{"hand":false}'`.
-- Latest run (1,000 wars, offsets 0 and 500): **no rule errors**, every war ended, **38,497 peek checks with no peeks**.
-  America won 420 (42%), the invaders 580 (58%); by seats 2p 141/193, 3p 142/191, 4p 137/196 (US/invaders). Most wars
-  end around round 6 when the invaders reach 18 cities, or at round 10 when America holds. By personality: Hammer
-  49%, Guerrilla 42%, Fortress 35% for the US; the four invader personalities 56 to 60% each. A person playing the US
-  well should do better than the US bots, which can't plan a defence several turns ahead.
-- 3D renderer (Nov 2026): tapping through the 3D picking finds all 82 territories and zones from their stand points,
-  and 29 of the 30 city stacks from their bases (the 30th overlaps a neighbour in the Northeast, where the badge
-  still works); a whole war at small size with a real tap and the US on autopilot runs with no console errors.
-  `tests/shots/` has the before (2.5D) and after (3D) pictures at 1280×800 and 390×844: overview, a landing, a
-  battle, lasers firing and a selection. The 1,000 sim wars above were rerun after the rebuild: no rule errors.
-- Browser: a full war vs bots at desktop size with real taps for a whole US turn (tower, card, move, laser, attack)
-  and the rest on autopilot; the result report fires once. The phone layout was checked at 375×667.
-- The game explains itself (Dec 2, 2026): `node tests/explain.js` stages the advice line in every step for both
-  sides, shuffles what a seat can't see and checks advice, intents and statuses don't change, checks every checklist
-  against `LS.check` over 60 bot wars, checks the supply warning against the engine's surrenders and the flow toasts'
-  numbers. `tests/ux.js` runs the tour, the advice line, a blocked attack, a retaken city, the draw, "while you were
-  away", intents and the invader tour at 1280×800 and 390×844.
-- Online: two tabs in one browser (the local room adapter), Alice (USA) and Bob (invaders) plus a bot, played to the end:
-  both tabs stay in sync, each posts one result, and Bob's tab never shows the US hand.
+
+```
+node tests/engine.js                          # every rule (stage-2 and stage-3 races, walls, rage, cities, 28 combined attacks, saves, no leaks)
+node tests/content-open.js                    # a made-up city and race, from data only, play whole wars
+node tests/explain.js                         # advice, intents, checklists, How to play
+node tests/sim.js 150 hold medium             # balance, no-peek and no-leak (sh tests/balance.sh for all modes)
+node tests/witness.js 60                      # witnesses: honest unless muddled, the muddled rate, sources, no leaks
+LS_TIGHT=1 node tests/advisors.js 60          # the same with Tighter movement (the game's default)
+node tests/advisors.js 60                     # the advisors: no leaks, valid advice, taking it wins at a fair rate
+node tests/words.js                           # plain words, summaries for every event, tips, Easy start, version-6 saves
+node tests/legibility.js 24                   # reach = the rules (Tighter movement too), battle panel = the engine's dice, attacker reasons, cards, survivors, evidence, the ✗ lines
+node tests/alien-advisors.js 60                # every race's council: following it = the bot's plan, vs the bot and vs ignoring it, no peeking
+node tests/lab.js 30                          # the field scientist: every test really gives a clue by the engine's rule, no peeking
+LS_TIGHT=1 LS_MOVE=1 node tests/sim.js 150 hold medium   # Tighter movement on, with the movement measurements
+NODE_PATH=$(npm root -g) node tests/clarity.js          # a first game on a phone, landscape and desktop: overlaps, 44 px, no codes
+NODE_PATH=$(npm root -g) node tests/clarity-shots.js after p664,p844,land,desk   # before/after screenshots
+NODE_PATH=$(npm root -g) node tests/browser-round.js   # a full round on a phone and a desktop, screenshots, video
+NODE_PATH=$(npm root -g) node tests/legibility-shots.js p664,land   # a first game on a phone: tutorial, reach, battles, cards, guide
+NODE_PATH=$(npm root -g) node tests/tight-shots.js p664,p844   # Tighter movement on a phone: the option, reach, 2 moves tags, ✋, reasons
+NODE_PATH=$(npm root -g) node tests/not-shots.js p664    # the ✗ lines in battles (a Spineback war), tap opens the Field Guide
+NODE_PATH=$(npm root -g) node tests/lab-shots.js p664,p844     # the field scientist's idea, How to find out, the test-worked toast
+NODE_PATH=$(npm root -g) node tests/attack-scroll.js p664,p844   # real touch: the attack question survives scrolling the card and the panel, dragging the map, a long press
+NODE_PATH=$(npm root -g) node tests/cards-shots.js p664,p844   # the deal, a card, This round, an alien player's council
+NODE_PATH=$(npm root -g) node tests/smoke.js
+NODE_PATH=$(npm root -g) node tests/save-test.js
+NODE_PATH=$(npm root -g) node tests/online.js
+NODE_PATH=$(npm root -g) node tests/pacing-test.js
+NODE_PATH=$(npm root -g) node tests/stage2-shots.js    # the stage-2 races and cities in the browser, screenshots, video
+NODE_PATH=$(npm root -g) node tests/stage3-shots.js    # the Grapes, the Reef, walls and rage in the browser, screenshots, video
+node /home/claude/shelf-repo/pipeline/checks/run-all.mjs /home/claude/last-stand
+```
+
+Screenshots are in `tests/shots/` (the tests that record phone videos write them there too; they are not kept in the
+folder). The balance tables are in `tests/balance.txt`. The cover is drawn by `tests/make-cover.js`.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see the resistance's screen: nothing the aliens keep to themselves until the game is over. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch-locked.js last-stand`.

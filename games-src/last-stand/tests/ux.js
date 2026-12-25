@@ -1,207 +1,215 @@
 // NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]: the game explains itself, in the browser.
-// Each scene is staged from a real war (the engine and bots fast-forward, a few fields are set, then the real UI path):
-//   1. the guided tour starts by itself in a first war (the invaders move first, so it explains what you are watching),
-//      highlights each target and never covers it; Back and Next work; the "Try it now" tower step moves on by itself
-//      when a tower is built from the dock's side-by-side choices, and the tower beat ticks the towers counter;
-//      Skip tour ends it for good; it replays from the ☰ menu and from How to play;
-//   2. the 💡 advice line shows, flies to its place when tapped, and turns off (✕) and on (menu);
-//   3. a blocked order explains itself: tapping a target you can't attack, and Attack! with no attackers, say why
-//      with the checklist (✓ / ✗ and the numbers), on the card too; the targets are listed side by side with odds;
-//   4. a resource beat: you walk into an empty occupied city: "Denver is free! +1 card next turn", the cities
-//      counter ticks down; at your next turn the draw says "+3 cards: 2 a turn + 1 for 1 city retaken" and the
-//      📻 counter ticks up; "While you were away" sums up the invaders' turns;
-//   5. intents: a territory's card says "Next Pacific turn: likely attacks ..." (arrows on the map);
-//   6. an invader's first war: the invader tour, and its "Try it now" landing step.
-// Tap targets in the new UI are at least 44 px; no page errors. Screenshots: tests/shots/ux-<size>-*.jpg.
-// The page is served from this folder through Playwright's routing when the shelf's static server isn't up.
+// Each scene goes through the real UI (clicks, taps on the map, Done), from a new war or from a staged one:
+//   1. the guided tour starts by itself in a first war, highlights each target and never covers it; then the four
+//      "Try it" lines move on by themselves as you do each thing (place, pick troops, pick a space, Done);
+//   2. the advisors: ideas with reasons, Show me goes to the place, Not now and ▸ move on, Do it sets the order up;
+//      the tips turn off and on in the ☰ menu;
+//   3. a blocked order explains itself: tapping a space your troops can't reach says why, on the card's checklist too;
+//      an attack shows both strengths and the odds before you send it; an order with nobody picked says so;
+//   4. a resource beat: you burn a nest: "Mission: ... Help comes sooner", the Hold out counter ticks down with a pulse,
+//      the radio log keeps it, and "Round 2: what happened" sums the round up; then the new cards are dealt;
+//   5. intents: a space's card says "Likely target: ..." once the race's goal is confirmed; a pod's countdown reads the
+//      same on the map, the card, the alerts and the city panel; the tour replays from the ☰ menu, How to play opens;
+//   6. an alien player's first war: no resistance tour; its race, its council, its landing, and its 💡 advice line.
+// Tap targets are at least 44 px; no page errors. It serves the game folder itself on a free port (or uses LS_URL).
+// Pictures only when asked: LS_SHOTS=1 (tests/shots/ux-<size>-*.jpg). Page timers run 8 times faster.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), http = require('http');
-const ROOT = path.resolve(__dirname, '..'), URL = 'http://localhost:8800/last-stand/index.html';
+const ROOT = path.resolve(__dirname, '..');
 const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const DESK = { viewport: { width: 1280, height: 800 } }, PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const which = process.argv[2] || 'both';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const SHOT = n => path.join(__dirname, 'shots', `ux-${n}.jpg`);
-const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml' };
-const serverUp = () => new Promise(res => { const r = http.get(URL, x => { x.resume(); res(x.statusCode === 200); }); r.on('error', () => res(false)); r.setTimeout(1500, () => { r.destroy(); res(false); }); });
-async function serveFolder(ctx) {
-  await ctx.route('http://localhost:8800/**', route => {
-    const u = new globalThis.URL(route.request().url()); const rel = decodeURIComponent(u.pathname).replace(/^\/last-stand\//, '');
-    const f = path.join(ROOT, rel); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: 'not found' });
-    route.fulfill({ status: 200, contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
-  });
-}
-const waitFor = async (p, fn, arg, ms) => { const t0 = Date.now(); for (;;) { if (await p.evaluate(fn, arg)) return true; if (Date.now() - t0 > (ms || 30000)) return false; await sleep(150); } };
-const idle = (p, ms) => waitFor(p, () => { const L = window.__ls; return !!L.S.game && !!L.R && !L.R.busy(); }, null, ms || 300000);
-const click = (p, sel) => p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.offsetWidth > 0) || document.querySelector(s); if (!e) throw new Error('no ' + s); e.click(); }, sel);
-// run the engine and bots inside the page until pred holds, then show the result (no replay of what was skipped)
-const ffwd = (p, src, max) => p.evaluate(([src, max]) => {
-  const L = window.__ls, pred = new Function('st', 'LS', 'return (' + src + ')'); let st = L.S.game, n = 0;
-  while (st.phase === 'play' && n++ < (max || 20000) && !pred(st, L.LS)) st = L.LS.apply(st, st.turn, L.LS.botAction(st, st.turn));
-  L.S.game = st; L.R.setState(null); L.onState(); return pred(st, L.LS);
-}, [src, max]);
-const stage = (p, src, arg) => p.evaluate(([src, arg]) => { const L = window.__ls, st = JSON.parse(JSON.stringify(L.S.game)); const r = new Function('st', 'LS', 'arg', src)(st, L.LS, arg); st.v++; L.S.game = st; L.R.setState(null); L.onState(); return r; }, [src, arg]);
-const coach = p => p.evaluate(() => { const c = document.getElementById('coach'); const hi = [...document.querySelectorAll('.coachHi')]; const a = c.getBoundingClientRect(); const over = hi.some(e => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }); return { vis: !c.classList.contains('hidden'), step: c.dataset.step, hi: hi.map(e => e.id || e.className).join(','), over, wait: !!c.querySelector('.wait') }; });
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const serve = () => new Promise(res => { const srv = http.createServer((q, r) => { let f = decodeURIComponent(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; const fp = path.join(ROOT, f); if (!fp.startsWith(ROOT)) { r.writeHead(403); return r.end(); } fs.readFile(fp, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': TYPES[path.extname(fp)] || 'application/octet-stream' }); r.end(d); }); }); srv.listen(0, '127.0.0.1', () => res(srv)); });
+const waitFor = async (p, fn, arg, ms) => { const t0 = Date.now(); for (;;) { if (await p.evaluate(fn, arg)) return true; if (Date.now() - t0 > (ms || 15000)) return false; await sleep(60); } };
+const click = (p, sel) => p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.offsetWidth > 0); if (!e) throw new Error('nothing to click: ' + s); e.click(); }, sel);
+const text = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); return e ? e.textContent.replace(/\s+/g, ' ').trim() : null; }, sel);
+// your turn to place or give orders, and nothing left to watch
+const myStep = (p, kind, ms) => waitFor(p, k => { const S = window.__ls.S, w = S.game && S.game.wait; return !!w && !S.playing && !S.fxq.length && w.kind === k && !w.opening && w.who.includes(S.viewer) && w.seal[S.viewer] == null && !document.querySelector('.overlay.summary'); }, kind, ms || 30000);
+const coach = p => p.evaluate(() => { const c = document.getElementById('coach'), hi = [...document.querySelectorAll('.coachHi')], a = c.getBoundingClientRect(); return { vis: !c.classList.contains('hidden'), title: (c.querySelector('p b') || {}).textContent, hi: hi.map(e => e.id).join(), seen: hi.every(e => e.offsetWidth > 20 && e.offsetHeight > 20), over: hi.some(e => { const b = e.getBoundingClientRect(); return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom; }) }; });
 const small = (p, sel) => p.evaluate(sel => [...document.querySelectorAll(sel)].filter(e => e.offsetWidth > 0).map(e => { const r = e.getBoundingClientRect(); return { t: (e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) }; }).filter(r => r.h < 43.5 || r.w < 43.5), sel);
-const toasts = p => p.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent));
+const orders = p => p.evaluate(() => [...document.querySelectorAll('#panel .olist span')].map(e => e.textContent));
+const said = p => p.evaluate(() => window.__said.slice());
 
-async function run(kind) {
+// in the page: the first war's seed (a round with new troops to place), 8 times faster timers, the notes shown in the
+// dock's top line and the counters that pulsed; and staged wars
+const INSTALL = () => {
+  const real = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => real(f, (ms || 0) / 8, ...a);
+  window.LS_TOAST_MS = 4000; let first = true, x = 7; const rv = Crypto.prototype.getRandomValues;
+  Crypto.prototype.getRandomValues = function (a) { if (!(a instanceof Uint32Array)) return rv.call(this, a); for (let i = 0; i < a.length; i++) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; a[i] = a.length === 1 && first ? 7 : x; } if (a.length === 1) first = false; return a; };
+  window.__said = []; window.__bumps = [];
+  document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
+    const t = document.getElementById('ticker'); if (t.classList.contains('flash')) { const s = t.textContent; if (window.__said[window.__said.length - 1] !== s) window.__said.push(s); }
+    const c = document.getElementById('clockBox'); if (c.classList.contains('bump')) { const n = document.getElementById('clock').textContent; if (!window.__bumps.includes(n)) window.__bumps.push(n); }
+  }).observe(document.getElementById('game'), { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }));
+  // a war at your first plan step (or place step), bots having played every seat so far, changed by `src`, then opened
+  window.__stage = (o, src, viewer) => {
+    const L = window.__ls, E = L.E, B = L.B, w = E.newWar(Object.assign({ seed: 5, seats: [0, 1, 2, 3].map(i => ({ name: ['Rosa', 'Alien bot 1', 'Alien bot 2', 'Alien bot 3'][i], bot: true })), dealKey: 'ux', fixedDeal: true, tight: true }, o.war)), V = w.vaults; let st = w.st, n = 0;
+    while (st.phase === 'play' && n++ < 200 && !(st.wait.kind === o.at && !st.wait.opening)) { const s = E.actor(st), d = B.decide(st, s, V[s]); if (d.pend) V[s] = Object.assign({}, V[s], { pend: d.pend }); st = E.apply(st, s, d.a); for (const k in V) V[k] = E.vaultSync(st, V[k]); }
+    st = JSON.parse(JSON.stringify(st)); const r = new Function('st', 'E', 'R', 'V', src)(st, E, L.R, V); document.querySelectorAll('#overlayRoot .overlay').forEach(q => q.remove()); window.__said = []; window.__bumps = [];
+    L.load(st, V, viewer || 0); return r;
+  };
+};
+// staged: city 0 is quiet ground (no aliens on show, nothing built), with one group of yours where the scene wants it
+const QUIET = `const c = 0, C = E.CITY(st, 0), cs = st.cities[0], kind = k => C.spaces.findIndex(p => p.kind === k); st.u = st.u.filter(u => u.c !== 0); st.caps = []; st.hauls = []; st.storm = {}; cs.sp.forEach(s => { s.t = 'ok'; s.bar = 0; }); cs.wall = cs.wall.map(() => null); cs.cut = cs.cut.map(() => null); const add = (o, at, k, n) => { for (let i = 0; i < (n || 1); i++) E.test.addUnit(st, o, 0, at, k); };`;
+
+async function run(kind, url) {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ARGS }), errs = [];
+  const shot = async (p, n) => { if (process.env.LS_SHOTS) await p.screenshot({ path: path.join(__dirname, 'shots', `ux-${kind}-${n}.jpg`), type: 'jpeg', quality: 80 }); };
   try {
-    const ctx = await b.newContext(kind === 'phone' ? PHONE : DESK); if (!(await serverUp())) await serveFolder(ctx);
-    const p = await ctx.newPage(); p.setDefaultTimeout(240000);
+    const ctx = await b.newContext(kind === 'phone' ? PHONE : DESK), p = await ctx.newPage(); p.setDefaultTimeout(30000);
     p.on('pageerror', e => errs.push(`${kind} PAGEERR ${e.message}`));
     p.on('console', m => { if (m.type() === 'error' && !/fonts|ERR_|Failed to load|net::|supabase|404/i.test(m.text())) errs.push(`${kind} CONSOLE ${m.text()}`); });
-    await p.addInitScript(() => { window.LS_TEST_SPEED = 0.05; window.LS_TOAST_MS = 30000; window.LS_CARD_MS = 30000; });
-    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); localStorage.setItem('ls:fast', 'true'); }); await p.reload();
-    await p.evaluate(() => { window.__bumps = []; new MutationObserver(ms => { for (const m of ms) if (m.target.classList && m.target.classList.contains('bump')) window.__bumps.push(m.target.id); }).observe(document.getElementById('game'), { subtree: true, attributes: true, attributeFilter: ['class'] }); });
-    await p.evaluate(() => window.__ls.startLocal([{ name: 'Rosa' }, { name: 'Gen. Bot', bot: true }]));
+    // a real tap (phone) or click (desktop) on a space of the map
+    const spot = x => p.evaluate(x => { const r = document.querySelector(`#svgBox [data-x="${x}"] circle`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, x);
+    // (the mouse first leaves the map, Escape closes a card, and the map's glide ends, so the card of the space it was resting on is not in the way)
+    const tapMap = async x => { if (kind === 'desktop') { await p.mouse.move(2, 2); await sleep(50); await p.keyboard.press('Escape'); } let [a, c] = await spot(x); for (let i = 0, same = 0; i < 40 && same < 2; i++) { await sleep(50); const [d, e] = await spot(x); same = d === a && e === c ? same + 1 : 0; [a, c] = [d, e]; } if (kind === 'phone') await p.touchscreen.tap(a, c); else await p.mouse.click(a, c); await sleep(120); };
+    // open a staged war, and let the map settle (its zoom glides back)
+    const stage = async (o, src, viewer) => { const r = await p.evaluate(([o, src, v]) => window.__stage(o, src, v), [o, src, viewer || 0]); await sleep(450); return r; };
+    await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); localStorage.setItem('ls:fast', 'true'); });
+    await p.addInitScript(INSTALL); await p.reload();
+    await click(p, '#startBots');
 
-    // ---- 1. the tour starts by itself while the invaders move first ----
-    ok(await waitFor(p, () => { const c = document.getElementById('coach'); return !c.classList.contains('hidden') && c.dataset.step === 'goal'; }, null, 30000), `${kind}: the guided tour starts by itself in a first war`);
-    let c = await coach(p); ok(c.hi.includes('citiesBox') && !c.over, `${kind}: step 1 highlights the cities counter and doesn't cover it (${c.hi})`);
-    await sleep(600); await p.screenshot({ path: SHOT(`${kind}-1-tour-start`), type: 'jpeg', quality: 80 });
-    const seen = ['goal'];
-    await click(p, '#coach [data-next]'); c = await coach(p); seen.push(c.step); ok(c.step === 'order' && c.hi.includes('who') && !c.over, `${kind}: Next: "${c.step}", the power chips highlighted`);
-    await click(p, '#coach [data-back]'); c = await coach(p); ok(c.step === 'goal', `${kind}: Back returns to "${c.step}"`);
-    await click(p, '#coach [data-next]'); await click(p, '#coach [data-next]'); c = await coach(p); seen.push(c.step); ok(c.step === 'away' && !!c.hi && !c.over, `${kind}: "${c.step}" highlights ${c.hi}`);
-    await click(p, '#coach [data-next]'); c = await coach(p); seen.push(c.step);
-    ok(c.step === 'tower' && c.wait, `${kind}: the "Try it now" tower step waits for your turn while the invaders move`);
-    // to your first turn (the invaders' moves are fast-forwarded)
-    ok(await ffwd(p, 'st.turn === 0 && st.step === "reinforce"'), `${kind}: your first turn`); await idle(p);
-    await waitFor(p, () => !document.querySelector('#coach .wait'), null, 10000);
-    c = await coach(p); ok(c.step === 'tower' && !c.wait && c.hi.includes('panel') && !c.over, `${kind}: on your turn the tower step highlights the dock (${c.hi})`);
-    const tw = await p.evaluate(() => [...document.querySelectorAll('#panel .choices .ch')].map(e => e.textContent));
-    ok(tw.length >= 2 && tw.every(t => /from the invaders|far from the front/.test(t) && /guard/.test(t)), `${kind}: tower sites side by side: ${tw.slice(0, 3).join(' | ')}`);
-    const advT = await p.evaluate(() => document.querySelector('#coachLine .go2') && document.querySelector('#coachLine .go2').textContent);
-    ok(/^💡 Build a laser tower in .+ \(12 of 12 left\)/.test(advT || ''), `${kind}: the advice line: "${advT}"`);
-    await p.screenshot({ path: SHOT(`${kind}-2-tour-tower-step`), type: 'jpeg', quality: 80 });
-    const lasers0 = await p.evaluate(() => document.getElementById('lasers').textContent);
-    await click(p, '#panel .choices .ch.best'); await idle(p); await sleep(400);
-    c = await coach(p); ok(c.step === 'cards', `${kind}: building the tower moves the tour on by itself (now "${c.step}")`);
-    const fl = await p.evaluate(() => window.__ls.S.flowLog.map(x => x.text));
-    ok(fl.some(t => /^🗼 A tower rises over .+ \(1 of 12 built\)$/.test(t)), `${kind}: the tower beat's toast: "${fl.find(t => /tower rises/.test(t))}"`);
-    ok(await p.evaluate(l0 => document.getElementById('lasers').textContent !== l0 && /1$/.test(document.getElementById('lasers').textContent.trim()), lasers0) && await p.evaluate(() => window.__bumps.includes('lasers')), `${kind}: the towers counter ticks from 0 to 1 with a pulse`);
-    await p.screenshot({ path: SHOT(`${kind}-3-tower-built-toast`), type: 'jpeg', quality: 80 });
-    const sm1 = await small(p, '#coach button, #coachLine button, #panel .choices .ch');
-    ok(!sm1.length, `${kind}: tour, advice and choice buttons are at least 44 px${sm1.length ? ' ' + JSON.stringify(sm1.slice(0, 4)) : ''}`);
-    await click(p, '#coach [data-skip]'); await sleep(200);
-    ok(await p.evaluate(() => document.getElementById('coach').classList.contains('hidden') && localStorage.getItem('ls:tour') === '"done"'), `${kind}: Skip tour ends it and it won't start again (tour seen: ${seen.join(', ')}, cards)`);
-
-    // ---- 2. the advice line: tap, off, on ----
-    await click(p, '#panel button.go'); await idle(p); // On to movement
-    const adv = await p.evaluate(() => ({ step: window.__ls.S.game.step, k: document.getElementById('coachLine').dataset.k, t: document.querySelector('#coachLine .go2').textContent }));
-    ok(adv.step === 'move' && ['move', 'retake', 'bare', 'cut', 'next'].includes(adv.k) && adv.t.length > 12, `${kind}: the advice line follows the game into the ${adv.step} step: "${adv.t}"`);
-    await click(p, '#coachLine .x'); await sleep(150);
-    ok(await p.evaluate(() => document.getElementById('coachLine').classList.contains('hidden') && localStorage.getItem('ls:coach') === 'false'), `${kind}: ✕ turns the advice line off`);
-    await click(p, '#menuBtn'); await click(p, '#mCoach'); await sleep(150);
-    ok(await p.evaluate(() => !document.getElementById('coachLine').classList.contains('hidden')), `${kind}: the ☰ menu turns it back on`);
-
-    // ---- 3. battles: the targets side by side, and blocked orders explain themselves ----
-    await ffwd(p, 'st.turn === 0 && st.step === "battle"', 50); await idle(p);
-    const sc = await stage(p, `
-      const N = LS.N, Z = LS.Z; st.attacked = {}; st.sp = N.map(() => Z());
-      // an invader stack with no US units next to it, and one the US can reach
-      const far = N.find(n => !n.zone && LS.isInv(st.own[n.id]) && LS.tot(st.n[n.id]) && !n.adj.some(y => st.own[y] === 0)) || N.find(n => !n.zone && !n.city && st.own[n.id] === 0 && n.adj.every(y => !N[y].zone));
-      if (st.own[far.id] === 0) { st.own[far.id] = 1; st.n[far.id] = Object.assign(Z(), { i: 2 }); for (const y of far.adj) if (st.own[y] === 0) { st.own[y] = 1; } }
-      const near = N.find(n => !n.zone && n.id !== far.id && !far.adj.includes(n.id) && st.own[n.id] === 0 && n.adj.some(y => !N[y].zone && y !== far.id && !far.adj.includes(y) && st.own[y] === 0 && LS.tot(st.n[y])));
-      st.own[near.id] = 1; st.n[near.id] = Object.assign(Z(), { i: 1, t: 1 }); st.laser[near.id] = 0;
-      return { far: far.id, farName: far.name, near: near.id, nearName: near.name };`);
-    await idle(p);
-    const opts = await p.evaluate(() => [...document.querySelectorAll('#panel .choices .ch')].map(e => e.textContent));
-    ok(opts.length >= 1 && opts.every(t => /\d+% to clear/.test(t) && /hits on [56]\+/.test(t)), `${kind}: attack targets side by side with odds: ${opts.slice(0, 3).join(' | ')}`);
-    await p.evaluate(() => { document.querySelectorAll('#toasts .toast').forEach(t => t.remove()); });
-    await p.evaluate(([id]) => { const r = document.getElementById('stage').getBoundingClientRect(); window.__ls.onTap(id, r.width / 2, r.height / 2); }, [sc.far]);
-    await sleep(200);
-    const tb = await toasts(p), card = await p.evaluate(() => [...document.querySelectorAll('#card .chk span')].map(s => s.textContent));
-    ok(tb.some(t => t.startsWith(`Can't attack ${sc.farName}: no fresh units of yours next to it`)), `${kind}: tapping a target you can't reach says why: "${tb.find(t => /Can't/.test(t))}"`);
-    ok(card.includes('✓ your turn') && card.includes('✓ the battle step') && card.includes('✗ no fresh units of yours next to it'), `${kind}: the card lists the checklist: ${card.join(' | ')}`);
-    await p.screenshot({ path: SHOT(`${kind}-4-blocked-attack-checklist`), type: 'jpeg', quality: 80 });
-    // pick a real target, take every attacker off: Attack! explains itself instead of doing nothing
-    await p.evaluate(id => { const L = window.__ls; L.hideCard(); L.S.atkAt = id; L.S.atkU = L.LS.Z(); L.refresh(); }, sc.near); await sleep(200);
-    ok(await p.evaluate(() => { const b = [...document.querySelectorAll('#panel .btn.war')][0]; return b && b.getAttribute('aria-disabled') === 'true'; }), `${kind}: with no attackers picked, Attack! looks greyed out`);
-    await click(p, '#panel .btn.war'); await sleep(200);
-    ok((await toasts(p)).some(t => t.startsWith(`Can't attack ${sc.nearName}:`) && /pick attackers \(\d+ fresh units? next to it\)/.test(t)), `${kind}: ...and tapping it says "pick attackers" with the count`);
-    ok(await p.evaluate(() => window.__ls.S.game.step === 'battle' && !window.__ls.S.game.attacked[window.__ls.S.atkAt]), `${kind}: no order was given`);
-    await p.evaluate(() => { const L = window.__ls; L.S.atkAt = null; L.S.atkU = null; L.refresh(); });
-
-    // ---- 4. a resource beat: retake an empty city in the advance ----
-    await click(p, '#panel button.go'); await idle(p); // Done with battles -> advance
-    const rc = await stage(p, `
-      const N = LS.N, Z = LS.Z, den = N.find(n => n.name === 'Denver').id, y = N[den].adj.find(q => !N[q].zone);
-      st.own[den] = 1; st.n[den] = Z(); st.laser[den] = 0; st.own[y] = 0; st.n[y] = Object.assign(Z(), { i: 1, t: 1, m: 1 }); st.mv = N.map(() => Z()); st.lk = N.map(() => Z());
-      return { den, y, held: LS.invCities(st), hand: st.hand.length };`);
-    await idle(p);
-    ok(await p.evaluate(h => document.getElementById('cities').textContent === `${h}/18`, rc.held), `${kind}: the cities counter reads ${rc.held}/18 before`);
-    await p.evaluate(() => { window.__bumps = []; });
-    await p.evaluate(([y, d]) => { const L = window.__ls, r = document.getElementById('stage').getBoundingClientRect(); L.onTap(y, r.width / 2, r.height / 2); L.onTap(d, r.width / 2, r.height / 2); }, [rc.y, rc.den]);
-    ok(await waitFor(p, () => window.__ls.S.flowLog.some(x => x.kind === 'move'), null, 60000), `${kind}: the capture beat plays`);
-    await sleep(150);
-    const cap = await p.evaluate(() => window.__ls.S.flowLog.filter(x => x.kind === 'move').pop().text);
-    ok(cap === `🗽 Denver is free! +1 card next turn (invaders hold ${rc.held - 1} of 18)`, `${kind}: the toast says "${cap}"`);
-    ok((await toasts(p)).some(t => t === cap), `${kind}: the toast is on screen`);
-    await p.screenshot({ path: SHOT(`${kind}-5-city-retaken-toast`), type: 'jpeg', quality: 80 });
-    await idle(p); await sleep(300);
-    ok(await p.evaluate(h => document.getElementById('cities').textContent === `${h}/18` && window.__bumps.includes('citiesBox'), rc.held - 1), `${kind}: the cities counter ticks to ${rc.held - 1}/18 with a pulse`);
-    ok(await p.evaluate(() => window.__ls.S.game.log.some(l => /The United States retakes Denver \(a bonus card next turn\)/.test(l.t))), `${kind}: the war log keeps it`);
-    // end the turn; the invaders move (fast-forwarded to the Atlantic's last step, then played out); the draw beat
-    await click(p, '#panel button.go'); await sleep(300);
-    ok(await ffwd(p, 'st.turn === 3 && st.step === "advance"'), `${kind}: the invaders' turns`);
-    await p.evaluate(() => { window.__bumps = []; });
-    ok(await waitFor(p, () => { const L = window.__ls; return L.S.game.turn === 0 && L.S.game.step === 'reinforce' && !L.R.busy(); }, null, 400000), `${kind}: back to your turn`);
-    await sleep(300);
-    const dr = await p.evaluate(() => window.__ls.S.flowLog.filter(x => x.kind === 'draw').pop());
-    const hand1 = await p.evaluate(() => window.__ls.S.game.hand.length);
-    ok(!!dr && dr.text === `📻 +3 cards: 2 a turn + 1 for 1 city retaken (hand ${hand1})`, `${kind}: the draw: "${dr && dr.text}"`);
-    ok(await p.evaluate(h => document.getElementById('handN').textContent === `📻${h}` && window.__bumps.includes('handN'), hand1), `${kind}: the 📻 counter ticks up to ${hand1}`);
-    const away = await p.evaluate(() => !document.getElementById('away').classList.contains('hidden') && document.getElementById('away').textContent);
-    ok(!!away && /While you were away/.test(away) && /(Landed|Battles|You lost|No cities lost|retook|Cut off)/.test(away), `${kind}: "While you were away": ${away && away.slice(19, 200)}`);
-    await p.screenshot({ path: SHOT(`${kind}-6-while-you-were-away`), type: 'jpeg', quality: 80 });
-    const sm2 = await small(p, '#away button, #coachLine button');
-    ok(!sm2.length, `${kind}: the away box and advice buttons are at least 44 px${sm2.length ? ' ' + JSON.stringify(sm2) : ''}`);
-
-    // ---- 5. intents on a card, arrows on the map ----
-    const it = await p.evaluate(() => { const L = window.__ls, I = L.Help.intents(L.vw(), 0).filter(i => i.at != null); return I[0] ? { at: I[0].at, text: I[0].text } : null; });
-    if (it) {
-      await p.evaluate(at => { const L = window.__ls, r = document.getElementById('stage').getBoundingClientRect(); L.R.focusNode(at, 2.2); L.onHover(at, r.width * 0.62, r.height * 0.2); }, it.at);
-      await sleep(2500);
-      const nx = await p.evaluate(() => [...document.querySelectorAll('#card .nx')].map(e => e.textContent));
-      ok(nx.length > 0 && nx.every(t => /^Next (Pacific|Sierra|Atlantic) turn: likely attacks .+ from .+ \(\d+ against \d+, about \d+% to clear it\)$/.test(t)), `${kind}: hovering a territory shows its intents: "${nx[0]}"`);
-      const st = await p.evaluate(() => (document.querySelector('#card .st') || {}).textContent);
-      ok(!!st, `${kind}: the card has the territory's status: "${st}"`);
-      await p.screenshot({ path: SHOT(`${kind}-7-intents-card`), type: 'jpeg', quality: 80 });
-      await p.evaluate(() => window.__ls.onHover(-1));
-    } else ok(false, `${kind}: no intents to show`);
-
-    // ---- the tour replays from the menu and from How to play ----
-    await click(p, '#menuBtn'); await click(p, '#mTour'); await sleep(200);
-    c = await coach(p); ok(c.vis && c.step === 'goal' && !c.over, `${kind}: the ☰ menu replays the tour`);
-    await click(p, '#coach [data-skip]'); await sleep(100);
-    await click(p, '#menuBtn'); await click(p, '#mRules'); await sleep(200);
-    ok(await p.evaluate(() => /Help on screen/.test(document.getElementById('overlayRoot').textContent) && /While you were away/.test(document.getElementById('overlayRoot').textContent) && /Next Pacific turn/.test(document.getElementById('overlayRoot').textContent)), `${kind}: How to play explains the help on screen`);
-    await click(p, '#rTour'); await sleep(200);
-    c = await coach(p); ok(c.vis && c.step === 'goal', `${kind}: How to play replays the tour`);
-    await click(p, '#coach [data-skip]');
-
-    // ---- 6. an invader's first war: its own tour, and the landing step waits for the real landing ----
-    if (kind === 'desktop') {
-      await p.evaluate(() => { localStorage.setItem('ls:tour', '""'); window.__ls.startLocal([{ name: 'Gen. Bot', bot: true }, { name: 'Rosa' }]); });
-      ok(await waitFor(p, () => { const c = document.getElementById('coach'); return !c.classList.contains('hidden') && c.dataset.step === 'goal' && /You lead the invasion/.test(c.textContent); }, null, 30000), `${kind}: an invader's first war starts the invader tour`);
-      await click(p, '#coach [data-next]'); await click(p, '#coach [data-next]'); await idle(p); await sleep(300);
-      c = await coach(p); ok(c.step === 'land' && c.hi.includes('wave') && !c.over, `${kind}: the landing step highlights the wave (${c.hi})`);
-      const advI = await p.evaluate(() => document.querySelector('#coachLine .go2').textContent);
-      ok(/^💡 Land 20 units: .+ is a good zone/.test(advI), `${kind}: the invader's advice line: "${advI}"`);
-      await p.screenshot({ path: SHOT(`${kind}-8-invader-tour-landing`), type: 'jpeg', quality: 80 });
-      const z = await p.evaluate(() => { const L = window.__ls; return L.LS.N.find(n => n.zone && n.power === 1).id; });
-      await p.evaluate(z => { const r = document.getElementById('stage').getBoundingClientRect(); window.__ls.onTap(z, r.width / 2, r.height / 2); }, z);
-      ok(await waitFor(p, () => document.getElementById('coach').dataset.step === 'move', null, 30000), `${kind}: landing a unit moves the invader tour on by itself`);
-      await click(p, '#coach [data-skip]');
-      // a new war after Skip: the tour stays away
-      await p.evaluate(() => window.__ls.startLocal([{ name: 'Rosa' }, { name: 'Gen. Bot', bot: true }])); await sleep(2500);
-      ok(await p.evaluate(() => document.getElementById('coach').classList.contains('hidden')), `${kind}: after Skip, a new war doesn't start the tour again`);
+    // ---- 1. the tour starts by itself ----
+    ok(await waitFor(p, () => !document.getElementById('coach').classList.contains('hidden')), `${kind}: the guided tour starts by itself in a first war`);
+    const TOUR = await p.evaluate(() => window.__ls.H.TOUR.map(t => ({ t: t.t, at: t.at.slice(1) }))), miss = [];
+    const smT = [];
+    for (let i = 0; i < TOUR.length; i++) {
+      const c = await coach(p); if (!(c.vis && c.title === TOUR[i].t && c.hi === TOUR[i].at && c.seen && (!c.over || TOUR[i].at === 'stage'))) miss.push(JSON.stringify(c)); if (i === 1) await shot(p, '1-tour');
+      smT.push(...await small(p, '#coach button')); await click(p, '#tNext'); await sleep(60);
     }
-  } finally { await b.close(); }
-  console.log(errs.length ? errs.slice(0, 8).join('\n') : `${kind}: no page errors`); if (errs.length) fails++;
+    ok(!miss.length, `${kind}: its ${TOUR.length} steps each highlight their target and don't cover it (${TOUR.map(t => t.t).join(', ')})${miss.length ? ': ' + miss.join(' ') : ''}`);
+    ok(await p.evaluate(() => document.getElementById('coach').classList.contains('hidden') && localStorage.getItem('ls:tour') === '"done"'), `${kind}: the last step ends it, and it is remembered`);
+    // the "Try it" lines: 1 of 4, placing
+    let hint = await text(p, '#hint .txt'); ok(/Try it \(1 of 4\)/.test(hint), `${kind}: then you try it: "${hint}"`);
+    const idea = await p.evaluate(() => ({ say: document.querySelector('#advisors .say').textContent, why: document.querySelector('#advisors .why').textContent, chips: [...document.querySelectorAll('#panel .uchip')].map(e => e.textContent) }));
+    ok(/^Put the \d+ new troops at .+ in .+\.$/.test(idea.say) && /^Why: .{10,}/.test(idea.why) && idea.chips.length === 2, `${kind}: an advisor says where and why, beside the troops to place: "${idea.say}" ${idea.why} (${idea.chips.join(', ')})`);
+    await shot(p, '2-place');
+    const smP = await small(p, '#panel .uchip, #advisors button, #mainRow button, #hint button');
+    const total = await p.evaluate(() => { const u = window.__ls.E.humanPools(window.__ls.S.game)[0].u; return (u.g || 0) + (u.h || 0) + (u.f || 0); });
+    await click(p, '#panel .uchip'); hint = await text(p, '#hint .txt'); ok(/Now tap a green space on the map/.test(hint), `${kind}: a troop picked: "${hint}"`);
+    const at = await p.evaluate(() => { const L = window.__ls, st = L.S.game, c = L.S.city; const x = L.E.placeSpots(st, 0, c, 'rally')[0]; return { x, c, name: L.E.CITY(st, c).spaces[x].name, n: st.u.filter(u => u.o === 0 && u.c === c && u.at === x).length }; });
+    const n0 = +(/\d+/.exec(idea.chips[0])[0]); await tapMap(at.x);
+    const chip = await text(p, '#panel .uchip'); ok(+(/\d+/.exec(chip)[0]) === n0 - 1 && (await orders(p)).join() === `1 fighter → ${at.name}`, `${kind}: one placed: the count ticks from ${n0} to ${n0 - 1} and the list says "${(await orders(p)).join()}"`);
+    for (let i = 1; i < total; i++) { if (!await p.evaluate(() => !!window.__ls.S.placeK)) await click(p, '#panel .uchip'); await tapMap(at.x); }
+    ok(/All placed. Press Done/.test(await text(p, '#hint .txt')), `${kind}: "${await text(p, '#hint .txt')}"`);
+    await click(p, '#doneBtn'); ok(/Done\. Waiting/.test(await text(p, '#hint .txt')) || await p.evaluate(() => window.__ls.S.game.wait.opening || window.__ls.S.playing), `${kind}: Done, and it waits for the others`);
+    ok(await myStep(p, 'plan'), `${kind}: the bots place too, and it is time for orders`);
+    ok(await p.evaluate(a => window.__ls.S.game.u.filter(u => u.o === 0 && u.c === a.c && u.at === a.x).length, at) >= at.n + total, `${kind}: your ${total} troops are there`);
+    // 2 to 4 of 4: pick troops, pick a space, Done
+    hint = await text(p, '#hint .txt'); ok(/Try it \(2 of 4\)/.test(hint) && /gold/.test(hint), `${kind}: the tutorial moves on by itself: "${hint}"`);
+    await p.evaluate(c => { const S = window.__ls.S; if (S.city !== c) document.querySelectorAll('#cityTabs .ctab')[c].click(); }, at.c); await tapMap(at.x);
+    hint = await text(p, '#hint .txt'); ok(/Try it \(3 of 4\)/.test(hint), `${kind}: troops picked: "${hint}"`);
+    const go = await p.evaluate(a => { const L = window.__ls, st = L.S.game, us = st.u.filter(u => u.o === 0 && u.c === a.c && u.at === a.x), I = L.H.reachInfo(st, us); return I.reach.find(x => !L.E.aliensAt(st, a.c, x).length); }, at);
+    await tapMap(go); hint = await text(p, '#hint .txt'); ok(/Try it \(4 of 4\)/.test(hint) && (await orders(p)).length === 1, `${kind}: an order set (${(await orders(p)).join()}): "${hint}"`);
+    const smO = await small(p, '#panel button, #mainRow button, #hint button'); await shot(p, '3-orders');
+    await click(p, '#doneBtn');
+    ok(await waitFor(p, () => !!document.querySelector('.overlay.summary'), null, 40000), `${kind}: the round plays out and is summed up`);
+    const sum = await text(p, '.overlay.summary .sheet'), left = await p.evaluate(() => window.__ls.W.holdOut(window.__ls.S.game));
+    ok(sum.startsWith(`Round 1: what happenedHold out ${left} more rounds until help arrives.`) && await p.evaluate(() => window.__ls.S.game.cities.every((x, c) => document.querySelector('.overlay.summary').textContent.includes(window.__ls.E.CITY(window.__ls.S.game, c).name))), `${kind}: "${sum.slice(0, 130)}..."`);
+    await click(p, '.overlay.summary [data-close]'); await myStep(p, 'place');
+    ok(!/Try it/.test(await text(p, '#hint .txt')) && await p.evaluate(() => localStorage.getItem('ls:coach') === '"done"'), `${kind}: the tutorial is over and stays over`);
+
+    // ---- 2. the advisors, and the tips ----
+    await stage({ at: 'plan' }, 'return 0');
+    const L0 = await p.evaluate(() => window.__ls.advise().map(a => ({ id: a.id, text: a.text, c: a.c, at: a.at, act: a.act && a.act.t }))), say = () => text(p, '#advisors .say');
+    ok(L0.length >= 2 && await say() === L0[0].text, `${kind}: ${L0.length} ideas side by side, the first: "${L0[0].text}"`);
+    await click(p, '#advisors .nav'); ok(await say() === L0[1].text, `${kind}: ▸ shows the next: "${L0[1].text}"`);
+    const far = L0.findIndex((a, i) => i && a.c != null && a.at != null); await p.evaluate(i => { window.__ls.S.advI = i; window.__ls.refresh(); }, far);
+    await p.evaluate(() => [...document.querySelectorAll('#advisors button')].find(e => e.textContent === 'Show me').click());
+    ok(await p.evaluate(a => window.__ls.S.city === a.c && !!window.__ls.S.flash[a.c + ':' + a.at], L0[far]), `${kind}: Show me goes to the place it talks about`);
+    await sleep(300); await p.evaluate(() => { document.querySelector('#card .x') && document.querySelector('#card .x').click(); window.__ls.S.advI = 0; window.__ls.refresh(); });
+    await p.evaluate(() => [...document.querySelectorAll('#advisors button')].find(e => e.textContent === 'Not now').click());
+    ok(!await p.evaluate(id => window.__ls.advise().some(a => a.id === id), L0[0].id) && await say() !== L0[0].text, `${kind}: Not now puts it away`);
+    const doI = await p.evaluate(() => { const L = window.__ls, l = L.advise(), i = l.findIndex(a => a.act && a.act.t === 'order'); L.S.advI = i; L.refresh(); return i; });
+    await click(p, '#advDo'); await sleep(250); ok(doI >= 0 && (await orders(p)).length === 1 && await p.evaluate(() => window.__ls.S.game.wait.seal[0] == null), `${kind}: Do it sets the order up (${(await orders(p)).join()}); you still press Done`);
+    await click(p, '#menuBtn'); await waitFor(p, () => !!document.getElementById('mLearn')); const was = await text(p, '#mLearn'); await click(p, '#mLearn');
+    ok(/: on$/.test(was) && /: off$/.test(await text(p, '#mLearn')) && await p.evaluate(() => localStorage.getItem('ls:learn') === '"off"' && document.getElementById('tip').classList.contains('hidden')), `${kind}: the ☰ menu turns the tips off`);
+    await click(p, '#mLearn'); ok(/: on$/.test(await text(p, '#mLearn')) && await p.evaluate(() => localStorage.getItem('ls:learn') === '"on"'), `${kind}: ...and back on`);
+    await click(p, '#overlayRoot [data-close]');
+
+    // ---- 3. blocked orders explain themselves; an attack shows the odds ----
+    const sc = await stage({ at: 'plan', war: { races: ['swarm', 'takers', 'grapes'] } }, QUIET + `
+      const at = C.relay, foe = E.adjAll(st, 0, at).find(x => C.edges.some(e => e.t === 'road' && ((e.a === at && e.b === x) || (e.b === at && e.a === x)))), far = C.spaces.findIndex((p, x) => E.dist(st, 0, at, x) >= 3);
+      add(0, at, 'h', 2); add(1, foe, 'g', 3); return { at, foe, far, foeName: C.spaces[foe].name };`);
+    await tapMap(sc.at); ok(/⚔12/.test(await text(p, '#panel .selinfo')), `${kind}: troops picked: "${await text(p, '#panel .selinfo span')}"`);
+    const why = await p.evaluate(s => { const L = window.__ls, st = L.S.game; return L.H.moveWhy(st, st.u.find(u => u.o === 0 && u.c === 0), s.far); }, sc);
+    await tapMap(sc.far); ok(!!why && (await said(p)).includes(why) && !(await orders(p)).length, `${kind}: tapping a space they can't reach says why: "${why}"`);
+    // (a mouse over the map; a phone has no hover, so there the reason in the dock's top line is all)
+    if (kind === 'desktop') { const [x, y] = await spot(sc.far); await p.mouse.move(2, 2); await p.mouse.move(x, y); await sleep(120);
+      const chk = await p.evaluate(() => [...document.querySelectorAll('#card .chk > *')].map(e => e.textContent)); ok(chk[0] === 'Checklist: move here' && /^✗ .{12,}/.test(chk[1] || ''), `${kind}: the card lists it: ${chk.join(' | ')}`); }
+    await shot(p, '4-blocked');
+    const pv = await p.evaluate(s => { const L = window.__ls, st = L.S.game; return L.H.attackPreview(st, L.E.humansAt(st, 0, s.at), 0, s.foe); }, sc);
+    await tapMap(sc.foe); const ask = await text(p, '#card');
+    ok(ask.startsWith(`⚔ Attack ${sc.foeName}?`) && ask.includes(`You: 2 technicals, ⚔${pv.mine}`) && ask.includes(`~⚔${pv.theirs}`) && /Likely win|Close fight|Likely loss/.test(ask) && !(await orders(p)).length, `${kind}: an attack shows both sides and the odds before you send it: "${ask.slice(0, 150)}"`); await shot(p, '5-attack');
+    const smA = await small(p, '#atkGo, #atkNo'); await click(p, '#atkNo'); ok(!(await orders(p)).length && await p.evaluate(() => window.__ls.S.attackAsk == null && !(document.getElementById('atkGo') || {}).offsetWidth), `${kind}: Cancel gives no order`);
+    // take every one off: the order explains itself instead of doing nothing
+    await click(p, '#panel .acts .uchip'); const dig = await p.evaluate(() => { const b = [...document.querySelectorAll('#panel .acts .btn')].find(e => /Dig in/.test(e.textContent)); const g = b.getAttribute('aria-disabled'); b.click(); return g; }); await sleep(60);
+    ok(dig === 'true' && (await said(p)).includes('Pick units first.') && !(await orders(p)).length, `${kind}: with nobody picked an order looks greyed out, and tapping it says "Pick units first."`);
+    await click(p, '#panel .acts .uchip'); await click(p, '#panel .acts .uchip'); await tapMap(sc.foe); await click(p, '#atkGo'); ok((await orders(p)).length === 1 && (await orders(p))[0].endsWith(`→ ${sc.foeName}`), `${kind}: Attack sets the order: "${(await orders(p)).join()}"`);
+
+    // ---- 4. a resource beat: burn a nest ----
+    const ns = await stage({ at: 'plan', war: { races: ['swarm', 'takers', 'reef'] } }, QUIET + `
+      const at = kind('hood'); Object.assign(cs.sp[at], { t: 'nest', go: 1, own: 1 }); add(0, at, 'h', 3); return { at, name: C.spaces[at].name.replace(/^The /, 'the '), left: st.clock - st.round + 1, grip: cs.grip };`);
+    const clock = () => p.evaluate(() => +document.getElementById('clock').textContent);
+    ok(await clock() === ns.left, `${kind}: Hold out reads ${ns.left} before`); await click(p, '#doneBtn');
+    ok(await waitFor(p, () => !!document.querySelector('.overlay.summary'), null, 40000), `${kind}: the round plays`);
+    const af = await p.evaluate(() => { const L = window.__ls, st = L.S.game; return { left: st.clock - st.round + 1, clock: st.clock, cut: st.cutoffs, m: st.missions, log: st.log.filter(l => l.k === 'mission' && l.c === 0).map(l => L.W.plain(l.t, st)), sum: [...document.querySelectorAll('.overlay.summary .city')][0].textContent }; });
+    const note = (await said(p)).find(t => /^🎯 Mission: /.test(t));
+    ok(!!note && /nest burned at .+\. Help comes sooner\.$/.test(note), `${kind}: the note says "${note}"`);
+    ok(await clock() === af.left && af.left < ns.left && await p.evaluate(n => window.__bumps.includes(String(n)), af.left), `${kind}: Hold out ticks from ${ns.left} to ${af.left} with a pulse`);
+    ok(af.log.some(t => /Mission: a nest burned at .+ Help comes \d rounds? sooner \(hold out until round \d+\)/.test(t)), `${kind}: the radio log keeps it: "${af.log[0]}"`);
+    ok(/Mission: a nest burned at .+\. Help comes sooner\./.test(af.sum), `${kind}: "what happened" tells it: "${af.sum.slice(0, 160)}"`); await shot(p, '6-summary');
+    const smS = await small(p, '.overlay.summary button'); await click(p, '.overlay.summary [data-close]'); await myStep(p, 'place');
+    const deal = await p.evaluate(() => { const st = window.__ls.S.game; return { n: st.cards.guer.length + st.cards.ev.filter(Boolean).length + Object.keys(st.cards.land).length, t: document.getElementById('cardStack').textContent }; });
+    ok(deal.t.includes(`${deal.n} new`), `${kind}: the new round's cards: "${deal.t.trim()}"`); await click(p, '#cardStack');
+    const cd = await text(p, '.readerov .cfacts'); ok(/^(Your move|Plays itself)/.test(cd) && /When:/.test(cd) && /(Helps|Hurts|Either|Nobody)/.test(cd) && (await text(p, '.readerov .count')) === `Card 1 of ${deal.n}`, `${kind}: a card says whose move it is, when, and whom it helps: "${cd}"`);
+    await click(p, '#crAll'); ok((await text(p, '.roundlist')).startsWith(`This round: ${deal.n} cards`), `${kind}: ...and "This round" lists them all`); await click(p, '.roundlist [data-close]');
+
+    // ---- 5. intents on a card, one countdown everywhere ----
+    const it = await stage({ at: 'plan', war: { races: ['grapes', 'takers', 'swarm'] } }, QUIET + `
+      const hood = kind('hood'), e = E.guideEntry(st, 0, 1); st.guide[0][1] = e; e.seen = 1; e.mk = ['g', 'h']; e.id = 'grapes'; for (const f of st.seats[1].fields) if (f !== 'marks') e.ver[f] = V[1].vals[f];
+      cs.sp[hood].civ = 3; add(0, C.relay, 'h', 2); add(1, E.adjAll(st, 0, hood)[0], 'g', 2);
+      const pod = C.spaces.findIndex((p, x) => p.kind === 'big' && x !== E.adjAll(st, 0, hood)[0]); Object.assign(cs.sp[pod], { t: 'pod', go: 1, own: 1 }); st.caps = [{ id: 1, s: 1, c: 0, at: pod, n: 2, f: 0, r: st.round, due: st.round }];
+      return { hood, pod, hoodName: C.spaces[hood].name };`);
+    await tapMap(it.hood); let card = await text(p, '#card'); const st = await text(p, '#card .st');
+    ok(card.includes('Likely target: 3 civilians to take or protect'), `${kind}: a space's card says what they are after: "${card.slice(0, 260)}"`); ok(/^Held by |^Nobody holds it/.test(st || ''), `${kind}: ...and its status: "${st}"`); await shot(p, '7-intents');
+    // this race is fully known, so its pods run a round longer: 2 rounds, on the map, the card, the alerts and the panel
+    const onMap = await p.evaluate(() => (document.querySelector('#map .cap text') || {}).textContent);
+    if (kind === 'phone') await click(p, '#card .x'); await tapMap(it.pod); card = await text(p, '#card'); const smC = await small(p, '#card button'); await click(p, '#alertBtn'); const al = await text(p, '.alerts'); await click(p, '#overlayRoot [data-close]'); await click(p, '#cityTabs [aria-selected="true"]'); const pan = await text(p, '.cpanel'); await click(p, '#overlayRoot [data-close]');
+    ok(onMap === '2👤 ⏳2' && /shipped off for good in 2 rounds/.test(card) && /2 people held at .+, shipped off in 2 rounds\./.test(al) && /In pods2 at .+ \(2 rounds\)/.test(pan), `${kind}: a countdown reads the same everywhere: map "${onMap}", card "${(/shipped off[^.]*/.exec(card) || [])[0]}", alert "${(/[^.]*shipped off[^.]*/.exec(al) || [])[0]}", panel "${(/In pods.*?\)/.exec(pan) || [])[0]}"`);
+    // ---- the tour replays from the menu; How to play and the glossary ----
+    await click(p, '#menuBtn'); await click(p, '#mTour'); const c = await coach(p); ok(c.vis && c.title === TOUR[0].t && c.hi === 'stage', `${kind}: the ☰ menu replays the tour`);
+    await click(p, '#tSkip'); await sleep(60); ok(!(await coach(p)).vis && /Try it/.test(await text(p, '#hint .txt')), `${kind}: Skip tour ends it, and the tutorial lines are back`);
+    await click(p, '#coachSkip'); await sleep(60); ok(!/Try it/.test(await text(p, '#hint .txt')) && await p.evaluate(() => localStorage.getItem('ls:tour') === '"done"' && localStorage.getItem('ls:coach') === '"done"'), `${kind}: Skip tutorial ends those too`);
+    await click(p, '#menuBtn'); await click(p, '#mRules'); const ru = await text(p, '#overlayRoot'); ok(/^How to play/.test(ru) && /the map shows a 2 on each tunnel and bridge and a ✋/.test(ru) && /The Field Guide/.test(ru) && /⏳/.test(ru), `${kind}: How to play explains what the screen shows`); await click(p, '#overlayRoot [data-close]');
+    await click(p, '#menuBtn'); await click(p, '#mGlos'); const gl = await text(p, '#overlayRoot'); ok(/Hold out/.test(gl) && /Advisors/.test(gl) && /Alien hold/.test(gl), `${kind}: the glossary explains the words`); await click(p, '#overlayRoot [data-close]');
+    // a new war after the tour was skipped: it stays away
+    await click(p, '#menuBtn'); await click(p, '#mQuit'); await click(p, '#startBots'); await click(p, '#yes'); await myStep(p, 'place'); await sleep(400);
+    ok(!(await coach(p)).vis && !/Try it/.test(await text(p, '#hint .txt')), `${kind}: after Skip, a new war doesn't start the tour again`);
+
+    // ---- 6. an alien player's first war ----
+    await click(p, '#menuBtn'); await click(p, '#mQuit'); await p.evaluate(() => { localStorage.removeItem('ls:tour'); localStorage.removeItem('ls:coach'); }); await p.evaluate(() => document.querySelectorAll('#sidePick .pick')[1].click()); await click(p, '#startBots'); await click(p, '#yes'); await myStep(p, 'place'); await sleep(400);
+    hint = await text(p, '#hint .txt'); ok(await p.evaluate(() => window.__ls.S.viewer === 1) && !(await coach(p)).vis && /^Place You are The .+ link nodes.+land your units/.test(hint), `${kind}: an alien player's first war says who you are and what to do, without the resistance's tour: "${hint}"`);
+    const ld = await stage({ at: 'place', war: { races: ['chorus', 'takers', 'swarm'] } }, 'return E.placeSpots(st, 1, 0)', 1);
+    const cn = await p.evaluate(() => window.__ls.advise().length); ok(cn >= 1 && /^Land \d+ units? at /.test(await say()), `${kind}: its council advises the landing: "${await say()}"`);
+    const chips = () => p.evaluate(() => [...document.querySelectorAll('#panel .pool .uchip')].map(e => +e.textContent)); const c0 = await chips(); await click(p, '#panel .pool .uchip'); await tapMap(ld[0]); const c1 = await chips(); ok(c1[0] === c0[0] - 1, `${kind}: landing one by hand ticks the count from ${c0[0]} to ${c1[0]}`);
+    for (let i = 0; i < 12 && await p.evaluate(() => { const b = [...document.querySelectorAll('#advisors button')].find(e => e.id === 'advDo' || e.textContent === 'Not now'); if (b) b.click(); return !!b; }); i++) await sleep(250);
+    const adv = await p.evaluate(() => { const b = document.querySelector('#advice button'), r = b && b.getBoundingClientRect(); return b && !document.getElementById('advice').classList.contains('hidden') && r.height >= 43.5 && b.scrollWidth <= b.clientWidth + 1 ? b.textContent : null; });
+    ok(/^💡 It takes the city when .+ Wire a block, and reach their gear\.$/.test(adv || ''), `${kind}: with the council heard, the 💡 line says the goal, whole: "${adv}"`); await shot(p, '8-alien');
+    ok((await chips()).every(n => n === 0) && !await p.evaluate(() => document.getElementById('doneBtn').getAttribute('aria-disabled')), `${kind}: everything landed, Done is ready`);
+    await click(p, '#doneBtn'); ok(await myStep(p, 'plan'), `${kind}: ...and the war goes on to the orders`);
+    const sm = [].concat(smT, smP, smO, smA, smS, smC); ok(!sm.length, `${kind}: tour, advisor, troop, order and card buttons are at least 44 px${sm.length ? ' ' + JSON.stringify(sm.slice(0, 6)) : ''}`);
+  } catch (e) { ok(false, `${kind}: the test threw: ${e.message.split('\n')[0]} ${(e.stack.match(/ux\.js:\d+/) || [''])[0]}`); }
+  finally { await b.close(); }
+  ok(!errs.length, `${kind}: no page errors${errs.length ? ': ' + errs.slice(0, 6).join(' | ') : ''}`);
 }
-(async () => { for (const k of which === 'both' ? ['desktop', 'phone'] : [which]) await run(k); console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0); })();
+// whatever happens, it ends
+setTimeout(() => { console.log('FAIL the test took more than 4 minutes'); process.exit(1); }, 240000).unref();
+(async () => {
+  let srv = null, url = process.env.LS_URL; if (!url) { srv = await serve(); url = `http://127.0.0.1:${srv.address().port}/index.html`; }
+  for (const k of which === 'both' ? ['desktop', 'phone'] : [which]) await run(k, url);
+  if (srv) srv.close(); console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);
+})();

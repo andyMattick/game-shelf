@@ -54,6 +54,9 @@ const GAMES = [
   // real-time games
   { id: 'lanternmoor', prefix: 'lm', kind: 'real-time', start: lmStart, live: lmLive, savedOwn: lmSaved, play: lmPlay, afterContinue: lmAfter, wait: 15000 },
   { id: 'castle-siege', prefix: 'cs', kind: 'real-time', start: csStart, live: csLive, savedOwn: csSaved, afterContinue: csAfter, wait: 15000 },
+  // Stick Pilot: saved after every flight and hangar choice (a flight in the air is not saved, by design). The
+  // fare board is left out: an empty one is drawn afresh on opening the hangar
+  { id: 'stick-pilot', prefix: 'sp', kind: 'turn', start: async p => { await p.evaluate(() => { StickPilot.state = { exam: 3, flights: 9, fares: 9, level: 3, cash: 3000 }; StickPilot.hangar(); }); await p.click('[data-tab=shop]'); await p.locator('[data-in]:not([disabled])').first().click(); }, state: 'Object.assign({}, window.StickPilot.state, { jobs: 0 })', saved: 'Object.assign({}, p.s, { jobs: 0 })', wait: 15000 },
   { id: 'pinwheel', prefix: 'pw', kind: 'real-time', cont: '#t-continue', init: pwInit, start: pwStart, live: pwLive, savedOwn: pwSaved, afterContinue: pwAfter, wait: 15000 }
 ];
 

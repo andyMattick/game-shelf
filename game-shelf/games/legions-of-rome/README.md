@@ -12,8 +12,10 @@ galleys, sign (and break) treaties, and capture every rival Caesar.
   can't be continued" (`LR.isOldSave`, `LR.OLD_SAVE`); tests that need fixed ground use `tests/fixed-map.js` (`mapSpec`).
 - `engine.js`: the rules and the bots (pure JS, runs in node). `tests/sim.js` plays all-bot games.
 - `help.js`: the game explains itself (pure functions over one seat's view, shared by the UI and the tests): the 💡
-  advice line, the bots' intents, status lines, checklists for blocked actions, march choices, "while you were away"
+  advice line, the bots' intents, status lines, checklists for blocked actions, march choices
   and the guided tour's steps.
+- `tell.js`: what each choice does to you before you pick (points, place, talents, odds), the recap since your last turn,
+  and every "Why?" (pure functions over one seat's view; see "Every choice says what it does to you").
 - `render3d.js`: the board in real 3D and all animation (the replay of the fx queue, the camera, taps, labels and
   plates); drag to turn and tilt it. It draws the map itself with WebGL 1 (the classic 3D board), or hands each frame's
   scene to `view3d.js`.
@@ -510,14 +512,25 @@ weakest, hunts lone generals) and Vercingetorix the Horselord (cavalry raids). E
 wants, its garrison, its unit mix, its taste for building and sailing, and how it treats treaties. Bots never touch
 the game's dice when deciding.
 
+## Every choice says what it does to you
+`tell.js` (Dec 22, 2026) reads only `LRHelp.view(st, seat)` and plays the choice on a copy of the game, so its numbers are
+the engine's: "+9 talents a turn · 26 → 29 points · 4th → 3rd". It covers marches (what he leaves empty too), battles, the
+shop, mercenaries, peace, every deal, table offers, breaking a treaty, promotions, the Games and the choices of simultaneous
+orders. Odds ("you win about 7 in 10") come from 100 fights with made-up dice, never the game's own; simultaneous orders
+give none, because rivals move too. A choice or a surprise has a **Why?** (44 px); a plain fact has none. Each answer is one
+small step, the button under it is the next question a person would ask, 5 steps at most, always ending at how you win. Marches planned while
+you wait say the same, as if your turn began now and on top of the plans before them (`Tell.ahead`). Your place is always in the top bar (by points, or by what your land pays in a war to the last Caesar). **Since your
+last turn** says how your points and place changed. A cause is named only when the engine's events add up to the whole
+change; otherwise it says what changed and stops. The words never change a rule, a price or a bot.
+
 ## The game explains itself
 Pipeline stage 6 (Dec 1, 2026): every game gets a guided first-game tour and a 💡 "what to do next" line (Andy, on End
 of Track: "I think we need a walkthrough on this too"). Built on the ❓ Key and the points scoreboard, not instead of
 them. Everything comes from `help.js`, which reads only `LRHelp.view(st, seat)`: the board is public, but the bots'
 secret personalities, the dice seed and other Caesars' envoys are taken out (the bots' own no-peek rule).
 
-**How it explains itself, in the tour's order** (`LRHelp.TOUR`, 9 coach cards on the real board; it starts by itself on
-your first turn of your first war, remembers `lr:tour`, and replays from ☰ or How to play; Back, Next, Skip tour, Done;
+**How it explains itself, in the tour's order** (`LRHelp.TOUR`, 9 coach cards on the real board; it never starts by
+itself: start it from ☰ or How to play; Back, Next, Skip tour, Done;
 on a phone the card moves to the bottom of the board when it would cover its own target):
 1. **Your empire:** the treasury (talents) and the tribute your land pays; the turn: march, fight, tribute, spend.
 2. **Leaders lead legions** (the camera flies to your home camp and rings it): Caesar and 5 generals; one legion of up
@@ -531,7 +544,7 @@ on a phone the card moves to the bottom of the board when it would cover its own
 8. **Treaties:** peace for 1 or 2 years; breaking one costs your treasury and 2 years as an oathbreaker.
 9. **Two ways to win:** capture every rival Caesar, or the most victory points in a war of years (🏆).
 
-**The 💡 line** (under the map; tap it to go there, ✕ or ☰ to turn it off), most useful first: answer an envoy; a bot
+**The 💡 line** (under the map; tap it to go there, Why? to ask, ☰ to turn it off; hidden while a legion is picked), most useful first: answer an envoy; a bot
 will likely attack your Caesar, your home or a province next turn (from its intent: "⚠ Caesar Livia will likely attack
 Thracia next turn: 7 against your 1"); your Caesar in danger; home lost; a battle (the odds and the bonuses); troops
 with no leader; a good attack ("Attack Dalmatia: a general in Macedonia leads 7 against Caesar Livia's 2"); land to take
@@ -544,7 +557,7 @@ its card. Your provinces and camps add a status line ("🪙 +15 tribute · walle
 next turn** ("Next turn (likely): ⚔ attacks you in Thracia: 7 against 1"), with dashed arrows on the map: the engine's
 own bot run on what you can see (so the balanced Caesar, not its secret personality).
 
-**Checklists on blocked actions:** a greyed shop button says what's missing on its tag ("needs 30 T") and taps to a
+**Checklists on blocked actions:** a greyed shop button says what's missing ("needs 32 T") and taps to a
 checklist ("✗ 18 of 30 talents", "✓ buying time"); likewise Retreat ("✗ fight at least one round first"), a march that
 can't get there ("✗ Hispania is out of reach: …"), and envoys in Diplomacy ("✗ your envoys already went there this
 round"). Each agrees with `LR.check` over 50+ bot games (`tests/explain.js`).
@@ -615,7 +628,8 @@ Andy played simultaneous orders on his phone. Each fix went to the cause; the en
    for their orders: **⛏ Go to the wood mine in … (2 turns)**, 🧺 fetch a pile or carry a load to a city, as well as
    Mine / Haul and Move ▸. One tap sets his job and sends this turn's step (the same `job`, `wmove` and `order` actions
    as before; a worker still walks one province a turn), and a dashed 👷 path shows the rest of the walk. The dock says
-   "👷 2 idle workers: assign", and **Next idle unit** goes through legions that can march, then idle workers.
+   "👷 2 idle workers: assign", and **Next idle unit** goes through leaders who can go somewhere with troops (or a hero), then idle workers. A general
+   with no troops isn't idle (`idleLegions` in ui.js).
 4. **"The troops and generals are really small ... all the pieces are swallowed up by the board."** Causes: the bigger
    maps of Dec 7 (about 12 provinces a player) with pieces sized for the old board, a camp that got smaller in the world
    as you zoomed in (18 px on a phone's start view, 26 px fully zoomed in), cities at a fixed 0.25 (7 px), and a start
@@ -722,10 +736,15 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
   results sheet. Shots `tests/shots/oly-*.jpg` (oly-countdown, oly-truce-round, oly-truce, oly-shared-medal, oly-results).
 - `node tests/nopeek.js`: bots never peek: their moves don't change when other bots' personalities, the dice seed or
   others' envoys are shuffled; `LRHelp.view` hides the same things.
-- `tests/ux.js` (desktop and phone): the tour starts by itself and highlights each target, never covered on a phone;
+- `node tests/regress-tell-me.js [games]` (no browser): over whole bot games in seven set-ups, every Why? ends at how you
+  win, repeats nothing and keeps to 15 words a sentence; what a march, battle, purchase, deal or prize says is what
+  happens when it is played; odds agree with other dice; nothing hidden changes a word; recaps add up to the real change.
+- `tests/regress-plan-idle.js` (phone): Next idle unit skips generals with no troops; marches planned while you wait say what they do.
+- `tests/tell-phone.js` (phone, 393x672): each kind of choice shows its effect and a Why?, on screen, uncut and tappable.
+- `tests/ux.js` (desktop and phone): the tour starts from ☰ (never by itself) and highlights each target, never covered on a phone;
   "Try it now" waits for a real march; the 💡 line shows, taps through and toggles; a tribute beat (toast, counter);
   a blocked purchase and a blocked Retreat show their checklists; a bot camp's intent card and arrows; long press;
-  "While you were away"; the tour replays from ☰ and How to play; Skip ends it; 44 px targets; shots `tests/shots/ux-*.jpg`.
+  "Since your last turn"; the tour replays from ☰ and How to play; Skip ends it; 44 px targets; shots `tests/shots/ux-*.jpg`.
 - `tests/arena-shots.js`: the arena on desktop and phone (opens, big buttons, the rail covers no unit, 🎯, ⏸️ holds it,
   each beat 0.8-1.3 s, die/strike/hit/win), then the points chip, scoreboard and final table; shots in
   `tests/shots/arena-*.jpg`. `tests/arena-online.js`: two tabs in a room see the same arena beats.
@@ -736,3 +755,8 @@ Andy's "Babylon maneuver", the move Pinwheel made: the 3D map is drawn with Baby
   march a legion; the 2D board takes over when WebGL is missing. Screenshots in `tests/shots/` (before/after).
   Scripts (Playwright, against the static server on :8800): `tests/browser-save.js`, `browser-pick.js`,
   `browser-fallback.js`, `browser-context-lost.js`, `browser-leave.js`, and `tests/shots.js` for the screenshots.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see one player's screen, with every secret taken out until the game is over, and can switch player. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch.js legions-of-rome`.

@@ -212,6 +212,34 @@ Both styles win: games where Jesse robbed at least one bank he won 73-78% (full 
 39-56%. (Robbing bots only rob when it's safe, so robbing games are partly the easy ones.) Jesse's three bot
 personalities all win between 44% and 69%. Run-to-run noise is about ±4 points on 240 games.
 
+## Balance fix, Dec 21, 2026 (weekly report of Dec 20)
+
+The weekly report found the one-gang Gang v Gang (Jesse and five riders against the posse, still reachable from old
+saves, the hidden setup buttons and the tests, though setup now offers rival gangs) down to **gang 17%** (`gang-sim.js
+100`), 21% with the job luck and **6.5% in the short chase**: the getaway fund, tuned on rival gangs at $300 a rider,
+asked one gang of six for $1,800 before anyone could buy a fare, more than its stash usually held. Two node tests were
+also red. Changes (the reasons are in DECISIONS.md):
+
+- **One gang's fund**: $100 a rider (`MONEY.fundOne`, $600), scaled to the chase's length ($70 a rider, $420, in the
+  short chase; `fundPer`). Rival gangs keep $300 a rider.
+- **The one-gang bot** pays witnesses only with a lawman one trail away (30%; it spent about $250 a game on witnesses the
+  posse bots never read), and its Jesse heads for the border once the stash is $200 (`GANG_STASH` 2, was $700).
+- **`gang-help.js` `orderFlow`**: a bribe, money handed over and a horse get their own line (it read every record as a
+  ride and crashed on the Dec 20 bribe records; `tests/gang-explain.js`).
+- **`tests/traps.js`** checks Andy's Dec 20 crews (3 / 2 / 1) instead of the Dec 19 "one or two riders".
+
+| Mode (all bots) | Before (Dec 20) | After (Dec 21) |
+|---|---|---|
+| One gang, `gang-sim.js 100` (400 games, luck off, 1 in 5 short) | gang 17% | **gang 42%** (1g1l 47%, 2g1l 41%, 1g2l 36%, 2g2l 44%); 0 rule errors, 0 peeks |
+| One gang, job luck on (`gang-luck-sim.js .. 200`; 400 games seed 11) | 21% | **47%**; seed 11: 42% |
+| One gang, short chase (`SHORT=1 gang-luck-sim.js .. 200`; 400 games seed 11; `JJ_SHORT=1 gang-sim.js 50`) | 6.5% | **26.5%**; seed 11: 21% (23% luck off); 25% |
+| Rival gangs, `gang-rivals.js 120` | law 48% | law **48%** (unchanged code path) |
+| Rival gangs online, `rival-split-sim.js 100` | law 45% | law **45%** |
+| Classic chase, `sim.js 400` | Jesse 56% | Jesse **56%** (untouched) |
+
+The short chase for one gang is still under 30%: it was 19% before the fund, and no fund amount lifts it past about 27%
+(fewer posse horse tickets in the short chase would; left for Andy). Run-to-run noise is about ±3 points on 400 games.
+
 ## Andy's Dec 20 changes, part 2
 
 Andy: "a thief should be able to pay witnesses. If he is recognized at all, an option on the square should be to
@@ -229,7 +257,8 @@ controls both gangs)... pay in dollars, use the money to bribe your way out".
   Vs bots you ride **both gangs** (no curtain: the screen follows whichever gang is riding), or the posse. On one device
   and online each person takes a gang.
 - **The getaway fund**: each rider keeps $50 at a safehouse and stashes the rest (his **stake**). No fare is sold until
-  the gang's stash reaches **$300 a rider** ($900 for a gang of three; `MONEY.fund`, a choice tuned by the sims). After
+  the gang's stash reaches **$300 a rider** ($900 for a gang of three; `MONEY.fund`, a choice tuned by the sims; one
+  gang of six against the posse: $100 a rider, $70 in the short chase, since Dec 21: see below). After
   that, fares ($150) come out of the stash, **biggest stakes first**: money is held back for every rider who put in more
   and has no fare yet (`fareQueue`). The bots hand the band's money to their leader on the way home.
 - **Bribes** (in a town, before riding; paid at once, richest first; `BRIBES`): when someone in the band is
@@ -272,7 +301,7 @@ with?"
 - **Jobs**: banks and trains need a crew of **3** ($1,200; $1,500 at the big three banks), stagecoaches **2** ($600).
   New **quick-cash jobs** for one rider, drawn often: 6 store tills ($200), 4 saloons ($250), 4 ranch payrolls ($250),
   on the map as 🏪 🍺 🐄. The bots take them first when short of money.
-- **Balance** (luck off unless noted): `gang-sim.js 100` (400 games): gang wins **42%** (before 40%), 0 rule errors,
+- **Balance** (luck off unless noted; measured before part 2's getaway fund, which took it to 17%: see the Dec 21 fix): `gang-sim.js 100` (400 games): gang wins **42%** (before 40%), 0 rule errors,
   5.0 jobs a game (crews of 1: 70%, 2: 4%, 3: 26%). `gang-rivals.js 200`: law 34%; when a gang wins, Jesse's gang 76 to the Youngers' 56 ($661 v $595 a game), 0 rule, peek or mask errors; `rival-noleak.js`: 7,133 screen checks, 0 failed. `rival-split-sim.js`: law 33%.
   `gang-luck-sim.js`: gang 40%. The classic chase is unchanged.
 
@@ -641,6 +670,9 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
 - `engine.js`: rules, secret and seals, the posse's reckoning, bots. Pure JS, runs in node.
 - `help.js`: the game explains itself (advice, checklists, intents, cards, flows, the tour). Pure JS, runs in node.
 - `gang.js` and `gang-help.js`: Gang v Gang's rules, secret and seals, the posse's reckoning, bots, and its help.
+- `tell.js`: Gang v Gang explains itself: how you stand, what each choice does to you, the round's recap, and every Why?.
+  Pure words from one seat's view. `node tests/regress-tell-me.js` checks them against the engine and for leaks;
+  `tests/tell-phone.js` checks them on a phone.
 - `render3d.js`: the board in real 3D (WebGL 1, no libraries) and a flat fallback (no WebGL, or `?flat=1`). Relief from
   the real geography, moving water, trains running their lines, a riverboat, towns with bank, station, store and
   stables models, miniatures (lawmen on pedestals in their colours; Jesse as a dark rider, on his own screen only),
@@ -668,10 +700,14 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
 - `node tests/gang-rivals.js 120`: rival gangs (see above). `NODE_PATH=/opt/npm-tools/node_modules node tests/rival-noleak.js`:
   rule F in the browser, vs bots and on one device (no rival rider drawn, tappable, held in the shown state or named on
   screen; no hidden officer on an outlaw screen). `node tests/gang-reckon-check.js`: the posse's reckoning.
+- `node tests/regress-gang-balance.js` (Dec 21, written before the fix): 240 seeded one-gang Gang v Gang games must give
+  the gang 35-60% (it was 14.6% on Dec 20's code, 42.1% after the fix), and `orderFlow` must not crash on a bribe, a
+  hand-over or a horse record.
 - `node tests/traps.js`: Andy's Dec 19 rules: a trap springs once (its officers are used up and it is on the public
   record once), a sprung trap is in the paper (classic reports on both sides; Gang v Gang's Border Gazette and reports),
   a trap catches only part of a crew (one robber an officer, never both of a crew of two; a lone robber is caught), no
-  officers means nobody is caught (a plain 6 drives them off with nothing), and every job needs one or two riders.
+  officers means nobody is caught (a plain 6 drives them off with nothing), and every job needs its kind's crew (Andy's
+  Dec 20 jobs: bank and train 3, stagecoach 2, store till, saloon and ranch payroll 1; most jobs are one-rider jobs).
   `gang-sim.js` also checks every trap in its games. `NODE_PATH=/opt/npm-tools/node_modules node tests/d19-shots.js
   [dir] [portrait|landscape]`: the Dec 19 phone screenshots.
 - Dec 19 finish (polish): the robber's own trap card names who was caught and who got away (the paper and the reports
@@ -710,4 +746,9 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
   one-device curtain and resume), `online-test.js` (two tabs: the room never holds the secret, pause, refused move,
   leave for now, rejoin from Continue, resume, play to the end, both screens verify the seals), `pick-test.js` (real
   taps from five camera angles on desktop and phone), `pacing-test.js` (beats, own moves, Skip, tap, pause, Fast
-  bots, the posse's log beat), `smoke.js` and `shots.js` (screenshots), `ux.js` (the explain-itself pass on desktop and phone, as Jesse and as the posse: the tour, the 💡 line, a ticket's beat and counter, "While you were away", checklists, intents and cards, long press, replaying and skipping the tour; it serves the folder itself on a free port). `node tests/explain.js`: the same help without a browser (staged advice for both sides, no peeking, checklists against `JJ.check` over 54 bot games, flows replayed against the state). `tests/cover.js` makes `cover.jpg`. Pictures in `tests/shots/`.
+  bots, the posse's log beat), `smoke.js` and `shots.js` (screenshots), `ux.js` (the explain-itself pass on desktop and phone, as the outlaws and as the posse: the tour from ☰, the 💡 line, a ticket's beat and counter, the round's recap, checklists, intents and cards, long press, replaying and skipping the tour; `GL=1` runs it on the 3D board). `save-test.js`, `online-test.js`, `gang-online.js`, `rival-online.js` and `ux.js` save pictures only with `SHOTS=<dir>`, in that folder. `save-test.js`, `online-test.js` and `ux.js` play rival gangs, `gang-online.js` the hidden one-gang game. In the online tests each tab plays its own seat (`tests/online-kit.js`); keep `JJ_TEST_SPEED` at 0.04 or more, or a beat never ends and the game waits for ever. `node tests/explain.js`: the same help without a browser (staged advice for both sides, no peeking, checklists against `JJ.check` over 54 bot games, flows replayed against the state). `tests/cover.js` makes `cover.jpg`. Pictures in `tests/shots/`.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see a lawman's screen: never the gang's hidden rides or the hidden officers until the game is over. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch-locked.js jesse-james`.

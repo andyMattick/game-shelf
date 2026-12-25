@@ -1,7 +1,7 @@
 # State of the Onion
 
 **A game by Andy Mattick.** Brought onto the Game Shelf on Dec 12, 2026 from Andy's claude.ai React artifact
-(`../src-original/state-of-the-onion.jsx`, unchanged), with as few changes as possible. The rules, every line of game
+(`tests/state-of-the-onion-original.jsx`, unchanged), with as few changes as possible. The rules, every line of game
 text, the cards, colors, the newspaper look and the Onion Patch map are Andy's.
 
 ## The game
@@ -71,7 +71,8 @@ seeded dice generator. Fine for a friendly table; real secrecy would need a serv
 | `engine.js` | The rules (Andy's data, deck, events, scoring, tiebreaks, consolidation, final count) as a pure seeded engine with `apply(g, playerId, action)` |
 | `bots.js` | The CPU candidates (Andy's personalities and card scoring) returning one action at a time |
 | `simlab.js` | Sim Mode, Andy's balance lab ("Balance lab: run simulations" on the start screen) |
-| `src/head.jsx`, `src/original.jsx`, `src/shelf.jsx` | The screens. `original.jsx` is Andy's components with the `mutate` calls turned into actions; `shelf.jsx` is the start screen, lobby, status bar, menu, front page and App. Build with `sh tools/build.sh` |
+| `tell.js` | What each choice does to you, and every Why? answer (pure: runs the choice on a copy of the game) |
+| `src/head.jsx`, `src/why.jsx`, `src/original.jsx`, `src/shelf.jsx` | The screens. `original.jsx` is Andy's components with the `mutate` calls turned into actions; `shelf.jsx` is the start screen, lobby, status bar, menu, front page and App. Build with `sh tools/build.sh` |
 | `ui.js` | Built from `src/` (don't edit) |
 | `vendor/react.js` | React 19.2 + ReactDOM + scheduler, bundled once (`sh tools/build.sh --react`) |
 | `api.js` | The standard engine API (pipeline/UNITY.md); the browser doesn't load it |
@@ -122,6 +123,16 @@ takes about 1 to 4 s to watch (Fast bots: under 1 s). Not changed.
 | `pacing-test.js` | Bot beats ≥ 0.65 s, thinking beat first, nudge in order pick → roll → result, Skip | pass (shortest beat 0.93 s) |
 | `node pipeline/checks/run-all.mjs .` | unity, kit, explain, pacing, tests | no FAIL (explain: WARN) |
 
+### Tests kept with this source folder (Dec 22, 2026)
+The tests in the table above were made in an earlier session and were never saved to the repository. These are here now:
+
+| Test | What it checks |
+|---|---|
+| `regress-tell-me.js` | Whole bot games: what each choice says is what happens; nothing hidden leaks; every Why? ends at how you win |
+| `regress-events.js` | Regional Spotlight, Landslide Watch and Media Frenzy do what they say; old saves finish |
+| `sim-events.js 1200 chaos / coalition` | Who wins over many bot games (balance) |
+| `regress-why-ui.js phone / small / desk / pass` | A whole game by real taps: text uncut, buttons big enough, save and continue, no page errors |
+
 ## Left for next week
 
 - A guided first-game tour and tap-for-info cards (the explain check's two warnings). The original's "New here?"
@@ -130,3 +141,8 @@ takes about 1 to 4 s to watch (Fast bots: under 1 s). Not changed.
   original). A "take over as Chair" button would fix it.
 - The 5-minute Card Play clock still only shows "Time's up!" (no auto-lock), as in the original.
 - A fresh reviewer's one-line verdict on the cover and the front page (brief 12): not done in this session.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see one player's screen, with every secret taken out until the game is over, and can switch player. (Hands and face-down plays are taken out for everyone, the watched player too.) The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch-onion.js`.

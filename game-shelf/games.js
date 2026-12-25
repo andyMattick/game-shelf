@@ -4,8 +4,14 @@
  * by: who made it (shown on the card and the game sheet). Leave it out for Andy Mattick's games. */
 window.ARCADE_GAMES = [
   {
+    id: 'stick-pilot', prefix: 'sp', name: 'Stick Pilot', players: '1 player, alone or against bots, or 2 to 6 online', time: 'about 3 minutes a flight, a long career', band: '#e2382c',
+    blurb: 'Pass your pilot\'s license, then run an air taxi with one bad plane. Fight the wind, ice, fog and storms, listen to a tower that keeps changing its mind, and try to land softly enough to get paid. Check the parts yourself at inspections: a crack you miss flies with you. Save up for better planes, win over five contacts, and climb from Nobody to Legend. Fly between islands, land on aircraft carriers and on ships in the sky, drop crates, or buy a helicopter. Pilots die. The company hires another one. Online, everybody plans at once, shares the same sky and races for rings. And at The Front, two squadrons of biplanes fight it out: bomb, take photos, burst balloons, dodge the ground guns and get home.',
+    how: 'Phone or computer. Power makes you climb, the nose sets your speed. It is hard at first, on purpose. Saves after every flight.',
+    added: '2026-12-22'
+  },
+  {
     id: 'chicken-math', prefix: 'cm', name: 'Chicken Math', players: '1 player vs 2 or 3 rival farms', time: 'about 20 to 40 minutes', band: '#6a9a3a',
-    blurb: 'Raise chickens season by season against rival farms. At home, keep your flocks fed, warm and safe: coops, fences, locks, roofs and traps against foxes, hawks, owls, raccoons, possums and snakes. Then go to market to buy feed and chicks and sell eggs and birds, because the money always runs short. Hatch chicks, train mother and broody hens, and take home ribbons at the county fair.',
+    blurb: 'Run a one-acre chicken farm next to an open field. Every bird has a name, a look, quirks and a life story. Build coops, runs, fences and traps on your lot, where space is tight, and watch the fox come down from the field at night. Spend time with your hens, breed chicks that take after their parents, pay the bills when money runs short, and walk your best bird into the ring at the county fair.',
     how: 'Tap to play, on a phone or a computer. A short tour on your first game. Saves after every move.',
     added: '2026-12-20'
   },
@@ -22,10 +28,10 @@ window.ARCADE_GAMES = [
     added: '2026-12-19'
   },
   {
-    id: 'cryonation', prefix: 'cn', name: 'CryoNation', by: 'Jeremy Mattick', players: '1 player vs 3 bots', time: 'about 30 to 45 minutes', band: '#6fb3a8',
-    blurb: 'The AI woke you on a frozen planet, and it is all you know. Lead one of four factions as colonists wake from cryo with hidden traits and hidden loyalties. Send crews out to the wreck, the ice caves and down the Hole, take private orders from the AI and choose to obey, change them or defy them. The ruins you find look strangely like your own ship. Work out what the AI is doing before it is too late: when you find out decides how the game ends.',
-    how: 'Play against three bots. A guided first round shows each step. Saves after every move.',
-    added: '2026-12-20'
+    id: 'cryonation', prefix: 'cn', name: 'CryoNation', by: 'Jeremy Mattick', players: '1 player vs 3 bots, or 2 to 4 online', time: 'about 30 to 45 minutes', band: '#6fb3a8',
+    blurb: 'The AI woke you on a frozen planet, and the planet is angry too. Each round, play three cards to send your people out: every card drops a coloured cube in the Volcano. Two cubes come out, and the President or a Czar picks who to please, the AI or the planet; the other one bites. After ten rounds the three biggest colours pay whoever has the most people and buildings of that colour. The smallest pays nothing. You have a secret goal too.',
+    how: 'Play alone against three bots, or online with a room code: 2 to 4 people, bots take the empty seats. A guided first round shows each step. Solo saves after every move.',
+    added: '2026-12-21'
   },
   {
     id: 'treasure-chase', prefix: 'tc', name: 'The Great Treasure Chase', players: '1 player, or a race: vs the computer or 2 to 4 on one device', time: 'about 10 to 25 minutes a case', band: '#c4402f',

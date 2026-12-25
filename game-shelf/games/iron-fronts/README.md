@@ -21,6 +21,8 @@ territories or seas there are. All names, wording, map art and rules text are or
 - `theaters/eastern.js`, `theaters/pacific.js`: the two theaters (see "How to add a theater").
 - `engine.js`: the rules (pure JS, runs in node). Plain JSON state, so a game travels in an online room.
 - `bots.js`: the bots. They only ever see `fog(state, power)`.
+- `tell.js`: what each choice does to you and your cities, the Why? ladders down to how you win, and the round recap: pure
+  functions over one power's view. `ui.js` shows them (`whyOpen`, `shopTell`, `optRows`, `maybeRecap`).
 - `help.js`: the game explains itself (see below): pure functions over one power's view, shared by the UI and the tests.
 - `render3d.js`: the board in real 3D (WebGL 1, no libraries), the replay of every event, unit pictures for the HUD,
   and a flat 2D board when WebGL is missing. See "Visual style".
@@ -132,9 +134,11 @@ aiming at 1 in round 1, 2 by round 4, then 3 (4 from $50, 5 from $70: more dice,
   tools could test plans against them, as they could read the dice seed already.
 - **Balance** (see Test results): in simultaneous rounds the bots attack into defenders who move at the same time, and
   the Axis took far fewer cities. At the standard targets the Axis won 16% in the Eastern Front and 36% in the
-  Pacific over 360 all-bot wars. So each theater has `victory.simul`, a number of victory cities fewer the Axis needs
-  in simultaneous rounds (Eastern −3: 5 of 14 in a short war, approved by Andy on Dec 8; Pacific 0 since Andy's
-  border-clash rule, which helps Japan: −1 then gave Japan 77%), on top of easier/standard/harder.
+  Pacific over 360 all-bot wars. Since Dec 23 the Eastern Front answers that with a stronger opening army, not an
+  easier target: in simultaneous rounds Germany starts with 15 more units on the border (`simulSetup`: Poland, East
+  Prussia, Romania) and needs the same 8 of 14 as in take-turns (7 easier, 9 harder; 12 to the finish). Before that it
+  needed only 5 and started with 6, so it was winning before it moved; a war saved then keeps that target
+  (`victory.simulOld`). The Pacific needs no help since Andy's border-clash rule (`victory.simul` 0).
   The start screen shows the numbers for the mode chosen. The bots also learned two things for these rounds: count a
   share of the enemy troops next door as defenders (`REINF`), and keep one unit in a victory city, factory or capital
   the enemy could walk into.
@@ -518,8 +522,8 @@ functions over one power's view (`IFE.fog`), so it reads only what that seat may
 - **The guided first game.** Nine coach cards on the real board, each highlighting what it talks about: how to win (the
   victory-cities bar), the turn's five steps (the step tag), what to buy (the shop), **Try it now** (buy a unit: the
   card moves on by itself), orders and codebreaking (only with Signals on), attacking with a forecast (the 💡 line),
-  the enemy's plans, landing planes, and placing and income (the treasury). It starts by itself on your first turn
-  (`if:tour` remembers it), has Back, Next, Skip tour and Done, and comes back from ☰ and How to play. On a small screen
+  the enemy's plans, landing planes, and placing and income (the treasury). It starts only when you ask, from ☰
+  or How to play (every choice now has its own Why?, see `tell.js`), has Back, Next, Skip tour and Done. On a small screen
   the card moves to the other end of the map if it would cover its target.
 - **The 💡 advice line** under the map: the most useful next move and why, with numbers. Buy: "Berlin is outnumbered 4
   to 1: infantry holds it cheapest. 8 infantry ($24) placed there should hold it." (the fewest infantry that bring the
@@ -555,7 +559,7 @@ functions over one power's view (`IFE.fog`), so it reads only what that seat may
 ## Bots
 Every bot gets a secret personality at random and a neutral name ("Gen. Hartmann", "Adm. Kurita"); the results screen
 reveals "Who you fought". Axis: **the Blitz** (tanks and planes, attacks at fair odds), **the Anvil** (masses infantry
-and artillery, only crushing odds; Eastern), **the Air Marshal** (an air force), **the Island Hopper** (transports and
+and artillery, only crushing odds, and stops adding units at 86% odds; Eastern; see DECISIONS.md), **the Air Marshal** (an air force), **the Island Hopper** (transports and
 landings; Pacific). Allies: **the Wall** (infantry, only sure counterattacks), **the Hammer** (tanks, retakes what it
 can), **the Arsenal** (planes, carriers, a stream of reinforcements).
 - **How they think:** they buy infantry where a factory or capital could fall, transports and warships where the sea
@@ -688,6 +692,12 @@ will be a theater like any other: its file can draw its coasts from the same out
 all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI need no change.
 
 ## Tests
+- `node tests/regress-eastern-balance.js [game-dir]` (in `games-src/iron-fronts/tests/`; default: the live shelf copy):
+  600 seeded all-bot Eastern wars; fails if the Axis is outside 40-55% or the Anvil is more than 10 points above the
+  other Axis commanders (about 3-5 minutes on 4 cores).
+- `node tests/regress-eastern-simul.js [game-dir] [first-seed] [wars]`: simultaneous Eastern wars. Germany must end with
+  more cities than it starts with at every target, older saves keep theirs, and the Axis wins 40-60% of 160 wars (about
+  3 minutes; pass two halves to split it).
 - `node tests/simul.js`: the rules of simultaneous rounds on set-up positions (67 checks): every step, sealed buys and
   plans (nothing in the state but hashes), the codebreakers (deterministic, limited, set by the level), the revise,
   moves at once, a meeting at one place, border clashes, pulling back (alone and both at once in secret), income,
@@ -731,6 +741,9 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
   its numbers checked against the bots' danger measure, the forecast and the rules), the advice and intents unchanged
   when everything hidden is shuffled, every checklist agreeing with `IFE.check` over 50 all-bot games, the money events'
   numbers, "while you were away" and the tour's steps.
+- `node tests/regress-tell-me.js [games]`: whole bot wars: what a choice says is what the engine does, every Why? ends at
+  how you win in 5 steps or fewer with a real question on each, plain facts have none, hidden things never change a word, every recap line is checked against the board.
+- `NODE_PATH=$(npm root -g) node tests/regress-tell-me-ui.js [shots folder] [name]`: the same on a 393x672 phone, with taps.
 - `NODE_PATH=$(npm root -g) node tests/ux.js [desktop|phone|both]`: the same in the browser (tour, advice line, cards and
   intents, a blocked action's checklist, the attack choices, the income beat and counter, while you were away, 44 px
   targets); it serves the game folder itself. Screenshots `tests/shots/ux-*.jpg`.
@@ -756,6 +769,14 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - Results are in "Test results" below.
 
 ## Test results
+- **Eastern balance: the Anvil (Dec 20, 2026).** The weekly report had the Eastern Axis at 62% (the Anvil 66%). The
+  Anvil kept adding attackers until a battle was 97% won; it now stops at 86% (`full` in `bots.js`; see DECISIONS.md).
+  `tests/sim.js eastern`, Axis before → after: the report's seeds (offset 1000 × 200) 62.0% → 55.0%, offset 7000 × 400
+  59.8% → 49.5%; fresh seeds (offset 50000 × 400) 50.8%. Over 1,000 wars after: Axis 51.1%; the Anvil 50%, the Blitz
+  54%, the Air Marshal 50% (before, over the first 600: the Anvil 71%, the Blitz 54%, the Air Marshal 56%). Pacific
+  unchanged: Japan 42.0% (report's seeds), 45.3% (offset 7000 × 400). 0 rule errors, 0 peeks. Simultaneous rounds, 80
+  wars: Axis 50% before and after. `tests/regress-eastern-balance.js`: red before the fix (Axis 60.5%, Anvil 71.3%
+  against 55.0%), green after (Axis 51.3%, Anvil 44.1%). Golden replays unchanged (none has the Anvil).
 - **No cap, the coward's roll, ships in Reinforce, artillery bombard, Codebreaker school (Dec 12, 2026).** Engine:
   `orders.js` 66/66, `dec12-rules.js` 42/42, `simul.js` 91/91, `signals.js` 70/70, `defenses.js` 54/54, `explain.js`
   46/46. Browser (touch): `lesson.js` portrait, landscape and desktop; `dec12-ui.js` portrait and landscape;
@@ -801,7 +822,7 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
   | Pacific, now | 59% | 41% | 12 cracks a war (319, 398, 348, 55, 61); 2.4 stations a war |
 
   Eastern moved toward the Allies: with Signals on (the default) the Soviets start at codebreaking level 2 and Germany
-  at 0, so Soviet cracks read deeper. Still inside 35-65; the victory shift (`victory.simul`, now −3) can move it back.
+  at 0, so Soviet cracks read deeper. Still inside 35-65; the victory shift (`victory.simul`, −3 then; since Dec 23 an opening army instead) can move it back.
   Rules tests: `tests/simul.js` 92/92 (no stations, die-to-order, a 5 with fewer than 5 orders, a 6, pairs and
   triples, the cap of 5 dice and 5 stations, the same war rolls the same dice, two enemy players' numbering, Signals on
   and off, the level floor), `tests/defenses.js` 54/54, `tests/signals.js` 70/70, `tests/explain.js` 46/46.
@@ -934,3 +955,8 @@ all five powers with `seats` for 2 to 5 players, and the renderer, bots and UI n
 - Not tested here: real phones and GPUs (the headless browser draws in software at about 2 frames a second, so
   animation smoothness was judged from stills), the Supabase server (rooms were tested through this browser's storage),
   web fonts (offline: the fallbacks were used) and sound.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see one player's screen, with every secret taken out until the game is over, and can switch player. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch.js iron-fronts`.

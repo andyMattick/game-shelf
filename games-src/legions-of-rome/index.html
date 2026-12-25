@@ -83,7 +83,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stat b{font:800 19px var(--display)}
 .stat b .coin{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffe590,#c08a20);color:#5a3a08;font:800 10px var(--display);margin-right:4px;vertical-align:2px}
 #season{font-size:19px}
-#who{display:flex;gap:5px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+#who{display:flex;gap:5px;margin-left:auto;overflow-x:auto;scrollbar-width:none}#who .chip{flex-shrink:0} /* (Dec 12) chips scroll instead of squashing their words together */
 #who::-webkit-scrollbar{display:none}
 .chip{border:0;color:inherit;display:flex;align-items:center;gap:5px;font:700 13px var(--body);padding:3px 9px 3px 4px;border-radius:99px;background:rgba(42,26,18,.08);white-space:nowrap;box-shadow:inset 0 0 0 1px rgba(42,26,18,.2)}
 .chip img{width:24px;height:24px}
@@ -158,10 +158,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .step b small{font:600 11px var(--body);color:var(--mut)}
 .shop{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 @media (max-width:520px){.shop{grid-template-columns:repeat(3,1fr)}}
-.shop .buyQty{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:700 13px var(--display)}.shop .buyQty button{flex-direction:row;min-height:36px;min-width:48px;padding:4px 10px;justify-content:center}.shop .buyQty button[aria-pressed="true"]{background:linear-gradient(180deg,#c9a24a,#9b7a2c);color:#1d120a}.mercRow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.mercRow .bad{color:#ff9a8a}.dealSheet h3{margin:14px 0 6px}.dealRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.dealRow select{min-height:36px;border-radius:8px;border:1px solid var(--line);background:#2c1c12;color:inherit;font:700 13px var(--display);padding:4px 8px;max-width:100%}.stepper{display:inline-flex;align-items:center;gap:6px}.stepper b{min-width:34px;text-align:right}.dealTerms label{display:flex;gap:8px;align-items:center;margin:4px 0}.shop .buyTo select{min-height:36px;border-radius:8px;border:1px solid var(--line);background:#2c1c12;color:inherit;font:700 13px var(--display);padding:4px 8px;max-width:100%}.shop .buyQty .buyQtyNote{opacity:.75;font-weight:600;font-size:12px}
+.shop .buyQty{grid-column:1/-1;display:flex;align-items:center;gap:6px;flex-wrap:wrap;font:700 13px var(--display)}.shop .buyQty button{flex-direction:row;min-height:36px;min-width:48px;padding:4px 10px;justify-content:center}.shop .buyQty button[aria-pressed="true"]{background:linear-gradient(180deg,#c9a24a,#9b7a2c);color:#1d120a}.mercRow{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}.mercRow .bad{color:#ff9a8a}.dealSheet h3{margin:14px 0 6px}.dealRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.dealRow select{min-height:36px;border-radius:8px;border:1px solid var(--line);background:#2c1c12;color:inherit;font:700 13px var(--display);padding:4px 8px;max-width:100%}.stepper{display:inline-flex;align-items:center;gap:6px}.stepper b{min-width:34px;text-align:right}.dealTerms label{display:flex;gap:8px;align-items:center;margin:4px 0}.shop .buyTo select{min-height:36px;border-radius:8px;border:1px solid var(--line);background:#2c1c12;color:inherit;font:700 13px var(--display);padding:4px 8px;max-width:100%}.shop .buyQty .buyQtyNote{opacity:.75;font-weight:600;font-size:12px}.shop .buyAt button{min-height:44px;min-width:44px}
 .shop button{display:flex;flex-direction:column;align-items:center;gap:0;border:0;border-radius:9px;padding:5px 3px 6px;background:linear-gradient(180deg,#4f3626,#3a2518);box-shadow:inset 0 0 0 1px var(--line);font:700 13px var(--display)}
 .shop button img{width:42px;height:42px}
-.shop button .t{font:600 10.5px var(--body);color:#e8d6b8;opacity:.85;line-height:1.15;text-align:center}
+.shop button .t{font:700 12px var(--body);color:#f3e2bf;line-height:1.15;text-align:center}
 .keyRow{display:flex;gap:10px;align-items:flex-start;margin:6px 0}.kic{font-size:30px;width:44px;text-align:center;flex:none}.keyRow img{width:44px;height:44px;flex:none}.kp{color:var(--gold2);font-weight:800}.keyNote{margin:8px 0;padding:8px 10px;border-radius:8px;background:rgba(211,155,30,.13)}
 .shop button .p{font:800 13px var(--body);color:var(--gold2)}
 .shop button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--gold2)}
@@ -182,6 +182,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes tum{0%{transform:rotate(-200deg) scale(.4);opacity:0}100%{transform:none;opacity:1}}
 #side{background:linear-gradient(180deg,#2a1a12,#1c110b);border-left:3px solid var(--gold);display:none;flex-direction:column;min-height:0}
 @media (min-width:1100px){#side{display:flex}}
+/* Dec 12, 2026: a phone on its side. The dock took half of a 390 px screen and left the map a 120 px strip (the arrow pad
+   ran up over the menu). Now the dock is a column on the right and the map gets the whole height. */
+@media (orientation:landscape) and (max-height:500px) and (max-width:1099px){
+  #game{grid-template-columns:minmax(0,1fr) min(380px,44vw);grid-template-rows:auto minmax(0,1fr)}
+  #game>.top{grid-column:1/-1}#stage{grid-column:1;grid-row:2}
+  #game>.dock{grid-column:2;grid-row:2;max-height:none;min-height:0;border-top:0;border-left:3px solid var(--gold);overflow:auto}
+  .dock>#panel{max-height:none;overflow:visible}
+  #dockMin{display:none}.dock.min>#panel,.dock.min>#coachLine,.dock.min>#away{display:flex}.dock.min>#hint{display:block;-webkit-line-clamp:unset}
+  #panPad{bottom:58px}
+  #vetStat small{display:none}#vetStat b{font-size:15px} /* the ⭐ count says it; its label ran into "Wood · Stone" */
+}
 #side h2{margin:0;padding:12px 14px 6px;font:800 18px var(--display);letter-spacing:.12em;color:var(--gold2)}
 #log{flex:1;overflow:auto;padding:0 14px 14px;font:14px/1.4 var(--body);color:var(--mut)}
 #log div{padding:3px 0 3px 9px;border-left:3px solid var(--c,rgba(255,255,255,.15));margin-bottom:3px}
@@ -242,7 +253,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #game.arena #coachLine,#game.arena #away{display:none}
 #away{border-radius:8px;padding:6px 10px;background:rgba(28,86,118,.22);box-shadow:inset 3px 0 0 #6fb6dc,inset 0 0 0 1px rgba(111,182,220,.3)}
 #away h5{margin:0 0 2px;font:800 12px var(--display);letter-spacing:.08em;color:#bfe2f5;display:flex;align-items:center}
-#away h5 button{margin-left:auto;border:0;background:rgba(255,255,255,.08);border-radius:8px;width:44px;height:44px;color:var(--fg);font-weight:800}
+#away h5 span{flex:1}#away h5 b{display:block;font:800 15px/1.25 var(--body);letter-spacing:0;color:var(--fg)}#away h5 b.good{color:#bfe89a}#away h5 b.bad{color:#ffb3a3}#away p.next{color:#ffd9a0}
+#away h5 .x{margin-left:6px;border:0;background:rgba(255,255,255,.08);border-radius:8px;width:44px;height:44px;color:var(--fg);font-weight:800}
 #away p{margin:1px 0;font-size:13.5px;line-height:1.3}
 #coach{position:absolute;left:8px;top:8px;z-index:7;width:min(420px,calc(100% - 16px));background:linear-gradient(180deg,rgba(58,37,26,.97),rgba(36,22,15,.97));border:2px solid var(--gold);border-radius:12px;padding:8px 11px 7px;box-shadow:0 12px 34px rgba(0,0,0,.65);max-height:58%;overflow:auto}
 #coach.bottom{top:auto;bottom:8px}
@@ -261,17 +273,32 @@ button{font:inherit;color:inherit;cursor:pointer}
 .toast.why{max-width:340px}.toast.why b{display:block;margin-bottom:2px}.toast.why span{display:block;font-weight:600;font-size:13.5px}.toast.why span.no{color:#9a1c14;font-weight:800}
 .shop button.off{opacity:.45}.shop button.off .t{color:#ffd0c0;opacity:1}
 .btn.off{opacity:.45}
-.mopts{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.mopts::-webkit-scrollbar{display:none}
-.mopts button{flex:none;max-width:260px;min-height:44px;border:0;border-radius:8px;padding:5px 10px;text-align:left;font:700 13px/1.2 var(--body);color:var(--fg);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}
+.mopts{display:flex;flex-direction:column;gap:6px}.mopt{display:flex;gap:4px;align-items:stretch}
+.mopts button[data-to]{flex:1;min-width:0;min-height:48px;border:0;border-radius:8px;padding:5px 10px;text-align:left;font:700 14px/1.2 var(--body);color:var(--fg);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}.mopts button small{display:block;margin-top:2px;font:600 13px/1.25 var(--body);color:var(--gold2)}
+/* Why? and what a choice does to you (tell.js) */
+.whyb{flex:none;min-width:52px;min-height:44px;border:0;border-radius:8px;padding:0 8px;background:rgba(242,209,107,.13);box-shadow:inset 0 0 0 1px rgba(242,209,107,.35);color:var(--gold2);font:800 13px var(--body);cursor:pointer}
+.whyb.in{float:right;margin:0 0 2px 8px}
+.tellRow{display:flex;gap:8px;align-items:center;margin:4px 0;font:600 13.5px/1.3 var(--body);text-align:left;width:100%}.tellRow span{flex:1;min-width:0}.tellRow i{font-style:normal}.tellRow .good,.effL.good span{color:#bfe89a}.tellRow .bad,.effL.bad span{color:#ffb3a3}.tellWide{flex:1 0 100%}
+.effs{display:flex;flex-direction:column;gap:5px;margin:8px 0}.effL{display:flex;gap:10px;align-items:center;width:100%;min-height:44px;border:0;border-radius:8px;padding:6px 10px;text-align:left;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);color:var(--fg);font:600 15px/1.3 var(--body);cursor:pointer}.effL span{flex:1}.effL u{text-decoration:none;color:var(--gold2);font-weight:800;font-size:13px}
+.whys{list-style:none;margin:6px 0 12px;padding:0}.whys li{padding:8px 12px;margin:0 0 6px;border-left:3px solid var(--line);font:600 15px/1.35 var(--body);color:var(--mut)}.whys li.now{border-color:var(--gold2);color:var(--fg);font-size:18px;background:rgba(242,209,107,.08);border-radius:0 8px 8px 0}
+.whys li b{display:block;font-size:14px;color:var(--gold2);margin-bottom:2px}.whySheet #whyMore{white-space:normal}.whySheet .ends{position:sticky;bottom:-18px;background:#2a1a12;padding:8px 0 10px}
+.dipRow{border-top:1px solid var(--line);border-left:3px solid var(--c);padding:8px 0 8px 10px}.dipHead b{color:var(--c)}.dipHead span{font-size:13.5px}.dipSt{font-size:13.5px;color:var(--mut)}.dipBtns{display:flex;gap:6px;flex-wrap:wrap}.dipBtns .btn{min-height:44px}
+.olyTell{position:sticky;bottom:-18px;z-index:1;background:#2f1e14;padding:2px 0 6px;border-top:1px solid var(--line)}
+.craftRow .tellRow,.ansRow .tellRow{flex:1 0 100%}
+#game.simul #panel>.acts.choiceRow{position:static!important;box-shadow:none}
+.tile{position:relative;display:flex}.shop .tile>button:first-child{flex:1;min-width:0;min-height:104px}.shop .tile>button:first-child>img,.shop .tile>button:first-child>span:first-child{align-self:flex-start;margin-left:4px;height:42px}.shop .tile .whyb{position:absolute;right:0;top:0;display:block;min-width:48px;height:44px;padding:0 6px;background:none;box-shadow:none;font:800 12.5px var(--body)}
 .mopts button.attack{box-shadow:inset 3px 0 0 #e0473a,inset 0 0 0 1px rgba(224,71,58,.5)}.mopts button.take,.mopts button.claim{box-shadow:inset 3px 0 0 var(--gold2),inset 0 0 0 1px var(--line)}.mopts button.breach{box-shadow:inset 3px 0 0 #9a5ad0,inset 0 0 0 1px rgba(154,90,208,.5)}
 .mhead2{font:700 12px var(--display);letter-spacing:.08em;color:var(--mut)}
 /* less waiting (Dec 4, 2026): what you can do while someone else is on turn, and your planned marches */
 .waitActs .waitLbl{font:700 13px var(--body);color:var(--gold2)}
 .waitActs .btn.small,.waitActs #seqSkip{min-height:44px}
+/* Dec 7, 2026: siege terms (44 px targets), a general's stars */
+.dealSheet [data-terms],.dealSheet .dealTerms select,.dealSheet .dealTerms .btn.small{min-height:44px}.dealTerms label{display:flex;align-items:center;gap:6px;min-height:44px}.stars{color:#f2c850;letter-spacing:1px;white-space:nowrap}
 .tableActs{margin-top:6px}.tableActs .btn.small{min-height:44px}.tableActs .btn.glow{box-shadow:inset 0 0 0 2px var(--gold2),0 2px 0 rgba(0,0,0,.4)}.tableRowI .btn{min-height:44px;min-width:88px}.tableSheet select,.tableSheet input{border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--fg);padding:0 8px}.tableSheet input{padding:0;font:700 16px var(--body)}.siegeRow .btn{min-height:48px}
 .planList{display:flex;gap:6px;flex-wrap:wrap}
 .planItem{display:flex;align-items:center;gap:6px;border-radius:8px;padding:2px 2px 2px 8px;background:rgba(255,255,255,.06);box-shadow:inset 3px 0 0 var(--gold2),inset 0 0 0 1px var(--line);font:700 13px var(--body)}
 .planItem b{color:var(--gold2)}.planItem.stale{opacity:.6}.planItem small{font-weight:500;color:var(--mut)}
+.planList.told .planItem{flex:1 1 100%;padding-left:10px}.planList.told .planItem span{flex:1;min-width:0}.planList.told small{display:block;margin-top:1px;font-weight:600;color:var(--gold2)}.planList.told .whyb{background:rgba(242,209,107,.13);color:var(--gold2);font:800 13px var(--body)}
 .planItem button{border:0;background:none;color:var(--fg);font-size:15px;min-width:44px;min-height:44px;cursor:pointer}
 #card .status{margin:3px 0;font-weight:700;font-size:13px;color:#e8d6b8}#card .status.warn,#card .status.danger{color:#ffb4a0}
 #card .intent{margin-top:4px;padding:4px 6px;border-radius:6px;background:rgba(184,38,46,.16);font-size:13px}#card .intent b{color:#ffcf9a}
@@ -287,6 +314,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;transition:none!important}}
 /* simultaneous orders (DESIGN.md): who is done, the token, the timer, secret lists, choices, the cover screen */
 .simTag{display:inline-block;font:700 12px var(--display);letter-spacing:.06em;color:#1d120a;background:linear-gradient(180deg,#e2c06a,#b98f34);border-radius:6px;padding:2px 7px;margin-right:4px;vertical-align:1px}
+/* Dec 12, 2026: what the others did (simultaneous orders), one line at a time */
+.newsRow{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:10px;background:rgba(255,255,255,.07);box-shadow:inset 4px 0 0 var(--c),inset 0 0 0 1px var(--line)}.newsRow .newsTxt{flex:1;font:700 15px/1.3 var(--body);color:#fbe9c0}.newsRow .newsTxt small{display:block;font:600 12px var(--body);color:var(--mut)}.newsRow .btn{min-height:44px;min-width:44px}
+.waitOthers{white-space:nowrap}
+/* Dec 12, 2026: workers' orders */
+.btn.idleW{box-shadow:inset 0 0 0 2px #e0a52a;color:#ffe2a0}.idleTag{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:6px;background:#e0a52a;color:#2a1a08;font:800 12px var(--body)}
+.workSheet .wkRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.workSheet .wkRow .nm{flex:1 1 100%}.workSheet .goalBtn{min-height:44px;text-align:left}.workSheet .goalBtn small{opacity:.8}
 .simStatus{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font:700 13px var(--body)}.simStatus span{padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line)}.simStatus .ok{color:#bfe3a8}.simStatus .dec{color:var(--gold2)}.simStatus .tmr{background:#5a1d17;color:#ffd9c9;box-shadow:inset 0 0 0 1px #b8262e}
 .chip .tok{font-size:14px;margin-left:2px}.chip .dn{font:800 12px var(--body);color:#2f8a4c;margin-left:2px}.chip .dn.thinking{color:#9b7a2c}
 .simList{margin:6px 0;font:600 13px/1.3 var(--body);color:#f0dfb8}
@@ -294,6 +327,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .choiceRow .btn{min-height:48px}.ruleTag{display:inline-block;margin-left:6px;font:700 12px var(--display);color:#ffd9c9;background:#5a1d17;border-radius:6px;padding:2px 7px}
 .overlay.cover{background:#1c110b}
 #game.simul #panel .acts .btn.small{min-height:44px}
+/* the ✓ Done row stays pinned to the bottom of the panel, so on a phone it is on screen without scrolling past the shop (Dec 7, 2026) */
+#game.simul #panel>.acts:has(>.btn.go:not(.small)){position:sticky;bottom:0;z-index:1;background:#2a1a12;margin:0 -2px;padding:6px 2px 2px;box-shadow:0 -6px 10px -4px rgba(0,0,0,.6)}
+#game.simul #panel>.acts:has(>.btn.go:not(.small)) .btn.go{min-height:44px}
+/* normal turns too: the row with the next step on the right (Done marching, Fight to the end, the siege row, End turn) stays pinned (Dec 7, 2026) */
+#game:not(.simul) #panel>.acts:has(>.grow){position:sticky;bottom:0;z-index:1;background:#2a1a12;margin:0 -2px;padding:6px 2px 2px;box-shadow:0 -6px 10px -4px rgba(0,0,0,.6)}
+[data-deal].btn.small{min-height:44px} /* the 🕊️ Diplomacy sheet's 🤝 Deals buttons, for fingers */
 @media (max-width:640px){.choiceRow .btn{flex:1 1 45%}.simStatus{font-size:12px}}
 
 /* resources (an option): wood and stone icons, the shop's discount prices, the workers sheet, craftsmen and captives */
@@ -306,6 +345,28 @@ button{font:inherit;color:inherit;cursor:pointer}
 .wkRow .btn{min-height:44px;min-width:44px;padding:6px 10px}.wkRow .btn[aria-pressed="true"]{background:linear-gradient(180deg,#c9a24a,#9b7a2c);color:#1d120a}
 .craftRow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}.craftRow .who{flex:1 1 200px}.craftRow .btn{min-height:44px}.craftRow .stepper .btn,.wkRow .btn{min-width:44px}.craftRow .sk{display:block;font:600 13px var(--body);color:#e8d6b8}
 .tradeGrid{display:grid;grid-template-columns:auto 1fr 1fr;gap:6px 10px;align-items:center;margin:6px 0}.tradeGrid .stepper .btn{min-width:44px;min-height:44px}
+/* ---------- the Olympics (olympics.js draws the events; these are the sheets around them) ---------- */
+.olySheet{padding-top:0;overflow-x:hidden}
+.olyBanner{display:block;width:calc(100% + 36px);height:84px;margin:0 -18px 10px;border-radius:10px 10px 0 0;border-bottom:2px solid var(--gold)}
+.olyWarn{background:rgba(184,38,46,.22);border-left:4px solid var(--red);padding:8px 10px;border-radius:6px}
+.olyRow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.olyRow>b{min-width:110px}
+.olySteps{display:flex;flex-wrap:wrap;gap:6px 12px}
+.olyStep{display:inline-flex;align-items:center;gap:6px}
+.olyStep .btn.small{min-width:44px;min-height:44px;font-size:20px;padding:0}
+.olyStep span{min-width:70px;text-align:center}
+.olyStep small{display:block;color:var(--mut);font-size:11px;line-height:1}
+.olyGens{display:flex;flex-wrap:wrap;gap:6px}
+.olyGens .btn{min-height:44px;text-align:left}
+.olyGens small{display:block;font:600 11px var(--body);color:var(--mut)}
+.olyGens .btn[aria-pressed=true] small{color:#4a3010}
+.olySum{background:rgba(242,209,107,.1);border-radius:8px;padding:8px 10px;min-height:40px}
+.olyRes{width:100%;border-collapse:collapse}
+.olyRes td,.olyRes th{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;font-size:15px}
+.olyRes tr.me{background:rgba(242,209,107,.12)}.olyShared,.olyM small{font-size:11px;font-weight:700;color:var(--gold);margin-left:3px}.olyM{white-space:nowrap}.olyBack{display:block;color:#9fd89a;font-weight:700}.olyLost{display:block;color:#ff9a8a;font-weight:700}
+.olyBundles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;margin:8px 0}
+.olyB{min-height:52px;text-align:left;border-radius:8px;padding:8px 10px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line);font:700 15px var(--body)}
+.olyB small{display:block;font:600 12px var(--body);opacity:.8}
 </style>
 <script>/* iPhone Safari (iOS 26) won't draw pinned content under its floating toolbar, so size the screen to the area it really shows */(function(){function f(){var v=window.visualViewport,d=document.documentElement,h=Math.min(window.innerHeight||1e9,v?v.height:1e9,d.clientHeight||1e9);if(h>100&&h<1e9)d.style.setProperty('--appH',Math.round(h)+'px')}f();addEventListener('resize',f);addEventListener('orientationchange',function(){setTimeout(f,350)});addEventListener('pageshow',f);if(window.visualViewport)visualViewport.addEventListener('resize',f)})();</script>
 </head>
@@ -347,7 +408,7 @@ button{font:inherit;color:inherit;cursor:pointer}
         <div class="note" id="lobbyNote"></div>
       </div>
     </div>
-    <span class="lbl">Rules <small style="letter-spacing:0;text-transform:none;font-family:var(--body)">(the 1984 classic, with optional updates)</small></span>
+    <span class="lbl">Rules <small style="letter-spacing:0;text-transform:none;font-family:var(--body)">(the classic rules, with optional updates)</small></span>
     <div class="opts" id="optPick"></div>
     <div class="note" id="netLabel"></div>
   </div>
@@ -374,7 +435,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <div id="card" class="hidden" role="status"></div>
     <div id="coachSpot" class="hidden" aria-hidden="true"></div>
     <div id="coach" class="hidden" role="dialog" aria-label="Guided tour"></div>
-    <div id="viewCtl" aria-label="Camera"><button id="rotL" aria-label="Turn the board left" title="Turn left">⟲</button><button id="rotR" aria-label="Turn the board right" title="Turn right">⟳</button><button id="tiltBtn" aria-label="Tilt the view" title="Tilt">◪</button><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="homeBtn" aria-label="See the whole empire" title="Whole empire">⌂</button></div>
+    <div id="viewCtl" aria-label="Camera"><button id="rotL" aria-label="Turn the board left" title="Turn left">⟲</button><button id="rotR" aria-label="Turn the board right" title="Turn right">⟳</button><button id="tiltBtn" aria-label="Tilt the view" title="Tilt">◪</button><button id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button><button id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button><button id="homeBtn" aria-label="The whole map, or back to your empire" title="Whole map / your empire">⌂</button></div>
     <div id="panPad" role="group" aria-label="Move the map"><button data-pan="0,1" aria-label="Move the map up" title="Up">▲</button><button data-pan="1,0" aria-label="Move the map left" title="Left">◀</button><button data-pan="-1,0" aria-label="Move the map right" title="Right">▶</button><button data-pan="0,-1" aria-label="Move the map down" title="Down">▼</button></div>
   </div>
   <div class="dock">
@@ -392,16 +453,20 @@ button{font:inherit;color:inherit;cursor:pointer}
 <script src="config.js"></script>
 <script src="map.js"></script>
 <script src="engine.js"></script>
-<script src="help.js"></script>
+<script src="help.js?v=20261225"></script>
+<script src="tell.js?v=20261222r"></script>
 <script src="art.js"></script>
 <script src="render.js"></script>
-<script src="render3d.js"></script>
+<script src="render3d.js?v=20261212"></script>
 <script src="arena3d.js"></script>
 <script src="view3d.js"></script>
 <script src="net.js"></script>
+<script src="watch.js"></script>
 <script src="save.js"></script>
 <script src="sound.js"></script>
-<script src="ui.js"></script>
+<script src="olympics.js"></script>
+<script src="ui.js?v=20261225"></script>
+<script src="../../arcade-report.js"></script>
 <script src="lobby.js"></script>
 </body>
 </html>

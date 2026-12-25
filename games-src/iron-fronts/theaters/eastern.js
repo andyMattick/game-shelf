@@ -182,7 +182,12 @@
     seats: { 2: [['de'], ['su']] },
     sides: [{ team: 'axis', name: 'Germany', blurb: 'Strike fast and take the Soviet cities before their factories catch up.' }, { team: 'allies', name: 'The Soviet Union', blurb: 'Trade land for time, then turn the tide.' }],
     // victory: a short war of N rounds counts victory cities; to the finish, a capital (or enough cities) decides it
-    victory: { shortRounds: 8, axisShort: 8, axisFinish: 12, alliesFinish: null },
+    // simul: extra victory cities (or fewer) in simultaneous rounds. The target is the same in both ways of playing:
+    // Germany's stronger opening army (simulSetup) makes up for a defender who moves at the same time. simulOld: wars
+    // saved before that army (before Dec 23, 2026) keep the lower target they started with. See README "Balance".
+    victory: { shortRounds: 8, axisShort: 8, axisFinish: 12, alliesFinish: null, simul: 0, simulOld: -3 },
+    // added to setup in simultaneous rounds only: the armies massed on the border in June 1941
+    simulSetup: { 'Poland': 'inf3 tank3', 'East Prussia': 'inf2 art1 tank2', 'Romania': 'inf2 tank2' },
     setup: {
       'Germany': 'inf3 art1 tank1 ftr1 bmb1 aa1', 'West Germany': 'inf2 aa1 ftr1', 'South Germany': 'inf2', 'East Prussia': 'inf4 art2 tank2 ftr1', 'Poland': 'inf6 art2 tank4 ftr2 bmb1',
       'Bohemia': 'inf1', 'Austria': 'inf2 art1', 'Slovakia': 'inf1', 'Hungary': 'inf2 tank1', 'Romania': 'inf4 art1 tank1 ftr1', 'Bulgaria': 'inf1', 'Yugoslavia': 'inf1', 'Denmark': 'inf1',

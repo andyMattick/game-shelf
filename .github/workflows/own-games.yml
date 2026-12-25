@@ -1,0 +1,28 @@
+name: Own games only
+# Fails a pull request that touches anything outside its author's games (.github/owners.json).
+# It checks with main's copy of the list and the rules, read-only and with no secrets. Never run the pull request's code here.
+# (pull_request_target would be harder to tamper with, but this repo refuses to start it: Dec 24, 2026. So a pull request that
+# touches .github is never merged on this check's word: look at its file list.)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  own-games:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Only your own games
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          COUNT: ${{ github.event.pull_request.changed_files }}
+        run: node .github/own-games.mjs

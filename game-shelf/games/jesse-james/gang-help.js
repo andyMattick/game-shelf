@@ -240,7 +240,7 @@
       const j = G.jobAt(v, L.to), left2 = L.tk === 'w' ? 'free' : `${WORD[L.tk]} ticket (${me.tickets[L.tk] - 1} left)`;
       const real = here >= 0.15 || jh >= 0.1, kind = real ? 'catch' : near ? 'cover' : 'far';
       const score = here * 100 + jh * 160 + near * 0.6 + (j && !j.robbed ? 1 : 0) - (L.tk === 't' ? 1.2 : L.tk === 's' ? 0.8 : L.tk === 'h' ? 0.4 : 0);
-      const what = jh >= 0.05 ? `Jesse could be here (${oneIn(jh)})` : here >= 0.15 ? `a rider could well be here (${here.toFixed(1)} expected)` : `${near} of the ${plural(P.likely.size, 'likeliest stop')} within one ride`;
+      const what = jh >= 0.05 ? 'Jesse could be here' : here >= 0.15 ? 'a rider could be here, one of our best guesses' : `${near} of the ${plural(P.likely.size, 'likeliest stop')} within one ride`;
       out.set(L.to, { to: L.to, tk: L.tk, via: L.via, rank, kind, score, here, near, text: `${nm(L.to)} ${BY[L.tk]}: ${what}${j && !j.robbed ? ` · guards ${jobName(j)}` : ''} · ${left2}` });
     }
     return [...out.values()].sort((a, b) => b.score - a.score || a.to - b.to);
@@ -295,7 +295,7 @@
     }
     if (dests.length && !exitNow) { const e = nearestExit(sec.pos[who[0]], dests[0]); if (L <= e.d + 3) add(93, 'exit', `${nmw}: ride for ${G.EXITS[dests[0]].name}. The exit at ${nm(e.x)} is ${plural(e.d, 'move')} away and ${plural(L, 'round')} remain`, { to: e.x }); else add(70, 'exit', `${nmw} ${who.length === 1 ? 'has' : 'have'} a ticket to ${G.EXITS[dests[0]].name}: the exit at ${nm(e.x)} is ${plural(e.d, 'move')} away. Rob more first, or ride out safe`, { to: e.x }); }
     const fn = fareNeed(v, sec, who);
-    if (carry >= 150 || fn.length) { const sh = list.find(o => G.safeOpen(v, sec, o.to)); const n = nearestSafe(v, sec.pos[who[0]]); const tw = !sh && n.x != null ? (safe.length ? safe : list).filter(o => D[o.to][n.x] < n.d).sort((a, b) => D[a.to][n.x] - D[b.to][n.x] || a.danger - b.danger)[0] : null; add(90, 'stash', sh ? `Ride ${ride(sh)}: your safehouse.${fn.length ? ` Fares out for ${names(v, fn)} (${$(MON.fare)} each, from the fund).` : ''}${carry ? ` Stash ${$(carry)}.` : ''}` : n.x == null ? `The law has closed every safehouse: ${nmw} can only carry ${$(carry)} out through an exit with a fare paid` : `${nmw} carr${who.length === 1 ? 'ies' : 'y'} ${$(carry + who.length * MON.pocket)}${fn.length ? ' (enough to fill the fund: fares out!)' : ''}: the nearest safehouse is ${nm(n.x)}, ${plural(n.d, 'move')} away${tw ? `: ride ${ride(tw)} to get closer` : ''}. Stashed loot is safe even if you're caught`, { to: sh ? sh.to : tw ? tw.to : n.x }); }
+    if (carry >= 150 || fn.length) { const sh = list.find(o => G.safeOpen(v, sec, o.to)); const n = nearestSafe(v, sec.pos[who[0]]); const tw = !sh && n.x != null ? (safe.length ? safe : list).filter(o => D[o.to][n.x] < n.d).sort((a, b) => D[a.to][n.x] - D[b.to][n.x] || a.danger - b.danger)[0] : null; add(90, 'stash', sh ? `Ride ${ride(sh)}: your safehouse.${fn.length ? ` Fares out for ${names(v, fn)} (${$(MON.fare)} each, from the fund).` : ''}${carry ? ` Stash ${$(carry)}.` : ''}` : n.x == null ? `The law has closed every safehouse: ${nmw} can only carry ${$(carry)} out through an exit with a fare paid` : `${nmw} carr${who.length === 1 ? 'ies' : 'y'} ${$(carry + who.length * MON.pocket)}${fn.length ? ' (enough to fill the fund: fares out!)' : ''}: the nearest safehouse is ${nm(n.x)}, ${plural(n.d, 'move')} away${tw ? `: ride ${ride(tw)} to get closer` : ''}`, { to: sh ? sh.to : tw ? tw.to : n.x }); }
     if (!safe.length && list.length) { const fc = freshChecklist(v, who, false); fc.ok = fc.ok && dblSafe(v, who); add(92, 'risk', fc.ok ? `Every ride lands within a lawman's reach: use a Double ride (on foot + one other ride)` : `Every ride lands within a lawman's reach. ${ride(best)} keeps you furthest away`, fc.ok ? { target: '#freshBtn' } : { to: best.to }); }
     else if (lawReach(v).get(sec.pos[who[0]])) add(91, 'danger', `⚠ A lawman can reach ${nmw} next move. Ride away: ${plural(safe.length, 'ride')} ${safe.length === 1 ? 'is' : 'are'} safe`, { to: best && best.to });
     const job = safe.find(o => o.job);
@@ -314,8 +314,8 @@
     if (pi === 0 || !mine.includes(pi)) { add(50, 'wait', pi === 0 ? `The gang is riding. Most likely on ${plural(P.likely.size, 'stop')}` : `${v.pieces[pi].short} is riding`, {}); return; }
     const list = lawOptions(v, pi), best = list[0], me = v.pieces[pi]; if (!best) return;
     const jl = [...v.captures].reverse().find(c => c.jesseAt);
-    if ((P.jesse.get(best.to) || 0) >= 0.05) add(100, 'jesse', `Jesse could be on ${nm(best.to)} (${oneIn(P.jesse.get(best.to))}). Ride ${BY[best.tk]} there`, { to: best.to });
-    else if (best.here >= 0.2) add(95, 'catch', `${lastTxt}. Ride ${BY[best.tk]} to ${nm(best.to)}: a rider could well be there`, { to: best.to });
+    if ((P.jesse.get(best.to) || 0) >= 0.05) add(100, 'jesse', `Jesse could be on ${nm(best.to)}. Ride ${BY[best.tk]} there`, { to: best.to });
+    else if (best.here >= 0.2) add(95, 'catch', `${lastTxt}. Ride ${BY[best.tk]} to ${nm(best.to)}: a rider could be there, our best guess`, { to: best.to });
     else add(80, 'net', `${lastTxt}: they are most likely on ${plural(P.likely.size, 'stop')}. Ride ${BY[best.tk]} to ${nm(best.to)}: ${best.near} of them ${best.near === 1 ? 'is' : 'are'} within one ride`, { to: best.to });
     if (jl && v.gang[0].out !== 'caught') add(88, 'jesseSeen', `Jesse was at ${nm(jl.jesseAt)} in round ${jl.slot} (one of his riders talked). He could be on ${plural(P.jesse.size, 'stop')} now`, { to: jl.jesseAt });
     { const bl = v.opts.rivals ? [...v.captures].reverse().find(c => c.bobAt) : null; if (bl && v.gang[3].out !== 'caught') add(87, 'bobSeen', `Bob Younger was at ${nm(bl.bobAt)} in round ${bl.slot} (one of his riders talked)`, { to: bl.bobAt }); }
@@ -346,8 +346,8 @@
       if (v.phase === 'play') { const r = lawReach(v).get(id); lines.push(r ? `⚠ ${r.map(i => v.pieces[i].short).join(' and ')} can reach it next move.` : 'No lawman can reach it next move.'); }
     } else if (v.phase === 'play') {
       const P = G.possible(G.strip(v)), w = P.gang.get(id) || 0, jw = P.jesse.get(id) || 0;
-      lines.push(w > 0.001 ? `A rider could be here (${w >= 0.95 ? 'very likely' : `about ${Math.round(Math.min(1, w) * 100)}%`}).` : 'No rider can be here (from the log and your moves).');
-      if (jw > 0.001) lines.push(`Jesse could be here (${oneIn(jw)}).`);
+      lines.push(w > 0 ? `A rider could be here${P.likely.has(id) ? ': one of their likeliest stops' : ', but it is a long shot'}.` : 'No rider can be here (from the log and your moves).');
+      if (jw > 0.001) lines.push('Jesse could be here.');
     }
     const law = lawIdx(v).find(i => v.pieces[i].pos === id); if (law) lines.push(`${v.pieces[law].name} is here.`);
     for (const x of (its || []).filter(q => q.to === id)) lines.push(`${v.pieces[x.pi].short} will likely ride here next.`);
@@ -369,8 +369,12 @@
   // ---------- flows ----------
   // the gang's own beat for one order (ev: the 'order' record from the secret): texts with the numbers
   function orderFlow(ev, v) {
-    const out = [], who = ev.who, nmw = names(v, who);
-    ev.legs.forEach((L, i) => {
+    const out = [], who = ev.who || [], nmw = names(v, who);
+    // (Dec 20) the gang's other records have no legs: a bribe, money handed over, a horse bought or stolen
+    if (ev.kind === 'bribe') { const B = G.BRIBES[ev.bribe]; if (B) out.push(`${B.icon} ${nmw} paid ${$(ev.cost)} at ${STOP[ev.at].name}: ${B.name.toLowerCase()} (${B.what})`); return out; }
+    if (ev.kind === 'give') { out.push(`💰 ${v.gang[ev.from].short} gave ${v.gang[ev.to].short} ${$(ev.n)}`); return out; }
+    if (ev.kind === 'horse') { out.push(`🐎 ${nmw} ${ev.how === 'buy' ? `bought horses (${$(MON.horse)} each, nobody tells)` : 'stole horses: witnesses will report it'}`); return out; }
+    (ev.legs || []).forEach((L, i) => {
       if (i === 0 && ev.horse) out.push(`🐎 ${nmw} ${ev.horse === 'buy' ? `bought horses (${$(MON.horse)} each, nobody tells)` : 'stole horses: witnesses will report it'}`);
       if (L.tk === 's' || L.tk === 't' || L.tk === 'b') out.push(`${nmw} rode ${BY[L.tk]}: ${who.length === 1 ? '1' : who.length} ${L.tk === 'b' ? 'back trail' : WORD[L.tk] + ' ticket'}${who.length === 1 ? '' : 's'} spent${ev.double && i === 0 ? ' (and a double ride each)' : ''}`);
       if (L.left) out.push(`${names(v, L.left)} left ${L.left.length > 1 ? 'their horses' : 'the horse'} behind: on foot until stables`);

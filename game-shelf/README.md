@@ -5,12 +5,13 @@ one device passed around, or online with a room code.
 
 | Game | Folder | What it is |
 |---|---|---|
-| Chicken Math | `games/chicken-math` | Andy's chicken farm game: one player against 2 or 3 rival farms, season by season. Keep flocks alive at home (coops, improvements, feed, heaters), go to market to buy and sell with money always tight, fight off six predators, and win ribbons at the county fair. |
+| Stick Pilot | `games/stick-pilot` | Side-view stick figure flying: a three-part license test, then a one-plane air taxi between five runways in wind, fog, ice, storms and the dark; a tower that diverts you; hands-on inspections where a missed fault breaks in the air; five planes, cabin fittings, five contacts, six levels, 18 milestones and a graveyard. Hard on purpose. Online for two to six. The Front: biplane battles between two squadrons, alone, with bots or with friends. |
+| Chicken Math | `games/chicken-math` | Andy's chicken farm game: a one-acre lot on a 6x6 grid beside an open field, one player against 2 or 3 rival farms. Every bird is named, with a look, quirks, hearts, parents and a life story. Place coops, runs, fences and traps; see predators coming; pay bills that land on named birds; win ribbons at the county fair. |
 | The Great Treasure Chase | `games/treasure-chase` | Andy's globe-trotting detective game: question witnesses, solve geography and history clues to follow a thief across 35 world cities on an explorer's map, make out a warrant from the witnesses' descriptions and raid the hideout before the case clock runs out; Rookie, Detective and Scholar cases, an in-game Atlas, and races against a computer detective or 2 to 4 players on one device. No online play. |
 | Frame Job | `games/frame-job` | Our hidden-movement museum heist (ported from Andy's AI Studio game): an invisible thief vs three detectives with cameras, motion sensors, a dog, a UV lamp and padlocks; sleep darts, smoke, sprints and lockpicks; 63 real artworks drawn in code with their stories; vs bots, one device with a curtain, or online with the thief's square kept on his own device |
 | State of the Onion | `games/state-of-the-onion` | Andy's card game of vegetable politics for 5: five States a round, issues with Anti, Neutral and Pro stances, face-down plays, a Debate with one shared action, the Token Nudge (pay, then roll for fraud), a Consolidation merge after Round 1 (or Chaos mode), region bonuses, and the Onion Patch map; vs 4 CPU candidates, pass and play, or online with the Chair running the bots |
 | Lanternmoor | `games/lanternmoor` | Justin Mattick's top-down open-world game (originally *Neon Asphalt*), reskinned as a medieval fantasy: five walled realms, mounts and carts, monster clans (goblins, kobolds, skeletons, wolf-folk, trolls, orcs, vampires), 45 story quests, five dragon Grand Quests and 40 jobs from ten groups whose standing rises and falls with your choices (ten kinds of quest), the Town Watch and its notoriety shields, side jobs, shops and a 2-player split screen. Touch controls on phones. No online play. |
-| CryoNation | `games/cryonation` | Jeremy Mattick's game, rebuilt from the Cryo Miners board game: four factions (Zenith, Dusk, Verdant, Forge) and seven Czars, colonists waking slowly with hidden traits and loyalties, private AI orders (obey, change, defy or expose), ruins and survivors on the surface and in the Hole, a Suspicion track and four endings. One player against three bots. |
+| CryoNation | `games/cryonation` | Jeremy Mattick's game, from the Cryo Miners board game: build a colony on a 6×6 grid from a five-line tech tree, colonists whose faction loyalty sets each building's bonus, a planet threats board with countdowns, HALCYON's private orders, a Trust–Doubt seesaw that shapes the fear deck, laws from the strongest faction with elections every four rounds, and four endings. One player against three bots with their own leans. |
 | Castle Siege | `games/castle-siege` | Justin Mattick's real-time siege in 3D (Babylon.js): attack or defend 12 campaign castles against the computer, or two players on one device (Turns or Live); peasants gather four resources, three ages, heroes with abilities, siege engines, four ways to win, a Castle Designer, a Sandbox and two guided tutorials. No online play. |
 | Midnight Manor | `games/midnight-manor` | Build a haunted mansion door by door, find the right chest, get the gold out |
 | Rust Runners | `games/rust-runners` | Three rigs, a desert highway, a storm behind you: ram, shoot, reach Haven |
@@ -55,6 +56,20 @@ only keeps this device's games.
 - A room leaves the list when its game starts, or after 15 quiet minutes (the host's screen keeps it fresh while it
   waits). Only names and seat counts are listed.
 - The parts: `net.js` (`GameNet.listRooms`), `lobby.js` in each game, and the `arcade_room_list` function in the schema.
+
+## Profiles (several people, one device)
+- Tap your name at the top of the shelf, then **Add a profile**. Each profile has its own saved games, progress,
+  settings, name, player id and sign-in in every game. With two or more, the shelf asks "Who's playing?" when it opens.
+- `profiles.js` does it for every game at once: `config.js` loads it first, and for any profile but the first,
+  `localStorage` shows only that profile's keys (kept as `p~<id>~<key>`). The first profile uses the plain keys, so
+  nothing saved before profiles existed moves. Shared by everybody: the device's score pad and the "list my rooms"
+  setting (`SHARED` in `profiles.js`).
+- Up to 8 profiles. They share the browser's storage limit (about 5 MB). The first can't be deleted, nor the one in use.
+- Profiles stay on this device. To follow someone to another device, their profile signs in with its own email; two
+  profiles can't use the same account, because their saves would mix.
+- Turn alerts go to one profile per device: the last one that turned them on or was opened with them on. A link to a
+  room opens as whichever profile is sitting in it.
+- Test: `node tools/test-profiles.mjs` (the shelf, then every game).
 
 ## The score pad
 - When a game ends inside the shelf, it posts an `arcade:result` message and the shelf writes it down. A game opened

@@ -47,10 +47,16 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 .acct p{margin:0 0 10px;font-size:14px}
 .acct .row .field{flex:1;min-width:160px}
 .acct .btn{padding:10px 16px;font-size:15px;min-height:42px}
+.people{display:grid;gap:8px;margin:0 0 10px}
+.person{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-radius:12px;padding:8px 12px;background:rgba(0,0,0,.2);min-height:60px}
+.person img{width:44px;height:44px;flex:none}.person span{flex:1;overflow-wrap:anywhere}.person b{display:block;font-size:17px}.person small{color:var(--muted);font-size:14px}
+.person.on{box-shadow:0 0 0 3px var(--lamp)}.person em{flex:none;font-style:normal;font-weight:800;font-size:14px;color:var(--lamp)}
+.pRow{display:flex;gap:8px}.pRow .btn{flex:none;padding:8px 12px;font-size:14px}
 .acct .tickRow{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
 .acct .tickRow input{width:22px;height:22px;flex:none}
 .acct ol{margin:0 0 10px;padding-left:20px;font-size:14px;color:var(--muted)}
 .note .yt{grid-column:1;justify-self:start;background:var(--tomato);color:#fff;font-weight:800;font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:99px;animation:pulse 1.6s ease-in-out infinite}
+.manage{margin:12px 0 0}.rooms{display:grid;gap:10px;margin:12px 0}.rooms .acct{margin:0}.rooms .acct p{overflow-wrap:anywhere}
 .note .wait{grid-column:1;justify-self:start;font-size:12px;font-weight:700;color:#6d6a60}
 @keyframes pulse{50%{transform:scale(1.08)}}
 .me span{overflow:hidden;text-overflow:ellipsis}
@@ -113,7 +119,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 .note .game{grid-column:1;font-weight:800;font-size:13px;color:var(--band,#333);text-transform:uppercase;letter-spacing:.04em}
 .note .btn{grid-column:2;grid-row:1/span 3;padding:9px 16px;font-size:16px}
 .cork.resume{margin-bottom:16px;background-color:#6f8a5a}
-.note .x{grid-column:2;grid-row:auto;padding:2px 8px;font-size:13px;min-height:0;background:transparent;color:#6d6a60;box-shadow:none}
+.note .x{grid-column:2;grid-row:auto;padding:6px 8px;font-size:14px;min-height:36px;background:transparent;color:#6d6a60;box-shadow:none}
 .cork .none{font-family:var(--hand);font-size:20px;color:#fff5e0;margin:4px 6px;line-height:1.25}
 
 /* ---------- sheets + play frame ---------- */
@@ -166,6 +172,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   <section class="cork resume" id="resume" aria-labelledby="resumeTitle" hidden>
     <h2 id="resumeTitle">Continue playing</h2>
     <div class="notes" id="resumeNotes"></div>
+    <button class="btn manage" id="manageRooms" hidden></button>
   </section>
   <section class="cork" id="cork" aria-labelledby="corkTitle" hidden>
     <h2 id="corkTitle">Open games</h2>
@@ -189,7 +196,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 <script src="updates.js?v=20261213a"></script>
 <script src="leaderboard.js?v=20261213a"></script>
 <script src="net.js"></script>
-<script src="account.js"></script>
+<script src="account.js?v=20261223a"></script>
 <script src="suggest.js"></script>
 <script src="games/midnight-manor/art.js"></script>
 <script>
@@ -206,17 +213,55 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
 
   function renderMe() { const p = prof(); $('#meImg').src = petImg(PETS[p.pet] ? p.pet : 'dog'); $('#meName').textContent = p.name || 'Add your name'; const dot = $('#me .in'); if (Acct.session() && !dot) $('#me').insertAdjacentHTML('beforeend', '<i class="in" title="Signed in"></i>'); else if (!Acct.session() && dot) dot.remove(); }
   const tickShown = () => { try { return localStorage.getItem('arcade:savetick:off') !== '1'; } catch (e) { return true; } };
+  // ---------- profiles: several people on this device, each with their own games (profiles.js) ----------
+  const People = window.ArcadeProfiles && window.ArcadeProfiles.works ? window.ArcadeProfiles : null;
+  const callP = (x, i) => x.name || 'Player ' + (i + 1);
+  const pSaves = n => (n ? n + (n === 1 ? ' saved game' : ' saved games') : 'No saved games yet');
+  const person = (x, i) => `<button class="person${x.on ? ' on' : ''}" data-use="${x.id}"><img alt="" src="${petImg(PETS[x.pet] ? x.pet : 'dog')}"><span><b>${esc(callP(x, i))}</b><small>${pSaves(x.saves)}</small></span>${x.on ? '<em>Playing now</em>' : ''}</button>`;
+  const PICKED = 'arcade:picked';
+  function switchTo(id, url) { if (!People.use(id)) return toast('Couldn\'t switch. This browser is out of space.'); try { sessionStorage.setItem(PICKED, '1'); } catch (e) { /* asks again next time */ } if (url) location.replace(url); else { history.replaceState(null, '', location.pathname); location.reload(); } }
+  // "Who's playing?": once each time the shelf is opened, when this device has more than one profile
+  function whoSheet() {
+    const o = overlay(`<div class="sheet"><div class="body"><h2>Who's playing?</h2><p>Each profile has its own saved games and progress.</p><div class="people">${People.list().map(person).join('')}</div></div></div>`);
+    o.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { if (b.dataset.use === People.id) close(o); else switchTo(b.dataset.use); });
+    const on = o.querySelector('.person.on'); if (on) on.focus({ focusVisible: false });
+  }
+  function renderPeople(o) {
+    const box = o.querySelector('#peopleBox'); if (!box) return;
+    if (!People) { box.remove(); return; }
+    const l = People.list();
+    box.innerHTML = `<h3>Profiles on this device</h3><p>${l.length > 1 ? 'Tap someone to switch to their games.' : 'Does someone else play here? Give them a profile, so they get their own saved games, progress and settings in every game. Yours stay as they are.'}</p>
+      ${l.length > 1 ? `<div class="people">${l.map((x, i) => `<div class="pRow">${person(x, i)}${x.on || x.id === 'main' ? '' : `<button class="btn" data-del="${x.id}" aria-label="Delete ${esc(callP(x, i))}">Delete</button>`}</div>`).join('')}</div>` : ''}
+      <div class="row" id="pNew"${l.length >= People.max ? ' hidden' : ''}><button class="btn" id="pAdd">+ Add a profile</button></div><p id="pMsg" role="status" style="margin:8px 0 0"></p>`;
+    box.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { if (b.dataset.use !== People.id) switchTo(b.dataset.use); });
+    box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      const i = l.findIndex(x => x.id === b.dataset.del), x = l[i], n = esc(callP(x, i));
+      b.closest('.pRow').outerHTML = `<div class="acct" style="margin:0"><p><b>Delete ${n}?</b> ${x.saves ? 'Their ' + (x.saves === 1 ? 'saved game' : x.saves + ' saved games') + ', progress and settings' : 'Their progress and settings'} on this device will be gone for good.</p><div class="row"><button class="btn" id="pKeep">Keep ${n}</button><button class="btn play" id="pGone">Delete</button></div></div>`;
+      box.querySelector('#pKeep').onclick = () => renderPeople(o);
+      box.querySelector('#pGone').onclick = () => { People.remove(x.id); renderPeople(o); toast(callP(x, i) + '\'s profile is deleted.'); };
+    });
+    box.querySelector('#pAdd').onclick = () => {
+      box.querySelector('#pNew').innerHTML = '<input class="field" id="pName" maxlength="14" placeholder="Their name" aria-label="Their name"><button class="btn play" id="pGo">Add and switch</button>';
+      const f = box.querySelector('#pName'), go = () => {
+        const n = f.value.trim(); if (!n) { box.querySelector('#pMsg').textContent = 'Type their name.'; return; }
+        const pets = Object.keys(PETS), id = People.add(n, pets.find(k => !l.some(x => x.pet === k)) || pets[l.length % pets.length]);
+        if (id) switchTo(id); else box.querySelector('#pMsg').textContent = 'Couldn\'t add it. This browser is out of space.';
+      };
+      f.focus(); box.querySelector('#pGo').onclick = go; f.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    };
+  }
+
   $('#me').onclick = () => {
     const p = prof();
     const o = overlay(`<div class="sheet"><div class="body"><h2>You</h2><p>Your name and picture carry into every game on the shelf.</p>
       <input class="field" id="nm" maxlength="14" placeholder="Your name" aria-label="Your name" value="${esc(p.name || '')}">
       <div class="pets">${Object.keys(PETS).map(k => `<button data-pet="${k}" aria-pressed="${p.pet === k}"><img alt="" src="${petImg(k)}">${PETS[k]}</button>`).join('')}</div>
       <div class="row"><button class="btn play" id="saveMe">Save</button><button class="btn" data-close>Cancel</button></div>
-      <div class="acct" id="acctBox"></div><div class="acct" id="alertBox"></div>
+      <div class="acct" id="peopleBox"></div><div class="acct" id="acctBox"></div><div class="acct" id="alertBox"></div>
       <div class="acct"><h3>Saving</h3><p>Every game saves as you play. A small ✓ Saved shows at the top for a moment after each save.</p>
         <label class="tickRow"><input type="checkbox" id="tickOn"${tickShown() ? ' checked' : ''}> Show ✓ Saved in every game</label></div></div></div>`);
     o.querySelector('#tickOn').onchange = e => { try { if (e.target.checked) localStorage.removeItem('arcade:savetick:off'); else localStorage.setItem('arcade:savetick:off', '1'); } catch (err) { /* storage blocked */ } };
-    renderAcct(o); renderAlerts(o);
+    renderPeople(o); renderAcct(o); renderAlerts(o);
     let pet = p.pet;
     o.querySelectorAll('[data-pet]').forEach(b => b.onclick = () => { pet = b.dataset.pet; o.querySelectorAll('[data-pet]').forEach(x => x.setAttribute('aria-pressed', x === b)); });
     o.querySelector('#saveMe').onclick = () => { saveProf(Object.assign(prof(), { name: o.querySelector('#nm').value.trim(), pet })); close(o); renderMe(); toast('Saved.'); };
@@ -419,6 +464,11 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
       n.innerHTML = `<span class="game">${esc(r.g.name)}</span><b>${esc(r.hostName)}'s game</b><small>${people} ${people === 1 ? 'person' : 'people'}${bots ? ` and ${bots} bot${bots > 1 ? 's' : ''}` : ''} waiting</small><button class="btn play">Join</button>`;
       n.querySelector('button').onclick = () => play(r.g, '?room=' + encodeURIComponent(r.code) + '&join=1');
       box.appendChild(n);
+      Acct.hosting(r.prefix, r.code).then(mine => {
+        if (!mine || !n.isConnected) return;
+        const x = document.createElement('button'); x.className = 'btn x'; x.textContent = 'close your room'; n.appendChild(x);
+        x.onclick = async () => { x.disabled = true; const res = await Acct.closeRoom(r.prefix, r.code); toast(res === 'closed' ? 'Room closed.' : 'Couldn\'t close it. Try again.'); if (res === 'closed') n.remove(); else x.disabled = false; };
+      });
     });
   }
   setInterval(renderCork, 6000);
@@ -446,7 +496,7 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
         if (!r || !r.code || r.gone || Date.now() - r.at > 7 * 864e5) continue;
         const t = Acct.turns.get(g.prefix + ':' + r.code) || {};
         if (t.missing || t.over) continue;
-        items.push({ g, at: r.at, yours: !!t.yours, paused: !!t.paused, title: (r.info && r.info.label || 'Online game') + ' · ' + r.code, sub: (r.info && r.info.detail ? r.info.detail + ' · ' : '') + 'last played ' + agoT(r.at), go: () => play(g, '?room=' + encodeURIComponent(r.code) + '&join=1'), drop: () => { lsSet('arcade:rooms:' + g.prefix, (ls('arcade:rooms:' + g.prefix, []) || []).map(x => (x.code === r.code ? { code: x.code, gone: true, at: Date.now() } : x))); Acct.soon(); } });
+        items.push({ g, at: r.at, yours: !!t.yours, paused: !!t.paused, room: r.code, title: (r.info && r.info.label || 'Online game') + ' · ' + r.code, sub: (r.info && r.info.detail ? r.info.detail + ' · ' : '') + 'last played ' + agoT(r.at), go: () => play(g, '?room=' + encodeURIComponent(r.code) + '&join=1'), drop: () => Acct.forgetRoom(g.prefix, r.code) });
       }
     }
     items.sort((a, b) => (b.yours - a.yours) || b.at - a.at);
@@ -456,17 +506,57 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
     if (mine > lastMine && lastMine >= 0) ding();
     lastMine = mine;
     const sec = $('#resume'), box = $('#resumeNotes'); sec.hidden = !items.length; box.innerHTML = '';
+    const nr = items.filter(i => i.room).length; $('#manageRooms').hidden = nr < 2; $('#manageRooms').textContent = `Your ${nr} online rooms`;
     items.slice(0, 8).forEach((it, i) => {
       const n = document.createElement('div'); n.className = 'note'; n.style.setProperty('--r', (i % 2 ? 0.7 : -0.6) + 'deg'); n.style.setProperty('--band', it.g.band);
-      n.innerHTML = `<span class="game">${esc(it.g.name)}</span>${it.yours ? '<span class="yt">Your turn</span>' : it.paused ? '<span class="wait">Paused</span>' : ''}<b>${esc(it.title)}</b><small>${esc(it.sub)}</small><button class="btn play">Continue</button><button class="btn x" aria-label="Remove from this list">remove</button>`;
+      n.innerHTML = `<span class="game">${esc(it.g.name)}</span>${it.yours ? '<span class="yt">Your turn</span>' : it.paused ? '<span class="wait">Paused</span>' : ''}<b>${esc(it.title)}</b><small>${esc(it.sub)}</small><button class="btn play">Continue</button><button class="btn x"${it.room ? '' : ' aria-label="Remove from this list"'}>${it.room ? 'close or leave' : 'remove'}</button>`;
       n.querySelector('.play').onclick = it.go;
-      n.querySelector('.x').onclick = () => { it.drop(); renderResume(); };
+      n.querySelector('.x').onclick = () => { if (it.room) return roomsSheet(it.g.prefix + ':' + it.room); it.drop(); renderResume(); };
       box.appendChild(n);
     });
   }
+  // ---------- your online rooms: go back to one, close it for everyone, or leave it ----------
+  const names = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  async function roomsSheet(only) {
+    const o = overlay('<div class="sheet"><div class="body"><h2>Your online rooms</h2><p id="rmSay" role="status">Checking your rooms.</p><div class="rooms" id="rmList"></div><div class="row"><button class="btn" id="rmAll" hidden></button><button class="btn" data-close>Done</button></div></div></div>');
+    const list = o.querySelector('#rmList'), say = o.querySelector('#rmSay'), all = o.querySelector('#rmAll'); let one = only;
+    await Acct.checkTurns(); if (!o.isConnected) return;
+    const rows = () => Acct.myRooms().map(r => Object.assign(r, { id: r.prefix + ':' + r.code, g: GAMES.find(g => g.prefix === r.prefix), t: Acct.turns.get(r.prefix + ':' + r.code) || {} })).filter(r => r.g && !r.t.over && !r.t.missing && (!one || r.id === one)).sort((a, b) => b.at - a.at);
+    const shut = async r => { const res = await Acct.closeRoom(r.prefix, r.code); if (res === 'failed') toast('Couldn\'t reach the room. Check your connection and try again.'); if (res === 'not-yours') toast('Somebody has just played there, so only the host can close it now.'); return res === 'closed'; };
+    const draw = () => {
+      const l = rows(), mine = l.filter(r => r.t.canClose); list.innerHTML = ''; renderResume();
+      if (!l.length) { if (one) return close(o); say.textContent = 'No online rooms left.'; all.hidden = true; return; }
+      say.textContent = 'Closing a room ends that game for everyone in it, and the turn alerts stop. It can\'t be reopened.';
+      all.hidden = mine.length < 2; all.textContent = `Close all ${mine.length}${mine.length < l.length ? ' you can close' : ''}`;
+      all.onclick = () => ask(all.closest('.row'), `<b>Close ${mine.length} rooms?</b> Those games end for everyone in them.`, `Close ${mine.length} rooms`, async () => { let n = 0; for (const r of mine) if (await shut(r)) n++; toast(`${n} ${n === 1 ? 'room' : 'rooms'} closed.`); draw(); });
+      for (const r of l) {
+        const el = document.createElement('div'), who = r.t.others, w = who && who.length ? names(who.map(esc)) : '';
+        el.className = 'acct'; el.dataset.room = r.id;
+        el.innerHTML = `<h3>${esc(r.g.name)} · ${esc(r.code)}</h3><p>${who ? (w ? 'With ' + w + '. ' : 'Only you and bots. ') : ''}Last move ${agoT(r.t.last || r.at)}.${r.t.yours ? ' <b>They are waiting on you.</b>' : ''}</p>
+          <p>${!who ? 'This room can\'t be reached right now.' : r.t.canClose ? '' : 'Only the host can close it while people are still playing. After a day with no moves, anyone in it can.'}</p>
+          <div class="row"><button class="btn play" data-go>Continue</button>${r.t.canClose ? '<button class="btn" data-shut>Close room</button>' : ''}${w || !who ? '<button class="btn" data-off>Take off my list</button>' : ''}</div>`;
+        const row = el.querySelector('.row'); el.querySelectorAll('p').forEach(p => { if (!p.textContent) p.remove(); });
+        el.querySelector('[data-go]').onclick = () => { close(o); play(r.g, '?room=' + encodeURIComponent(r.code) + '&join=1'); };
+        const c = el.querySelector('[data-shut]'), f = el.querySelector('[data-off]');
+        if (c) c.onclick = () => ask(row, w ? `<b>Close it?</b> The game ends for ${w} too.` : '<b>Close it?</b> This game ends here.', 'Close room', async () => { if (await shut(r)) toast('Room closed.'); draw(); });
+        if (f) f.onclick = () => ask(row, `<b>Take it off your list?</b> The game stays open${w ? `, and ${w} will still wait when it's your turn` : ''}. You can come back with the code ${esc(r.code)}.`, 'Take it off', async () => { Acct.forgetRoom(r.prefix, r.code); draw(); });
+        list.appendChild(el);
+      }
+    };
+    const ask = (at, html, yes, then) => {
+      const old = [...at.childNodes]; at.innerHTML = `<div style="flex:1 0 100%"><p>${html}</p><div class="row"><button class="btn play" data-yes>${esc(yes)}</button><button class="btn" data-no>Keep it</button></div></div>`;
+      const y = at.querySelector('[data-yes]'); at.querySelector('[data-no]').onclick = () => at.replaceChildren(...old);
+      y.onclick = async () => { y.disabled = true; y.textContent = 'One moment'; await then(); if (at.contains(y)) at.replaceChildren(...old); }; y.focus();
+    };
+    draw();
+  }
+  $('#manageRooms').onclick = () => roomsSheet();
   let lastMine = -1;
   function ding() { try { const A = window.AudioContext || window.webkitAudioContext; const c = ding.c || (ding.c = new A()); [660, 880].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, c.currentTime + i * 0.14); g.gain.exponentialRampToValueAtTime(0.18, c.currentTime + i * 0.14 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + i * 0.14 + 0.35); o.connect(g).connect(c.destination); o.start(c.currentTime + i * 0.14); o.stop(c.currentTime + i * 0.14 + 0.4); }); } catch (e) { /* no sound */ } }
-  async function checkTurns() { if (document.hidden && !navigator.setAppBadge) return; await Acct.checkTurns(); if (!frame) renderResume(); }
+  async function checkTurns() { if (document.hidden && !navigator.setAppBadge) return;
+    const was = new Map(Acct.turns); await Acct.checkTurns(); if (!frame) renderResume();
+    for (const [id, t] of Acct.turns) { const o = was.get(id); if (t.closed && o && !o.closed && !o.over) { const [px, code] = id.split(':'), g = GAMES.find(g => g.prefix === px); toast(`Your ${g ? g.name : 'online'} room ${code} was closed.`); } }
+  }
   setInterval(checkTurns, 15000);
   Acct.on(() => { renderMe(); if (!frame) renderResume(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { if (Acct.session()) Acct.sync(); checkTurns(); } });
@@ -496,7 +586,13 @@ header p{margin:2px 0 0;color:var(--muted);font-size:16px}
   if (Acct.ready) { Acct.registration(); if (Acct.session()) Acct.sync().then(() => { if (cameFromLink) toast('Signed in.'); Acct.alertsRefresh(); }); checkTurns(); }
   // deep links: index.html#rust-runners opens a game; ?play=<id>&room=CODE joins a room
   const q = new URLSearchParams(location.search), want = q.get('play') || location.hash.slice(1);
-  const g = GAMES.find(x => x.id === want && !x.soon); if (g) play(g, q.get('room') ? '?room=' + encodeURIComponent(q.get('room')) + (q.get('join') ? '&join=1' : '') : '');
+  const g = GAMES.find(x => x.id === want && !x.soon);
+  // a "your turn" alert, or a link to a room somebody else on this device is sitting in: open it as them
+  const holder = People && g && q.get('room') ? People.holderOf(g.prefix, q.get('room').toUpperCase()) : null, away = !!holder && holder !== People.id;
+  if (away) switchTo(holder, location.href);
+  let picked = true; try { picked = !!sessionStorage.getItem(PICKED); sessionStorage.setItem(PICKED, '1'); } catch (e) { /* storage blocked */ }
+  if (People && !g && !picked && !cameFromLink && People.list().length > 1) whoSheet();
+  if (g && !away) play(g, q.get('room') ? '?room=' + encodeURIComponent(q.get('room')) + (q.get('join') ? '&join=1' : '') : '');
   // ---------- install the shelf as an app ----------
   // Chrome, Edge and Android offer a real install prompt; iPhone and iPad need Share > Add to Home Screen.
   const installed = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;

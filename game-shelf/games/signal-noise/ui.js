@@ -76,13 +76,16 @@
     const room = Net.Room(adapter, code, onDoc);
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Couldn\'t reach the server.' : 'There\'s no room with code ' + code + '.'); }
-    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That game has already started.'); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That game has already started. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= 6) return false; if (d.seats.some(s => s.cid === ME)) return; const used = d.seats.map(s => s.color); d.seats.push({ cid: ME, name: myName(), color: used.includes(prof.color) ? SN.AVATARS.find(c => !used.includes(c)) : prof.color, bot: false }); });
       if (!ok) { room.stop(); return toast('That room is full or already playing.'); }
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); },
+    mask: d => { const g = d.game; g.seed = 0; for (const p of g.players) { p.done = p.choice != null || !!p.guesses; p.choice = p.guesses = p.offer = p.agenda = p.style = null; p.intel = []; } for (const k of ['L', 'M']) g.cores[k] = g.cores[k].map(c => (c.known || !c.alive ? c : { d: -1, alive: true, known: false })); if (g.report) g.report.intel = {}; } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.mode = 'online'; store.set('lastRoom', { code: room.code, at: Date.now() }); room.start(1000); onDoc(room.doc); }
   $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= 6 || d.status !== 'lobby') return false; const used = d.seats.map(s => s.color); const n = BOTNAMES.find(b => !d.seats.some(s => s.name === b)); d.seats.push({ cid: 'bot-' + n, name: n, color: SN.AVATARS.find(c => !used.includes(c)), bot: true }); });
   $('#leave').onclick = () => leaveRoom();
@@ -103,6 +106,7 @@
     $('#startOnline').disabled = doc.seats.length < 2;
   }
   function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The host closed the room.'); return leaveRoom(); }
     if (doc.status === 'lobby') {
@@ -111,7 +115,7 @@
       return renderLobby(doc);
     }
     if (doc.status === 'play' && doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already started.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already started. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame();
       if (doc.game.phase === 'over') Saves.forgetRoom(doc.code); else Saves.rememberRoom(doc.code, { label: 'City of ' + doc.game.players.length, detail: 'cycle ' + Math.min(doc.game.round, doc.game.maxRounds) + ' of ' + doc.game.maxRounds });
       if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) resetView(); setGame(doc.game); }
@@ -202,6 +206,7 @@
   function mapView() {
     const st = S.game, p = st.players[S.viewer];
     const v = { marks: {} };
+    if (Watch.on && st.phase !== 'over') return v;
     if (p && st.phase === 'choose' && p.choice == null) { v.marks.L = p.offer.L.d; v.marks.M = p.offer.M.d; }
     if (p && (p.agenda.k === 'guardian' || p.agenda.k === 'architect')) v.marks.agenda = p.agenda.d;
     return v;
@@ -244,6 +249,7 @@
     const st = S.game, v = S.viewer, p = st.players[v], box = $('#decide');
     if (!p) { box.innerHTML = ''; return; }
     if (S.animating) { box.innerHTML = `<div class="waitBox"><h2>Watch the city</h2><p>Everyone's choices are playing out on the map.</p></div>`; return; }
+    if (Watch.on && (st.phase === 'choose' || st.phase === 'reckon')) { const n = st.players.filter(q => !q.done && !q.bot).length; box.innerHTML = `<div class="waitBox"><h2>${st.phase === 'choose' ? 'Everyone is choosing in secret' : 'Everyone is guessing who served whom'}</h2><p>${n ? `Waiting for ${n} more.` : 'All in.'}</p></div>`; return; }
     if (st.phase === 'choose' && p.choice == null) {
       const key = st.gid + ':' + st.round + ':' + v, enter = S.dealt !== key; S.dealt = key;
       const intel = st.report && st.report.intel[v] && st.report.round === st.round - 1 ? st.report.intel[v] : null;
@@ -339,6 +345,7 @@
 
   function showDossier() {
     const st = S.game, p = st.players[S.viewer]; if (!p) return;
+    if (!p.agenda) return toast('A dossier is secret until the end.');
     const max = Math.max(6, p.trust.L, p.trust.M), A = SN.AGENDAS[p.agenda.k];
     ov(`<div class="sheet"><h2>${esc(p.name)}'s dossier</h2>
       <div class="trust"><span style="color:var(--sodium)">Lantern trust</span><div class="meter"><i style="width:${100 * p.trust.L / max}%;background:var(--sodium)"></i></div><b>${p.trust.L}</b>
