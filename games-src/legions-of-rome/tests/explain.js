@@ -10,9 +10,13 @@ const LR = require('../engine.js'), H = require('../help.js');
 const GAMES = +(process.argv[2] || 54);
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; if (process.env.V) console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const clone = s => JSON.parse(JSON.stringify(s));
-const G = (n, seed, opts) => LR.newGame({ players: Array.from({ length: n || 3 }, (_, i) => ({ name: i ? ['Caesar Livia', 'Caesar Gaius', 'Caesar Tullia', 'Caesar Brutus', 'Caesar Junia'][i - 1] : 'Caesar Marcus', bot: i > 0 })), options: Object.assign({ years: 5 }, opts || {}), seed: seed || 11 });
+// every war draws its own map and its first Caesar from the seed: the staged scenes name seat 1 to go first (firstSeat, as
+// a war staged by hand may), in fair weather, on the map of seed 11 (byName: the short names on its board)
+const G = (n, seed, opts) => LR.newGame({ players: Array.from({ length: n || 3 }, (_, i) => ({ name: i ? ['Caesar Livia', 'Caesar Gaius', 'Caesar Tullia', 'Caesar Brutus', 'Caesar Junia'][i - 1] : 'Caesar Marcus', bot: i > 0 })), options: Object.assign({ years: 5, firstSeat: 0, weather: false }, opts || {}), seed: seed || 11 });
+// a whole war as players get it: weather on, the first Caesar from the seed
+const W = (n, seed, opts) => G(n, seed, Object.assign({ firstSeat: null, weather: true }, opts));
 const V = (st, pid) => H.view(st, pid == null ? 0 : pid);
-const P = LR.P, byName = n => P.find(p => p.name === n).id;
+const P = LR.P, byName = n => P.find(p => p.short === n).id;
 const texts = c => c.items.map(i => i.text);
 // empty the board around a province: nobody's troops or leaders there or next door (the seat's own stay home)
 function clearAround(st, p) { for (const q of [p].concat(P[p].adj)) { st.army[q] = {}; for (const l of st.leaders) if (l.loc === q && l.alive) l.loc = st.players[l.pid].home; } }
@@ -28,8 +32,8 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
 // ---- the advice line, staged ----
 { // the first turn: take the free land next door
   const st = G(4, 11), v = V(st), a = H.advice(v, 0, { intents: H.intents(v, 0) });
-  ok(a[0].k === 'take' && /^Take \w+ \(\+\d+ tribute\): General Agrippa in Macedonia can march there with 4 troops$/.test(a[0].text) && a[0].prov === st.players[0].home, `first turn: "${a[0].text}"`);
-  ok(a[a.length - 1].k === 'end' && /^Done marching\? Then battles, tribute \(\+15\) and buying$/.test(a[a.length - 1].text), `the last line ends the march: "${a[a.length - 1].text}"`);
+  ok(a[0].k === 'take' && a[0].text === `Take ${P[a[0].target].name} (+${P[a[0].target].value} tribute): General Agrippa in ${P[a[0].prov].name} can march there with 4 troops` && P[a[0].prov].adj.includes(a[0].target) && st.own[a[0].target] === -1 && a[0].prov === st.players[0].home, `first turn: "${a[0].text}"`);
+  ok(a[a.length - 1].k === 'end' && /^Done marching\? Then battles, tribute \(\+9\) and buying$/.test(a[a.length - 1].text), `the last line ends the march: "${a[a.length - 1].text}"`);
 }
 { // a good attack: 7 against 2 next door
   const st = G(3, 11), home = st.players[0].home, t = P[home].adj.find(q => !P[home].seas || true);
@@ -53,9 +57,9 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
   const before = JSON.stringify(st), v = V(st), its = H.intents(v, 0);
   ok(JSON.stringify(st) === before, 'computing intents changes nothing');
   const hit = its.find(i => i.pid === bot && i.to === me);
-  ok(!!hit && hit.attack && hit.foe === 0 && H.intentText(v, hit, 0) === `⚔ attacks you in Thracia: 7 against 1`, `the bot's intent: "${hit && H.intentText(v, hit, 0)}"`);
+  ok(!!hit && hit.attack && hit.foe === 0 && H.intentText(v, hit, 0) === `⚔ attacks you in ${P[me].name}: 7 against 1`, `the bot's intent: "${hit && H.intentText(v, hit, 0)}"`);
   const a = H.advice(v, 0, { intents: its })[0];
-  ok(a.k === 'threat' && a.text === `⚠ ${st.players[bot].name} will likely attack Thracia next turn: 7 against your 1. Bring troops` && a.prov === me, `the threat line: "${a.text}"`);
+  ok(a.k === 'threat' && a.text === `⚠ ${st.players[bot].name} will likely attack ${P[me].name} next turn: 7 against your 1. Bring troops` && a.prov === me, `the threat line: "${a.text}"`);
   // the bot's secret personality doesn't change what you are shown
   const st2 = clone(st); st2.players[bot].persona = st2.players[bot].persona === 'wall' ? 'conqueror' : 'wall'; st2.seed ^= 12345;
   ok(JSON.stringify(H.intents(V(st2), 0)) === JSON.stringify(its), 'intents read only the seat\'s view (another secret personality, the same intents)');
@@ -66,22 +70,22 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
 { // troops with no leader, and the Caesar in danger
   const st = G(3, 11), p = byName('Thracia'); clearAround(st, p); st.own[p] = 0; put(st, p, 0, { i: 3 });
   const a = H.advice(V(st), 0).find(x => x.k === 'unled');
-  ok(!!a && a.text === "3 troops in Thracia have no leader: they can't march and fight at −1. Send a general" && a.prov === p, `no leader: "${a && a.text}"`);
+  ok(!!a && a.text === `3 troops in ${P[p].name} have no leader: they can't march and fight at −1. Send a general` && a.prov === p, `no leader: "${a && a.text}"`);
   ok(H.campStatus(V(st), 0, p).text === "⚠ 3 troops, no leader: they can't march and fight at −1", 'the camp says it too');
   const c = st.leaders.find(l => l.pid === 0 && l.kind === 'caesar'); c.loc = p; const nb = P[p].adj.find(q => q !== st.players[0].home); st.own[nb] = 2; put(st, nb, 2, { i: 6 }, 1);
   const b = H.advice(V(st), 0).find(x => x.k === 'caesar');
-  ok(!!b && b.text === `Your Caesar in Thracia has 3 troops; ${st.players[2].name}'s 6 are next door. Keep him safe`, `Caesar in danger: "${b && b.text}"`);
+  ok(!!b && b.text === `Your Caesar in ${P[p].name} has 3 troops; ${st.players[2].name}'s 6 are next door. Keep him safe`, `Caesar in danger: "${b && b.text}"`);
   ok(/^⚠ your Caesar is here: .+'s 6 are next door, you have 3$/.test(H.campStatus(V(st), 0, p).text), `camp status: "${H.campStatus(V(st), 0, p).text}"`);
 }
 { // buying: walls for a threatened city, a free road, a city, the last year
   const st = G(3, 11), home = st.players[0].home; st.step = 'buy'; st.players[0].gold = 200;
-  const a1 = byName('Thracia'), a2 = byName('Moesia'); st.own[a1] = 0; st.own[a2] = 0; st.city[a1] = 1; st.city[a2] = 1; st.own[byName('Achaea')] = 0;
+  const a1 = byName('Thracia'), a2 = byName('Illyricum'); st.own[a1] = 0; st.own[a2] = 0; st.city[a1] = 1; st.city[a2] = 1; st.own[byName('Achaea')] = 0;
   let a = H.advice(V(st), 0);
-  ok(a.some(x => x.k === 'road' && /^Pave a free road from \w+ to \w+: legions march any distance on your roads$/.test(x.text)), `a free road: "${(a.find(x => x.k === 'road') || {}).text}"`);
+  ok(a.some(x => x.k === 'road' && [[a1, a2], [a2, a1]].some(([f, t]) => x.text === `Pave a free road from ${P[f].name} to ${P[t].name}: legions march any distance on your roads`)), `a free road: "${(a.find(x => x.k === 'road') || {}).text}"`);
   const nb = byName('Dacia'); st.own[nb] = 1; put(st, nb, 1, { i: 4 }, 1);
   a = H.advice(V(st), 0); const w = a.find(x => x.k === 'fort');
-  ok(!!w && new RegExp(`^Wall (Thracia|Moesia) \\(25 talents\\): ${st.players[1].name}'s 4 are close. Walls give its defenders \\+1$`).test(w.text) && (w.prov === a1 || w.prov === a2), `walls: "${w && w.text}"`);
-  const c = a.find(x => x.k === 'city'); ok(!!c && /^Found a city in \w+ \(30 talents\): \+5 tribute a turn, paid back in 6 turns$/.test(c.text), `a city: "${c && c.text}"`);
+  ok(!!w && (w.prov === a1 || w.prov === a2) && w.text === `Wall ${P[w.prov].name} (24 talents): ${st.players[1].name}'s 4 are close. Walls give its defenders +1`, `walls: "${w && w.text}"`);
+  const c = a.find(x => x.k === 'city'); ok(!!c && c.prov === byName('Achaea') && c.text === `Found a city in ${P[c.prov].name} (32 talents): +6 tribute a turn, paid back in 6 turns`, `a city: "${c && c.text}"`);
   st.round = st.opts.roundLimit - 1; a = H.advice(V(st), 0); ok(a.some(x => x.k === 'points' && /^Last year of the war/.test(x.text)), 'the last year: buy points');
   st.players[0].gold = 3; a = H.advice(V(st), 0); ok(a[a.length - 1].text === 'Done buying? End turn ▸ (you keep 3 talents)' && !a.some(x => x.k === 'city' || x.k === 'fort'), 'no money: only End turn');
   st.own[home] = 1; ok(H.advice(V(st), 0)[0].k === 'home', 'home lost: says so first');
@@ -95,9 +99,12 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
   ok(st.step === 'battle' && a.k === 'battle' && a.text.startsWith(`Battle for ${P[t].name}: your 6 against ${st.players[1].name}'s 2, you roll +`), `a battle: "${a.text}"`);
   const r = H.retreatChecklist(V(st), 0); ok(!r.ok && texts(r).includes('✗ fight at least one round first') && !!LR.check(st, 0, { t: 'retreat', to: home }), 'retreat before a round: the checklist says why, and LR.check agrees');
 }
+// a line's own words: every war names its merged provinces anew ("Gallia (Narbonensis + Aquitania)"), so each full name is
+// counted at its length on the board ("Gallia")
+const board = H.boardNames; // the same words the screen puts in the advice line (ui.js)
 // the advice reads only the seat's view: shuffling the hidden parts changes nothing; and every line stays short
 { let same = 0, diff = 0, longest = '', nadv = 0;
-  for (const seed of [8, 18, 28]) { let st = G(4, seed, { years: 2 }), k = 0;
+  for (const seed of [8, 18, 28]) { let st = W(4, seed, { years: 2 }), k = 0;
     while (st.phase === 'play' && k++ < 900) {
       const pid = 0;
       if (k % 3 === 0) {
@@ -106,12 +113,12 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
         const v1 = V(st, pid), v2 = V(st2, pid);
         const t1 = JSON.stringify(H.advice(v1, pid, { intents: H.intents(v1, pid) })), t2 = JSON.stringify(H.advice(v2, pid, { intents: H.intents(v2, pid) }));
         if (t1 === t2) same++; else diff++;
-        for (const x of JSON.parse(t1)) { nadv++; if (x.text.length > longest.length) longest = x.text; }
+        for (const x of JSON.parse(t1)) { nadv++; const t = board(x.text); if (t.length > longest.length) longest = t; }
       }
       st = LR.apply(st, st.turn, LR.botAction(st, st.turn));
     } }
   ok(diff === 0 && same > 100, `advice reads only the seat's view (${same} states, ${diff} changed by hidden information)`);
-  ok(longest.length <= 130, `advice lines stay short (longest ${longest.length}: "${longest}")`);
+  ok(longest.length <= 130, `advice lines stay short, names as on the board (longest ${longest.length}: "${longest}")`);
 }
 
 // ---- checklists agree with LR.check over real games ----
@@ -120,12 +127,12 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
   const SHOP = { i: 'i', c: 'c', k: 'k', galley: 'galley', city: 'city', fort: 'fort' };
   let games = 0, states = 0;
   for (let g = 0; g < GAMES; g++) {
-    let st = G(2 + (g % 4), 1000 + g * 7, { years: 1 + (g % 2), richStart: g % 3 === 0 }); games++; let k = 0;
+    let st = W(2 + (g % 4), 1000 + g * 7, { years: 1 + (g % 2), richStart: g % 3 === 0 }); games++; let k = 0;
     while (st.phase === 'play' && k++ < 700) {
       const pid = st.turn, v = V(st, pid); states++;
       if (st.step === 'buy') {
         for (const it in SHOP) {
-          const any = it === 'galley' ? P[st.players[pid].home].seas.some(z => !LR.check(st, pid, { t: 'buy', item: it, at: z })) : it === 'city' || it === 'fort' ? P.some(p => !LR.check(st, pid, { t: 'buy', item: it, at: p.id })) : !LR.check(st, pid, { t: 'buy', item: it });
+          const any = it === 'galley' ? LR.SEA.some(z => !LR.check(st, pid, { t: 'buy', item: it, at: z.id })) : it === 'city' || it === 'fort' ? P.some(p => !LR.check(st, pid, { t: 'buy', item: it, at: p.id })) : !LR.check(st, pid, { t: 'buy', item: it });
           cmp('shop', H.buyChecklist(v, pid, it), any ? null : 'none');
         }
         for (const p of P) { cmp('buy', H.buyChecklist(v, pid, 'city', p.id), LR.check(st, pid, { t: 'buy', item: 'city', at: p.id })); cmp('buy', H.buyChecklist(v, pid, 'fort', p.id), LR.check(st, pid, { t: 'buy', item: 'fort', at: p.id })); }
@@ -152,18 +159,18 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
 }
 // the checklists' numbers, staged
 { const st = G(3, 11), pid = 0; st.step = 'buy'; st.players[0].gold = 18;
-  let c = H.buyChecklist(V(st), pid, 'city'); ok(texts(c).includes('✗ 18 of 30 talents') && c.missing[0] === 'gold', `not enough talents: ${texts(c).join(' | ')}`);
-  c = H.buyChecklist(V(st), pid, 'fort'); ok(texts(c).includes('✗ no city of yours is without walls') && c.first === '✗ 18 of 25 talents', `walls: ${c.first}; ${texts(c).slice(-1)}`);
+  let c = H.buyChecklist(V(st), pid, 'city'); ok(texts(c).includes('✗ 18 of 32 talents') && c.missing[0] === 'gold', `not enough talents: ${texts(c).join(' | ')}`);
+  c = H.buyChecklist(V(st), pid, 'fort'); ok(texts(c).includes('✗ no city of yours is without walls') && c.first === '✗ 18 of 24 talents', `walls: ${c.first}; ${texts(c).slice(-1)}`);
   st.own[st.players[0].home] = 1; c = H.buyChecklist(V(st), pid, 'i'); ok(c.first === `✗ ${P[st.players[0].home].name}, your home, is lost: win it back to buy`, `home lost: ${c.first}`);
   const s2 = G(3, 11), L = s2.leaders.find(l => l.pid === 0 && l.kind === 'general'), far = byName('Hispania');
-  c = H.marchChecklist(V(s2), 0, { leader: L.id, i: 4, c: 0, k: 0, to: far }); ok(!c.ok && c.first === '✗ Hispania is out of reach: infantry and catapults march 1 province, roads and galleys go further', `out of reach: ${c.first}`);
+  c = H.marchChecklist(V(s2), 0, { leader: L.id, i: 3, c: 0, k: 0, to: far }); ok(!c.ok && c.first === `✗ ${P[far].name} is out of reach: infantry and catapults march 1 province, roads and galleys go further`, `out of reach: ${c.first}`);
   c = H.marchChecklist(V(s2), 0, { leader: L.id, i: 8, c: 0, k: 0, to: P[L.loc].adj[0] }); ok(c.missing.join() === 'troops,legion' && texts(c).includes('✗ 8 of 7: one leader leads 7 at most'), `too many: ${c.missing.join()}`);
   s2.oath = { 0: 9 }; c = H.proposeChecklist(V(s2), 0, 1, 1); ok(c.first === '✗ nobody signs with an oathbreaker (until round 9)', `oathbreaker: ${c.first}`);
 }
 
 // ---- the resource flows: tribute and buying carry the right numbers ----
 { let trib = 0, buys = 0, bad = [];
-  for (const seed of [5, 15, 25, 35]) { let st = G(4, seed, { years: 3 }), k = 0;
+  for (const seed of [5, 15, 25, 35]) { let st = W(4, seed, { years: 3 }), k = 0;
     while (st.phase === 'play' && k++ < 2000) {
       const pid = st.turn, a = LR.botAction(st, pid), g0 = st.players.map(p => p.gold), seq = st.fx.seq, nst = LR.apply(st, pid, a);
       const fresh = nst.fxq.filter(f => f.seq > seq), simple = !fresh.some(f => f.kind === 'eliminated' || f.kind === 'treachery' || (f.kind === 'conquer' && f.was >= 0 && st.players[f.was].home === f.at));
@@ -174,19 +181,20 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
       st = nst;
     } }
   ok(!bad.length && trib > 100 && buys > 300, `tribute and buy events carry the right numbers (${trib} tributes match the tribute line and the treasury, ${buys} buys match the price)${bad.length ? ': ' + bad.slice(0, 3).join(' / ') : ''}`);
-  const st = G(3, 11); ok(H.tributeLine(V(st), 0).text === '🪙 +15 a turn: 1 province 10 + 1 city 5', `the tribute line: "${H.tributeLine(V(st), 0).text}"`);
-  st.oath = { 0: 9 }; ok(H.tributeLine(V(st), 0).text === '🪙 +7 a turn (halved: oathbreaker): 1 province 10 + 1 city 5', 'halved for an oathbreaker');
+  const st = G(3, 11); ok(H.tributeLine(V(st), 0).text === '🪙 +18 a turn: 1 province 12 + 1 city 6', `the tribute line: "${H.tributeLine(V(st), 0).text}"`);
+  st.oath = { 0: 9 }; ok(H.tributeLine(V(st), 0).text === '🪙 +9 a turn (halved: oathbreaker): 1 province 12 + 1 city 6', 'halved for an oathbreaker');
 }
 
 // ---- while you were away ----
 { const st = G(3, 11), v = V(st), th = byName('Thracia'), gen = st.leaders.find(l => l.pid === 0 && l.kind === 'general');
   const fxs = [{ kind: 'conquer', at: th, pid: 1, was: 0 }, { kind: 'won', sea: false, at: th, winner: 1, loser: 0 }, { kind: 'captured', leader: gen.id, by: 1, at: th }, { kind: 'treachery', pid: 2, victim: 0, gold: 40 }, { kind: 'inflation', level: 2 }, { kind: 'tribute', pid: 1, amount: 30 }];
   const L = H.away(fxs, v, 0);
-  ok(L[0] === `🗡 ${st.players[2].name} broke your treaty: their 40 talents are yours` && L.includes(`🏳 ${st.players[1].name} took Thracia (−5 tribute)`) && L.includes(`⛓ ${st.players[1].name} captured one of your generals in Thracia`) && L.includes('📈 Inflation: every price is now ×2') && L.length === 5, `the summary: ${L.join(' / ')}`);
+  ok(L[0] === `🗡 ${st.players[2].name} broke your treaty: their 40 talents are yours` && L.includes(`🏳 ${st.players[1].name} took ${P[th].name} (−15 tribute)`) && L.includes(`⛓ ${st.players[1].name} captured one of your generals in ${P[th].name}`) && L.includes('📈 Inflation: every price is now ×2') && L.length === 5, `the summary: ${L.join(' / ')}`);
   ok(H.away([{ kind: 'tribute', pid: 1, amount: 30 }, { kind: 'move', pid: 1 }], v, 0).length === 0, 'a quiet turn says nothing');
 }
 // ---- the view hides the secrets ----
 { const st = G(4, 11), v = V(st); ok(v.players.every(p => p.persona == null) && v.seed === 0 && st.players.some(p => p.persona), 'the view hides the bots\' personalities and the dice');
   st.phase = 'over'; ok(V(st).players.some(p => p.persona), 'and shows them when the war is over'); }
 
+{ const ui = require("fs").readFileSync(require("path").join(__dirname, "..", "ui.js"), "utf8"), m = ui.match(/city \(\+(\d+) tribute\)/); ok(!m && /city \(\+\$\{LR\.CITY_TRIB\} tribute\)/.test(ui), `the province card says what a city really pays (${LR.CITY_TRIB}), not a number typed in${m ? ": it says " + m[1] : ""}`); }
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
