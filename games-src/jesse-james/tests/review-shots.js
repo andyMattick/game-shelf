@@ -1,54 +1,49 @@
-// The graphics review's screenshots: title, Jesse's screen, a lawman's screen with the cloud and last-seen, a bot's
-// route beat, the wanted-poster reveal, a robbery, recognized, game over; desktop 1280x800 and phone 390x844.
-//   NODE_PATH=$(npm root -g) node tests/review-shots.js <prefix: before|after> [desktop|phone]
-const { chromium } = require('playwright'); const sleep = ms => new Promise(r => setTimeout(r, ms));
-const URL = require('./serve.js').url, OUT = __dirname + '/shots/', PRE = process.argv[2] || 'after';
-const ONLY = process.argv[3];
-(async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const errs = [];
-  for (const [W, H, tag] of [[1280, 800, 'desktop'], [390, 844, 'phone']]) {
-    if (ONLY && ONLY !== tag) continue;
-    const shot = async (p, name) => { await p.screenshot({ path: OUT + `${PRE}-${tag}-${name}.jpg`, quality: 80 }); console.log(tag, name); };
+// The graphics review's screens in today's game (Gang v Gang, rival gangs), desktop 1280x800 and phone 390x844: title,
+// the gangs' screen, a bot lawman's route beat, the show-yourself beat, a robbery, a recognized band, the result and
+// the map after it; then the posse's screen: its start, the gangs' travel-log beat, the show-yourself beat, and the
+// riders seen on its own move.
+//   NODE_PATH=$(npm root -g) node tests/review-shots.js [prefix: before|after] [desktop|phone]
+// SHOTS=<dir> saves <prefix>-<size>-<n>-<name>.jpg there, on the 3D board; without it nothing is written and the run
+// only says whether each screen was reached (on the flat map, quicker beats). Up to three chases a side are played to
+// reach them all. The two sizes run side by side.
+const { chromium } = require('playwright');
+const kit = require('./play-kit.js');
+const PRE = process.argv[2] || 'after', ONLY = process.argv[3];
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+// the show-yourself beat itself (a witness, a hidden officer and a closed safehouse are 'show' steps too)
+const SHOW = () => window.__jj.R._debug.step().kind === 'show' && /^Show-yourself/.test(window.__jj.R.caption() || '');
+const errs = [];
+async function size(W, H, tag) {
+  const b = await kit.launch(chromium);
+  try {
     const p = await b.newPage({ viewport: { width: W, height: H } }); p.on('pageerror', e => errs.push(tag + ': ' + e.message));
-    await p.goto(URL); await p.evaluate(() => localStorage.clear()); await p.reload(); await sleep(500);
-    await shot(p, '1-title');
-    // Jesse vs 4 bot lawmen
-    await p.click('#startBots');
-    await p.waitForFunction(() => { const g = __jj.S.game; return g && g.turn === 0 && g.phase === 'play' && !__jj.R.busy(); }, null, { timeout: 60000 });
-    await sleep(2500); await shot(p, '2-jesse-start');
-    await p.evaluate(() => { window.JJ_TEST_SPEED = 0.6; });
-    const want = { route: 0, show: 0, rob: 0, recog: 0 };
-    for (let k = 0; k < 900 && (want.route + want.show + want.recog < 3); k++) {
-      const r = await p.evaluate(() => { const g = __jj.S.game, R = __jj.R, s = R._debug.step(); if (g.phase === 'over') return 'over'; if (s.kind) return s.kind; if (g.turn === 0 && !R.busy() && g.phase === 'play') { if (g.recog) return 'recog'; __jj.commit(0, __jj.JJ.botAction(g, 0)); } return ''; });
-      if (r === 'over') break;
-      if (r === 'route' && !want.route) { want.route = 1; await sleep(300); await shot(p, '3-jesse-bot-route'); }
-      if (r === 'show' && !want.show) { want.show = 1; await sleep(700); await shot(p, '4-poster'); }
-      if (r === 'rob' && !want.rob) { want.rob = 1; await sleep(500); await shot(p, '5-robbery'); }
-      if (r === 'recog' && !want.recog) { want.recog = 1; await sleep(1500); await shot(p, '6-recognized'); await p.evaluate(() => { const g = __jj.S.game; __jj.commit(0, __jj.JJ.botAction(g, 0)); }); }
-      await sleep(120);
-    }
+    const snap = kit.shooter(p, `${PRE}-${tag}-`), got = [], shot = name => async () => { got.push(name); await snap(name); console.log(tag, name); };
+    const speed = v => p.evaluate(x => { window.JJ_TEST_SPEED = x; }, v);
+    // a side's chases, until every wanted screen was reached once (three at most)
+    const chases = async (side, first, wants) => { let left = wants; for (let n = 0; n < 3 && left.length; n++) {
+      await kit.start(p, { side, speed: kit.SHOTS ? 0.3 : 0.1, gl: !!kit.SHOTS, title: n || !first.title ? null : first.title });
+      if (!n) { ok(await kit.myTurn(p), `${tag}: ${side === 'j' ? 'the gangs' : 'the posse'}: my first move`); await first.start(); }
+      await kit.auto(p, false); const miss = await kit.hunt(p, left, 150000); left = left.filter(w => miss.includes(w.name)); } return left.map(w => w.name); };
+    // ---- both gangs against the bot posse ----
+    const REC = kit.mine('(() => { const F = J.full(), w = J.S.gsel && J.S.gsel.who; return !!F && !!w && w.some(r => F.secret.nc[r]) && !!document.querySelector("#wanted"); })()');
+    let miss = await chases('j', { title: async () => { ok(await p.isVisible('#title'), `${tag}: the title shows`); await shot('1-title')(); }, start: shot('2-gangs-start') },
+      [{ name: '3-bot-route', when: kit.beat('route'), then: shot('3-bot-route') }, { name: '4-show-yourself', when: SHOW, then: shot('4-show-yourself') }, { name: '5-robbery', when: kit.beat('rob'), then: shot('5-robbery') }, { name: '6-recognized', when: REC, then: shot('6-recognized') }]);
+    ok(!miss.length, `${tag}: the gangs' screens were all reached${miss.length ? ': not ' + miss.join(', ') : ''}`);
     // to the end quickly
-    await p.evaluate(() => { window.JJ_TEST_SPEED = 0.05; localStorage.setItem('jj:fast', 'true'); });
-    for (let k = 0; k < 3000; k++) { const r = await p.evaluate(() => { const g = __jj.S.game; if (g.phase === 'over') return 'over'; if (g.turn === 0 && !__jj.R.busy() && g.phase === 'play') __jj.commit(0, __jj.JJ.botAction(g, 0)); return ''; }); if (r) break; await sleep(100); }
-    await p.waitForSelector('.overlay .sheet h2', { timeout: 30000 }).catch(() => {}); await sleep(1200); await shot(p, '7-gameover');
-    await p.evaluate(() => { const b2 = [...document.querySelectorAll('.overlay button')].find(x => /Look at the map/.test(x.textContent)); if (b2) b2.click(); }); await sleep(2500); await shot(p, '8-gameover-map');
-    // the posse's screen
-    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); }); await p.reload(); await sleep(300);
-    await p.click('#sidePick [data-s=l]'); await p.click('#startBots');
-    const lawTurn = () => p.waitForFunction(() => { const g = __jj.S.game; if (!g || g.phase !== 'play' || __jj.R.busy()) return false; const pl = g.players.find(q => q.pieces.includes(g.turn)); return !pl.bot; }, null, { timeout: 120000, polling: 200 });
-    await lawTurn(); await sleep(2500); await shot(p, '9-posse-start');
-    await p.evaluate(() => { window.JJ_TEST_SPEED = 0.6; });
-    let gotLog = 0, gotSeen = 0;
-    for (let k = 0; k < 900 && !gotSeen; k++) {
-      const r = await p.evaluate(() => { const g = __jj.S.game, R = __jj.R, s = R._debug.step(); if (g.phase === 'over') return 'over'; if (s.kind) return s.kind; const pl = g.players.find(q => q.pieces.includes(g.turn)); if (!R.busy() && g.phase === 'play' && !pl.bot) { if (g.sightings.length && g.turn === 1) return 'seen'; __jj.commit(g.turn, __jj.JJ.botAction(__jj.JJ.fog ? __jj.JJ.fog(g) : g, g.turn)); } return ''; });
-      if (r === 'over') break;
-      if (r === 'log' && !gotLog) { gotLog = 1; await sleep(300); await shot(p, '10-posse-logbeat'); }
-      if (r === 'show') { await sleep(700); await shot(p, '11-posse-poster'); }
-      if (r === 'seen') { gotSeen = 1; await sleep(2000); await shot(p, '12-posse-cloud'); }
-      await sleep(120);
-    }
-    await p.close();
-  }
-  console.log('page errors', errs); await b.close();
-})();
+    await speed(0.05); await p.evaluate(() => { localStorage.setItem('jj:fast', 'true'); window.__skip = true; });
+    ok(await p.waitForSelector('#overlayRoot .sheet .tierBadge', { timeout: 120000 * kit.SLOW }).then(() => true).catch(() => false), `${tag}: the result sheet`); await shot('7-gameover')();
+    await p.evaluate(() => { const b2 = [...document.querySelectorAll('#overlayRoot .sheet button')].find(x => /Look at the map/.test(x.textContent)); if (b2) b2.click(); });
+    ok(await p.waitForFunction(() => !document.querySelector('#overlayRoot .overlay') && !!document.querySelector('#overAgain'), null, { timeout: 20000 * kit.SLOW }).then(() => true).catch(() => false), `${tag}: Look at the map shows the map, with the way back to the result`); await shot('8-gameover-map')();
+    // ---- the posse against two bot gangs ----
+    const SEEN = kit.mine('(J.uiNow().sights || []).length > 0');
+    miss = await chases('l', { start: shot('9-posse-start') },
+      [{ name: '10-posse-logbeat', when: kit.beat('log'), then: shot('10-posse-logbeat') }, { name: '11-posse-show-yourself', when: SHOW, then: shot('11-posse-show-yourself') }, { name: '12-posse-riders-seen', when: SEEN, then: shot('12-posse-riders-seen') }]);
+    ok(!miss.length, `${tag}: the posse's screens were all reached${miss.length ? ': not ' + miss.join(', ') : ''}`);
+  } finally { await b.close(); }
+}
+(async () => {
+  // the two sizes side by side, a browser each
+  await Promise.all([[1280, 800, 'desktop'], [390, 844, 'phone']].filter(a => !ONLY || ONLY === a[2]).map(a => size(...a).catch(e => { fails++; console.log(`FAIL ${a[2]}: stopped: ${e.stack || e}`); })));
+  ok(!errs.length, 'no page errors ' + errs.join(' | '));
+  console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
