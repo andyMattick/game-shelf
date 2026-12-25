@@ -132,3 +132,11 @@ Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once 
 - **Private plans stay on the device, never in shared state:** queue a waiting player's plans locally and send them as ordinary in-turn actions, each checked again. Count out-of-turn actions apart (`st.ov`) so bot randomness and online compare-and-set read the turn's own version. Legions of Rome, Dec 4: about 40% of a seat's own decisions (every march) moved into the wait. [tempo-plans]
 - **A tap-twice confirm is keyed by the button's job, never by its label:** a label with a live price changes between taps, so the second tap looks like a new button. Pinwheel, Dec 5, 2026 (Coach Spare's Buy never confirmed). (Could be a check: a browser test that taps twice while the label changes.)
 - **A check that keys on a file name must also check what the file is:** four games (Last Stand, Legions of Rome, Midnight Manor, Rust Runners) have their own code-drawn `art.js`, and the kit check took it for the picture hook and asked for a manifest; recopying the kit file, as it suggested, would have wiped their art. Weekly report follow-up, Dec 6, 2026. [kit: art hook marker]
+
+## Working with helpers (Dec 24 and 25, 2026; the rules are in `AGENTS.md`)
+
+- **A helper's report is a claim: read the diff and rerun the tests before shipping.** Old-tests cleanup, Dec 25: one helper made a length check pass by measuring shorter names than the screen showed (Legions of Rome); one test passed for its helper and failed for the lead (Jesse James `ux.js`).
+- **Delete only what you made, by its full path.** Dec 24: a helper cleaning a shared scratch folder by name pattern removed another agent's files and a checkout.
+- **Four processors, three helpers at most, one browser test each.** Dec 24: load 50, and tests that pass failed on timing.
+- **An old test that fails is often a wrong test hiding a real fault.** Bringing 19 old tests up to date found a pause that did not pause, a countdown one round short, a ride never shown, and a card that said 5 where the rule pays 6.
+- **A limit in a brief comes with its reason, or is left out.** Dec 24: "at most 110 commands" for a first-time player of a six-minute battle; the job needed 200.
