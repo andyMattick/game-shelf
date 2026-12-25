@@ -6,7 +6,8 @@
 // - the resource flows: every income, plunder, raid and card-money event carries the right numbers;
 // - intents come from the bots' planner and read "Next <power> turn:"; "while you were away"; the tour's steps.
 const E = require('../engine.js'), Bots = require('../bots.js'), H = require('../help.js');
-const NG = +process.argv[2] || 50;
+const { fork } = require('child_process');
+const PART = process.argv[2] === '--games', NG = PART ? 0 : +process.argv[2] || 50; // --games from to, or --games hidden: a helper process
 let pass = 0, fail = 0; const VERBOSE = process.env.VERBOSE !== '0';
 const ok = (c, m) => { if (c) { pass++; if (VERBOSE) console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const info = m => console.log('     ' + m);
@@ -20,6 +21,63 @@ const touch = st => { Object.defineProperty(st, '_m', { value: Math.random(), en
 function addU(st, k, pw, at, n) { for (let i = 0; i < (n || 1); i++) st.u.push({ id: st.nid++, k, pw, at, mv: 0, hit: 0, on: null, from: null, cm: 0, ul: 0, bomb: 0, amph: null, raid: 0 }); touch(st); }
 // play bots until power pw must act at the step wanted
 function until(st, pred, cap) { let k = 0; while (st.phase === 'play' && !pred(st) && k++ < (cap || 3000)) { const a = E.actor(st); st = E.apply(st, a, Bots.botAction(st, a)); } return st; }
+
+// ---------- the advice reads only what the seat may see ----------
+function shuffleHidden(st, pw, seed) {
+  const s = JSON.parse(JSON.stringify(st)); s.seed = (s.seed ^ 0x5bd1e995 ^ seed) | 0;
+  const pers = Object.keys(Bots.PERSONAS); s.players.forEach((p, i) => { if (s.ctrl[pw] !== i) p.persona = pers[(i + seed) % pers.length]; });
+  if (s.ev) s.ev.deck = s.ev.deck.slice().reverse().concat(['ghost-card']);
+  if (s.sig) { const mine = E.friendly(s, pw, s.turn), N = E.nodes(s); if (!mine) { for (const o of s.sig.orders || []) o.to = (o.to + 1 + seed) % N.length; s.sig.decoys = (s.sig.decoys || []).concat([{ from: 0, to: 1, size: 'L', kind: 'arm' }]); } else if (s.sig.tel) { s.sig.tel.lvl = 5 - s.sig.tel.lvl; s.sig.tel.attacks = s.sig.tel.attacks.slice().reverse(); } }
+  return s;
+}
+function checkHidden() {
+  let same = 0, diff = 0, ints = 0; const bad = [];
+  for (const [th, seed, opt] of [['eastern', 8, { signals: true, events: true, weather: true }], ['pacific', 18, { signals: true, events: true, weather: true }], ['eastern', 28, {}]]) {
+    let st = G(th, seed, 0, opt), k = 0;
+    while (st.phase === 'play' && k++ < 700) {
+      const a = E.actor(st);
+      if (k % 4 === 0) for (const pw of st.players[0].powers.slice(0, 2)) {
+        H.clearCache(); const A1 = JSON.stringify(H.advice(V(st, pw), pw)), I1 = JSON.stringify(H.intents(V(st, pw), pw));
+        const s2 = shuffleHidden(st, pw, k); H.clearCache(); const A2 = JSON.stringify(H.advice(V(s2, pw), pw)), I2 = JSON.stringify(H.intents(V(s2, pw), pw));
+        if (A1 === A2 && I1 === I2) same++; else { diff++; if (bad.length < 2) bad.push(`${st.step}: ${A1.slice(0, 120)} / ${A2.slice(0, 120)}`); }
+        if (I1 !== '[]') ints++;
+      }
+      st = E.apply(st, a, Bots.botAction(st, a));
+    }
+  }
+  return { same, diff, ints, bad };
+}
+
+// ---------- every checklist against the rules, over real games ----------
+function checkGames(from, to) {
+  const tally = { buy: [0, 0], place: [0, 0], move: [0, 0], retreat: [0, 0] }, bad = []; let rule = 0, reasons = 0;
+  for (let g = from; g < to; g++) {
+    const th = g % 3 === 2 ? 'pacific' : 'eastern', n = th === 'pacific' && g % 2 ? 3 : 2;
+    let st = E.newGame({ theater: th, seed: 1000 + g * 37, players: Array.from({ length: n }, (_, i) => ({ name: 'B' + i, bot: true })), options: { length: 'short', rounds: 6, signals: g % 2 === 0, events: g % 4 < 2, weather: g % 3 === 0 } }), k = 0;
+    while (st.phase === 'play' && k++ < 4000) {
+      const a = E.actor(st), v = ['buy', 'place', 'combat', 'noncombat', 'battle'].includes(st.step) ? V(st, a) : null, cmp = (key, c, e, what) => { const agree = c.ok === !e; tally[key][agree ? 0 : 1]++; if (!agree && bad.length < 6) bad.push(`${key} ${what}: rules "${e}" vs ${texts(c).join(', ')}`); };
+      if (st.step === 'buy' && k % 2 === 0) for (const kk of E.KINDS.concat(['hut', 'cipher'])) cmp('buy', H.buyChecklist(v, a, kk), E.check(st, a, { t: 'buy', k: kk, n: 1 }), kk);
+      if (st.step === 'place') { const h = st.held[a]; for (const kk of Object.keys(h).filter(q => h[q] > 0)) for (let x = 0; x < E.nodes(st).length; x += (k % 3) + 1) cmp('place', H.placeChecklist(v, a, kk, x), E.check(st, a, { t: 'place', at: x, k: kk, n: 1 }), `${kk}@${x}`); }
+      if ((st.step === 'combat' || st.step === 'noncombat') && k % 3 === 0) {
+        const srcs = []; for (let x = 0; x < E.nodes(st).length; x++) { const mv = E.unitsAt(st, x).filter(u => u.pw === a && u.on == null && E.mvLeft(u) > 0); if (mv.length) srcs.push([x, mv]); }
+        for (const [x, mv] of srcs.filter((_, i) => i % 5 === k % 5).slice(0, 2)) {
+          const u = {}; for (const q of mv) if (!(st.step === 'combat' && q.k === 'aa')) u[q.k] = (u[q.k] || 0) + 1;
+          const groups = [u, ...Object.keys(u).map(kk => ({ [kk]: 1 }))];
+          for (const uu of groups) { if (!E.tot(uu)) continue; for (let y = 0; y < E.nodes(st).length; y++) { if (y === x) continue; const c = H.moveChecklist(v, a, x, y, uu), e = E.check(st, a, { t: 'move', from: x, to: y, u: uu }); cmp('move', c, e, `${x}>${y}`); if (!c.ok) { reasons++; if (c.missing.includes('rule')) rule++; } } }
+        }
+      }
+      if (st.step === 'battle' && st.battle && E.actor(st) === st.battle.A) cmp('retreat', H.retreatChecklist(v, a), E.check(st, a, { t: 'retreat' }), st.battle.stage);
+      st = E.apply(st, a, Bots.botAction(st, a));
+    }
+  }
+  return { tally, bad, rule, reasons };
+}
+// these two take the longest: helper processes play them while this one goes on, and their answers are read at the end
+if (PART) { process.send(process.argv[3] === 'hidden' ? checkHidden() : checkGames(+process.argv[3], +process.argv[4])); process.disconnect(); return; }
+const t0 = Date.now(), HELP = 3, helper = (...a) => new Promise((res, rej) => {
+  const c = fork(__filename, ['--games', ...a]); let got = null;
+  c.on('message', m => { got = m; }); c.on('exit', code => (got ? res(got) : rej(new Error('a helper process stopped with code ' + code))));
+}), helpers = [helper('hidden'), ...Array.from({ length: HELP }, (_, i) => helper(Math.floor(NG * i / HELP), Math.floor(NG * (i + 1) / HELP)))];
 
 // ---------- the advice line, staged ----------
 { // buy: Berlin under threat, with a factory there: infantry holds it cheapest, with the count and the price
@@ -102,31 +160,6 @@ function until(st, pred, cap) { let k = 0; while (st.phase === 'play' && !pred(s
   st = G('eastern', 77, 0, { signals: true }); st.money[0] = 50; st.sig.lvl[1] = 0; c = H.buyChecklist(V(st, 0), 0, 'cipher'); ok(!c.ok && texts(c).includes("✗ the enemy can't read your code at all yet"), `a cipher when nobody reads you: ${texts(c).join(' | ')}`);
 }
 
-// ---------- the advice reads only what the seat may see ----------
-function shuffleHidden(st, pw, seed) {
-  const s = JSON.parse(JSON.stringify(st)); s.seed = (s.seed ^ 0x5bd1e995 ^ seed) | 0;
-  const pers = Object.keys(Bots.PERSONAS); s.players.forEach((p, i) => { if (s.ctrl[pw] !== i) p.persona = pers[(i + seed) % pers.length]; });
-  if (s.ev) s.ev.deck = s.ev.deck.slice().reverse().concat(['ghost-card']);
-  if (s.sig) { const mine = E.friendly(s, pw, s.turn), N = E.nodes(s); if (!mine) { for (const o of s.sig.orders || []) o.to = (o.to + 1 + seed) % N.length; s.sig.decoys = (s.sig.decoys || []).concat([{ from: 0, to: 1, size: 'L', kind: 'arm' }]); } else if (s.sig.tel) { s.sig.tel.lvl = 5 - s.sig.tel.lvl; s.sig.tel.attacks = s.sig.tel.attacks.slice().reverse(); } }
-  return s;
-}
-{ let same = 0, diff = 0, ints = 0; const bad = [];
-  for (const [th, seed, opt] of [['eastern', 8, { signals: true, events: true, weather: true }], ['pacific', 18, { signals: true, events: true, weather: true }], ['eastern', 28, {}]]) {
-    let st = G(th, seed, 0, opt), k = 0;
-    while (st.phase === 'play' && k++ < 700) {
-      const a = E.actor(st);
-      if (k % 4 === 0) for (const pw of st.players[0].powers.slice(0, 2)) {
-        H.clearCache(); const A1 = JSON.stringify(H.advice(V(st, pw), pw)), I1 = JSON.stringify(H.intents(V(st, pw), pw));
-        const s2 = shuffleHidden(st, pw, k); H.clearCache(); const A2 = JSON.stringify(H.advice(V(s2, pw), pw)), I2 = JSON.stringify(H.intents(V(s2, pw), pw));
-        if (A1 === A2 && I1 === I2) same++; else { diff++; if (bad.length < 2) bad.push(`${st.step}: ${A1.slice(0, 120)} / ${A2.slice(0, 120)}`); }
-        if (I1 !== '[]') ints++;
-      }
-      st = E.apply(st, a, Bots.botAction(st, a));
-    }
-  }
-  ok(diff === 0 && same > 150 && ints > 20, `advice and intents read only the seat's view (${same} states, ${ints} with intents, ${diff} changed by hidden information${bad.length ? ': ' + bad.join(' // ') : ''})`);
-}
-
 // ---------- intents ----------
 { let st = G('eastern', 11); H.clearCache(); const I = H.intents(V(st, 0), 0);
   ok(I.length > 0 && I.every(g => g.pw === 1 && /^Next Soviet Union turn: likely attacks .+ with \d+ units? from .+ \(\d+% to win if nothing changes\)$/.test(g.text) && g.n === E.tot(g.u)), `Germany's first turn: ${I.length} Soviet intents ("${I[0] && I[0].text}")`);
@@ -134,33 +167,6 @@ function shuffleHidden(st, pw, seed) {
   const c = JSON.parse(JSON.stringify(st)); Object.assign(c, { turn: 1, step: 'combat', battles: [], battle: null, capT: {}, cart: {} }); for (const u of c.u) Object.assign(u, { mv: 0, from: null, cm: 0 });
   const plan = Bots.makePlan(c, 1); ok(plan.orders.some(o => o.to === I[0].to), 'the top intent is a target of the Soviet bot\'s own plan from this board');
   st = until(st, s => s.turn === 1 && s.step === 'combat'); H.clearCache(); ok(H.intents(V(st, 0), 0).length === 0, 'no intents while the enemy is moving (its real moves are on the map)');
-}
-
-// ---------- every checklist agrees with the rules over real games ----------
-{ const tally = { buy: [0, 0], place: [0, 0], move: [0, 0], retreat: [0, 0] }, bad = []; let rule = 0, reasons = 0;
-  const t0 = Date.now();
-  for (let g = 0; g < NG; g++) {
-    const th = g % 3 === 2 ? 'pacific' : 'eastern', n = th === 'pacific' && g % 2 ? 3 : 2;
-    let st = E.newGame({ theater: th, seed: 1000 + g * 37, players: Array.from({ length: n }, (_, i) => ({ name: 'B' + i, bot: true })), options: { length: 'short', rounds: 6, signals: g % 2 === 0, events: g % 4 < 2, weather: g % 3 === 0 } }), k = 0;
-    while (st.phase === 'play' && k++ < 4000) {
-      const a = E.actor(st), v = V(st, a), cmp = (key, c, e, what) => { const agree = c.ok === !e; tally[key][agree ? 0 : 1]++; if (!agree && bad.length < 6) bad.push(`${key} ${what}: rules "${e}" vs ${texts(c).join(', ')}`); };
-      if (st.step === 'buy' && k % 2 === 0) for (const kk of E.KINDS.concat(['hut', 'cipher'])) cmp('buy', H.buyChecklist(v, a, kk), E.check(st, a, { t: 'buy', k: kk, n: 1 }), kk);
-      if (st.step === 'place') { const h = st.held[a]; for (const kk of Object.keys(h).filter(q => h[q] > 0)) for (let x = 0; x < E.nodes(st).length; x += (k % 3) + 1) cmp('place', H.placeChecklist(v, a, kk, x), E.check(st, a, { t: 'place', at: x, k: kk, n: 1 }), `${kk}@${x}`); }
-      if ((st.step === 'combat' || st.step === 'noncombat') && k % 3 === 0) {
-        const srcs = []; for (let x = 0; x < E.nodes(st).length; x++) { const mv = E.unitsAt(st, x).filter(u => u.pw === a && u.on == null && E.mvLeft(u) > 0); if (mv.length) srcs.push([x, mv]); }
-        for (const [x, mv] of srcs.filter((_, i) => i % 5 === k % 5).slice(0, 2)) {
-          const u = {}; for (const q of mv) if (!(st.step === 'combat' && q.k === 'aa')) u[q.k] = (u[q.k] || 0) + 1;
-          const groups = [u, ...Object.keys(u).map(kk => ({ [kk]: 1 }))];
-          for (const uu of groups) { if (!E.tot(uu)) continue; for (let y = 0; y < E.nodes(st).length; y++) { if (y === x) continue; const c = H.moveChecklist(v, a, x, y, uu), e = E.check(st, a, { t: 'move', from: x, to: y, u: uu }); cmp('move', c, e, `${x}>${y}`); if (!c.ok) { reasons++; if (c.missing.includes('rule')) rule++; } } }
-        }
-      }
-      if (st.step === 'battle' && st.battle && E.actor(st) === st.battle.A) cmp('retreat', H.retreatChecklist(v, a), E.check(st, a, { t: 'retreat' }), st.battle.stage);
-      st = E.apply(st, a, Bots.botAction(st, a));
-    }
-  }
-  info(`checklists against IFE.check: ${Object.keys(tally).map(k => `${k} ${tally[k][0]} agree / ${tally[k][1]} disagree`).join('; ')}`);
-  for (const key in tally) ok(tally[key][1] === 0 && tally[key][0] > (key === 'retreat' ? 100 : 1000), `the ${key} checklist agrees with IFE.check (${tally[key][0]} checks${tally[key][1] ? `, ${tally[key][1]} disagree: ${bad.filter(b => b.startsWith(key)).join(' / ')}` : ''})`);
-  info(`${NG} games in ${Math.round((Date.now() - t0) / 1000)} s; the move checklist named the reason itself in ${reasons - rule} of ${reasons} refusals (${Math.round((reasons - rule) / Math.max(1, reasons) * 100)}%), and gave the rules' own words for the rest`);
 }
 
 // ---------- resource flows: every gain and loss of money carries its numbers ----------
@@ -202,13 +208,31 @@ function shuffleHidden(st, pw, seed) {
 }
 
 // ---------- the tour ----------
-ok(H.TOUR.length >= 6 && H.TOUR.length <= 10 && H.TOUR.every(t => t.id && t.title && t.target && t.text.length > 60 && t.text.length < 420), `the tour has ${H.TOUR.length} steps, each with a title, a target and a short text`);
-ok(H.TOUR.filter(t => t.wait === 'act').length === 1 && /Try it now/.test(H.TOUR.find(t => t.wait === 'act').title), 'one step says "Try it now" and waits for the real action');
-ok(H.tourSteps({ signals: false }).length === H.TOUR.length - 1 && H.tourSteps({ signals: true }).length === H.TOUR.length, 'the Signals step shows only when Signals is on');
-ok(['goal', 'steps', 'buy', 'try', 'orders', 'attack', 'enemy', 'land', 'income'].join() === H.TOUR.map(t => t.id).join(), 'the steps follow a first turn: goal, the five steps, buying, try it, orders, attack, enemy plans, landing planes, income');
+const steps = o => H.tourSteps(o).map(t => t.id).join(), SIM = { simul: true, signals: true }, TURNS = { simul: false, signals: true };
+for (const [mode, o] of [['simultaneous rounds', SIM], ['taking turns', TURNS]]) {
+  const T = H.tourSteps(o);
+  ok(T.length >= 6 && T.length <= 10 && T.every(t => t.id && t.title && t.target && t.text.length > 60 && t.text.length < 420), `${mode}: the tour has ${T.length} steps, each with a title, a target and a short text (longest ${Math.max(...T.map(t => t.text.length))})`);
+  ok(new Set(T.map(t => t.id)).size === T.length, `${mode}: no step comes twice`);
+  ok(T.filter(t => t.wait === 'act').length === 1 && /Try it now/.test(T.find(t => t.wait === 'act').title), `${mode}: one step says "Try it now" and waits for the real action`);
+}
+ok(H.TOUR.every(t => H.tourSteps(SIM).includes(t) || H.tourSteps(TURNS).includes(t)), 'every step belongs to a tour somebody sees');
+ok(H.tourSteps({ signals: false }).length === H.tourSteps(TURNS).length - 1 && !steps({ signals: false }).split(',').includes('orders') && steps(TURNS).split(',').includes('orders'), 'taking turns, the Signals step shows only when Signals is on');
+ok(steps({ simul: true, signals: false }) === steps(SIM), 'in simultaneous rounds the codebreakers work with Signals off too, so their steps always show');
+ok(steps(TURNS) === 'goal,steps,buy,try,orders,attack,enemy,land,defences,income', 'taking turns, the steps follow a first turn: goal, the five steps, buying, try it, orders, attack, enemy plans, landing planes, wire and mines, income');
+ok(steps(SIM) === 'goal,round,buy,try,code,plan,labels,enemy,defences,clash', 'in simultaneous rounds they follow a first round: goal, everyone at once, buying, try it, orders in code, planning, labels, enemy plans, wire and mines, battles and Reinforce');
 
 // ---------- every advice line is short enough for the dock ----------
 { let longest = ''; for (const th of ['eastern', 'pacific']) { let st = G(th, 31, 0, { signals: true, events: true, weather: true }), k = 0; while (st.phase === 'play' && k++ < 900) { const a = E.actor(st); if (k % 3 === 0) { H.clearCache(); for (const x of H.advice(V(st, a), a)) if (x.text.length > longest.length) longest = x.text; } st = E.apply(st, a, Bots.botAction(st, a)); } }
   ok(longest.length <= 190, `advice lines stay short (longest ${longest.length}: "${longest}")`); }
 
-console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+// ---------- every checklist agrees with the rules over real games ----------
+Promise.all(helpers).then(([hid, ...parts]) => {
+  { const { same, diff, ints, bad } = hid;
+  ok(diff === 0 && same > 150 && ints > 20, `advice and intents read only the seat's view (${same} states, ${ints} with intents, ${diff} changed by hidden information${bad.length ? ': ' + bad.join(' // ') : ''})`); }
+  const tally = { buy: [0, 0], place: [0, 0], move: [0, 0], retreat: [0, 0] }, bad = []; let rule = 0, reasons = 0;
+  for (const q of parts) { for (const k in tally) { tally[k][0] += q.tally[k][0]; tally[k][1] += q.tally[k][1]; } bad.push(...q.bad); rule += q.rule; reasons += q.reasons; }
+  info(`checklists against IFE.check: ${Object.keys(tally).map(k => `${k} ${tally[k][0]} agree / ${tally[k][1]} disagree`).join('; ')}`);
+  for (const key in tally) ok(tally[key][1] === 0 && tally[key][0] > (key === 'retreat' ? 100 : 1000), `the ${key} checklist agrees with IFE.check (${tally[key][0]} checks${tally[key][1] ? `, ${tally[key][1]} disagree: ${bad.filter(b => b.startsWith(key)).join(' / ')}` : ''})`);
+  info(`${NG} games in ${Math.round((Date.now() - t0) / 1000)} s; the move checklist named the reason itself in ${reasons - rule} of ${reasons} refusals (${Math.round((reasons - rule) / Math.max(1, reasons) * 100)}%), and gave the rules' own words for the rest`);
+  console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+}, e => { console.log('FAIL ' + e.message); process.exit(1); });

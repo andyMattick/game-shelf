@@ -17,8 +17,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         const Pt = D.provPt(q); D.view(yaw, pitch, dk, Pt[0], Pt[2]); D.snap();
         // the anchor itself: ray-pick through its own screen point must hit the same province
         const sp = D.project([Pt[0], D.ground(Pt[0], Pt[2] + 0.35), Pt[2] + 0.35]); if (!sp || sp[0] < 0 || sp[1] < 0) continue; seen++;
-        const g = D.pick(sp[0], sp[1]); const id = g ? window.LRMap.at(g[0] * 60 + 1080, g[2] * 60 + 775) : -9;
-        const want = window.LRMap.at(Pt[0] * 60 + 1080, (Pt[2] + 0.35) * 60 + 775);
+        const g = D.pick(sp[0], sp[1]); const id = g ? window.LRMap.at(g[0] * 60 + window.LRMap.W / 2, g[2] * 60 + window.LRMap.H / 2) : -9;
+        const want = window.LRMap.at(Pt[0] * 60 + window.LRMap.W / 2, (Pt[2] + 0.35) * 60 + window.LRMap.H / 2);
         if (id === want) ok++; else { bad++; miss.push(P[q].name + '→' + id); }
         const h = D.hit(sp[0], sp[1]); if (h && h.pid == null) { hitN++; if ((h.kind === 'sea' ? 100 + h.id : h.id) === want) hitOk++; }
       }
@@ -37,7 +37,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     return { to, leader: L.S.leader, name: L.LR.P[to].name, v: st.v };
   });
   await sleep(600);
-  const sp = await p.evaluate(to => { const D = window.__lr.R._debug; const Pt = D.provPt(to); for (const [dx, dz] of [[0, 0.45], [0.3, 0.3], [-0.35, 0.2], [0, -0.4]]) { const x = Pt[0] + dx, z = Pt[2] + dz; if (window.LRMap.at(x * 60 + 1080, z * 60 + 775) !== to) continue; const s = D.project([x, D.ground(x, z), z]); const h = D.hit(s[0], s[1]); if (h && h.id === to && h.pid == null) return s; } return null; }, setup.to);
+  const sp = await p.evaluate(to => { const D = window.__lr.R._debug; const Pt = D.provPt(to); for (const [dx, dz] of [[0, 0.45], [0.3, 0.3], [-0.35, 0.2], [0, -0.4]]) { const x = Pt[0] + dx, z = Pt[2] + dz; if (window.LRMap.at(x * 60 + window.LRMap.W / 2, z * 60 + window.LRMap.H / 2) !== to) continue; const s = D.project([x, D.ground(x, z), z]); const h = D.hit(s[0], s[1]); if (h && h.id === to && h.pid == null) return s; } return null; }, setup.to);
   if (sp) { const box = await p.$eval('#stage', e => { const r = e.getBoundingClientRect(); return [r.left, r.top]; }); await p.mouse.click(box[0] + sp[0], box[1] + sp[1]); }
   await sleep(2500);
   const after = await p.evaluate(l => { const L = window.__lr; return { loc: L.S.game.leaders[l].loc, v: L.S.game.v }; }, setup.leader);
@@ -53,9 +53,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const fake = { kind: 'prov', id: from, pid: st.turn }; void fake;
     // where can the legion this camp would send go?
     L.S.sel = null; L.S.leader = null; L.onTap({ kind: 'prov', id: from }); if (L.S.leader == null) return { retry: true }; const dests = [...L.LR.reach(st, L.S.leader, L.S.take).keys()].filter(q => st.own[q] === -1 || st.own[q] === st.turn); const leader = L.S.leader; L.S.sel = null; L.S.leader = null; L.refresh();
-    const to = dests[0], A = D.campPos(from, idx), B = D.provPt(to);
+    // the first place it may go that has a free spot of ground in view (another camp may cover the first one)
+    const A = D.campPos(from, idx); let to, sa, sb = null; for (to of dests) { const B = D.provPt(to);
     D.view(-1.3, 0.8, 0.3, (A[0] + B[0]) / 2, (A[2] + B[2]) / 2); D.snap();
-    const sa = D.project(A); let sb = null; for (const [dx, dz] of [[0, 0.45], [0.3, 0.3], [-0.35, 0.2], [0, -0.4], [0.5, 0]]) { const x = B[0] + dx, z = B[2] + dz; if (window.LRMap.at(x * 60 + 1080, z * 60 + 775) !== to) continue; const s2 = D.project([x, D.ground(x, z), z]); const h = D.hit(s2[0], s2[1]); if (h && h.id === to && h.pid == null) { sb = s2; break; } }
+    sa = D.project(A); for (const [dx, dz] of [[0, 0.45], [0.3, 0.3], [-0.35, 0.2], [0, -0.4], [0.5, 0]]) { const x = B[0] + dx, z = B[2] + dz; if (window.LRMap.at(x * 60 + window.LRMap.W / 2, z * 60 + window.LRMap.H / 2) !== to) continue; const s2 = D.project([x, D.ground(x, z), z]); const h = D.hit(s2[0], s2[1]); if (h && h.id === to && h.pid == null) { sb = s2; break; } } if (sb) break; }
     return { sa, sb, to, leader, v: st.v, name: L.LR.P[to].name, h: D.hit(sa[0], sa[1] - 4), n0: st.leaders.filter(x => x.alive && x.pid === st.turn && x.loc === to).length, pid: st.turn };
   }); }
   await sleep(500);
@@ -65,5 +66,5 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const dragged = da.v > dg.v && da.n > dg.n0;
   console.log(`${dragged ? 'PASS' : 'FAIL'} dragging a camp (grabbed ${JSON.stringify(dg.h)}) onto ${dg.name} marched it`); if (!dragged) fails++;
   console.log(errs.length ? 'PAGE ERRORS ' + errs.join(' | ') : 'no page errors'); console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
-  await b.close();
+  await b.close(); process.exit(fails ? 1 : 0);
 })();

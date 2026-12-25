@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   await p.click('#startBots'); await p.waitForTimeout(2000);
   await p.evaluate(() => { window.__lr.pause(); document.getElementById('gsPause').remove(); });
   const v0 = await p.evaluate(() => window.__lr.S.game.v);
-  await p.evaluate(() => { const ext = document.getElementById('cv').getContext('webgl').getExtension('WEBGL_lose_context'); ext.loseContext(); window.__ext = ext; });
+  await p.evaluate(() => { const cv = document.getElementById('cv'), ext = (cv.getContext('webgl2') || cv.getContext('webgl')).getExtension('WEBGL_lose_context'); ext.loseContext(); window.__ext = ext; });
   await p.waitForTimeout(800);
   const nav = p.waitForNavigation({ timeout: 15000 }).catch(() => null);
   await p.evaluate(() => window.__ext.restoreContext()); await nav; await p.waitForTimeout(2500);

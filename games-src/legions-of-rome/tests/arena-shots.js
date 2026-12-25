@@ -31,7 +31,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       return false;
     }
     const release = () => p.evaluate(() => { window.__lr.S.paused = false; });
-    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:bots', '2'); localStorage.setItem('lr:opts3', JSON.stringify({ weather: true, years: 5, arena: true })); }); await p.reload(); await sleep(800);
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:bots', '2'); localStorage.setItem('lr:opts3', JSON.stringify({ weather: true, years: 5, arena: true, olympics: false })); }); await p.reload(); await sleep(800);
     await shot('setup');
     ok(await p.evaluate(() => /How the war ends/.test(document.querySelector('#optPick').innerText) && /Arena battles/.test(document.querySelector('#optPick').innerText)), `${kind}: setup offers how the war ends (last Caesar / 3 / 5 / 8 years) and arena battles`);
     await p.click('#startBots'); await sleep(2500);

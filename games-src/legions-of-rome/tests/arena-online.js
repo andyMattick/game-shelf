@@ -9,7 +9,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const ctx = await b.newContext({ viewport: { width: 1000, height: 720 } });
   const A = await ctx.newPage(), B = await ctx.newPage(); const errs = [];
   for (const [P, tag] of [[A, 'A'], [B, 'B']]) { P.setDefaultTimeout(120000); P.on('pageerror', e => errs.push(tag + ': ' + e.message)); }
-  await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:opts3', JSON.stringify({ weather: true, years: 5, arena: true })); }); await A.reload(); await B.goto(URL); await sleep(600);
+  await A.goto(URL); await A.evaluate(() => { localStorage.clear(); localStorage.setItem('lr:tour', '"done"'); localStorage.setItem('lr:opts3', JSON.stringify({ weather: true, years: 5, arena: true, olympics: false })); }); await A.reload(); await B.goto(URL); await sleep(600);
   await A.bringToFront(); await A.fill('#myName', 'Alba'); await A.click('.tabs [data-mode=online]'); await A.click('#createRoom'); await sleep(800);
   const code = await A.$eval('#lobbyCode', e => e.textContent.trim());
   await B.bringToFront(); await B.fill('#myName', 'Brutus'); await B.click('.tabs [data-mode=online]'); await B.fill('#joinCode', code); await B.click('#joinRoom'); await sleep(1500);

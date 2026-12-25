@@ -1,4 +1,4 @@
-// node tests/save.js [theater]: pause, save and come back (Part A of the save brief), local games.
+// node tests/save.js [theater]: pause, save and come back (Part A of the save brief), local games taking turns.
 // (a) vs bots: a few moves, pause during the bot's turn (no bot moves while paused), Save and quit, reload, Continue:
 //     the state is identical, and play goes on to a normal finish (autopilot), with one result report.
 // (b) pass-and-play: Save and quit from the menu, reload with ?resume=1: the game comes back by itself.
@@ -9,7 +9,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 (async () => {
   const b = await launch(), errs = [];
   const p = await b.newPage({ viewport: { width: 1280, height: 800 } }); watch(p, errs, 'A');
-  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); localStorage.setItem('if:fast', 'true'); }, TH);
+  await p.goto(URL); await p.evaluate(th => { localStorage.clear(); localStorage.setItem('if:tour', '"done"'); localStorage.setItem('if:th', JSON.stringify(th)); localStorage.setItem('if:side', '"axis"'); localStorage.setItem('if:opts', JSON.stringify({ turns: true })); localStorage.setItem('if:fast', 'true'); }, TH);
   await p.reload(); await p.evaluate(() => { window.IF_TEST_SPEED = 0.05; window.__results = 0; window.addEventListener('arcade:result', () => window.__results++); });
   // ---- (a) vs bots
   await p.click('#startBots'); await sleep(1500);
@@ -20,9 +20,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   ok(await waitFor(p, () => { const s = JSON.parse(localStorage.getItem('arcade:save:if') || 'null'); return !!(s && s.payload && s.payload.game && ['combat', 'orders'].includes(s.payload.game.step) && s.payload.game.v === window.__if.S.game.v); }, null, 30000), 'the game saves after every move');
   // let the autopilot finish this turn, then pause while the bot plays
   await autopilot(p, true);
-  ok(await waitFor(p, () => { const st = window.__if.S.game; return st.turn !== 0 || st.round > 1; }, null, 400000), 'the human turn ends and the bot takes over');
-  await autopilot(p, false);
-  await p.click('#pauseBtn'); await sleep(300);
+  // (paused in the same tick, in one of the bot's own steps: a moment later it may be waiting for this seat's reaction)
+  ok(await waitFor(p, () => { const I = window.__if, st = I.S.game; if (st.turn === 0 || I.E.actor(st) !== st.turn || !I.S.game.players[st.ctrl[st.turn]].bot) return false; document.getElementById('pauseBtn').click(); return true; }, null, 400000), 'the human turn ends and the bot takes over');
+  await autopilot(p, false); await sleep(300);
   ok(await p.evaluate(() => !!document.getElementById('gsPause')), 'the pause sheet shows');
   const v0 = await p.evaluate(() => window.__if.S.game.v); await sleep(2500);
   const v1 = await p.evaluate(() => window.__if.S.game.v);
@@ -44,8 +44,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
   await autopilot(p, true);
   const done = await waitFor(p, () => window.__if.S.game && window.__if.S.game.phase === 'over' && !!document.querySelector('.overlay .sheet h2'), null, 1800000);
   ok(done, 'the war goes on to a normal finish');
-  await sleep(500);
-  ok(await p.evaluate(() => window.__results === 1), 'one result report');
+  await waitFor(p, () => window.__results > 0, null, 30000); await sleep(1500); // (another sheet may be up before the end sheet)
+  const results = await p.evaluate(() => window.__results); ok(results === 1, `one result report (${results})`);
   ok(await p.evaluate(() => !JSON.parse(localStorage.getItem('arcade:save:if') || '{}').payload), 'the save is cleared when the war ends');
   await autopilot(p, false);
   // ---- (b) pass-and-play
