@@ -17,6 +17,8 @@ async function rideMine(p) { for (let k = 0; k < 14; k++) { if (!await p.evaluat
 // between two looks from outside): { kind, gt (board clock), turn }
 const watchSteps = p => p.evaluate(() => { window.__steps = []; let was = ''; clearInterval(window.__stepT); window.__stepT = setInterval(() => { const R = __jj.R, k = R._debug.step().kind || ''; if (k !== was) { was = k; if (k) window.__steps.push({ kind: k, gt: R._debug.t(), turn: __jj.S.game.turn }); } }, 8); });
 function beats(L) { const by = new Map(); for (const x of L) { if (!by.has(x.seq)) by.set(x.seq, []); by.get(x.seq).push(x); } return [...by.values()].map(xs => ({ seq: xs[0].seq, kind: xs[0].kind, stages: xs.map(x => x.stage).join('>'), t: Object.fromEntries(xs.map(x => [x.stage, x.gt])) })); }
+// my own robbery card opens while my ride plays back and lies over the board and Skip: a player closes it first
+const shut = p => p.evaluate(() => document.querySelectorAll('#overlayRoot .overlay:not(.curtain) [data-close]').forEach(b => b.click()));
 const roundDone = (p, ms) => p.waitForFunction(() => { const g = __jj.S.game; return g.phase !== 'play' || (g.turn === 0 && !__jj.R.busy()); }, null, { timeout: ms, polling: 100 }).then(() => true).catch(() => false);
 const errs = [];
 async function size(W, H, tag) {
@@ -43,11 +45,11 @@ async function size(W, H, tag) {
     if (tag === 'desktop') {
       // Skip: the rest of the sequence at once
       ok(await rideMine(p), 'my second round of orders'); await p.waitForFunction(() => __jj.R.watching(), null, { timeout: 60000 });
-      await p.waitForSelector('#skipBtn:not(.hidden)', { timeout: 30000 }); await p.click('#skipBtn');
+      await shut(p); await p.waitForSelector('#skipBtn:not(.hidden)', { timeout: 30000 }); await p.click('#skipBtn');
       const s0 = Date.now(); await roundDone(p, 60000); ok(Date.now() - s0 < 10000, 'Skip plays the rest of the round at once (' + (Date.now() - s0) + ' ms)');
       // a tap skips one step
       ok(await rideMine(p), 'my third round of orders'); await p.waitForFunction(() => __jj.R._debug.step().kind === 'pick', null, { timeout: 60000, polling: 30 });
-      const q0 = await p.evaluate(() => __jj.R._debug.step().q); await p.mouse.click(400, 400); await sleep(400);
+      await shut(p); const q0 = await p.evaluate(() => __jj.R._debug.step().q); await p.mouse.click(400, 400); await sleep(400);
       const st1 = await p.evaluate(() => __jj.R._debug.step()); ok(st1.kind !== 'pick' && st1.q <= q0, 'a tap on the board skips one step (' + st1.kind + ')');
       // pause freezes it
       const busy = await p.waitForFunction(() => __jj.R.busy() && __jj.R.watching(), null, { timeout: 60000, polling: 30 }).then(() => true).catch(() => false);
