@@ -1987,7 +1987,7 @@ G.drawOver=(c,vis,t,cam,night)=>{const p=G.P[0],j=G.job,amb=p&&p.veh&&p.veh.t===
     if(q.slow==='phone'&&!(q.hop>0)){c.fillStyle='#9fe3ff';c.fillRect(q.x+5,q.y-hz-9,3,5)}
     if(q.slow==='old'&&!(q.hop>0)){c.strokeStyle='#8a6a4a';c.lineWidth=2;c.beginPath();c.moveTo(q.x+7,q.y-2);c.lineTo(q.x+8,q.y+8);c.stroke()}}
   /* stronger world marker for the current target */
-  const g=G.gpsTarget();if(g&&vis(g)){c.save();c.translate(g.x,g.y);c.rotate(-cam.rot);const k=(t*1.2)%1;c.strokeStyle=g.col;c.globalAlpha=1-k;c.lineWidth=4;c.beginPath();c.arc(0,0,20+k*50,0,7);c.stroke();c.globalAlpha=.22;const gr=c.createLinearGradient(0,-120,0,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,g.col);c.fillStyle=gr;c.fillRect(-10,-120,20,120);c.globalAlpha=1;c.restore()}};
+  const g=G.gpsTarget();if(g&&vis(g)){c.save();c.translate(g.x,g.y);c.rotate(-cam.rot);const k=(t*1.2)%1;c.strokeStyle=g.col;c.globalAlpha=1-k;c.lineWidth=4;c.beginPath();c.arc(0,0,20+k*50,0,7);c.stroke();c.globalAlpha=.22;const gr=c.createLinearGradient(0,-120,0,0);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,g.col||'#5ac8fa');c.fillStyle=gr;c.fillRect(-10,-120,20,120);c.globalAlpha=1;c.restore()}};
 G.miniExtra=(c,dot,t,sc)=>{const p=G.P[0],j=G.job,amb=p&&p.veh&&p.veh.t==='ambulance'||j&&j.k==='amb';if(!amb)return;for(const b of G.bodies)if(b.patient&&!b.taken)dot(b,(t*3|0)%2?'#ff2d55':'#fff',3.5)};
 })();
 
@@ -5152,9 +5152,9 @@ const step=dt=>{const p=G.P[0];for(const v of G.vehs){if(v.ai!=='svc'||!v.svc)co
     if(s.k==='amb'){const b=s.b;
       if(s.st==='go'){if(!G.bodies.includes(b)||b.taken){s.st='leave';s.f=null;continue}const d=hyp(b.x-v.x,b.y-v.y);if(d<70||s.t>40&&d<220){v.spd*=Math.pow(.02,dt);v.vx*=Math.pow(.02,dt);v.vy*=Math.pow(.02,dt);if(Math.abs(v.spd)<25){s.st='walk';v.spd=0;v.vx=v.vy=0;const r=rear(v);s.medics=[0,1].map(k=>G.mkCiv(r.x+(k?8:-8),r.y,{medic:1,shirt:'#f6f6f6',hair:'#e8453c',spd:44,goto:{x:b.x+(k?14:-14),y:b.y},pt:1e9}));s.kneel=0;G.text(v,'PARAMEDICS','#ff453a')}}
         else if(s.t>60){drop(v);s.st='leave';v.svc={k:'amb',st:'leave',t:0}}else G.aiDrive(v,b.x,b.y,dt,{field:s.f,brakeNear:150,stopAt:30,slow:d<260?120:null})}
-      else if(s.st==='walk'){v.spd=0;v.vx=v.vy=0;const ok=s.medics.every(m=>G.crit.includes(m));if(!ok){drop(v);v.svc={k:'amb',st:'leave',t:0};continue}if(s.medics.every(m=>hyp(m.x-m.goto.x,m.y-m.goto.y)<10)||s.t>25){s.kneel+=dt;if(s.kneel<1.4){if(s.kneel<dt*1.5){G.text(b,'ON THE STRETCHER','#fff');b.stretcher=1}continue}s.st='carry';b.taken=1;b.life=Math.max(b.life,30);const r=rear(v);s.medics.forEach((m,k)=>{m.goto={x:r.x+(k?8:-8),y:r.y};m.spd=34})}}
+      else if(s.st==='walk'){v.spd=0;v.vx=v.vy=0;const ok=s.medics.every(m=>G.crit.includes(m));if(!ok){drop(v);v.svc={k:'amb',st:'leave',t:0};continue}if(s.medics.every(m=>(!m.goto||hyp(m.x-m.goto.x,m.y-m.goto.y)<10))||s.t>25){s.kneel+=dt;if(s.kneel<1.4){if(s.kneel<dt*1.5){G.text(b,'ON THE STRETCHER','#fff');b.stretcher=1}continue}s.st='carry';b.taken=1;b.life=Math.max(b.life,30);const r=rear(v);s.medics.forEach((m,k)=>{m.goto={x:r.x+(k?8:-8),y:r.y};m.spd=34})}}
       else if(s.st==='carry'){v.spd=0;v.vx=v.vy=0;const ok=s.medics.every(m=>G.crit.includes(m));if(!ok){drop(v);v.svc={k:'amb',st:'leave',t:0};continue}const mx=(s.medics[0].x+s.medics[1].x)/2,my=(s.medics[0].y+s.medics[1].y)/2;b.x=mx;b.y=my;b.vx=b.vy=0;b.ang=Math.atan2(s.medics[1].y-s.medics[0].y,s.medics[1].x-s.medics[0].x);b.stretcher=1;
-        if(s.medics.every(m=>hyp(m.x-m.goto.x,m.y-m.goto.y)<10)||s.t>45){for(const m of s.medics){const i=G.crit.indexOf(m);if(i>=0)G.crit.splice(i,1)}b.life=0;G.svcStats.ambDone++;G.text(v,'PATIENT ABOARD','#30d158');G.tone('sine',880,0,.12,.04);s.st='leave';s.t=0;s.dest=hospital();s.f=s.dest?G.field(s.dest.x,s.dest.y):null}}
+        if(s.medics.every(m=>(!m.goto||hyp(m.x-m.goto.x,m.y-m.goto.y)<10))||s.t>45){for(const m of s.medics){const i=G.crit.indexOf(m);if(i>=0)G.crit.splice(i,1)}b.life=0;G.svcStats.ambDone++;G.text(v,'PATIENT ABOARD','#30d158');G.tone('sine',880,0,.12,.04);s.st='leave';s.t=0;s.dest=hospital();s.f=s.dest?G.field(s.dest.x,s.dest.y):null}}
       else{v.siren=1;const dst=s.dest||hospital();if(dst){if(!s.f)s.f=G.field(dst.x,dst.y);G.aiDrive(v,dst.x,dst.y,dt,{field:s.f,stopAt:60});if(hyp(dst.x-v.x,dst.y-v.y)<140)v.gone=1}if(p&&hyp(p.x-v.x,p.y-v.y)>1700&&s.t>3)v.gone=1}}
     else if(s.k==='tow'){const w=s.w;
       if(s.st==='go'){if(!w||!G.vehs.includes(w)||G.P.some(q=>q.veh===w)){drop(v);v.svc={k:'tow',st:'leave',t:0};continue}const bx=w.x+Math.cos(w.ang)*(VT[w.t].len/2+VT.tow.len/2+6),by=w.y+Math.sin(w.ang)*(VT[w.t].len/2+VT.tow.len/2+6),d=hyp(bx-v.x,by-v.y),dw=hyp(w.x-v.x,w.y-v.y);
@@ -7991,7 +7991,7 @@ const crisisStep=dt=>{if(!CR)return;const p=G.P[0];CR.t+=dt;const T=CR.t;
 const _uw2=G.useWorld;G.useWorld=p=>{if(CR&&CR.sluice&&!CR.done.flood&&p&&hyp(CR.sluice.x-p.x,CR.sluice.y-p.y)<40){CR.done.flood=1;G.text(p,'SLUICE SHUT!','#5ac8fa');G.sfx&&G.sfx.good&&G.sfx.good();return true}return _uw2?_uw2(p):false};
 const _dc=G.drawDecor;G.drawDecor=(c,t,night)=>{_dc&&_dc(c,t,night);if(!CR)return;if(CR.sluice&&!CR.done.flood){const s=CR.sluice;c.fillStyle='rgba(90,200,250,.25)';c.beginPath();c.arc(s.x,s.y,70+Math.sin(t*2)*6,0,7);c.fill();G.label('🚰',s.x,s.y,'#5ac8fa','rgba(20,14,8,.85)',12)}};
 const _mi2=G.mapIcons;G.mapIcons=()=>{const L=_mi2?_mi2():[];if(CR&&CR.sluice&&!CR.done.flood)L.push({cat:'story',x:CR.sluice.x,y:CR.sluice.y,ic:'🚰',label:'Burst sluice',desc:'Press E here to close it.',imp:1});return L};
-const _gt2=G.gpsTarget;G.gpsTarget=(...a)=>{if(CR&&CR.sluice&&!CR.done.flood&&!G.mission)return{x:CR.sluice.x,y:CR.sluice.y,label:'Burst sluice'};return _gt2?_gt2(...a):null};
+const _gt2=G.gpsTarget;G.gpsTarget=(...a)=>{if(CR&&CR.sluice&&!CR.done.flood&&!G.mission)return{x:CR.sluice.x,y:CR.sluice.y,label:'Burst sluice',col:'#5ac8fa'};return _gt2?_gt2(...a):null};
 G.crisisDebug={start:()=>{CR=null;return crisisStart()},get:()=>CR};
 /* ---------------- Jax: GATE INSPECTIONS on arrival ---------------- */
 const HIDE=[['hay','under the hay','eyes the hay bales'],['wheel','in the hollow wheel','taps the wheels with his boot'],['hat','in your hat','stares at your hat']];
@@ -8171,9 +8171,11 @@ const setStick=(dx,dy)=>{const m=Math.hypot(dx,dy),r=46,k=m>r?r/m:1;knob.style.t
 const rel=e=>{const r=stick.getBoundingClientRect();return[e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2]};
 stick.addEventListener('pointerdown',e=>{e.preventDefault();G.audio&&G.audio();if(sid!=null)return;sid=e.pointerId;try{stick.setPointerCapture(sid)}catch(_){}setStick(...rel(e))});
 stick.addEventListener('pointermove',e=>{if(e.pointerId!==sid)return;setStick(...rel(e))});
-const off=e=>{if(e.pointerId!==sid)return;sid=null;setStick(0,0);V.stick=0;V.lf=V.rt=V.up=V.dn=0};stick.addEventListener('pointerup',off);stick.addEventListener('pointercancel',off);
+const off=e=>{if(e.pointerId!==sid)return;sid=null;setStick(0,0);V.stick=0;V.lf=V.rt=V.up=V.dn=0};stick.addEventListener('pointerup',off);stick.addEventListener('pointercancel',off);stick.addEventListener('lostpointercapture',off);
+/* a card can open while a finger is down and hide the controls: let go of everything, or the button would stay dead */
+const RESET=[()=>{sid=null;setStick(0,0);V.stick=0;V.lf=V.rt=V.up=V.dn=0}];
 const btn=(id,down,up)=>{const b=$(id);let pid=null;b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(pid!=null)return;pid=e.pointerId;try{b.setPointerCapture(pid)}catch(_){}G.audio&&G.audio();b.classList.add('on');down()});
-  const u=e=>{if(e.pointerId!==pid)return;pid=null;b.classList.remove('on');up&&up()};b.addEventListener('pointerup',u);b.addEventListener('pointercancel',u);b.addEventListener('contextmenu',e=>e.preventDefault())};
+  const u=e=>{if(e.pointerId!==pid)return;pid=null;b.classList.remove('on');up&&up()};b.addEventListener('pointerup',u);b.addEventListener('pointercancel',u);b.addEventListener('lostpointercapture',u);RESET.push(()=>{if(pid!=null){pid=null;b.classList.remove('on');up&&up()}});b.addEventListener('contextmenu',e=>e.preventDefault())};
 btn('tcA',()=>{const p=G.P[0];if(p&&p.veh)V.hb=1;else V.fire=1},()=>{V.fire=0;V.hb=0});
 btn('tcE',()=>{V.use=1});btn('tcF',()=>{V.act=1});btn('tcJ',()=>G.pressKey('KeyJ'));
 /* riding with the stick: point where you want to go (the ride turns toward it and goes); point back to reverse */
@@ -8183,7 +8185,7 @@ const _inp=G.inp;G.inp=pid=>{const I=_inp(pid);if(pid!==0||!V.stick||G.two)retur
   if(back){I.dn=mag>.3}else{I.up=mag>.3;if(err>.12)I.rt=1;else if(err<-.12)I.lf=1;if(Math.abs(err)>1.6&&Math.abs(v.spd||0)>110)I.up=0}
   return I};
 /* show the controls only while playing */
-const syncTC=()=>{const p=G.P[0],show=G.mode==='play'&&!ui.isOpen()&&p&&!p.dead&&!G.two&&!(G.tut&&G.tut.blockControls);tc.style.display=show?'block':'none';
+const syncTC=()=>{const p=G.P[0],show=G.mode==='play'&&!ui.isOpen()&&p&&!p.dead&&!G.two&&!(G.tut&&G.tut.blockControls);if(!show&&tc.style.display!=='none')RESET.forEach(f=>f());tc.style.display=show?'block':'none';
   if(show){const a=$('tcA');a.firstChild.textContent=p.veh?'🛑':'⚔️';a.querySelector('small').textContent=p.veh?'REIN IN':'ATTACK';$('tcE').querySelector('small').textContent=p.veh?'GET OFF':'USE';
     const v=p.veh,act=v&&VT[v.t]&&VT[v.t].actN;$('tcF').style.display=v?'grid':'none';if(act)$('tcF').querySelector('small').textContent=String(act).toUpperCase().slice(0,12);
     $('tcJ').style.display=(v&&G.jobFor&&G.jobFor(v))||G.job||(G.acts||[]).some(a=>hyp(a.x-p.x,a.y-p.y)<70)?'grid':'none'}};
@@ -8194,8 +8196,8 @@ const pr=$('prompt');
 pr.addEventListener('pointerdown',e=>{if(!pr.classList.contains('tap'))return;e.preventDefault();e.stopPropagation();const k=pr.dataset.key;if(!k)return;if(k==='E'){V.use=1}else if(k==='F'){V.act=1}else G.pressKey('Key'+k)});
 const _uh=ui.hud;ui.hud=()=>{_uh();if(!pr||G.two)return;const h=pr.innerHTML;const m=/<b>([A-Z])<\/b>/.exec(h);
   if(m&&KEYICON[m[1]]){pr.dataset.key=m[1];pr.classList.add('tap');const t=h.replace(/<b>([A-Z])<\/b>/g,(a,k)=>KEYICON[k]?'<b>'+KEYICON[k]+'</b>':a);if(t!==h)pr.innerHTML=t;pr._t=t}else{pr.classList.remove('tap');delete pr.dataset.key}
-  /* portrait: just under your rider; landscape: under the HUD */
-  if(innerHeight>innerWidth){pr.style.bottom='auto';pr.style.top=Math.round(innerHeight/2+20)+'px'}else{pr.style.bottom='auto';pr.style.top=Math.round((G.hudB||50)+(G.objB?G.objB-G.hudB:52)+8)+'px'}};
+  /* just under your rider: clear of the NEXT bar, the popups and the stick */
+  pr.style.bottom='auto';pr.style.zIndex=9;pr.style.top=Math.round(innerHeight/2+20)+'px'};
 })();
 
 </script>
