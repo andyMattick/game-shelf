@@ -38,3 +38,10 @@ for that mode, not a fund tuning, so it was left for Andy.
   shows the stop you robbed and what your riders carry.
 - `ui.js` has two functions named `bribeRow`; the Gang v Gang one replaces the classic one, so the hidden classic chase
   crashes on Jesse's own turn.
+
+## Vs bots: Jesse's gang's last order is shown, Dec 24, 2026
+
+Riding both gangs against bots, the screen turned to the Younger gang the moment Jesse's gang gave its last order of the
+round. That order was never shown: no ride on the map, no ticket note, no robbery card (what the job paid). The screen
+now turns when the order has played (`S.vgHold` in `ui.js`). Rules and bots are unchanged. Found by `tests/ux.js` once
+it was brought up to date with rival gangs.
