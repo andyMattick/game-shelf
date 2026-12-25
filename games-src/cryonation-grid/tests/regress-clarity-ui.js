@@ -76,7 +76,9 @@ async function play(b, w, h, seed, tag) {
           if (k === 'opening') ui.open = await pg.evaluate(() => { const cs = [...document.querySelectorAll('#mbox .wcard')]; return { n: cs.length, loy: cs.filter(c => !c.classList.contains('fixed') && c.querySelector('.side, .loy')).length, pips: cs.filter(c => c.querySelector('.pips')).length, chips: cs.filter(c => c.querySelector('.chip')).length }; });
           if (k !== 'opening' && k !== 'election') {
             const mv = await pg.evaluate(() => { const el = document.getElementById('mood'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 20 && r.height > 10 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(el).visibility !== 'hidden'; });
-            if (!(mobile && k === 'commit')) { ui.mood[0]++; if (!mv) ui.mood[1].push(key); } // (v20: a phone gives that room to the trips, your buildings and your people)
+// on a slow machine your turn to place people can start between reading the step and looking for the card: then it is hidden on purpose too
+            const placing = !mv && await pg.evaluate(() => { const st = window.__cg.st; return !!st.step && st.step.k === 'commit' && st.step.who === st.player && document.body.classList.contains('sending'); });
+            if (!(mobile && (k === 'commit' || placing))) { ui.mood[0]++; if (!mv) ui.mood[1].push(key); } // (v20: a phone gives that room to the trips, your buildings and your people)
             if (!mobile) { const fv = await pg.evaluate(() => { const el = document.getElementById('forecast'); if (!el) return false; const r = el.getBoundingClientRect(); return r.width > 20 && r.height > 10 && r.top < innerHeight; }); ui.fcSeen += fv ? 1 : 0; if (!fv) ui.fcMiss = (ui.fcMiss || []).concat([key]); }
             if (!mobile) { const ln = await pg.evaluate(() => [...document.querySelectorAll('.notes .nl')].map(x => x.textContent.split(/\s+/).filter(w => /[A-Za-z0-9]/.test(w)).length)); ui.latest.push(...ln); }
           }
@@ -104,8 +106,10 @@ async function play(b, w, h, seed, tag) {
           if (k === 'build' && I.r >= 2 && !ui.tile) {
             ui.tile = await pg.evaluate(() => {
               const U = window.__cg, st = U.st, CG = window.CG, X = window.CG_DATA;
-              const bid = X.BIDS.find(b => X.buildings[b].up > 0 && CG.upkeepOf(st, st.player, { id: b, iid: 'btest', owner: st.player, crew: [], built: st.round }) > 0 && CG.placements(st, st.player, b).some(p => true)); if (!bid) return { err: 'no spot for a building with upkeep' };
-              const pl = CG.placements(st, st.player, bid)[0], [bw, bh] = CG.dims(bid, pl.rot), iid = 'btest';
+              // what it costs to run on that spot: next to a battery it can be free, and then the tile rightly shows no upkeep
+              const ups = (b, p) => { const [w, h] = CG.dims(b, p.rot); return CG.upkeepOf(st, st.player, { id: b, iid: 'btest', owner: st.player, x: p.x, y: p.y, w, h, crew: [], built: st.round }); };
+              const bid = X.BIDS.find(b => X.buildings[b].up > 0 && CG.placements(st, st.player, b).some(p => ups(b, p) > 0)); if (!bid) return { err: 'no spot for a building with upkeep' };
+              const pl = CG.placements(st, st.player, bid).find(p => ups(bid, p) > 0), [bw, bh] = CG.dims(bid, pl.rot), iid = 'btest';
               const c = CG.awake(st, st.player)[0];
               st.B[iid] = { iid, id: bid, owner: st.player, x: pl.x, y: pl.y, w: bw, h: bh, crew: [c.id], dark: 0, half: 0, built: st.round }; c.job = 'b:' + iid;
               U.render();

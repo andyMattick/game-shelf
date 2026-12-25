@@ -447,3 +447,8 @@ node /home/claude/shelf-repo/pipeline/checks/run-all.mjs /home/claude/last-stand
 
 Screenshots are in `tests/shots/` (the tests that record phone videos write them there too; they are not kept in the
 folder). The balance tables are in `tests/balance.txt`. The cover is drawn by `tests/make-cover.js`.
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see the resistance's screen: nothing the aliens keep to themselves until the game is over. The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`ui.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch-locked.js last-stand`.

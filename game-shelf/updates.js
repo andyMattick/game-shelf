@@ -1,6 +1,9 @@
 /* Made by tools/whats-new.mjs from git history: each game's recent changes, newest first. Don't edit by hand. */
 window.ARCADE_UPDATES = {
  "stick-pilot": [
+  {"date": "2026-12-24", "text": "The Front: something to do on the way out and home. Cars drive down the road at the other side's field, a point each. Dive, shoot, pull up. The camera pulls back as you climb, so you always see the ground. And the landing line is clearer: slow just above your own grass, keep the nose level."},
+  {"date": "2026-12-24", "text": "New: The Front. Biplanes, two squadrons, six minutes. Bomb their targets from a view straight down, bring photos home, burst the balloon, shoot planes down, and keep turning, because stick men on the ground guns aim at where you will be. Eight days on your own against the bots, or up to six friends on either side. And anybody with a room code can now watch, even in the middle."},
+  {"date": "2026-12-24", "text": "The planes you buy are yours for good: crash one and it is a wreck you can earn back. A plane jar the bank cannot touch. When the bank closes your company, you see everything you lost. Flying left, the controls trade sides."},
   {"date": "2026-12-24", "text": "The Corkscrew, a trick plane that flies loops. Buy it and enter air races: everybody at once, checkpoint to checkpoint, loops on the way, and do not hit each other. Online, air races take the place of ring races."},
   {"date": "2026-12-24", "text": "Rings on every flight now, from takeoff to the runway. They show the ideal way there. Fly through one and your passenger calms down. Miss one and they get more nervous. The meter over the plane shows how they feel."},
   {"date": "2026-12-24", "text": "New: Eternal flight. No runways. Fill up from tankers, grab passengers with a giant hook so they can fix the plane, and get through storms, night, geese and planes coming at you. One record for the farthest anybody has flown. Land or crash and you start over."},
@@ -91,6 +94,8 @@ window.ARCADE_UPDATES = {
   }
  ],
  "cryonation": [
+  {"date": "2026-12-24", "text": "You pick which of your people run for President, one for each side, and everyone votes for whoever stands closest. You can only hurt the two leaders farthest from you, and hurting your own side turns that person away. Accidents list the top 3 reactions. Friends can now watch an online game, even one in progress."},
+  {"date": "2026-12-24", "text": "The Mission Czar can no longer move supplies, and the report names who was at fault when a trip fails. Far fewer numbers on screen: tap 123 to see them all. Dice now add up in front of you, and The math shows every part."},
   {"date": "2026-12-24", "text": "One Supply Czar now looks after food and water and says which trips get supplies. The Mission Czar can move them, and the report says whose fault a failure was. Send people to trips, buildings and lessons in one step, all at the same time. New: trading, private deals, three advisors, and a card that explains every Czar's seat."},
   {"date": "2026-12-23", "text": "A new round! Your cards are votes for where the colony goes. The Food and Water Czars say what they give, the Mission Czar announces the trips, and everyone sends people in secret. The strongest group picks a prize first, up to 3 a trip. After the Volcano the President hands out the Aether and HALCYON's answer, penalty or reward. A game saved before this update can't go on."},
   {"date": "2026-12-23", "text": "Scientists bring research home from the Hole, the wrecks and HALCYON's trips, and it buys tech. Cards say who can go and you pick them. The Food and Water Czars choose which trips get supplies. You start with 10 people, up to 25, and Civilians can learn a job."},
@@ -170,6 +175,8 @@ window.ARCADE_UPDATES = {
   }
  ],
  "state-of-the-onion": [
+  {"date": "2026-12-25", "text": "One sentence in Tell me is shorter."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
   {"date": "2026-12-22", "text": "Three event cards now count. Regional Spotlight: the State in that Region counts as 2 toward its Region bonus. Landslide Watch: the State with the most cards counts as 2. Media Frenzy: the party with the fewest votes wins every tie that round. The game tells you what each one means for you, and who won it."},
   {"date": "2026-12-22", "text": "The game explains itself. Under each card, tap a State to play it there: you see the most votes it can win and how good your odds are. Your votes and place are always on screen, with what tokens and Regions will add at the end. Results say what you won and why. Nudges and Debate moves show what they do to you before you pay. Tap any Why? and keep asking until it reaches how you win."},
@@ -239,6 +246,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "breach-line": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -253,6 +261,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "outlaw-trail": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -267,6 +276,10 @@ window.ARCADE_UPDATES = {
   }
  ],
  "jesse-james": [
+  {"date": "2026-12-25", "text": "A double ride never leads to a dead end: a first ride with no second ride after it is not lit. How to play now describes the two rival gangs."},
+  {"date": "2026-12-25", "text": "When lawmen block every open trail, the game now says so and lights the Back trail button. Watch, Why?, Share money and the report buttons explain themselves."},
+  {"date": "2026-12-25", "text": "Against bots as the outlaws, you now see your gang's last ride of the round, its ticket and what the job paid, before the screen turns to the other gang."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you before you make it. Tap Why? and ask the next question, down to how you win. Each turn opens with what changed since your last one."},
   {
    "date": "2026-12-20",
@@ -306,6 +319,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "iron-fronts": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-23", "text": "Eastern Front, both sides moving at once: Germany now has to win cities, not just sit on them. It needs 8 of 14 (it starts with 6), and it begins with 15 more units on the border to make that fair. Wars you already saved keep their old target."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you: an attack, a new unit or a move shows how your ★ cities, money and safety change. Tap Why? and the next button is the question you'd ask next, down to how you win. Each round opens with what changed since your last one. The tour no longer starts by itself: it is in the menu."},
   {
@@ -330,6 +344,9 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-stand": [
+  {"date": "2026-12-25", "text": "When a war starts with no new troops, the tour now shows where your advisors will speak, and the first tutorial line says to press Done."},
+  {"date": "2026-12-25", "text": "Fixed: Pause now really holds the round, so no battle goes by behind it. The countdown for captured people says the same number everywhere. Skip stays on the screen on a phone. Two tabs of one browser no longer freeze. Tidier wording, and How to play explains Skip and Fast bots."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-13",
    "text": "The attack card no longer vanishes when the mouse moves onto it"
@@ -364,6 +381,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "rebels-redcoats": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -378,6 +396,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "spirit-76": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -392,6 +411,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "iron-veil": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -406,6 +426,8 @@ window.ARCADE_UPDATES = {
   }
  ],
  "legions-of-rome": [
+  {"date": "2026-12-25", "text": "The advice line calls a province what the board calls it, so it is shorter and easier to find. It now warns of an attack before it suggests taking a rich province. The province card says what a city really pays: 6."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-22", "text": "Marches you plan while a rival moves now show what each one does to you, with a Why?. Next idle unit skips generals who have no troops to lead."},
   {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you. A march shows the talents it pays and how your points and place change, and an attack adds your odds. So do battles, the shop, mercenaries, peace, deals and the Games. Each turn opens with what changed since your last one. Tap any Why? and keep asking until it reaches how you win. The tour no longer starts by itself: it is in the menu."},
@@ -419,6 +441,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "silent-deep": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -433,6 +456,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "sky-aces": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -447,6 +471,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "midnight-manor": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Rooms twice as big on phones, 44 px tap targets, a chooser instead of guessing, touch-friendly camera"
@@ -465,6 +490,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "rust-runners": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -479,6 +505,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "strata-strike": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -493,6 +520,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "end-of-track": [
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -507,6 +535,8 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-fleet": [
+  {"date": "2026-12-25", "text": "Two buttons are a little taller, easier to tap on a phone."},
+  {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
    "text": "Saved note: show at most once every 30 seconds so it doesn't flash over real-time games"
@@ -562,4 +592,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":14,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":20,"treasure-chase":3,"frame-job":2,"state-of-the-onion":5,"lanternmoor":11,"castle-siege":3,"breach-line":2,"outlaw-trail":2,"jesse-james":11,"iron-fronts":7,"last-stand":11,"rebels-redcoats":2,"spirit-76":2,"iron-veil":2,"legions-of-rome":5,"silent-deep":2,"sky-aces":2,"midnight-manor":3,"rust-runners":2,"strata-strike":2,"end-of-track":2,"last-fleet":2,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":15,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};

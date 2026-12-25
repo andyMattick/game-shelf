@@ -99,7 +99,7 @@
         const how = best.n === 1 ? "I'm sure" : 'I have a hunch';
         out.push({ id: `fg:${c}:${s}:${best.f}:${best.v}`, who: 'alien', c, sure: best.n === 1 ? 'sure' : 'hunch',
           text: `${how} ${whoN}' ${R.FIELDS[best.f].name.toLowerCase()} is "${H.valueName(best.f, best.v)}".${newPicks.length > 1 ? ` Do it fills in all ${newPicks.length} I can work out.` : ''}`,
-          why: best.n === 1 ? `Our clues crossed out every other choice for ${R.FIELDS[best.f].name.toLowerCase()} in ${cityName(st, c)}.` : `Only 2 choices are left for ${R.FIELDS[best.f].name.toLowerCase()}; my guess is the one no trick could have planted. It could be wrong.`,
+          why: best.n === 1 ? `Our clues crossed out every other choice for ${R.FIELDS[best.f].name.toLowerCase()} in ${R.atEnd(cityName(st, c))}.` : `Only 2 choices are left for ${R.FIELDS[best.f].name.toLowerCase()}; my guess is the one no trick could have planted. It could be wrong.`,
           act: { t: 'picks', c, s, picks } });
       }
       // a muddled witness: say so, so nobody leans on that tip
@@ -169,7 +169,7 @@
       if (!n) {
         const spots = [...new Set(st.u.filter(u => u.o === HUMAN && u.c === c && !used.has(u.id) && !u.hj).map(u => u.at))].filter(x => ['strong', 'relay', 'gate'].includes(C.spaces[x].kind) && E.adjAll(st, c, x).some(y => visFoes(st, c, y).length));
         const x = spots.sort((a, b) => E.adjAll(st, c, b).reduce((q, y) => q + power(visFoes(st, c, y)), 0) - E.adjAll(st, c, a).reduce((q, y) => q + power(visFoes(st, c, y)), 0) || a - b)[0];
-        if (x != null) { const ord = { ids: st.u.filter(u => u.o === HUMAN && u.c === c && u.at === x && !used.has(u.id) && !u.hj).map(u => u.id), act: 'dig' }; if (!E.orderError(st, HUMAN, ord, new Set(used))) out.push({ id: `dig:${c}:${x}:${st.round}`, who: 'military', c, at: x, text: `Nothing cheap to hit in ${cityName(st, c)}. Dig in at ${nm(st, c, x)}.`, why: 'Aliens are right next door. Troops dug in on a stronghold are much harder to beat: let the aliens come to us.', act: { t: 'order', o: ord } }); }
+        if (x != null) { const ord = { ids: st.u.filter(u => u.o === HUMAN && u.c === c && u.at === x && !used.has(u.id) && !u.hj).map(u => u.id), act: 'dig' }; if (!E.orderError(st, HUMAN, ord, new Set(used))) out.push({ id: `dig:${c}:${x}:${st.round}`, who: 'military', c, at: x, text: `Nothing cheap to hit in ${R.atEnd(cityName(st, c))}. Dig in at ${nm(st, c, x)}.`, why: 'Aliens are right next door. Troops dug in on a stronghold are much harder to beat: let the aliens come to us.', act: { t: 'order', o: ord } }); }
       }
       // dangerous moves to avoid, once we know
       if (k.ver.provoked === 'wallsBroken' && (cs.wall || []).some(w => E.isAlien(w)) && !E.enraged(st, s)) out.push({ id: `nobreach:${c}:${st.round}`, who: 'military', c, text: `Don't knock down walls in ${cityName(st, c)} unless you must.`, why: 'Confirmed: breaking their walls enrages them, and they hit harder for a while.', act: null });
@@ -212,15 +212,15 @@
         const list = ks.map(k => [k, c, spots[0], left(pool, k), pool.i]);
         const trial = { place: placed.concat(list) }; if (E.placeError(st, HUMAN, trial)) continue;
         const name = (st.cards.guer[pool.i] || {}).name || 'new troops', n = list.reduce((a, q) => a + q[3], 0);
-        out.push({ id: `place:${pool.i}:${st.round}`, who: 'supply', c, at: spots[0], text: pool.kind === 'city' ? `Put the ${plural(n, 'new fighter', 'new fighters')} (${name}) at ${nm(st, c, spots[0])}.` : `Put the ${plural(n, 'new troop', 'new troops')} at ${nm(st, c, spots[0])} in ${cityName(st, c)}.`,
-          why: pool.kind === 'city' ? `The card puts them in ${cityName(st, c)}; ${nm(st, c, spots[0])} is ours and close to the aliens.` : o.only != null ? `${cityName(st, c)} is the city you lead; ${nm(st, c, spots[0])} is ours and closest to the aliens.` : `${cityName(st, c)} needs them most: ${needWhy(st, c)}.`, act: { t: 'place', list } });
+        out.push({ id: `place:${pool.i}:${st.round}`, who: 'supply', c, at: spots[0], text: pool.kind === 'city' ? `Put the ${plural(n, 'new fighter', 'new fighters')} (${name}) at ${nm(st, c, spots[0])}.` : `Put the ${plural(n, 'new troop', 'new troops')} at ${nm(st, c, spots[0])} in ${R.atEnd(cityName(st, c))}.`,
+          why: pool.kind === 'city' ? `The card puts them in ${cityName(st, c)}; ${nm(st, c, spots[0])} ${R.many(nm(st, c, spots[0])) ? 'are' : 'is'} ours and close to the aliens.` : o.only != null ? `${cityName(st, c)} is the city you lead; ${nm(st, c, spots[0])} ${R.many(nm(st, c, spots[0])) ? 'are' : 'is'} ours and closest to the aliens.` : `${cityName(st, c)} needs them most: ${needWhy(st, c)}.`, act: { t: 'place', list } });
         if (out.length >= 2) break;
       }
       return out;
     }
     if (w.kind !== 'plan') return out;
     // people held on a countdown: the soonest first
-    const caps = (st.caps || []).filter(q => fighting(st, q.c) && (o.only == null || q.c === o.only)).map(q => Object.assign({ left: q.due - st.round + 1 }, q)).sort((a, b) => a.left - b.left || b.n - a.n);
+    const caps = (st.caps || []).filter(q => fighting(st, q.c) && (o.only == null || q.c === o.only)).map(q => Object.assign({ left: H.capLeft(st, q) }, q)).sort((a, b) => a.left - b.left || b.n - a.n);
     for (const q of caps) {
       const foeP = power(visFoes(st, q.c, q.at)), f = pickForce(st, q.c, q.at, foeP, used, 1.2); if (!f) continue;
       const ord = moveOrder(st, f.take, q.at, used); if (!ord) continue;
@@ -255,14 +255,14 @@
       if (!fighting(st, c) || (o.only != null && o.only !== c)) continue;
       const C = E.CITY(st, c), cs = st.cities[c], seat = st.seats[cs.seat], k = E.knowledge(st, c, cs.seat);
       // the tower lost: retake it
-      if (!E.towerHeld(st, c) && cs.tower !== 'gone') { const foeP = power(visFoes(st, c, C.relay)), f = pickForce(st, c, C.relay, foeP, used, 1.5); const ord = f && moveOrder(st, f.take, C.relay, used); if (ord) out.push({ id: `tower:${c}:${st.round}`, who: 'comms', c, at: C.relay, text: `Retake the radio tower in ${cityName(st, c)}.`, why: 'Without it the city is cut off: no Reinforcements, no shared notes, and help comes later.', act: { t: 'order', o: ord } }); }
+      if (!E.towerHeld(st, c) && cs.tower !== 'gone') { const foeP = power(visFoes(st, c, C.relay)), f = pickForce(st, c, C.relay, foeP, used, 1.5); const ord = f && moveOrder(st, f.take, C.relay, used); if (ord) out.push({ id: `tower:${c}:${st.round}`, who: 'comms', c, at: C.relay, text: `Retake the radio tower in ${R.atEnd(cityName(st, c))}.`, why: 'Without it the city is cut off: no Reinforcements, no shared notes, and help comes later.', act: { t: 'order', o: ord } }); }
       // a gateway they hold: our line out
-      for (const t in C.gw) { const g = C.gw[t]; if (!E.isAlien(cs.sp[g].own)) continue; const foeP = power(visFoes(st, c, g)), f = pickForce(st, c, g, foeP, used, 1.5); const ord = f && moveOrder(st, f.take, g, used); if (ord) { out.push({ id: `gate:${c}:${g}:${st.round}`, who: 'comms', c, at: g, text: `Take back ${nm(st, c, g)}: our ${t === 'hwy' ? 'highway' : 'rail line'} out of ${cityName(st, c)}.`, why: 'Hold the gateways and troops can move between cities; lose them all and the city is cut off.', act: { t: 'order', o: ord } }); break; } }
+      for (const t in C.gw) { const g = C.gw[t]; if (!E.isAlien(cs.sp[g].own)) continue; const foeP = power(visFoes(st, c, g)), f = pickForce(st, c, g, foeP, used, 1.5); const ord = f && moveOrder(st, f.take, g, used); if (ord) { out.push({ id: `gate:${c}:${g}:${st.round}`, who: 'comms', c, at: g, text: `Take back ${nm(st, c, g)}: our ${t === 'hwy' ? 'highway' : 'rail line'} out of ${R.atEnd(cityName(st, c))}.`, why: 'Hold the gateways and troops can move between cities; lose them all and the city is cut off.', act: { t: 'order', o: ord } }); break; } }
       // a beacon we know: stand on it alone to destroy it (worth more when they team up well)
       for (const nk of seat.nk) { if (seat.nd[nk.i]) continue; const foeP = power(visFoes(st, c, nk.at)), f = pickForce(st, c, nk.at, foeP, used, pushing(st, c) ? 1.3 : 1.6); const ord = f && moveOrder(st, f.take, nk.at, used); if (!ord) continue; const team = k.ver.team; out.push({ id: `beacon:${c}:${nk.at}:${st.round}`, who: 'comms', c, at: nk.at, text: `Destroy the alien beacon at ${nm(st, c, nk.at)}.`, why: `Our troops alone on it at the end of the round destroy it. It's a mission, and it cuts this race's link to the other alien races${['thrives', 'leans', 'leader'].includes(team) ? ' (confirmed: they are weaker alone)' : ''}.`, act: { t: 'order', o: ord } }); break; }
       // going dark: their gear flickered or turned
       const hj = st.u.some(u => u.hj && u.c === c), flk = (st.flk || []).some(f => f.c === c && f.r >= st.round - 1);
-      if ((hj || flk) && !cs.dark) { const u = st.u.find(q => q.o === HUMAN && q.c === c && !used.has(q.id) && !q.hj); if (u) out.push({ id: `dark:${c}:${st.round}`, who: 'comms', c, text: `Go dark in ${cityName(st, c)}.`, why: hj ? 'One of our trucks or drones is hijacked: cutting every signal frees it.' : 'A radio flickered: something is listening. Going dark cuts it off (but no Reinforcements there while dark).', act: { t: 'order', o: { ids: [u.id], act: 'dark' } } }); }
+      if ((hj || flk) && !cs.dark) { const u = st.u.find(q => q.o === HUMAN && q.c === c && !used.has(q.id) && !q.hj); if (u) out.push({ id: `dark:${c}:${st.round}`, who: 'comms', c, text: `Go dark in ${R.atEnd(cityName(st, c))}.`, why: hj ? 'One of our trucks or drones is hijacked: cutting every signal frees it.' : 'A radio flickered: something is listening. Going dark cuts it off (but no Reinforcements there while dark).', act: { t: 'order', o: { ids: [u.id], act: 'dark' } } }); }
     }
     // a summit: one fighter pools what every connected city has confirmed (when one city knows clearly more)
     if (st.summitR <= st.round - 3) {
@@ -272,7 +272,7 @@
         const behind = st.cities.some((cs, d) => d !== c && fighting(st, d) && ks[d] >= 0 && Math.max(...ks) - ks[d] >= 2);
         if (!behind) continue;
         const u = st.u.find(q => q.o === HUMAN && q.c === c && q.k === 'g' && !used.has(q.id) && !E.orderError(st, HUMAN, { ids: [q.id], act: 'summit' }, used)); if (!u) continue;
-        out.push({ id: `summit:${st.round}`, who: 'comms', c, at: u.at, text: `Call a summit from ${cityName(st, c)}.`, why: 'One city has confirmed more traits than another. A summit shares the Field Guide between every connected city.', act: { t: 'order', o: { ids: [u.id], act: 'summit' } } });
+        out.push({ id: `summit:${st.round}`, who: 'comms', c, at: u.at, text: `Call a summit from ${R.atEnd(cityName(st, c))}.`, why: 'One city has confirmed more traits than another. A summit shares the Field Guide between every connected city.', act: { t: 'order', o: { ids: [u.id], act: 'summit' } } });
         break;
       }
     }

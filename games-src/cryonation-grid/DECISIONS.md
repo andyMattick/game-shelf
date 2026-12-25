@@ -774,3 +774,102 @@ teh 4 batches." The batches are 21 fixes from the group's notes.
 - **Greed:** half a step farther from every voter for each time. Enough to turn a close vote, not a safe one.
 - **Bots:** the planet sympathiser won 33% with the new rules, so she wants finds and Recycling a little less.
 - **Games in progress from version 19 cannot go on;** the title screen says so.
+
+## Packs stay put, fewer numbers, dice that add up (2026-12-24, version 21)
+
+Andy: "If a trip fails because the Mission Czar moved its supplies, it's his fault, not the Supply Czar's -- mission czar can't move
+supplies. If he chooses to run an unsupplied mission, it's on him." And: "run an eye on the CEO game to make sure I'm seeing less
+numbers (unless I want to) and more of the actual game. And I don't get what the dice rolls mean. Most of the time what I roll
+doesn't match what the score is and I don't know why... have a button that shows the math there too."
+
+- **A mistake of mine in version 20.** "The mission czar can override" was built as moving the packs. It meant sending a trip
+  without them. The Mission Czar can no longer touch packs, and a trip with none that fails is always theirs.
+- **Another one.** The entry above says 3 trips, was 4, and so did the game's own words, but the rule still allowed 4. It is 3 now,
+  and a check compares the words with the rule.
+- **No packs anywhere:** the Mission Czar may send no trips. Otherwise at least one, as before.
+- **Numbers are off at the start.** The 123 button (or the menu) shows them all, and the choice is kept. Off: the pot is bars that
+  fill and turn yellow or red, chances are words (Safe, Likely, Even, Unlikely, Too weak), a trip says how many people it needs, small
+  amounts are pictures (+3 food is three leaves), the Volcano says who leads each colour. Kept: prices, your own metal, the round,
+  your place, and the words on the cards.
+- **More of the game:** on a computer the planet fills the middle while you vote, supply and announce; your grid is back when you
+  send people and build.
+- **Dice.** Each die shows its own face. Below it one sum that adds up: dice, plus people, minus hungry, plus or minus how they got
+  along, equals the score, next to what it needed. Before, the extras were dots on the dice, and hunger hid them. The math button in
+  the report shows every person: the die, skill, right job, buildings, nature, hunger.
+- **Choosing at once is now checked.** Andy: "it was made with the rule in place and I still had to ask for it." The rule (Dec 4,
+  2026) was a late step that nothing enforced, and it was skipped here. `tests/waiting.js` now counts it and fails below 3 in 4.
+
+**Found by the fresh-eyes playtest, fixed before release:**
+- HALCYON can send a trip by itself, with no packs. When that failed, the report blamed the Supply Czar for "keeping packs back". Nobody announced it, so it is now nobody's fault, and nobody likes the Supply Czar less for it.
+- "Keeps the seat" now says why: how many of the Mission Czar's own trips failed, and that HALCYON's trip does not count.
+- What a prize gives is worked out again for each trip. Before, the second trip's prizes could show the first trip's gains.
+- The packs set out before you choose never go over what your adviser calls safe.
+- A Civilian can go on a trip at once; the text said they could not.
+- The dice box stays inside the map and goes away when a new round starts.
+
+## Seats as a table, sides on the picture (2026-12-24, version 22)
+Andy: "these could use more clarity. not more words"; "a table that shows the rankings of each person for each seat and make it clear
+what they need to do to get it"; "the NOT phrases are telling me who is disqualified, not why it ultimately went to the person it went
+to"; "not sure what the steps away means... better with a visual"; "if two are on the dotted line, does it go to the one closest or
+farthest from the middle?"
+- **A mistake of mine.** The suggestion box had already asked for "exactly how the czars get promoted, what the standings are, how they
+  lose their seat". It got sentences, not the standings. `tests/regress-seats.js` fails without the table.
+- **Each seat has a table:** all four leaders in line, the two colours that shut people out (or let them in), and the seats they hold.
+  A tie-breaker's column shows only when there is a tie to break. The rule that fills the seat makes the table, so they cannot differ.
+- **What to do** is three lines: fit, be first in line, and when the seat opens. The amounts are tried out on a copy, so they are
+  exactly enough; before, a tie could leave you 1 short.
+- **When you gain a seat** you see the table it was decided by, with the deciding number boxed.
+- **All seats** is one table: every leader's place for every seat, or what they still need.
+- **A second mistake found:** the page said a Czar loses the seat only in a crisis. They also lose it when they stop fitting it. It says so now.
+- **"The lowest score" was wrong.** The last tie-breaker is the least standing in all, not points. It says that, and names the seat order.
+- **Who leads a side** is on the compass: names at its ends, a line to each leader, the part of the quarter only they reach lit up.
+  On the dashed line itself, the one further from the middle now leads (it was whoever came first in the seat order).
+- **Leading a side changes nothing in the vote.** The game never said so; Why? says it now. Whether it should count is Andy's call.
+- **Your own people's votes** show two bars, the shorter one closer, in place of steps.
+Same games as before: only the screen and that one tie changed.
+**Found by the fresh-eyes playtest, fixed before release:**
+- "2nd in line: undefined" for a leader who had just lost the seat. The place in line is now worked out as if the wait were over.
+- Badges pushed apart to be readable could land in another quarter. Lines now start where the leader truly stands, with a dot there.
+- Two leaders level on a colour: both are marked tied, and the order drawn at the start, which decides it, is shown.
+- Losing a seat opened two sheets, the second with the winner's reason. It is one now.
+- "Closer" was wrong when two leaders stood equally far; it says HALCYON broke the tie.
+- Buttons stay in reach when a sheet is long. The count says how votes are given, and that the shorter bar is closer.
+
+## People run for President, not leaders (2026-12-24, version 22)
+Andy: "the players should not be the one running for president... looking at our people and putting up our best blue, red, green, whatever";
+"I don't want you picking who's running for red. I want to be picking who's running for red. I might pick a more moderate to try to go
+across, or a more zealot"; "start with the 16 candidates... top 8... bottom 4... bottom 2... we could show the results"; "we're only
+allowed to be mean to people if they are the farthest away from us".
+- **You pick who runs**, one of your people for each side you have somebody on. Any of them, moderate or zealot. A side you have nobody on has nobody.
+- **The knockout** is shown as steps, the lowest first, with the votes each got. Both finalists can be one leader's; the map shows who voted for which.
+- **The screen does not say who would win.** An early build did, and then there was nothing to decide. It shows how many voters stand near.
+- **The winner's own side rules**, and the leader they live with does the President's jobs.
+- **A leader's own spot** decides whom they may hurt (never the closest leader) and who gets a tied Czar seat (the closest to the President).
+  This replaces the hidden "who the President likes". Two leaders to hit means exactly the two farthest, so nobody is asked.
+- **Your own side** (Andy, same day: "I also can't make negative effects on people who have the same faction as I do... I guess I can hurt them,
+  but it's going to push them away, even if they were zealots. That would flip someone"). When a Mission Czar picks who is hurt, people of
+  other sides come first in the list; their own side can be picked, at that price, and the button says so. The person's two opposite beliefs
+  swap places. The Volcano picks its own victims, so it spares that side while there is anybody else.
+- **Top 3 reactions** (Andy, same day: "if there are other people on the mission who would move, mention them too? Maybe the top 3 reactions?"):
+  each accident choice lists who turns on you, whose leader likes you less, and who else would move, worked out by playing the choice ahead.
+  People on the trip feel sorry before people at home now; it was whoever held their side least. Nobody unread is named.
+- **Who leads each side** is gone from the election sheet and the rules: it decided nothing, and people run now.
+- **A Czar seat's reason** was reworded on the sheet you see when you gain it. `regress-tell-why.js` caught that it no longer matched the reason
+  given at the time. The sheet now shows that reason itself, so they cannot differ.
+- **The first-time-player check** found, and this fixes: guesses at the next vote told as facts (gone; the Seats box says a vote comes first, and
+  the last real vote can be looked back at); the winner given away in the headline while the count still ran (the winner comes last now); no
+  word on why your own people lost (each is listed: how far, how many votes short, who stood closest); and a poor first pick (it is the one
+  with the most voters near now).
+- **Tests changed:** checks of leaders standing for election and of "who the President likes" now check people running and nearness.
+- **Watching** (Andy, same day: "I want a way for people to be able to join a room as an observer (even games in progress)"): Watch, next to Join,
+  or the link from the game's menu (`?room=CODE&watch=1`), before or after the start, full room or not. A watcher reads the room and writes only
+  their name (`d.watch`, 12 at most), so nothing on the server changed. They look at any one leader's colony and switch with a tap. Hands,
+  choices being made, secret goals and unread people stay hidden until the end, so a friend who watches can't tip a player off by accident.
+  Hiding is on the screen only, as for players. The players see who came to watch. Games in progress are not listed: that needs a change to
+  the shared database list, which is the owner's call. Checked by `tests/regress-watch.js`.
+- **Walk softly** still means never: when both of the leaders far enough away have that tech, the Volcano's dirty air lands on nobody. The first
+  build of this version handed it to them anyway; `regress-scientists.js` caught it, and now checks bites that land by themselves too.
+- **Balance:** 1,000 games by bots on the final rules. Wins: green leader 272, smug 256, loyal 245, baron 227. (Before the last two rules, 2,000
+  games had green at 28% and smug at 23%.) Sides that ruled after 5,000 votes: Zenith 29%, Dusk 25%, Forge 23%, Verdant 22%. Zealots are 37% of
+  those who run and 47% of those who win; both finalists come from one colony in 25% of votes; the same leader has the President twice running
+  in 4%; whoever has the President most often wins the game 25% of the time, so it is no shortcut.

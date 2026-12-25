@@ -361,6 +361,10 @@
   };
 
   // ---------- helpers every content file and the engine share ----------
+  // grammar for names: is a place's name plural ("Downtown towers", "The stone museums on the lawn")? and a name that
+  // ends a sentence, without its own full stop ("in Washington D.C" + ".")
+  R.many = name => /[^s]s$/.test(String(name).replace(/ (on|over|across|of|by|in|at) .+$/, ''));
+  R.atEnd = name => String(name).replace(/\.$/, '');
   // a roll card: one die for the district, one for the letter (1-2 A, 3-4 B, 5-6 C; two spaces: 1-3 A, 4-6 B)
   R.rollSpace = function (C, d1, d2) {
     const list = C.byDistrict[d1 - 1]; if (!list || !list.length) return null;

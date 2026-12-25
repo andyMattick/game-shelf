@@ -66,7 +66,8 @@
   // beliefs: everybody holds four, 0 to max, one per faction, as arms of a shape. Zenith sits opposite Verdant and Dusk
   // opposite Forge. The middle (centroid) of the shape picks their side: the arm it sits nearest is their side, the arm
   // on the other axis is where they lean next. home: how strong the first belief starts, by weight.
-  X.beliefs = { max: 10, hard: 5, axes: [['zenith', 'verdant'], ['dusk', 'forge']], home: { 3: 3, 4: 4, 5: 2, 6: 1 }, both: 4, votes: [2, 1], vote: { won: 1, lost: 1, again: 2 }, pull: 1, friendPull: 2, friendAt: 2,
+  X.beliefs = { nearby: 3, // on the screen that asks who runs: how many steps away a voter still counts as near
+    max: 10, hard: 5, axes: [['zenith', 'verdant'], ['dusk', 'forge']], home: { 3: 3, 4: 4, 5: 2, 6: 1 }, both: 4, votes: [2, 1], vote: { won: 1, lost: 1, again: 2 }, pull: 1, friendPull: 2, friendAt: 2,
     near: 2, far: 4, // how far another leader stands, in steps
     crew: [[2, 1], [4, 0], [6, -1], [8, -2], [99, -3]] }; // a trip's roll, by the crew's average distance: under 2 steps +1, and so on
   X.loyalMiss = 1 / 6; // about 1 in 6 turn out loyal to a faction you didn't expect
@@ -205,7 +206,7 @@
   // a crew's guaranteed share: 1 of each thing a mission brings for every X.haul.per strength of the people you sent
   X.haul = { per: 4 };
   X.draft = { hand: 4, plays: 3 };
-  X.trips = 4; // the Mission Czar announces up to this many of the places with votes
+  X.trips = 3; // the Mission Czar announces up to this many of the places with votes
   // what each person adds to a leader's group on a trip: it sets their share and who picks a prize first
   X.strength = { regular: 1, job: 2, right: 3 }; // a Civilian; somebody with a job; the job this trip is for
   X.prizes = 3; // a trip that works has up to this many prizes: the strongest group picks first
@@ -339,12 +340,14 @@
   // ---------- the Czars ----------
   // can: a test on the four tracks (lowest/highest are single players; ties broken by the seat order drawn at the start)
   X.czars = {
-    president: { name: 'President', icon: '★', can: 'Elected: the most votes', does: 'Passes a law, hands out land, recommends a mission, fills empty seats. When groups tie, picks who goes first for a prize. After the Volcano, hands out what the Aether and HALCYON do. Does the job of any empty seat.', lose: 'Somebody else gets more votes at an election (every second round).' },
-    admin:     { name: 'AI Systems Admin', icon: '◉', not: [['low', 'zenith'], ['high', 'dusk']], can: 'Not lowest Zenith or highest Dusk', does: 'Announces the AI\'s recommendation. The only one who sees its private orders.', lose: 'Only by falling to lowest Zenith or rising to highest Dusk.' },
-    supply:    { name: 'Supply Czar', icon: '✿', not: [['low', 'dusk'], ['high', 'forge']], can: 'Not lowest Dusk or highest Forge', does: 'Food and water. Says which places get supplies for the trips. Says yes or no when somebody asks the pot for metal. Picks who is blamed when food or water runs out.', lose: 'The colony runs out of food or water at the end of a round.' },
-    energy:    { name: 'Energy Czar', icon: 'ϟ', not: [['low', 'verdant'], ['high', 'zenith']], can: 'Not lowest Verdant or highest Zenith', does: 'Picks who is blamed when the power runs out.', lose: 'The colony runs out of energy at the end of a round.' },
-    pitboss:   { name: 'Mission Czar', icon: '➤', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Announces the trips, after everybody has voted with their cards. May move the supplies between them. Picks who is hurt.', lose: 'More than half of the round\'s trips fail.' }
+    president: { name: 'President', icon: '★', can: 'Elected: the most votes', does: 'Passes a law, hands out land, recommends a mission, fills empty seats. When groups tie, picks who goes first for a prize. After the Volcano, hands out what the Aether and HALCYON do. Does the job of any empty seat.', lose: 'somebody else gets more votes' },
+    admin:     { name: 'AI Systems Admin', icon: '◉', not: [['low', 'zenith'], ['high', 'dusk']], can: 'Lowest Zenith and highest Dusk are out', does: 'Announces the AI\'s recommendation. The only one who sees its private orders.', lose: '' },
+    supply:    { name: 'Supply Czar', icon: '✿', not: [['low', 'dusk'], ['high', 'forge']], can: 'Lowest Dusk and highest Forge are out', does: 'Food and water. Says which places get supplies for the trips. Says yes or no when somebody asks the pot for metal. Picks who is blamed when food or water runs out.', lose: 'food or water runs out' },
+    energy:    { name: 'Energy Czar', icon: 'ϟ', not: [['low', 'verdant'], ['high', 'zenith']], can: 'Lowest Verdant and highest Zenith are out', does: 'Picks who is blamed when the power runs out.', lose: 'the power runs out' },
+    pitboss:   { name: 'Mission Czar', icon: '➤', only: [['low', 'forge'], ['low', 'zenith']], can: 'Only lowest Forge or lowest Zenith', does: 'Announces the trips, after everybody has voted with their cards. Cannot move supplies: a trip sent with none is on them. Picks who is hurt.', lose: 'more than half of the trips fail' }
   };
+  // why a seat went to the one it went to (the first of these that tells the top two apart)
+  X.seatBy = { only: 'the only one who fits', seats: 'fewest seats of those who fit', near: 'tied on seats, but closest to the President', total: 'tied on seats, but least standing in all', order: 'tied on seats, but first in the seat order' };
   X.CZ = ['president', 'admin', 'supply', 'energy', 'pitboss'];
 
   // ---------- laws: elected every 2 rounds; the President picks 1 of 3 ----------

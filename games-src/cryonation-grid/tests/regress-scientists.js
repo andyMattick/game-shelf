@@ -38,7 +38,7 @@ for (let g = 1; g <= 14; g++) play(g * 6151 + 3, { opts: g % 2 ? {} : { noPlayer
         const f = CG.apply(t, who, { type: 'wake', ids }); if (f.lastRefused || f.col[c.id].spec !== 'civilian') put('wake', `${id}: not a Civilian for free`);
       }
     }
-    if (k === 'commit') for (const c of CG.awake(st, who).filter(c => c.spec === 'civilian' && CG.canWork(st, c))) { hit('civ'); const m = sp.mids[0]; if (CG.apply(st, who, { type: 'commit', plan: Object.assign({}, sp.forced, { [c.id]: 'm:' + m }) }).lastRefused && !CG.goWhy(st, who, c)) put('civ', `${id}: ${c.name} may not go`); }
+    if (k === 'commit' && sp.mids.length) for (const c of CG.awake(st, who).filter(c => c.spec === 'civilian' && CG.canWork(st, c))) { hit('civ'); const m = sp.mids[0]; if (CG.apply(st, who, { type: 'commit', plan: Object.assign({}, sp.forced, { [c.id]: 'm:' + m }) }).lastRefused && !CG.goWhy(st, who, c)) put('civ', `${id}: ${c.name} may not go`); }
     if (k === 'commit' && n.train !== 400) {
       const free = CG.awake(st, who).filter(c => CG.canWork(st, c) && !sp.forced[c.id]), b = CG.blds(st, who).find(b => !CG.isDark(st, b));
       if (b && free.length > 2) {
@@ -57,7 +57,7 @@ for (let g = 1; g <= 14; g++) play(g * 6151 + 3, { opts: g % 2 ? {} : { noPlayer
       const can = !CG.tech(st, who, t) && (!prev || CG.tech(st, who, prev)) && p.research[T.kind] >= cost; if (can !== !why) put('tech', `${id} ${t}: ${why || 'allowed'}`);
       if (can) { const r = CG.apply(st, who, { type: 'tech', id: t }); hit('buy'); if (r.lastRefused || !CG.tech(r, who, t) || r.P[who].research[T.kind] !== p.research[T.kind] - cost) put('buy', `${id} ${t}`); }
     }
-    if (k === 'hit') for (const s of SEATS) if (CG.tech(st, s, 'quiet') && SEATS.some(o => o !== s && o !== who && !CG.tech(st, o, 'quiet'))) { hit('quiet'); if (sp.opts.some(o => o.split('.').indexOf(s) >= 0)) put('quiet', `${id} ${s}`); }
+    if (k === 'hit') for (const s of SEATS) if (CG.tech(st, s, 'quiet')) { hit('quiet'); if (sp.opts.some(o => o.split('.').indexOf(s) >= 0)) put('quiet', `${id} ${s}`); }
     for (const s of SEATS) if (CG.tech(st, s, 'podcodes') && st.P[s].podsShut < st.round) { hit('codes'); if (CG.wakeCount(st, s) < Math.min(2, CG.room(st, s))) put('codes', `${id} ${s}`); }
   },
   after(st, prev) {
@@ -76,6 +76,8 @@ for (let g = 1; g <= 14; g++) play(g * 6151 + 3, { opts: g % 2 ? {} : { noPlayer
       if (e.t === 'mission' && e.hungry) { hit('dry'); const M = st.miss[e.mid]; if (e.dgBase == null || !M.hungry.length || !e.rolls.every(r => !r.lack === (M.hungry.indexOf(r.cid) < 0) && (!r.lack || r.lack === X.lack.dice)) || e.rolls.some(r => r.lack && r.fed - r.b !== r.lack)) put('dry', `${id} ${e.mid}`); }
       if (e.t === 'research') { hit('res'); const place = /^Scientists at (.*)$/.exec(e.why), ai = /HALCYON's mission/.test(e.why); if (place && !((e.k === 'planet' && /Hole/.test(place[1])) || (e.k === 'old' && /Wreck/.test(place[1])))) put('res', `${id}: ${e.k} ${e.why}`); if (ai && e.k !== 'ai') put('res', `${id}: ${e.k} ${e.why}`); if (place || ai) hit('sci'); }
       if (e.t === 'answer2' && !e.gift) for (const s of e.to || []) { hit('lock'); if (CG.tech(prev, s, 'lockout')) put('lock', `${id} ${s}`); }
+      // (never at all since version 22, picked or not: when both leaders far enough away walk softly, it lands on nobody)
+      if (e.t === 'tevent' && e.far) for (const s of e.to) if (CG.tech(prev, s, 'quiet')) put('quiet', `${id} landed on ${s}`);
       if (e.t === 'techpay') hit('stores');
       if (/^(strike|threat|please)$/.test(e.t)) put('planet', `${id}: ${e.t}`);
     }

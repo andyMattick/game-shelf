@@ -19,6 +19,7 @@ can stick them in a repo and start sharpening them with each check, positive fee
 | **Fresh reviewer** | A **new** agent that has never seen the build or its conversation. Used for the graphics review (5) and the fresh-eyes playtest (7), and to check a builder's claims. A builder never reviews its own work. |
 | **Tempo reviewer** | Hired Dec 4, 2026. Looks only at waiting: how long everyone else watches one player, and what they could be doing meanwhile (`briefs/11-less-waiting.md`). |
 | **Everyone** | Follows `briefs/12-first-attempt-bar.md` on every task: phone playtest as a stranger, look at every screenshot, the screen checklist, art direction for showpiece screens. Andy, Dec 11, 2026: "make sure future builders don't have to do it twice." |
+| **Helpers** | Agents the lead starts for one job each. How they are briefed and checked: `AGENTS.md`. |
 | **Scripts** | `checks/run-all.mjs` and the game's own tests. They run at every stage and cost no tokens. |
 
 ## The stages
@@ -97,8 +98,8 @@ says, and lists every place it got lost, with screenshots. Then one fix round by
 any problem a script could have caught has a new check (see "Get smarter" below).
 
 ### 8. Ship to the shelf
-Brief: `briefs/08-ship.md`. Who: lead (Andy pushes).
-Shelf entry and blurb, cover, `add-game.sh`, every check run, one commit, Andy pushes, deploy check on Cloudflare.
+Brief: `briefs/08-ship.md`. Who: lead.
+Shelf entry and blurb, cover, `add-game.sh`, every check run, a pull request the lead merges when the tests pass (the repo README says what only Andy merges), deploy check on Cloudflare.
 **Gate:** the game opens from https://game-shelf.mattick-family3.workers.dev/ on desktop and phone, starts a vs-bot
 game, and saves and continues. Then **Andy plays it**: his corrections start the next loop (back to stage 2, 3 or 6)
 and go into `LESSONS.md`.
@@ -148,6 +149,8 @@ The weekly report collects the week's lessons into its pull request.
 |---|---|
 | `README.md` | This file |
 | `STEPS.md` | How we make a game, start to finish: the 15 steps, none of them optional |
+| `AGENTS.md` | How the lead uses helper agents: who does what, how a brief is written, how a report is checked |
+| `briefs/00-environment.md` | The machine: folders, browser, servers, what an agent may stop or delete |
 | `LESSONS.md` | Every rule Andy taught us, one line each |
 | `UNITY.md` | How a prototype drops into Unity, the standard each game meets, and where each game stands |
 | `AUDIT.md` | The first run of the gates on all 17 games, and the walkthrough audit |
@@ -163,7 +166,7 @@ The weekly report collects the week's lessons into its pull request.
 ## Running the checks
 
 ```sh
-cd /home/claude/shelf-repo
+cd <the repo>
 node pipeline/checks/selftest/run.mjs                 # the checks check themselves (a few seconds)
 node pipeline/checks/run-all.mjs games-src/last-fleet  # one game: PASS / WARN / FAIL per check, with reasons
 node pipeline/checks/run-all.mjs --all games-src       # every game, then a summary table (about a minute)

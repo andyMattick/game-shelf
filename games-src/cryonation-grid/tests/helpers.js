@@ -23,6 +23,7 @@ async function move(pg, mobile) {
     if (I.k === 'build') { await click('[data-a="unpick"]'); await click('[data-a="donebuild"]'); return I; }
   }
   if (I.k === 'wake') { if (await click('[data-a="wakego"]')) return I; }
+  if (I.k === 'nominate') { const l = await pg.$$('#pbody [data-a="runsel"]'); if (l.length && Math.random() < .4) { try { await l[Math.floor(Math.random() * l.length)].click({ timeout: 800 }); } catch (e) { /* under the button */ } } await click('[data-a="rungo"]'); return I; }
   if (I.k === 'market') { if (Math.random() < .5 && await click('[data-a="mkfill"]')) { await click('[data-a="offer"]'); return I; } if (Math.random() < .15 && await click('[data-a="deal"]:not([disabled])')) return I; await click('[data-a="mkdone"]'); return I; }
   if (I.k === 'answer') { if (!(Math.random() < .5 && await click('[data-a="ans"][data-v="1"]:not([disabled])'))) await click('[data-a="ans"][data-v="0"]'); return I; }
   if (I.k === 'supply') { await click('[data-a="supgo"]'); return I; }

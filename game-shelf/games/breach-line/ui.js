@@ -90,13 +90,16 @@
     const room = Net.Room(adapter, code, onDoc);
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
-    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That game has already begun.'); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That game has already begun. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= 5) return false; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), bot: false, side: 'def' }); });
       if (!ok) { room.stop(); return toast('That room is full or already playing.'); }
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); },
+    mask: d => { d.game = BL.view(d.game, -1); } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; room.start(1000); onDoc(room.doc); }
   $('#addBot').onclick = () => S.room.edit(d => { if (d.seats.length >= 5 || d.status !== 'lobby' || d.seats.filter(s => s.side === 'def').length >= 4) return false; d.seats.push({ cid: 'bot-' + d.seats.length + '-' + Math.random().toString(36).slice(2, 5), name: botName(d.seats.map(q => q.name)), bot: true, side: 'def' }); });
   $('#leaveRoom').onclick = () => leaveRoom();
@@ -134,11 +137,12 @@
     $('#lobbyNote').textContent = host ? '1 to 4 defenders, one Hive (a bot unless someone takes it). Add bots or wait for friends, then start.' : 'Waiting for the host to start.';
   }
   function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
     if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
     if (doc.status === 'play' && doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already begun.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already begun. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame();
       if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = doc.game; onState(); }
       if (doc.game.phase !== 'over') Saves.rememberRoom(doc.code, { label: 'Online: ' + (doc.game.players.find(p => p.cid === ME).side === 'hive' ? 'the Hive' : 'defending'), detail: saveDetail(doc.game) }); else Saves.forgetRoom(doc.code);
@@ -285,7 +289,7 @@
   $('#homeBtn').onclick = () => { if (R.follow) R.follow(false); $('#followBtn').setAttribute('aria-pressed', false); R.overview && R.overview(); };
   $('#menuBtn').onclick = () => menu();
 
-  const mine = pid => { const p = S.game.players[pid]; if (!p) return false; return S.mode === 'local' ? !p.bot : p.cid === ME; };
+  const mine = pid => { const p = S.game.players[pid]; if (!p) return false; return S.mode === 'local' ? !p.bot : !Watch.on && p.cid === ME; };
   const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
   function viewerPid() {
     const st = S.game; if (!st) return null;
@@ -846,7 +850,7 @@
     box.classList.remove('hidden');
   }
   // the 💡 line: the most useful next move, from what this seat can see
-  const coachOn = () => store.get('bl:coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('bl:coach', true) !== false;
   let adviceCache = { key: null, val: [] };
   function adviceNow() {
     const st = S.game, p = S.viewer; if (!st || p == null) return [];
@@ -884,7 +888,7 @@
     if (!myTurn() || st.turn.side !== 'def' || st.turn.step !== 'act' || (R && R.busy())) return;
     S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && myTurn()) startTour(); }, 1200 * (window.BL_TEST_SPEED || 1));
   }
-  function startTour() { if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); }
+  function startTour() { if (Watch.on) return; if (!S.game) return; hideCard(); S.tour = { i: 0 }; renderTour(); }
   function endTour() { S.tour = null; store.set('bl:tour', 'done'); const box = $('#coach'); box.classList.add('hidden'); box.innerHTML = ''; tourHi(); }
   function renderTour() {
     const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');

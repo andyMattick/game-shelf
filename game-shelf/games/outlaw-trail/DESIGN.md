@@ -751,3 +751,8 @@ runs), and a Sniper lowered a gang's chances (43% / 70%); extra starting money a
 `node tests/sim.js 200 all`, starting gangs (smart / clean / loud): the Hard Cases **64% / 26% / 46%** (were 22% / 8% /
 12%), the Quiet Ones 62% / 26% / 30%, the Charmers 76% / 36% / 38%, random 60% / 20% / 34%. They are now the best start
 for loud play. All smart runs: 66% (were 55%).
+
+**Watching.** Anyone with a room's code can watch, before or after it starts: Watch, beside Join on the online setup, or
+`?room=CODE&watch=1`. They see the Marshal's map, notebook and live view, without his men, purse, cards, orders or the trail he pushes the front along (the gang's own run never leaves the gang's device). The watcher's screen can change nothing in the room (only their name is added to it, so the
+players are told), saves nothing and reports no result. `watch.js` is the same file in every game that has it;
+`vs.js` calls `Watch.mount` and starts `onDoc` with `Watch.look`. Test: `../watch-tests/regress-watch-outlaw.js`.

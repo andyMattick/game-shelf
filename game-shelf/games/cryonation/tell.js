@@ -62,18 +62,20 @@
       return { ask: `What moved ${nm}?`, t: `${l.map(h => `Round ${h.r}, ${h.why} (+${h.n} ${N(h.k)}${h.from !== h.to ? `, so they left ${N(h.from)} for ${N(h.to)}` : ''})`).join('; ')}.`, next: ['counts', null, 'What does their side change for me?'] };
     },
     argue: () => ({ ask: 'Why would they argue?', t: `People who believe different things argue on a trip. We measure how many steps apart everyone is, two at a time, and take the average. Under ${X.beliefs.crew[0][0]} steps they roll 1 higher. From ${X.beliefs.crew[1][0]} steps on they roll lower, and it gets worse. Friends count as half as far.`, next: ['sway', null, 'Can I bring them closer?'] }),
-    apart: () => ({ ask: 'Why does it matter?', t: 'A leader stands in the middle of what all their people believe. The steps between two leaders say how much they disagree. Leaders like to hurt the ones who stand far away.', next: ['spot', null, 'Can I move closer?'] }),
+    apart: () => ({ ask: 'Why does it matter?', t: 'A leader stands in the middle of what all their people believe. The steps between two leaders say how much they disagree. A leader can never hurt the one closest to them. And a tied Czar seat goes to whoever stands closest to the President.', next: ['spot', null, 'Can I move closer?'] }),
     spot: () => ({ ask: 'How do I move?', t: 'You stand in the middle of what your people believe. When they change their minds, you move too.', next: ['win', null, 'So how do I win?'] }),
-    leads: () => ({ ask: 'Who leads a side?', t: 'The dashed lines cut the compass into four quarters, one for each side. The leader deepest in a quarter leads that side: far out along its line, and not drifting toward the next side.', next: ['spot', null, 'How do I get further out?'] }),
+    run: () => ({ ask: 'Who should I put up?', t: 'Somebody near the middle can win votes from every side. Somebody far out keeps the people who believe the same, so they win when there are many of those. If your person wins, their side makes the rules and you get the President\'s jobs.', next: ['vote', null, 'How are votes counted?'] }),
+    safe: () => ({ ask: 'Why can\'t I pick everybody?', t: 'People do not hurt those who think like them. So whoever hands out harm, blame or a dark building picks from the 2 leaders who stand farthest away. The closest one is safe. And if you hurt somebody from your own side, they turn to the opposite side, even a zealot.', next: ['apart', null, 'Where do we all stand?'] }),
     zealot: () => ({ ask: 'What is a zealot?', t: `Someone whose mind is made up: ${X.beliefs.hard} for a side. Nothing can pull them to its opposite, and they never vote for a leader across from them. They try harder at their own side's places. Two zealots from opposite sides never work together.`, next: ['judge', null, 'What if I do something they hate?'] }),
     judge: () => ({ ask: 'Why do they cheer or boo?', t: 'Zealots judge everything you choose. Help their side, or hurt the opposite one, and that team trusts you 1 more. Do it the other way round and they trust you 1 less.', next: ['trust', null, 'What is trust good for?'] }),
+    gain: () => ({ ask: 'How do I gain or lose it?', t: `Send people on a trip that works, to a place of that colour: 1 for each, up to ${X.standing.sentMax}. Or put up a building of that colour. Its zealots add 1 when you help their side, and take 1 when you help the opposite. If you are the highest, another leader can also climb past you.`, next: ['trust', null, 'What is it good for?'] }),
     trust: () => ({ ask: 'What is trust good for?', t: 'It is not points. It decides who gets to be a boss.', next: ['boss', null, 'What does a boss do?'] }),
     standing: (st, me, k) => ({ ask: 'What is trust good for?', t: `The ${team(k)} team (${X.tracks[k].name}) trusts you ${st.P[me].tr[k]} now. It is not points. It decides who gets to be a boss.`, next: ['boss', null, 'What does a boss do?'] }),
-    boss: (st, me) => { const m = X.CZ.filter(c => st.cz[c] === me); return { ask: 'What does a boss do?', t: `The Supply Czar says which places get supplies. The Mission Czar announces the trips. The President picks who the Volcano hurts, never themselves. ${m.length ? `You are ${list(m.map(c => X.czars[c].name))}.` : 'You are not a boss right now.'} A Czar who does the job badly loses it.`, next: ['win', null, 'So how do I win?'] }; },
-    loseseat: () => ({ ask: 'Can a Czar lose the job?', t: 'Yes. The Supply Czar loses it when food or water runs out at the end of a round. The Mission Czar loses it when more than half of the trips fail. The Energy Czar loses it when the power runs out.', next: ['win', null, 'So how do I win?'] }),
-    getseat: () => ({ ask: 'How do I get a seat?', t: 'Each seat wants some kind of leader: not the least trusted by one team, or not the most trusted by another. Among those who fit, the one with the fewest seats gets it.', next: ['trust', null, 'How do teams trust me?'] }),
-    supplyjob: st => ({ ask: 'Who says where supplies go?', t: `The Supply Czar looks after food and water. They say how many packs each place gets, and a pack feeds ${CG.packFeeds(st)} people. The Mission Czar may move them, but if a trip then fails because people are hungry, that is the Mission Czar's fault.`, next: ['lack', null, 'What if there are not enough?'] }),
-    greed: () => ({ ask: 'What is greedy?', t: `When a leader in a seat takes something for themselves, people notice. At the next vote that leader stands ${X.greed.step === 0.5 ? 'half a step' : X.greed.step + ' steps'} further from everybody, once for each time. After the vote it is forgotten.`, next: ['vote', null, 'Why do steps matter?'] }),
+    boss: (st, me) => { const m = X.CZ.filter(c => st.cz[c] === me); return { ask: 'What does a boss do?', t: `The Supply Czar says which places get supplies. The Mission Czar announces the trips. The President\'s leader picks who the Volcano hurts, never themselves. ${m.length ? `You are ${list(m.map(c => (c === 'president' ? `the leader of ${jim(st)}` : X.czars[c].name)))}.` : 'You are not a boss right now.'} A Czar who does the job badly loses it.`, next: ['win', null, 'So how do I win?'] }; },
+    loseseat: () => ({ ask: 'Can a Czar lose the job?', t: 'Yes. The Supply Czar loses it when food or water runs out at the end of a round. The Mission Czar loses it when more than half of the trips fail. The Energy Czar loses it when the power runs out. Every Czar also loses it when they stop fitting the seat.', next: ['win', null, 'So how do I win?'] }),
+    getseat: () => ({ ask: 'How do I get a seat?', t: 'First, do you fit? Each seat shuts somebody out by how much two sides trust them. Then, of those who fit, the one with the fewest seats gets it. Still tied? The one whose people stand closest to the President, then the one with the least standing in all.', next: ['trust', null, 'How do teams trust me?'] }),
+    supplyjob: st => ({ ask: 'Who says where supplies go?', t: `The Supply Czar looks after food and water. They say how many packs each place gets, and a pack feeds ${CG.packFeeds(st)} people. Nobody can move them after that. If the Mission Czar announces a trip that got none, what happens is on the Mission Czar.`, next: ['lack', null, 'What if there are not enough?'] }),
+    greed: () => ({ ask: 'What is greedy?', t: `When a leader in a seat takes something for themselves, people notice. At the next vote everybody they put up counts as ${X.greed.step === 0.5 ? 'half a step' : X.greed.step + ' steps'} further away, once for each time. After the vote it is forgotten.`, next: ['vote', null, 'Why do steps matter?'] }),
     market: () => ({ ask: 'Why trade?', t: 'Others have too much of what you need, and need what you have too much of. The first fair trade of a round also makes the two of you like each other more.', next: ['regard', null, 'Why does it matter who likes me?'] }),
     price: () => ({ ask: 'How do they decide?', t: 'They ask what each thing is worth to them. The less they have of something, the more they want it. A leader who is cross with you wants more, and so does everybody when you are winning.', next: ['regard', null, 'Why are they cross with me?'] }),
     deal: () => ({ ask: 'Why is it private?', t: `HALCYON and the rebels both want friends in secret, so they pay for it. Nobody sees it, but 1 time in ${X.market.found} it comes out. Then everybody likes you less, and voters call you greedy.`, next: ['greed', null, 'What do voters do then?'] }),
@@ -87,9 +89,8 @@
     whisper: () => ({ ask: 'What is a private order?', t: 'HALCYON asks the AI Systems Admin for a favour, and nobody else hears it. They can do it, soften it, refuse, or tell everybody.', next: ['meter', null, 'Does HALCYON mind?'] }),
     sums: () => ({ ask: 'What do these numbers add up to?', t: 'What the pot had, plus everything that came in, less everything that went out. It always comes to what is in the pot now.', next: ['pot', null, 'And what if it runs out?'] }),
     parts: (st, me, k) => { const b = st.P[me].trBy[k] || {}, l = Object.keys(PARTS).filter(g => b[g]).map(g => `${sg(b[g])} ${PARTS[g]}`); return { ask: `Why do I have ${st.P[me].tr[k]} ${X.tracks[k].name}?`, t: `${cap(l.length > 3 ? list(l.slice(0, 2)) + '. Also ' + list(l.slice(2)) : list(l))}. That makes ${st.P[me].tr[k]}. To get more: ${X.tracks[k].up}.`, next: ['trust', null, 'What is it good for?'] }; },
-    novote: (st, me, cid) => { const v = T.voters(st, me).lost.find(x => x.id === cid), n = st.col[cid].name.split(' ')[0]; return v ? { ask: `Why not me, ${n}?`, t: `${v.t}.`, next: ['spot', null, 'How do I get closer?'] } : { ask: `Why does ${n} vote for me?`, t: `Of all the leaders, you stand closest to ${n}.`, next: ['vote', null, 'How are votes counted?'] }; },
-    vote: () => ({ ask: 'Who do people vote for?', t: 'No luck in it. We count the steps from each person to each leader. The closest leader gets 2 votes, the next one 1. A zealot never votes for a leader across from their side. If anything is tied, HALCYON picks the leader closer to Zenith.', next: ['law', null, 'What does the winner get?'] }),
-    law: () => ({ ask: 'Who makes the rules?', t: 'The leader with the most votes becomes President. They make one rule for all, from the side they stand on.', next: ['win', null, 'So how do I win?'] }),
+    vote: () => ({ ask: 'Who do people vote for?', t: 'For the people running, not for us leaders. Everybody gives 2 votes to the one who stands closest to them and 1 to the next. Then half of them go out and everybody votes again, until one is left. A zealot never votes for somebody across from their side. HALCYON breaks ties.', next: ['law', null, 'What does the winner get?'] }),
+    law: () => ({ ask: 'Who makes the rules?', t: 'The leader of the President\'s colony makes one rule for everybody, from the side the President is on.', next: ['win', null, 'So how do I win?'] }),
     shift: () => ({ ask: 'Why did people move?', t: 'When a side takes power, the people who voted for the winner move toward it, and its opposite digs in. If the same side wins again, the people who voted against it get tired of it and pull away.', next: ['counts', null, 'What does their side change for me?'] }),
     building: () => ({ ask: 'What is a building for?', t: 'A building only works when someone works in it. Then it makes things, and it counts for that person\'s colour.', next: ['counts', null, 'Why does the colour matter?'] }),
     metal: () => ({ ask: 'What is metal for?', t: 'You build with it. A building makes things, and counts for the colour of whoever works in it.', next: ['counts', null, 'Why does the colour matter?'] }),
@@ -101,7 +102,7 @@
     trip: () => ({ ask: 'What is a trip for?', t: 'People you send on a trip bring things home, for you first and then for the pot. The strongest group also picks a prize first.', next: ['strong', null, 'What makes my group strong?'] }),
     need: st => ({ ask: 'What is a pack?', t: `People on a trip have to eat. A pack is 1 food and 1 water from the shared pot, and it feeds ${CG.packFeeds(st)} people. Packs nobody needs stay in the pot.`, next: ['lack', null, 'What if there are not enough?'] }),
     lack: () => ({ ask: 'What if there are not enough packs?', t: `The best people on the trip eat first. Everybody left hungry rolls ${X.lack.dice} lower. The trip gets more dangerous too, and when somebody gets hurt, one more person does.`, next: ['whose', null, 'Whose fault is it if it fails?'] }),
-    whose: () => ({ ask: 'Whose fault is it?', t: 'If the Mission Czar moved the packs away, or sent the trip with none, it is their fault. If the Supply Czar kept packs back that the pot had, it is theirs. If too many people came for the packs, it is the crowd\'s. If the pot was empty, it is nobody\'s.', next: ['loseseat', null, 'What happens to that Czar?'] }),
+    whose: () => ({ ask: 'Whose fault is it?', t: 'If the Mission Czar sent the trip with no packs, it is their fault. If the Supply Czar gave some but kept packs back that the pot had, it is theirs. If too many people came for the packs, it is the crowd\'s. If the pot had no more, it is nobody\'s.', next: ['loseseat', null, 'What happens to that Czar?'] }),
     votes: () => ({ ask: 'What does my card do?', t: `It is your vote for where the colony goes. The Mission Czar sees all the votes and announces up to ${X.trips} trips. Only then do you pick who goes. What your card gives is a prize for whoever goes there.`, next: ['prize', null, 'Who gets the prizes?'] }),
     strong: () => ({ ask: 'What makes a group strong?', t: `Count each person you send. Somebody with no job is ${X.strength.regular}. Somebody with a job is ${X.strength.job}. Somebody with the right job for that trip is ${X.strength.right}. The strongest group picks a prize first, and brings home more.`, next: ['win', null, 'So how do I win?'] }),
     secret: () => ({ ask: 'Why is it secret?', t: 'Everybody chooses at the same time, and nobody sees what you did until all are done. So you must guess where the others go. Go where they are weak and you pick the prizes first.', next: ['prize', null, 'Who gets the prizes?'] }),
@@ -114,17 +115,18 @@
     pot: st => { const n = needs(st); return { ask: 'What is the shared pot?', t: `Everybody eats, drinks and uses power from one shared pot. Tonight that takes ${n.o2} water, ${n.food} food and ${n.energy} power in all. The pot has ${st.pot.o2}, ${st.pot.food} and ${st.pot.energy}.`, next: ['blame', null, 'What if it runs out?'] }; },
     blame: () => ({ ask: 'What if the pot runs out?', t: 'One leader gets blamed: the one who made the least, or used the most. They pay for it. And the Czar who looks after it loses the seat.', next: ['win', null, 'So how do I win?'] }),
     danger: (st, me, n) => ({ ask: 'How likely is that?', t: `A die is rolled on the trip. If it shows ${n > 1 ? `${n} or less` : '1'}, someone gets hurt. If the trip fails, the danger is 1 higher.`, next: ['hurt', null, 'What if someone gets hurt?'] }),
+    pity: () => ({ ask: 'Why would they move?', t: 'They already lean a little toward the side of whoever gets hurt, so they feel sorry. One person in each colony can feel it each round, and whoever was on the trip feels it first.', next: ['sway', null, 'Why do they change?'] }),
     hurt: () => ({ ask: 'What happens to them?', t: 'They need time to heal. If they get hurt again before that, they die.', next: ['hands', null, 'What do I lose then?'] }),
     hands: () => ({ ask: 'What do I lose then?', t: 'A pair of hands. One less to run a building or go on a trip.', next: ['win', null, 'So how do I win?'] }),
     dark: () => ({ ask: 'What is a dark building?', t: 'It makes nothing until the lights come back.', next: ['win', null, 'So how do I win?'] }),
-    regard: () => ({ ask: 'Why does it matter who likes me?', t: 'Leaders remember who was nice to them. When two leaders tie for a boss seat, the better liked one gets it.', next: ['boss', null, 'What does a boss do?'] }),
+    regard: () => ({ ask: 'Why does it matter who likes me?', t: 'Leaders remember who was nice to them. A leader who likes you takes a worse trade from you, and picks somebody else to hurt if they can.', next: ['boss', null, 'What does a boss do?'] }),
     seesaw: st => { const l = lean(st); return { ask: 'What is the seesaw?', t: `The seesaw shows who the colony leans on: HALCYON, or itself. ${l.to ? `Right now it leans ${l.n} to ${l.to}.` : 'Right now it is level.'}`, next: ['answer', null, 'What does that change?'] }; },
     answer: st => { const E = CG.evCols(st).cols.ai; return { ask: 'Why does HALCYON answer?', t: `HALCYON does not like it when we do things our own way. After the Volcano it bites too, and harder the more we go our own way. If we lean on it by ${X.lean.gift} or more, it gives a reward instead: ${X.lean.reward} metal. Right now it would ${E === 'gift' ? 'give a reward' : 'bite ' + HARD[E]}.`, next: ['least', null, 'Who gets it?'] }; },
-    least: () => ({ ask: 'Who gets it?', t: 'The President picks, for the bite and for the reward. A bite can land on anybody but the President, and on nobody who has locked HALCYON out.', next: ['biteyou', null, 'What does a bite do?'] }),
+    least: () => ({ ask: 'Who gets it?', t: 'The leader of the President\'s colony picks. A bite goes to one of the 2 leaders farthest from them, and never to somebody who has locked HALCYON out.', next: ['biteyou', null, 'What does a bite do?'] }),
     bite: st => { const E = CG.evCols(st); return { ask: 'Why does it bite so hard?', t: `The more dirty air we all make, the harder the Volcano bites. There is ${E.aether} now, so it bites ${HARD[E.cols.planet]}. At ${X.aether.restless} it bites hard, at ${X.aether.angry} very hard.`, next: ['biteyou', null, 'What does a bite do?'] }; },
     biteyou: () => ({ ask: 'What does a bite do?', t: 'It can hurt people, turn buildings off, or take your things.', next: ['win', null, 'So how do I win?'] }),
     draw: () => ({ ask: 'What are the cubes for?', t: 'At the end of every round, 2 cubes come out of the Volcano. Their colours decide what goes wrong.', next: ['bite', null, 'How bad is it?'] }),
-    chooser: () => ({ ask: 'Why do I choose?', t: 'You are the President. After the Volcano blows, you hand out what the dirty air does, and then what HALCYON does.', next: ['vote', null, 'How did I become President?'] }),
+    chooser: () => ({ ask: 'Why do I choose?', t: 'The President lives in your colony. After the Volcano blows, you hand out what the dirty air does, and then what HALCYON does.', next: ['vote', null, 'How did they become President?'] }),
     meter: (st, me) => ({ ask: 'Why does the AI like or hate me?', t: `HALCYON has a feeling about each leader. If it likes you, it wakes up more people for you. Its feeling about you is ${st.P[me].meter} now.`, next: ['people', null, 'What are more people good for?'] }),
     order: () => ({ ask: 'Why is the AI asking me?', t: 'The AI is asking you in secret. The others do not know, unless you tell them.', next: ['meter', null, 'Does it matter what I say?'] }),
     aether: () => ({ ask: 'What is dirty air?', t: 'Aether is dirty air. Some buildings make it. At 6 in one corner, buildings there make less.', next: ['strike', null, 'What if it gets dirtier?'] }),
@@ -139,7 +141,7 @@
     return out;
   };
   T.chain = (st, me, topic, arg) => T.ladder(st, me, topic, arg).map(x => x.t);
-  T.personTopics = ['person', 'moved', 'woke', 'novote']; // these need a person's id
+  T.personTopics = ['person', 'moved', 'woke']; // these need a person's id
   T.topics = Object.keys(WHY).filter(k => T.personTopics.indexOf(k) < 0);
   T.next = (st, me, topic, arg) => (WHY[topic](st, me, arg) || {}).next || null;
 
@@ -155,29 +157,38 @@
       case 'answer': return { t: `${short(st, sp.from)} wants to trade with you. Yes or no?`, why: ['price'] };
       case 'build': { const n = needs(st), low = ['o2', 'food', 'energy'].filter(k => st.pot[k] < n[k]).sort((a, b) => (st.pot[a] - n[a]) - (st.pot[b] - n[b])); return { t: `You have ${st.P[me].stash.metal} metal. ${low.length ? `The pot is short of ${RES[low[0]]}, so making ${RES[low[0]]} helps.` : 'Build, or save it.'}`, why: low.length ? ['pot'] : ['metal'] }; }
       case 'supply': return { t: `${sp.cz === 'president' ? 'The Supply Czar\'s seat is empty, so you do it' : 'You are the Supply Czar'}. Say which places get packs. A pack is 1 food and 1 water, and feeds ${CG.packFeeds(st)}.`, why: ['supplyjob'] };
-      case 'announce': return { t: `${sp.cz === 'president' ? 'There is no Mission Czar, so you do it' : 'You are the Mission Czar'}. Announce up to ${sp.max} trips. You may move the packs, but if a trip fails from hunger then, it is your fault.`, why: ['whose'] };
+      case 'announce': return { t: `${sp.cz === 'president' ? 'There is no Mission Czar, so you do it' : 'You are the Mission Czar'}. Announce up to ${sp.max} trips. ${sp.min ? 'A trip with no packs is on you if it fails.' : 'No place got packs, so you may also send no trips.'}`, why: ['whose'] };
       case 'commit': return { t: sp.mids.length ? `Give everybody something to do: a trip to ${sp.mids.length > 1 ? list(sp.mids.map(m => X.locs[CG.mdef(m).loc].name)).replace(/ and (?=[^,]*$)/, ' or ') : X.locs[CG.mdef(sp.mids[0]).loc].name}, a building, or a lesson.` : 'No trips this round. Give everybody a building or a lesson.', why: ['secret'] };
-      case 'reply': return { t: sp.gift ? `The colony leans on HALCYON, so it gives a reward: ${X.lean.reward} metal. You are President. Who gets it?` : `Now HALCYON bites too: ${X.events[sp.key].ai.name}. You are President. Pick who takes it${sp.n > 1 ? ' (2 leaders)' : ''}.`, why: [sp.gift ? 'answer' : 'chooser'] };
-      case 'hit': return { t: `The Volcano threw out ${sp.cubes[0] === sp.cubes[1] ? '2 ' + word(sp.cubes[0]) + ' cubes' : c2()}. ${X.events[sp.key].planet.name}! You are President, so you pick who it hits${sp.n > 1 ? ' (2 leaders)' : ''}. They will be cross with you.`, why: ['chooser'] };
-      case 'give': return { t: `The trip to ${X.locs[sp.loc].name} worked, and ${list(sp.opts.map(s => s === me ? 'you' : short(st, s)))} are just as strong, ${sp.n} each. You are President, so you say who picks a prize ${sp.place > 1 ? 'next' : 'first'}.`, why: ['prize'] };
+      case 'reply': return { t: sp.gift ? `The colony leans on HALCYON, so it gives a reward: ${X.lean.reward} metal. ${jim(st)} is yours. Who gets it?` : `Now HALCYON bites too: ${X.events[sp.key].ai.name}. ${jim(st)} is yours, so pick who takes it.`, why: [sp.gift ? 'answer' : 'chooser'] };
+      case 'hit': return { t: `The Volcano threw out ${sp.cubes[0] === sp.cubes[1] ? '2 ' + word(sp.cubes[0]) + ' cubes' : c2()}. ${X.events[sp.key].planet.name}! ${jim(st)} is yours, so you pick who it hits. They will be cross with you.`, why: ['chooser'] };
+      case 'give': return { t: `The trip to ${X.locs[sp.loc].name} worked, and ${list(sp.opts.map(s => s === me ? 'you' : short(st, s)))} are just as strong, ${sp.n} each. ${jim(st)} is yours, so you say who picks a prize ${sp.place > 1 ? 'next' : 'first'}.`, why: ['prize'] };
       case 'claim': return { t: `The trip to ${X.locs[sp.loc].name} worked! ${sp.place === 1 ? 'Your group is the strongest, so you pick first' : `${short(st, sp.line[0])} picked first. Now you pick`}.${Object.keys(sp.crew).length === 2 && sp.prizes.length === 3 && sp.place === 1 ? ' You also get the one that is left at the end.' : ''}`, why: ['prize'] };
       case 'side': return { t: 'You have a secret goal. Pick which way you want to win it.', why: ['goal'] };
-      case 'law': return { t: 'You are President! Make one rule for everybody.', why: ['law'] };
+      case 'nominate': return { t: 'Election! Pick who runs for each side: somebody in the middle, or somebody strong?', why: ['run'] };
+      case 'law': return { t: `${jim(st)} is yours! Make one rule for everybody.`, why: ['law'] };
       case 'order': return { t: 'The AI whispers to you. It wants a favour.', why: ['order'] };
-      case 'hurt': return { t: 'Something went wrong on a trip. You are the Mission Czar, so you pick who gets hurt.', why: ['accident'] };
+      case 'hurt': return { t: 'Something went wrong on a trip. You are the Mission Czar, so you pick who gets hurt.', why: ['safe'] };
       case 'find': return { t: 'Your people found something under the ice!', why: ['find'] };
       case 'meet': return { t: 'Your people met strangers in the snow.', why: ['people'] };
-      case 'grant': return { t: `You are President. Give someone ${sp.n} new plot${S(sp.n)} of land.`, why: ['land'] };
+      case 'grant': return { t: `${jim(st)} is yours. Give someone ${sp.n} new plot${S(sp.n)} of land.`, why: ['land'] };
       case 'approve': return { t: `${short(st, sp.for)} wants ${sp.n} metal from the shared pot (it has ${st.pot.metal}). You decide.`, why: ['askpot'] };
       case 'punish': return { t: `The pot ran out of ${RES[sp.res]}: ${sp.n} short. You pick who gets the blame.`, why: ['blame'] };
       case 'perk': return { t: 'Pick a blueprint to keep all game.', why: ['perk'] };
-      case 'sabotage': return { t: 'It is night. You may turn off one building of another leader.', why: ['dark'] };
-      case 'recommend': return { t: 'As President, pick one trip to cheer for.', why: ['cheer'] };
+      case 'sabotage': return { t: 'It is night. You may turn off a building of one of the 2 leaders farthest from you.', why: ['safe'] };
+      case 'recommend': return { t: `${jim(st)} is yours. Pick one trip to cheer for.`, why: ['cheer'] };
       default: return null;
     }
   };
 
-  T.waitWhy = k => ({ draft: ['votes'], announce: ['votes'], commit: ['secret'], reply: ['answer'], build: ['building'], place: ['building'], wake: ['people'], supply: ['supplyjob'], hit: ['draw'], give: ['prize'], claim: ['prize'], law: ['law'], order: ['whisper'], find: ['find'], hurt: ['hurt'], punish: ['blame'], side: ['goal'], market: ['market'], answer: ['market'], approve: ['yours'], perk: ['perk'], grant: ['land'], meet: ['people'], recommend: ['cheer'], sabotage: ['dark'] })[k] || ['boss'];
+  // what each reaction to an accident choice says (CG.reactions)
+  T.reactions = (st, me, cid) => CG.reactions(st, me, cid).map(x => {
+    const n = x.cid && st.col[x.cid].name.split(' ')[0], N = k => X.tracks[k].name, w = x.cid && `${n} (${x.s === me ? 'yours' : short(st, x.s)}${x.trip ? ', on the trip' : ''})`;
+    if (x.t === 'away') return { c: '⇄', bad: 1, t: `You are ${N(x.from)} too. ${n} would turn to ${N(x.to)}${CG.hard(st, st.col[x.cid]) ? ', zealot or not' : ''}`, why: ['safe'] };
+    if (x.t === 'rel') return { c: '✚', bad: 1, t: `${short(st, x.s)} likes you less`, why: ['regard'] };
+    if (x.t === 'none') return { c: '✚', t: 'Nobody else minds', why: ['hurt'] };
+    return { c: x.t === 'turn' ? '⇄' : x.t === 'set' ? '🔒' : '↗', t: `${w} ${x.t === 'turn' ? `would join ${N(x.to)}` : x.t === 'set' ? `would be ${N(x.k)} for good` : `would lean more to ${N(x.k)}`}`, why: ['pity'] };
+  });
+  T.waitWhy = k => ({ draft: ['votes'], announce: ['votes'], commit: ['secret'], reply: ['answer'], build: ['building'], place: ['building'], wake: ['people'], supply: ['supplyjob'], hit: ['draw'], give: ['prize'], claim: ['prize'], nominate: ['vote'], law: ['law'], order: ['whisper'], find: ['find'], hurt: ['hurt'], punish: ['blame'], side: ['goal'], market: ['market'], answer: ['market'], approve: ['yours'], perk: ['perk'], grant: ['land'], meet: ['people'], recommend: ['cheer'], sabotage: ['dark'] })[k] || ['boss'];
 
   // ---------- a chip as a sentence ----------
   T.chip = function (st, me, c) {
@@ -299,7 +310,7 @@
     else t = `You're ${NTH[p]} in ${w}: you get ${PART[p]}`;
     if (last && any) t += `, but ${w} pays 0 now`;
     // the same in a few words, for the narrow end of a mixed card
-    const brief = !p ? 'Pays you 0' : last && any ? 'Pays 0 now' : r.tied ? `Tied for ${NTH[p]}` : `${NTH[p]}: ${p === 1 ? 'one half' : PART[p]}`;
+    const brief = !p ? 'Pays you nothing' : last && any ? 'Pays nothing now' : r.tied ? `Tied for ${NTH[p]}` : `${NTH[p]}: ${p === 1 ? 'one half' : PART[p]}`;
     return { t, brief, good: last && any ? Math.min(good, 1) : good, place: p, last: last && any };
   };
   T.card = function (st, me, id, loc) {
@@ -342,9 +353,10 @@
   };
   // how another leader stands to you: a word, and the steps
   T.steps = n => (Math.round(n * 10) / 10).toString();
-  T.apart = (st, me, s) => ['near', 'apart', 'far'][CG.apart(st, me, s, me)] + ' ' + T.steps(CG.gap(st, me, s, me));
+  T.apart = (st, me, s) => T.steps(CG.gap(st, me, s, me));
   // the leaders by how close they stand to a person: the first gets 2 of their votes, the second 1
-  T.closest = (st, me, c) => { const B = CG.ballot(st, me), v = B.book.find(x => x.id === c.id); return v ? v.v.map(s => ({ s, d: v.d[s] })) : []; };
+  // of everybody who ran last time and is still here, whom this person stands closest to now
+  T.closest = (st, me, c) => { if (!st.vote) return []; const B = CG.ballot(st, me, st.ran), v = B.book.find(x => x.id === c.id); return v ? CG.ballotFor(B, v).map(x => ({ s: x.c.s, name: x.c.name, d: x.d })) : []; };
   T.side = function (st, me, c) {
     const j = jobOf(c.loyal), C = CG.control(st, me), n = C.ctl[j][me].n, p = 1 + SEATS.filter(s => s !== me && C.ctl[j][s].n > n).length;
     return `They count for ${word(j)}: you have ${n} there now, ${NTH[p]}`;
@@ -376,11 +388,11 @@
     admin: 'The AI tells you its secret wishes. You choose if you do them.',
     supply: 'You look after food and water. You say which places get packs for the trips, and yes or no when somebody asks the pot for metal. If food or water runs out, you pick who gets the blame, and you lose the seat.',
     energy: 'If the power runs out, you pick who gets the blame, and you lose the seat.',
-    pitboss: 'After everybody votes, you announce the trips, and you may move the packs between them. If a trip goes wrong, you pick who gets hurt. If more than half of the trips fail, you lose the seat.'
+    pitboss: 'After everybody votes, you announce the trips. You can\'t move packs: a trip sent with none is on you. If a trip goes wrong, you pick who gets hurt. If more than half of the trips fail, you lose the seat.'
   };
 
   // ---------- the round that just ended ----------
-  T.snap = (st, me) => { const t = table(st, me), p = st.P[me]; return { r: st.round, my: t.my, place: t.place, pay: Object.assign({}, t.C.pay[me]), left: Object.assign({}, t.C.left), last: t.C.noPay.slice(), at: Object.fromEntries(X.JOBS.map(j => [j, placeIn(t.C, j, me)])), stash: Object.assign({}, p.stash), people: CG.awake(st, me).length, goal: CG.goalProgress(st, me).pts, cz: X.CZ.filter(c => st.cz[c] === me), v: T.voters(st, me).first, votes: T.voters(st, me).votes, greed: p.greed || 0, seam: CG.seam(st) }; };
+  T.snap = (st, me) => { const t = table(st, me), p = st.P[me]; return { r: st.round, my: t.my, place: t.place, pay: Object.assign({}, t.C.pay[me]), left: Object.assign({}, t.C.left), last: t.C.noPay.slice(), at: Object.fromEntries(X.JOBS.map(j => [j, placeIn(t.C, j, me)])), stash: Object.assign({}, p.stash), people: CG.awake(st, me).length, goal: CG.goalProgress(st, me).pts, cz: X.CZ.filter(c => st.cz[c] === me), greed: p.greed || 0, seam: CG.seam(st) }; };
   T.recap = function (st, me, was) {
     const now = T.snap(st, me), t = table(st, me), o = t.top, happened = [], next = [], d = now.my - was.my;
     const head = `${d > 0 ? `You went up from ${was.my} to ${now.my} points.` : d < 0 ? `You went down from ${was.my} to ${now.my} points.` : `You still have ${now.my} points.`} ${t.place === 1 ? (o.n === t.my ? `You are tied for 1st with ${short(st, o.s)}.` : `You are winning! ${short(st, o.s)} is next with ${o.n}.`) : `You are ${NTH[t.place]}. ${short(st, o.s)} is winning with ${o.n}.`}`;
@@ -397,9 +409,8 @@
     if (got.length) happened.push({ c: '▣', good: 1, t: `You have ${list(got)} more` });
     if (lost.length) happened.push({ c: '▣', t: `You have ${list(lost)} less` });
     const dp = now.people - was.people; if (dp) happened.push({ c: '☺', good: dp > 0, bad: dp < 0, t: `You have ${Math.abs(dp)} ${dp > 0 ? 'more' : 'fewer'} ${Math.abs(dp) === 1 ? 'person' : 'people'} (${now.people} now)` });
-    for (const c of now.cz.filter(x => was.cz.indexOf(x) < 0)) happened.push({ c: X.czars[c].icon, good: 1, t: `You are ${X.czars[c].name} now`, why: ['boss'] });
-    for (const c of was.cz.filter(x => now.cz.indexOf(x) < 0)) happened.push({ c: X.czars[c].icon, bad: 1, t: `You are not ${X.czars[c].name} any more`, why: ['boss'] });
-    for (const x of T.voteMoves(st, me, was).slice(0, 3)) happened.push(x);
+    for (const c of now.cz.filter(x => was.cz.indexOf(x) < 0)) happened.push({ c: X.czars[c].icon, good: 1, t: c === 'president' ? `${jim(st)} is yours` : `You are ${X.czars[c].name} now`, why: ['boss'] });
+    for (const c of was.cz.filter(x => now.cz.indexOf(x) < 0)) happened.push({ c: X.czars[c].icon, bad: 1, t: c === 'president' ? `The President lives with ${short(st, st.cz.president || me)} now` : `You are not ${X.czars[c].name} any more`, why: ['boss'] });
     // what is coming
     if (was.seam !== undefined && now.seam !== was.seam) next.push({ c: '▣', bad: 1, t: now.seam < 0 ? 'The old seams run thin: mines and metal trips bring 1 less from now on' : 'The rich seams are used up: mines and metal trips bring 1 less than before', why: ['seam'] });
     const n = needs(st), low = ['o2', 'food', 'energy'].filter(k => st.pot[k] < n[k]);
@@ -413,39 +424,33 @@
   };
   const placeVal = (C, j, me) => { const r = C.rank[j].find(x => x.s === me); return r ? r.w * (C.noPay.indexOf(j) >= 0 ? 0.4 : 1) : 0; };
 
-  // ---------- who votes for you, and why not ----------
-  // if we voted now, by the same rules: the votes; whom each of yours likes best (first); and those of yours who like
-  // somebody else better, each with the reason
-  T.voters = function (st, me) {
-    const V = CG.ballot(st, me), first = {}, lost = [], won = [], g = (st.P[me].greed || 0) * X.greed.step;
-    for (const v of V.book) if (v.s === me && st.col[v.id]) {
-      const c = st.col[v.id], n = c.name.split(' ')[0], to = v.v[0]; first[v.id] = to || null; if (to === me) { won.push(v.id); continue; }
-      const t = v.no.indexOf(me) >= 0 ? `${n} is a zealot, and you stand across from everything they believe in` : !to ? `${n} finds nobody to vote for` : g && +(v.d[me] - g).toFixed(1) < v.d[to] ? `You are close enough, but ${n} saw you help yourself, and that puts you ${g} further away. So ${short(st, to)} is closer` : `${n} believes most in ${X.tracks[c.loyal].name}. ${short(st, to)} stands ${T.steps(v.d[to])} steps away, you ${T.steps(v.d[me])}`;
-      lost.push({ id: v.id, n, to: to || null, second: v.v[1] === me, d: v.d[me], dt: to ? v.d[to] : null, greed: g && v.d[me] - g < v.d[to] ? 1 : 0, t });
-    }
-    return { votes: V.votes, pres: V.pres, first, lost, won, fac: V.fac };
-  };
-  // whose vote would go somewhere else than when `was` was taken, and what moved it
-  T.voteMoves = function (st, me, was) {
-    if (!was || !was.v) return []; const V = T.voters(st, me), out = [], d = V.votes[me] - was.votes[me];
-    for (const id of Object.keys(V.first)) {
-      const a = was.v[id], b = V.first[id]; if (a === undefined || a === b || (a !== me && b !== me)) continue;
-      const c = st.col[id], n = c.name.split(' ')[0], h = (c.hist || []).filter(x => x.r >= was.r).pop(), g = (st.P[me].greed || 0) > was.greed, why = h ? `${h.why} moved them toward ${X.tracks[h.k].name}` : g && a === me ? 'they saw you help yourself' : 'the leaders moved, because their people did';
-      out.push({ c: '🗳', good: b === me, bad: a === me, t: `${n} would vote for ${b === me ? 'you' : b ? short(st, b) : 'nobody'} now, not ${a === me ? 'you' : a ? short(st, a) : 'nobody'}: ${why}`, why: ['novote', id] });
-    }
-    if (d) out.unshift({ c: '🗳', good: d > 0, bad: d < 0, t: `If we voted now you would get ${V.votes[me]} votes, was ${was.votes[me]}`, why: ['vote'] });
-    return out;
-  };
-
+  // the President by name
+  const jim = st => (st.pres ? `President ${st.pres.name}` : 'The President');
+  T.jim = jim;
   // ---------- the trips ----------
   // who suits a place: the jobs that make a group strongest there
   T.suits = (st, mid) => X.SPECS.filter(k => CG.strength(st, { spec: k }, mid) === X.strength.right);
   // why a trip worked or failed, in one line, and whose fault it was
+  // how many packs leave enough for tonight, and the packs set out before you choose: what a bot would send, cut down to that
+  T.safePacks = (st, sp) => { const n = CG.tonight(st), mk = st.lastMade || { food: 10, o2: 10 }; return Math.max(0, Math.min(sp.max, ...['food', 'o2'].map(k => sp[k] - Math.max(0, n[k].all + 2 - mk[k])))); };
+  T.packs = function (st, me, sp) {
+    const G = Object.assign({}, CG.botAction(st, me).give); let over = Object.values(G).reduce((a, b) => a + b, 0) - T.safePacks(st, sp);
+    while (over-- > 0) { const m = Object.keys(G).filter(k => G[k]).sort((a, b) => G[b] - G[a])[0]; if (!m) break; G[m]--; }
+    return G;
+  };
+  // what the report says about the Mission Czar's seat. HALCYON's own trips do not count
+  T.czarSeat = function (st, me, e) {
+    const cz = st.ann && st.ann.by, his = e.rows.filter(r => !r.halcyon), hf = his.filter(r => !r.ok).length, of = `${hf} of ${his.length} trip${S(his.length)} failed`, w = cz && (cz === me ? 'You' : st.P[cz].name), s = cz === me ? '' : 's', ai = his.length < e.rows.length ? ' HALCYON\'s own trip does not count.' : '';
+    if (!cz) return `${e.fail} of ${e.went} trip${S(e.went)} failed. There was no Mission Czar.`;
+    if (!his.length) return `${w} announced no trips. HALCYON sent this one by itself, so ${w === 'You' ? 'you keep' : w + ' keeps'} the Mission Czar's seat.`;
+    return `${of}. ${e.lost ? `More than half, so ${w === 'You' ? 'you lose' : w + ' loses'} the Mission Czar's seat.` : `${hf ? 'Not more than half, so' : 'So'} ${w === 'You' ? 'you keep' : w + ' keeps'} the Mission Czar's seat.`}${ai}`;
+  };
   T.fault = function (st, me, r) {
     const w = r.who ? (r.who === me ? 'You' : st.P[r.who].name) : '', h = `${r.hungry} of ${r.n} went hungry`;
     if (r.ok) return { good: 1, t: `${r.great ? 'It worked, better than planned' : 'It worked'}${r.hungry ? `, though ${h}` : ''}` };
     switch (r.fault) {
-      case 'mission': return { bad: 1, blame: r.who, t: `It failed because ${h}. ${w} (Mission Czar) ${r.dry ? 'sent it with no packs' : 'moved its packs away'}. That is ${r.who === me ? 'your' : 'their'} fault, not the Supply Czar's` };
+      case 'halcyon': return { bad: 1, t: `It failed. HALCYON sent it by itself${r.hungry ? `, with no packs, and ${h}` : ''}. No Czar's fault` };
+      case 'mission': return { bad: 1, blame: r.who, t: `It failed. ${w} (Mission Czar) sent it with no packs, so everybody went hungry. That is ${r.who === me ? 'your' : 'their'} fault, not the Supply Czar's` };
       case 'supply': return { bad: 1, blame: r.who, t: `It failed because ${h}. ${w} (Supply Czar) kept packs back that were in the pot. That is ${r.who === me ? 'your' : 'their'} fault` };
       case 'crowd': return { bad: 1, t: `It failed because ${h}: more people came than there were packs for. Nobody's fault but the crowd's` };
       case 'empty': return { bad: 1, t: `It failed because ${h}, and the pot had no more. No Czar's fault` };
@@ -466,6 +471,8 @@
   // ---------- the advisors ----------
   const WHO = [{ id: 'seats', n: 'Ines', job: 'knows how to get a seat' }, { id: 'people', n: 'Bram', job: 'talks to everybody' }, { id: 'stores', n: 'Tove', job: 'counts the crates' }];
   T.WHO = WHO;
+  // how a Czar stops fitting the seat, which loses it as surely as a crisis does
+  T.slip = cz => { const d = X.czars[cz], o = d.not || d.only, w = o.map(([a, k]) => `${a === 'high' ? 'highest' : 'lowest'} ${X.tracks[k].name}`); return d.not ? `falling to ${w[0]} or rising to ${w[1]}` : `no longer being ${w.join(' or ')}`; };
   // how far one leader is from a seat, in words
   T.race = function (st, me, r, cz) {
     const w = r.s === me ? 'You' : short(st, r.s), g = r.need.map(x => `${x.n} ${x.dir === 'up' ? 'more' : 'less'} ${X.tracks[x.k].name}`);
@@ -475,14 +482,13 @@
   T.council = function (st, me) {
     const seats = [], people = [], stores = [], n = CG.tonight(st), p = st.P[me];
     for (const cz of X.CZ) {
-      const d = X.czars[cz]; if (st.cz[cz] === me) { seats.push({ good: 1, t: `You are ${d.name}. ${{ president: 'You keep it if you win the next vote', admin: 'You keep it while you still fit', supply: `Keep ${n.food.all} food and ${n.o2.all} water in the pot tonight, or you lose it`, energy: `Keep ${n.energy.all} power in the pot tonight, or you lose it`, pitboss: 'Most of your trips must work, or you lose it' }[cz]}`, why: ['loseseat'] }); continue; }
+      const d = X.czars[cz]; if (st.cz[cz] === me) { seats.push({ good: 1, t: `${cz === 'president' ? jim(st) + ' is yours' : 'You are ' + d.name}. ${{ president: 'You keep the job if one of yours wins the next vote', admin: 'You keep it while you still fit', supply: `Keep ${n.food.all} food and ${n.o2.all} water in the pot tonight, or you lose it`, energy: `Keep ${n.energy.all} power in the pot tonight, or you lose it`, pitboss: 'Most of your trips must work, or you lose it' }[cz]}`, why: ['loseseat'] }); continue; }
       if (cz === 'president') continue; const r = CG.seatRace(st, cz).find(x => x.s === me);
       seats.push(r.bar ? { t: `${d.name}: you just lost it. Wait a round`, why: ['loseseat'] } : r.ok ? { t: `${d.name}: you fit. It goes to whoever fits and has the fewest seats, if the seat comes free`, why: ['getseat'] } : { t: `${d.name}: you need ${r.need.map(x => `${x.n} ${x.dir === 'up' ? 'more' : 'less'} ${X.tracks[x.k].name}`).join(' and ')}. ${r.need[0].dir === 'up' ? `To get it: ${X.tracks[r.need[0].k].up}` : `Others must pass you there`}`, why: ['parts', r.need[0].k] });
     }
-    const V = T.voters(st, me), nx = X.game.elections.find(r => r > st.round), top = SEATS.filter(s => s !== me).sort((a, b) => V.votes[b] - V.votes[a])[0];
-    if (nx) people.push({ good: V.pres === me, t: V.pres === me ? `If we voted now you would win, with ${V.votes[me]} votes. ${short(st, top)} has ${V.votes[top]}. The next vote is in round ${nx}` : `If we voted now ${short(st, V.pres)} would win with ${V.votes[V.pres]} votes. You have ${V.votes[me]}. The next vote is in round ${nx}`, why: ['vote'] });
-    if (p.greed) people.push({ bad: 1, t: `People saw you help yourself: ${list([...new Set(p.greedWhy || [])])}. You stand ${p.greed * X.greed.step} further from every voter until the vote`, why: ['greed'] });
-    if (V.lost.length && nx) people.push({ t: `${V.lost.length} of your own people would vote for somebody else. ${V.lost[0].t}`, why: ['novote', V.lost[0].id] });
+    const due = st.todo.indexOf('election') >= 0, nx = due ? st.round : X.game.elections.find(r => r > st.round), best = CG.awake(st, me).map(c => ({ n: c.name.split(' ')[0], v: CG.nearVoters(st, c.id, me) })).sort((a, b) => b.v - a.v)[0];
+    if (nx && best) people.push({ t: `Of your people, ${best.n} has the most voters near: ${best.v}. ${due ? 'We vote right now' : `The next vote is in round ${nx}`}`, why: ['run'] });
+    if (p.greed) people.push({ bad: 1, t: `People saw you help yourself: ${list([...new Set(p.greedWhy || [])])}. Whoever you put up counts as ${p.greed * X.greed.step} steps further from every voter`, why: ['greed'] });
     for (const s of SEATS) if (s !== me && CG.relOf(st, s, me)) { const r = CG.relOf(st, s, me), w = ((st.relWhy || {})[s] || {})[me] || [], b = w.filter(x => x.n * r > 0).pop(); people.push({ good: r > 0, bad: r < 0, t: `${short(st, s)} ${r > 0 ? 'likes' : 'is cross with'} you (${sg(r)})${b ? `: you ${b.why.replace(/their/g, 'their')}` : ''}${r < 0 ? '. A fair trade, land, or packs for the places they vote for would help' : ''}`, why: ['regard'] }); }
     for (const k of ['food', 'o2', 'energy']) { const h = st.pot[k], u = n[k].all, bl = CG.blameOf(st, k); if (h < u) stores.push({ bad: 1, t: `${cap(RES[k])}: the pot has ${h} and tonight takes ${u}. ${bl.low === me ? 'You made the least, so you could be blamed' : bl.high === me ? 'You used the most, so you could be blamed' : `${short(st, bl.low)} made the least`}`, why: ['blame'] }); else stores.push({ good: h > u * 1.5 ? 1 : 0, t: `${cap(RES[k])}: the pot has ${h} and tonight takes ${u}`, why: ['pot'] }); }
     for (const a of T.air(st, me)) if (a.a >= 4) stores.push({ bad: a.bad, t: `Dirty air, ${a.t}`, why: ['aether'] });
@@ -493,19 +499,20 @@
   T.suggest = function (st, me) {
     const sp = st.step; if (!sp || sp.who !== me) return null; const n = CG.tonight(st), low = ['food', 'o2', 'energy'].filter(k => st.pot[k] < n[k].all).sort((a, b) => (st.pot[a] - n[a].all) - (st.pot[b] - n[b].all)), P0 = m => X.locs[CG.mdef(m).loc].name;
     switch (sp.k) {
-      case 'wake': { const idle = CG.blds(st, me).filter(b => !CG.awake(st, me).some(c => B[b.id].slots.indexOf(c.spec) >= 0))[0], sci = CG.awake(st, me).some(c => c.spec === 'scientist'); if (sp.open) return { w: 1, t: 'Take people with a job if you can. A Civilian has to learn one first.', why: ['who'] }; return idle ? { w: 2, t: `Nobody here can run your ${B[idle.id].short} well. ${cap(X.specs[B[idle.id].slots[0]].name)}s can.`, why: ['building'] } : !sci ? { w: 1, t: 'You have no Scientist. Without one you bring home no research.', why: ['science'] } : null; }
+      case 'wake': { const idle = CG.blds(st, me).filter(b => !CG.awake(st, me).some(c => B[b.id].slots.indexOf(c.spec) >= 0))[0], sci = CG.awake(st, me).some(c => c.spec === 'scientist'); if (sp.open) return { w: 1, t: 'Take people with a job if you can. A Civilian counts for less on a trip and in a building.', why: ['who'] }; return idle ? { w: 2, t: `Nobody here can run your ${B[idle.id].short} well. ${cap(X.specs[B[idle.id].slots[0]].name)}s can.`, why: ['building'] } : !sci ? { w: 1, t: 'You have no Scientist. Without one you bring home no research.', why: ['science'] } : null; }
       case 'draft': {
         let b = null, bv = -9; for (const h of st.draft.hands[me] || []) for (const l of X.ends(CG.cardDef(h.id) || h)) { const c = T.card(st, me, h.id, l), v = c.low.length * 2.2 + c.cube.good * 1.1 - (c.cube.last ? .6 : 0) + CG.awake(st, me).filter(x => T.suits(st, CG.mdef(X.locs[l].mid).id).indexOf(x.spec) >= 0).length * .25; if (v > bv) { bv = v; b = { c, l, h, v }; } } if (!b) return null;
         return { w: b.c.low.length ? 2 : 1, t: `Vote for ${X.locs[b.l].name}${b.c.low.length ? `: the pot is short of ${list(b.c.low.map(k => RES[k]))}, and that trip brings some` : b.c.cube.good ? `: ${b.c.cube.t.replace(/^You're/, 'you are')}, so its cube is worth most to you` : ': you have the people for it'}.`, why: b.c.low.length ? ['pot'] : ['cube', X.locs[b.l].job] }; }
-      case 'supply': { const mk = st.lastMade || { food: 10, o2: 10 }, safe = Math.max(0, Math.min(sp.max, ...['food', 'o2'].map(k => sp[k] - Math.max(0, n[k].all + 2 - mk[k])))); return { w: 2, t: `Tonight takes ${n.food.all} food and ${n.o2.all} water, and the buildings made ${mk.food} and ${mk.o2} last time. Up to ${safe} packs should be safe.`, why: ['blame'] }; }
+      case 'supply': { const mk = st.lastMade || { food: 10, o2: 10 }, safe = T.safePacks(st, sp); return { w: 2, t: `Tonight takes ${n.food.all} food and ${n.o2.all} water, and the buildings made ${mk.food} and ${mk.o2} last time. ${safe ? `Up to ${safe} pack${S(safe)} should be safe.` : 'No pack is safe tonight: each one you send leaves the pot shorter, and each trip with none goes hungry.'}`, why: ['blame'] }; }
       case 'announce': { const a = Math.round(SEATS.reduce((x, s) => x + CG.awake(st, s).filter(c => CG.canWork(st, c)).length, 0) * .55), k = Math.max(1, Math.min(sp.max, Math.round(a / ((18 + CG.colder(st)) / 2.6)))); return { w: 0, t: `About ${a} people will go. That is enough for ${k} trip${S(k)}. If most of your trips fail, you lose the seat.`, why: ['loseseat'] }; }
+      case 'nominate': return { w: 1, t: 'Two of our own near each other split the same voters. Near is how many people stand close by.', why: ['run'] };
       case 'commit': { const m = sp.mids.slice().sort((a, b) => (sp.give[b] || 0) - (sp.give[a] || 0))[0]; if (!m) return null; const f = (sp.give[m] || 0) * CG.packFeeds(st), su = T.suits(st, m); return { w: 2, t: `${P0(m)} has packs for ${f}. ${su.length ? `${list(su.map(x => X.specs[x].name + 's'))} count most there.` : ''}`, why: ['strong'] }; }
       case 'market': { const b = CG.bestSwap(st, me); return b && sp.left ? { w: 1, t: `${short(st, b.to)} would likely give ${bagT(b.want)} for ${bagT(b.give)}.`, why: ['price'], a: b } : { w: 1, t: sp.left ? 'I see no swap worth making. Go on.' : 'No more offers this round.', why: ['market'] }; }
       case 'build': { if (low.length) { const bid = X.BIDS.filter(b => B[b].make[low[0]] && !CG.canBuild(st, me, b, true))[0]; return { w: 2, t: `The pot is ${n[low[0]].all - st.pot[low[0]]} ${RES[low[0]]} short tonight.${bid ? ` ${/^[aeiou]/i.test(B[bid].short) ? 'An' : 'A'} ${B[bid].short} helps from next round.` : ''}`, why: ['blame'], bid }; } const C = CG.control(st, me), j = X.JOBS.slice().sort((a, b) => placeVal(C, b, me) - placeVal(C, a, me))[0]; return placeVal(C, j, me) > 0 ? { w: 1, t: `Build what your ${X.tracks[X.jobs[j].fac].name} people can run. Each building they run counts for ${word(j)}, where you are ${NTH[placeIn(C, j, me)]}.`, why: ['control', j] } : null; }
       case 'hit': case 'reply': case 'punish': {
         const t = table(st, me), l = t.l.filter(x => x.s !== me), top = l[0], cx = l.slice().sort((a, b) => CG.relOf(st, a.s, me) - CG.relOf(st, b.s, me))[0];
-        if (sp.gift) return { w: 1, t: 'Keep it, and people notice: you stand further from every voter until the next vote. Give it away, and somebody likes you more.', why: ['greed'] };
-        return { w: 1, t: `${short(st, top.s)} has the most points (${top.n}). Whoever you pick gets cross with you${CG.relOf(st, cx.s, me) < 0 ? `, and ${short(st, cx.s)} already is` : ''}.`, why: ['regard'] }; }
+        if (sp.gift) return { w: 1, t: 'Keep it, and people notice: your people count as further from every voter at the next vote. Give it away, and somebody likes you more.', why: ['greed'] };
+        return { w: 1, t: `${short(st, top.s)} has the most points (${top.n}). You can only pick the 2 farthest from you, and whoever you pick gets cross${CG.relOf(st, cx.s, me) < 0 ? `, and ${short(st, cx.s)} already is` : ''}.`, why: ['safe'] }; }
       case 'grant': case 'give': return sp.k === 'give' && sp.opts.indexOf(me) < 0 ? { w: 1, t: 'Whoever you let go first likes you more.', why: ['regard'] } : { w: 1, t: 'Keep it for yourself, and voters notice. Give it away, and somebody likes you more.', why: ['greed'] };
       case 'approve': return { w: 2, t: `The pot has ${st.pot.metal} metal. ${short(st, sp.for)} has ${st.P[sp.for].stash.metal}, you have ${st.P[me].stash.metal}.`, why: ['askpot'] };
       default: return null;
@@ -516,14 +523,14 @@
 
   // ---------- the round, step by step ----------
   T.ROUND = [
-    ['wake', 'People wake', 'The pods open. You pick who wakes for you.'], ['election', 'The vote', 'Every second round. People vote for the leader who stands closest to them. The winner is President.'],
+    ['wake', 'People wake', 'The pods open. You pick who wakes for you.'], ['election', 'The vote', 'Every second round. Each leader puts up their best people. Half go out in each count, until one is President.'],
     ['seats', 'The seats', 'The President fills empty Czar seats with leaders who fit.'], ['order', 'A whisper', 'HALCYON asks the AI Systems Admin for a favour.'],
     ['draft', 'Vote with cards', 'Everybody plays 3 cards. Each is a vote for a place, and drops a cube in the Volcano.'], ['supply', 'Supplies', 'The Supply Czar says which places get packs of food and water.'],
-    ['announce', 'The trips', 'The Mission Czar announces up to 3 trips, and may move the packs.'], ['commit', 'Send your people', 'Everybody at the same time, in secret: a trip, a building or a lesson for each person.'],
+    ['announce', 'The trips', 'The Mission Czar announces up to ' + X.trips + ' trips.'], ['commit', 'Send your people', 'Everybody at the same time, in secret: a trip, a building or a lesson for each person.'],
     ['muster', 'Results', 'All is shown. Trips roll their dice, the strongest groups pick prizes first, and buildings pay out.'], ['market', 'Trade', 'Swap things with the other leaders, or make a private deal.'],
     ['build', 'Build and learn', 'Spend metal on buildings and research on the tech tree.'], ['burn', 'Everybody eats', 'The night takes food, water and power from the pot. If it runs short, somebody is blamed.'],
     ['tower', 'The Volcano', '2 cubes come out. The dirty air bites, then HALCYON answers.'] ];
-  const AT = { place: 'wake', open: 'wake', pick: 'wake', law: 'election', recommend: 'draft', board: 'draft', deal: 'draft', pass: 'draft', votes: 'draft', pledged: 'supply', resolve: 'muster', mission: 'muster', hurt: 'muster', sabotage: 'muster', find: 'muster', meet: 'muster', grant: 'muster', give: 'muster', claim: 'muster', prize: 'muster', produce: 'muster', report: 'muster', perk: 'build', perkOffer: 'build', answer: 'market', approve: 'build', punish: 'burn', lock: 'tower', hit: 'tower', reply: 'tower', roundEnd: 'tower', side: 'wake', round: 'wake' };
+  const AT = { place: 'wake', open: 'wake', pick: 'wake', nominate: 'election', law: 'election', recommend: 'draft', board: 'draft', deal: 'draft', pass: 'draft', votes: 'draft', pledged: 'supply', resolve: 'muster', mission: 'muster', hurt: 'muster', sabotage: 'muster', find: 'muster', meet: 'muster', grant: 'muster', give: 'muster', claim: 'muster', prize: 'muster', produce: 'muster', report: 'muster', perk: 'build', perkOffer: 'build', answer: 'market', approve: 'build', punish: 'burn', lock: 'tower', hit: 'tower', reply: 'tower', roundEnd: 'tower', side: 'wake', round: 'wake' };
   T.phase = k => T.ROUND.findIndex(x => x[0] === (AT[k] || k));
 
   CG.tell = T;

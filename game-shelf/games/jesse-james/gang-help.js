@@ -214,7 +214,7 @@
     o = o || {}; if (!hasSecret(v) || v.phase !== 'play' || v.turn !== 0 || !who.length) return [];
     const sec = v.secret, reach = lawReach(v), out = new Map(), from = o.from || sec.pos[who[0]];
     // o.legs: the rides the dock lights now (the second ride of fresh horses starts where the first ends)
-    const legs = (o.legs || G.groupLegs(v, sec, who)).filter(L => (o.back ? L.tk === 'b' : L.tk !== 'b'));
+    const legs = (o.legs || G.groupLegs(v, sec, who)).filter(L => o.any || (o.back ? L.tk === 'b' : L.tk !== 'b')); // o.any: the second ride of a double ride, back trails and all
     const carry = spareOf(sec, who), dests = [...new Set(who.map(r => sec.dest[r]).filter(Boolean))];
     for (const L of legs) {
       const rank = 'whstbr'.indexOf(L.tk === 'b' ? 'b' : L.mode), prev = out.get(L.to); if (prev && prev.rank <= rank) continue;
@@ -278,6 +278,13 @@
       if (G.groupLegs(v, sec, who, L1.to, Ts, ncs, mts, L1.tk).some(L => L.tk !== 'b' && !reach.get(L.to))) return true; }
     return false;
   }
+  // every open ride is blocked (a lawman on each stop the band could ride to) and only back trails are left; `horse`:
+  // the band takes horses at these stables this turn (ui.js gangLegsNow)
+  function onlyBack(v, who, horse) {
+    if (!hasSecret(v) || v.phase !== 'play' || v.turn !== 0 || !who || !who.length) return false;
+    const legs = G.groupLegs(v, v.secret, who, null, null, null, who.map(r => (horse ? true : G.mtOf(v.secret, r))));
+    return legs.length > 0 && legs.every(L => L.tk === 'b');
+  }
   function gangAdvice(v, add, opts) {
     if (!hasSecret(v)) return;
     const sec = v.secret, mine = opts.riders || [0, 1, 2, 3, 4, 5], L = left(v), dl = deadline(v);
@@ -297,6 +304,7 @@
     const fn = fareNeed(v, sec, who);
     if (carry >= 150 || fn.length) { const sh = list.find(o => G.safeOpen(v, sec, o.to)); const n = nearestSafe(v, sec.pos[who[0]]); const tw = !sh && n.x != null ? (safe.length ? safe : list).filter(o => D[o.to][n.x] < n.d).sort((a, b) => D[a.to][n.x] - D[b.to][n.x] || a.danger - b.danger)[0] : null; add(90, 'stash', sh ? `Ride ${ride(sh)}: your safehouse.${fn.length ? ` Fares out for ${names(v, fn)} (${$(MON.fare)} each, from the fund).` : ''}${carry ? ` Stash ${$(carry)}.` : ''}` : n.x == null ? `The law has closed every safehouse: ${nmw} can only carry ${$(carry)} out through an exit with a fare paid` : `${nmw} carr${who.length === 1 ? 'ies' : 'y'} ${$(carry + who.length * MON.pocket)}${fn.length ? ' (enough to fill the fund: fares out!)' : ''}: the nearest safehouse is ${nm(n.x)}, ${plural(n.d, 'move')} away${tw ? `: ride ${ride(tw)} to get closer` : ''}`, { to: sh ? sh.to : tw ? tw.to : n.x }); }
     if (!safe.length && list.length) { const fc = freshChecklist(v, who, false); fc.ok = fc.ok && dblSafe(v, who); add(92, 'risk', fc.ok ? `Every ride lands within a lawman's reach: use a Double ride (on foot + one other ride)` : `Every ride lands within a lawman's reach. ${ride(best)} keeps you furthest away`, fc.ok ? { target: '#freshBtn' } : { to: best.to }); }
+    else if (!list.length && onlyBack(v, who)) { const bk = rideOptions(v, who, { back: true }), b0 = bk.filter(o => !o.danger)[0] || bk[0]; add(94, 'onlyback', `Lawmen block every open trail from ${nm(sec.pos[who[0]])}. Tap Back trail: ${nmw} can still slip away by a secret trail${b0 ? `, to ${nm(b0.to)}` : ''}`, { target: '#backBtn' }); }
     else if (lawReach(v).get(sec.pos[who[0]])) add(91, 'danger', `⚠ A lawman can reach ${nmw} next move. Ride away: ${plural(safe.length, 'ride')} ${safe.length === 1 ? 'is' : 'are'} safe`, { to: best && best.to });
     const job = safe.find(o => o.job);
     if (job && carry < 150) { const j = G.jobAt(v, job.to); add(84, 'rob', `Rob ${jobName(j)}: about ${$(j.bags)} for a crew of ${j.crew}, and no lawman can reach it next move`, { to: job.to }); }
@@ -434,7 +442,7 @@
     o = o || {}; const T = who.map(r => v.secret.tk[r]), n = which === 'back' ? Math.min(...T.map(t => t.b)) : Math.min(...T.map(t => t.f));
     if (which === 'back') { const c = backChecklist(v, who), why = reasonOf(c); return { title: `Back trail (${n})`, why, sub: why ? 'None left' : o.on ? 'On: tap a dotted trail' : 'A secret trail to a near town', text: `A trail only outlaws know, to one of the 3 towns nearest the band (the dotted black lines). The posse never sees it and can't ride it; the log shows a black square, no direction. Each rider uses 1 of their own 2 back trails (fewest left: ${n}).${o.on ? ' It is on: tap it again to turn it off.' : ''}` }; }
     const c = freshChecklist(v, who, !!o.firstDone && !o.on), why = reasonOf(c);
-    return { title: `Double ride (${n})`, why, sub: why ? (c.missing.includes('first') ? 'Only before your first ride' : 'None left') : o.on ? (o.firstDone ? 'On: now your second ride' : 'On: pick your first ride') : 'On foot + one other ride', text: `This band rides twice this round: one ride on foot and one other (horse, stagecoach, train, riverboat or a back trail), either order; never two trains, two stagecoaches or two horse rides. Each rider uses 1 of their own double rides (fewest left: ${n}), and each ride its own ticket. Rob on the first ride and walk on: the getaway.${o.on ? ' It is on: tap it again to turn it off.' : ''}` };
+    return { title: `Double ride (${n})`, why, sub: why ? (c.missing.includes('first') ? 'Only before your first ride' : 'None left') : o.on ? (o.firstDone ? 'On: now your second ride' : 'On: pick your first ride') : 'On foot + one other ride', text: `This band rides twice this round: one ride on foot and one other (horse, stagecoach, train, riverboat or a back trail); never two trains, two stagecoaches or two horse rides. Either order, but a horse ride goes first: a walk leaves the horses behind. Each rider uses 1 of their own double rides (fewest left: ${n}), and each ride its own ticket. Rob on the first ride and walk on: the getaway.${o.on ? ' It is on: tap it again to turn it off.' : ''}` };
   }
   function modeTip(v, who, L) {
     const mode = L.mode || L.tk, how = { w: 'one trail, free', h: L.via ? 'two trails' : 'one trail', s: 'along a stage road', t: 'along the rail line', r: 'down the Missouri' }[mode];
@@ -525,6 +533,6 @@
     }
     return out.reverse();
   }
-  const API = { trapBody, trapHead, wantedCard, closedText, NEWS_CATS, newsItems, gameLog, witnessText, gazette, gazetteTally, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
+  const API = { onlyBack, trapBody, trapHead, wantedCard, closedText, NEWS_CATS, newsItems, gameLog, witnessText, gazette, gazetteTally, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
   if (node) module.exports = API; else root.JJGHelp = API;
 })(typeof window !== 'undefined' ? window : globalThis);

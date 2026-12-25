@@ -46,16 +46,36 @@ const until = (st, t, o) => { let l = []; for (let i = 0; i < 400 && !st.over; i
   const g1 = { [st.step.mids[0]]: 2, [st.step.mids[1]]: 0 }; const e = go(st, { type: 'supply', give: g1 }); const p = e.find(x => x.t === 'pledged');
   ok(p && p.give[st.step.mids[0]] === 2, 'everybody sees which place gets what');
 }
-{ // the override: the Mission Czar moves the supplies, the trip goes hungry and fails only for that: their fault
-  let mission = 0, supply = 0, tries = 0;
-  for (let g = 1; g < 80 && (!mission || !supply); g++) {
-    const st = at('supply', g * 31 + 5), mids = st.step.mids.slice(); if (st.pot.food < 4 || st.pot.o2 < 4) continue; tries++;
-    const a = clone(st); go(a, { type: 'supply', give: { [mids[0]]: 2, [mids[1]]: 2 } });
-    if (a.step.k === 'announce') { const l = until(a, 'tripreport', { announce: s => ({ type: 'announce', mids: [mids[0], mids[1]], give: { [mids[1]]: 4 } }), commit: s => { const c = clone(s); c.step.give = { [mids[0]]: 2, [mids[1]]: 2 }; return CG.botAction(c, c.step.who); } }), t = l.find(x => x.t === 'tripreport'), r = t && t.rows.find(x => x.mid === mids[0]); if (r && !r.ok && r.fault === 'mission') { mission++; if (r.who !== a.cz.pitboss && !t.lost) bad.hold.push(g); } if (r && r.fault === 'supply') bad.hold.push('blamed the Supply Czar for an override ' + g); }
+{ // Andy, 2026-12-24: "mission czar can't move supplies. If he chooses to run an unsupplied mission, it's on him"
+  let mission = 0, supply = 0, tries = 0, stay = 0, none = 0;
+  for (let g = 1; g < 64; g++) {
+    const st = at('supply', g * 31 + 5); if (st.over || st.pot.food < 4 || st.pot.o2 < 4) continue; tries++; const mids = st.step.mids.slice(), czar = st.cz.pitboss, f = Object.values(st.draft.forced || {}).some(x => Object.keys(x || {}).length);
+    // packs for one place; the Mission Czar sends that trip and one with none
+    const a = clone(st); go(a, { type: 'supply', give: { [mids[0]]: 2 } });
+    if (a.step.k === 'announce') {
+      const mv = CG.apply(clone(a), a.step.who, { type: 'announce', mids: [mids[0], mids[1]], give: { [mids[0]]: 1, [mids[1]]: 1 } }); if (!mv.lastRefused) bad.hold.push('could move supplies ' + g);
+      if (!CG.apply(clone(a), a.step.who, { type: 'announce', mids: [] }).lastRefused) bad.hold.push('sent nothing though a place had packs ' + g);
+      const l = until(a, 'tripreport', { announce: () => ({ type: 'announce', mids: [mids[0], mids[1]] }) }), an = l.find(x => x.t === 'announced'), t = l.find(x => x.t === 'tripreport');
+      if (JSON.stringify(an.give) !== JSON.stringify({ [mids[0]]: 2 }) || an.dry.join() !== mids[1]) bad.hold.push(`${g} ${JSON.stringify(an)}`); else stay++;
+      for (const r of t ? t.rows : []) { if (r.mid === mids[1] && !r.ok) { if (r.fault !== 'mission' || r.who !== czar) bad.hold.push(`${g} dry trip blamed on ${r.fault}`); else mission++; } else if (r.fault === 'mission') bad.hold.push(`${g} blamed for a trip with packs`); }
+    }
+    // no packs for anybody: the Mission Czar may send no trips, and what goes anyway is on them
     const b = clone(st); go(b, { type: 'supply', give: {} });
-    if (b.step.k === 'announce') { const l = until(b, 'tripreport'), t = l.find(x => x.t === 'tripreport'); if (t && t.rows.some(x => x.fault === 'mission')) bad.hold.push('blamed the Mission Czar for an empty hand ' + g); if (t && t.rows.some(x => x.fault === 'supply')) supply++; }
+    if (b.step.k === 'announce') {
+      const c = CG.apply(clone(b), b.step.who, { type: 'announce', mids: [] }); if (c.lastRefused) bad.hold.push('could not stay home ' + g); else if (!f) { until(c, 'round'); none++; }
+      const t = until(b, 'tripreport', { announce: () => ({ type: 'announce', mids: [mids[0]] }) }).find(x => x.t === 'tripreport'); for (const r of t ? t.rows : []) if (!r.ok && !r.halcyon && r.fault !== 'mission') bad.hold.push(`${g} ${r.fault}`);
+    }
+    // one pack where the pot had more: that is still the Supply Czar's
+    const d = clone(st); go(d, { type: 'supply', give: { [mids[0]]: 1 } }); if (d.step.k === 'announce') { const t = until(d, 'tripreport').find(x => x.t === 'tripreport'); if (t && t.rows.some(x => x.fault === 'supply')) supply++; if (t && t.rows.some(x => x.fault === 'mission')) bad.hold.push('bot sent a dry trip ' + g); }
   }
-  ok(mission > 0 && supply > 0 && !bad.hold.length, `moved supplies that sink a trip: the Mission Czar's fault (${mission}); none sent from a pot that had some: the Supply Czar's (${supply}); ${tries} tries ${bad.hold.slice(0, 2)}`);
+  ok(tries > 40 && stay > 40 && mission > 4 && none > 15 && !bad.hold.length, `the Mission Czar can't move supplies (${stay} rounds); a trip announced with none is their fault (${mission} failed); with no packs anywhere they may send none (${none}); packs kept back: Supply Czar ${supply} ${bad.hold.slice(0, 3)}`);
+}
+{ // the dice add up: every part shown, and the rule text says the real number of trips
+  let n = 0; const off = [];
+  for (let g = 1; g <= 20; g++) play(g * 77 + 3, { after(st) { for (const e of st.ev) if (e.t === 'mission' && !e.empty) { n++; for (const r of e.rolls) if (r.p.reduce((a, x) => a + x[1], 0) - (r.lack || 0) !== r.b) off.push(`${g} ${r.cid}`); if (e.rolls.reduce((a, r) => a + r.d + r.b, 0) + e.extra.reduce((a, r) => a + r.d, 0) + e.mood.n !== e.sum) off.push(`${g} sum`); if (e.tp.reduce((a, x) => a + x[1], 0) !== e.tg) off.push(`${g} target`); } } });
+  ok(n > 200 && !off.length, `the parts of a roll add up to the score, and the parts of the target to what it needs (${n} trips; ${off.slice(0, 3)})`);
+  const fs = require('fs'), said = ['README.md', 'tell.js', 'ui.js'].flatMap(x => (fs.readFileSync(__dirname + '/../' + x, 'utf8').match(/up to (\d+) (?:of the places|trips)/g) || []).map(y => +y.match(/\d+/)[0]));
+  ok(said.length && said.every(x => x === D.trips) && D.trips === 3, `the words say the real number of trips (${D.trips}; said ${said})`);
 }
 { // food and water are one seat: either running out costs it
   for (const k of ['food', 'o2']) {

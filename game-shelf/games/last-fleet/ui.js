@@ -75,13 +75,16 @@
     const room = Net.Room(adapter, code, onDoc);
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
-    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That game has already begun.'); }
+    if (doc.status === 'play') { if (doc.game && doc.game.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That game has already begun. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => { const n = (d.options && d.options.n) || 4; if (d.status !== 'lobby' || d.seats.length >= n) return false; if (d.seats.some(s => s.cid === ME)) return; const free = LF.HOUSES.map(h => h.key).find(k => !d.seats.some(s => s.house === k)); d.seats.push({ cid: ME, name: myName(), bot: false, house: free }); });
       if (!ok) { room.stop(); return toast('That room is full or already playing.'); }
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.game && d.game.players,
+    again: () => { S.game = null; onDoc(S.room.doc); },
+    mask: d => { d.game = LF.view(d.game, null); } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; room.start(1000); onDoc(room.doc); }
   $('#leaveRoom').onclick = () => leaveRoom();
   async function leaveRoom() {
@@ -118,11 +121,12 @@
     $('#lobbyNote').textContent = host ? 'Empty seats are bots with secret personalities. Wait for friends, then start.' : 'Waiting for the host to start.';
   }
   function onDoc(doc) {
+    doc = Watch.look(doc);
     if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); return leaveRoom(); }
     if (doc.status === 'lobby') { if (!$('#game').classList.contains('hidden')) showTitle(); if (!doc.seats.some(s => s.cid === ME)) { S.room.stop(); S.room = null; $('#lobby').classList.add('hidden'); $('#onlineStart').classList.remove('hidden'); return; } return renderLobby(doc); }
     if (doc.status === 'play' && doc.game) {
-      if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already begun.'); S.room.stop(); S.room = null; return; }
+      if (!doc.game.players.some(p => p.cid === ME)) { toast('That game has already begun. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame();
       if (!S.game || doc.game.v !== S.game.v || doc.game.gid !== S.game.gid) { if (S.game && doc.game.gid !== S.game.gid) { S.overShown = false; S.reported = false; } S.game = doc.game; onState(); }
       const mep = doc.game.players.find(p => p.cid === ME);
@@ -237,7 +241,7 @@
   $('#arenaSkip').onclick = () => { R && R.arenaSkip(); };
   $('#statCred').onclick = () => wealthSheet(); $('#statSwarm').onclick = () => swarmSheet(); $('#statCargo').onclick = () => wealthSheet();
 
-  const mine = pid => { const p = S.game && S.game.players[pid]; if (!p) return false; return S.mode === 'local' ? !p.bot : p.cid === ME; };
+  const mine = pid => { const p = S.game && S.game.players[pid]; if (!p) return false; return S.mode === 'local' ? !p.bot : !Watch.on && p.cid === ME; };
   const isHost = () => S.mode === 'local' || (S.doc && S.doc.host === ME);
   function viewerPid() { const st = S.game; if (!st) return null; if (S.mode === 'online') { const i = st.players.findIndex(p => p.cid === ME); return i < 0 ? null : i; } const h = st.players.find(p => !p.bot); return h ? h.id : 0; }
   const actorPid = () => (S.game ? LF.actor(S.game) : -1);
@@ -540,7 +544,7 @@
     box.classList.remove('hidden');
   }
   // the "what to do next" line
-  const coachOn = () => store.get('lf:coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('lf:coach', true) !== false;
   function renderCoach() {
     const box = $('#coachLine'), st = S.game, p = me();
     if (!coachOn() || !st || !p || p.out || st.phase !== 'play' || (R && R.arenaOn())) { box.classList.add('hidden'); return; }
@@ -869,7 +873,7 @@
     if (!myTurn() || st.turn.step !== 'jump') return;
     S.tourAsked = st.gid; setTimeout(() => { if (S.game && !S.tour && myTurn()) startTour(); }, 1400 * (window.LF_TEST_SPEED || 1));
   }
-  function startTour() { if (!S.game) return; S.tour = { i: 0 }; renderTour(); }
+  function startTour() { if (Watch.on) return; if (!S.game) return; S.tour = { i: 0 }; renderTour(); }
   function endTour() { S.tour = null; store.set('lf:tour', 'done'); $('#coach').classList.add('hidden'); $('#coach').innerHTML = ''; tourHi(); if (R) R.resize(); }
   function renderTour() {
     const T = Help.TOUR, t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');

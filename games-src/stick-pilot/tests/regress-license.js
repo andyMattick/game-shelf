@@ -24,7 +24,7 @@ const URL = 'file://' + path.join(__dirname, '..', 'index.html');
   ok(await p.$('[data-tab=jobs]') && await cash(p) === 1100, 'after the bank closes a company, the next one starts in the hangar with the same money'); await p.close();
   p = await open(); ok(await p.isVisible('#gsContinue .go'), 'the new company is saved before its first flight'); await p.click('#b1'); await p.click('#b1'); ok(await p.$('[data-tab=jobs]'), 'Start a new company skips the test for a licensed player');
   // a crash: the replacement is sound, whatever state the old one was in, and nothing is hidden in it
-  for (const plane of [0, 1]) {
+  for (const plane of [0]) { // a plane you bought becomes a wreck instead: regress-hangar.js
     await p.evaluate(K => { StickPilot.state = { exam: 3, flights: 9, fares: 9, level: 3, cash: 3000, plane: K, eng: 20, gear: 20, frame: 20, insp: 1, grounded: true, bugs: [{ p: 'prop', c: 'nick', skip: '' }] }; const G = StickPilot; G.begin({ from: 1, to: 2, wx: G.weather('breezy', 1, 2), job: { who: 'X', type: 'nervous', to: 2, pay: 100, limit: 99, party: 0 } }); }, plane);
     await end(p, { kind: 'crash', cause: 'hit a cow', dead: false, pd: false }); ok(/working order/.test(await text(p)), 'the crash report says the replacement is in working order'); await p.click('#b1');
     ok(await p.evaluate(K => { const s = StickPilot.state; return s.plane === K && s.eng === 100 && s.gear === 100 && s.frame === 100 && !s.bugs.length && !s.grounded && s.insp >= 4; }, plane) && await p.$('[data-tab=jobs]'), `plane ${plane}: the replacement needs no repairs, and no inspection is waiting`);

@@ -1,4 +1,6 @@
-// node tests/gang-sim.js [games per seat setup] [offset] [quiet]
+// node tests/gang-sim.js [games per seat setup | long] [offset] [quiet]
+//   no argument: 60 games in each of the four seat setups (240 games, about a minute); long: 300 in each (1,200 games,
+//   about 5 minutes), the run the balance figures in the README come from. Every game is checked the same either way.
 // Gang v Gang, all-bot games in every seat setup (1 or 2 gang players x 1 or 2 posse players): every action is checked
 // against the rules, the posse's reckoning always holds every rider still on the map (and Jesse), posse bots never
 // peek (their move doesn't change when the gang's secret does), the sealed trail opens and verifies, a third of the
@@ -7,7 +9,7 @@
 // Prints the outcome mix.
 'use strict';
 const JJ = require('../engine.js'), G = require('../gang.js');
-const N = +process.argv[2] || 300, OFF = +process.argv[3] || 0, QUIET = process.argv[4] === 'quiet', SHORT = process.env.JJ_SHORT;
+const N = process.argv[2] === 'long' ? 300 : +process.argv[2] || 60, OFF = +process.argv[3] || 0, QUIET = process.argv[4] === 'quiet', SHORT = process.env.JJ_SHORT;
 const TUNE = process.env.JJ_TUNE ? JSON.parse(process.env.JJ_TUNE) : null;
 if (process.env.JJ_BOTS) G.tuneBots(JSON.parse(process.env.JJ_BOTS));
 const D19 = { off: 0, sprung: 0, crew: {}, games: 0, springs: 0 };

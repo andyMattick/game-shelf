@@ -25,6 +25,7 @@
 <li><b>Contact</b>: where you walked in or looked, the aliens must show what is there.</li>
 <li><b>Fight</b>: battles one at a time, in an order everyone sees. Then missions, the city check and the win check.</li>
 </ol>
+<p><b>Watching a round</b>: it plays back one step at a time. Press <b>Skip ⏭</b> to jump to the end of it. <b>Fast bots</b> in the ☰ menu makes every step shorter, and Pause holds it.</p>
 <p><b>Your goal: survive.</b> You can't win every fight early. Look for soft targets, supplies, rescues and cheap wins; hold out until help arrives (the count at the top). Once your Field Guide unlocks your counter-moves, push back.</p>
 <p>Nobody can peek. Each side seals its plan (a code that only matches that exact plan) before anyone opens theirs. Online, the room only ever holds those codes until the plans open.</p>
 <h3>Cards: control and surprise</h3>
@@ -80,6 +81,9 @@
 <p>When the war ends, every alien opens its sealed race, nodes and trait values, and the game checks that nobody did anything their race can't do, fought against its own values, moved its meter or took a bonus wrongly, answered a Share intel wrongly, or hid a node it was asked about.</p>`;
   }
 
+  // rounds left before people held in a pod are shipped off (the engine's rule: a fully known race's pods run a round longer)
+  const capLeft = (st, k) => k.due + (E.knowledge(st, k.c, k.s).weak === 'pods' ? 1 : 0) - st.round + 1;
+
   // ---------- the 💡 advice line ----------
   function advice(st, seat, V) {
     if (!st || st.phase !== 'play') return null;
@@ -92,11 +96,11 @@
       }
       if (w.kind === 'plan') {
         // captives on a countdown come first: the soonest to be shipped off
-        { let best = null; st.cities.forEach((cs, c) => { if (cs.status !== 'fight') return; for (const k of (st.caps || []).filter(q => q.c === c)) { const left = k.due - st.round + 1; if (!best || left < best.left) best = { c, at: k.at, n: k.n, left }; } }); if (best) return { text: `💡 ${best.n} ${best.n > 1 ? 'people are' : 'person is'} held at ${E.sname(st, best.c, best.at)}: shipped off for good ${best.left <= 1 ? 'at the end of this round' : `in ${best.left} rounds`}. Win that space to get them out.`, c: best.c, at: best.at }; }
+        { let best = null; st.cities.forEach((cs, c) => { if (cs.status !== 'fight') return; for (const k of (st.caps || []).filter(q => q.c === c)) { const left = capLeft(st, k); if (!best || left < best.left) best = { c, at: k.at, n: k.n, left }; } }); if (best) return { text: `💡 ${best.n} ${best.n > 1 ? 'people are' : 'person is'} held at ${E.sname(st, best.c, best.at)}: shipped off for good ${best.left <= 1 ? 'at the end of this round' : `in ${best.left} rounds`}. Win that space to get them out.`, c: best.c, at: best.at }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const seat2 = st.seats[cs.seat]; const n = seat2.nk.find(k => !seat2.nd[k.i]); if (n) return { text: `💡 A link node is known at ${E.sname(st, c, n.at)}: stand there alone at the end of the round to destroy it.`, c, at: n.at }; }
-        for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const C = E.CITY(st, c); for (let x = 0; x < C.spaces.length; x++) if (cs.sp[x].t === 'pen' && cs.sp[x].pris) return { text: `💡 ${cs.sp[x].pris} prisoners in the pen at ${E.sname(st, c, x)}. Break it open: they join you.`, c, at: x }; }
+        for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const C = E.CITY(st, c); for (let x = 0; x < C.spaces.length; x++) if (cs.sp[x].t === 'pen' && cs.sp[x].pris) return { text: `💡 ${cs.sp[x].pris} ${cs.sp[x].pris === 1 ? 'prisoner' : 'prisoners'} in the pen at ${E.sname(st, c, x)}. Break it open: they join you.`, c, at: x }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const rw = E.ringWalls(st, cs.seat), need = E.wallNeed(st, c); if (rw && rw >= need - 3) return { text: `💡 ${E.CITY(st, c).name}: ${rw} of ${need} roads into your tower and gateways are walled. Breach some (🔨) before they close the last ones, but it may enrage them.`, c }; }
-        for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const u = st.u.find(q => q.hj && q.c === c); if (u) return { text: `💡 Your ${R.UNIT.human[u.k].one} at ${E.sname(st, c, u.at)} is hijacked. Destroy the shell holding it, or go dark in ${E.CITY(st, c).name}.`, c, at: u.at }; }
+        for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const u = st.u.find(q => q.hj && q.c === c); if (u) return { text: `💡 Your ${R.UNIT.human[u.k].one} at ${E.sname(st, c, u.at)} is hijacked. Destroy the shell holding it, or go dark in ${R.atEnd(E.CITY(st, c).name)}.`, c, at: u.at }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const h = (st.hauls || []).find(q => q.c === c); if (h) return { text: `💡 A salvage hauler is on the road at ${E.sname(st, c, h.at)}. Get troops onto its space to ambush it.`, c, at: h.at }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight') continue; const x = E.CITY(st, c).spaces.findIndex((p, i) => cs.sp[i].t === 'nest'); if (x >= 0) return { text: `💡 A nest at ${E.sname(st, c, x)} breeds more of them every round. Hold it alone at the end of a round to burn it.`, c, at: x }; }
         for (const cs of st.cities) { const c = st.cities.indexOf(cs); if (cs.status !== 'fight' || cs.dark) continue; const f = (st.flk || []).find(q => q.c === c && q.r >= st.round - 1); if (f) return { text: `💡 Your gear in ${E.CITY(st, c).name} flickered: something is listening through it. Going dark there cuts it off.`, c }; }
@@ -109,7 +113,7 @@
     // an alien seat
     const D = V && R.races[V.race]; if (!D) return null;
     const c = st.seats[seat].c;
-    if (w.kind === 'place') { const more = (D.acts || []).includes('strip') && st.seats[seat].site == null ? ' Lay your build site first.' : (D.acts || []).includes('nest') ? ' Grow a nest each round.' : (D.acts || []).includes('wire') ? ' Wire a block, and reach their gear.' : (D.acts || []).includes('pod') ? ' Keep a pod near the people you take.' : D.motive.goal.type === 'enclose' ? ' Wall the roads into their tower and gateways (🧱).' : ''; return { text: `💡 ${D.motive.line || D.motive.text}${more || ' Land near your targets.'}`.slice(0, 168) }; }
+    if (w.kind === 'place') { const more = (D.acts || []).includes('strip') && st.seats[seat].site == null ? ' Lay your build site first.' : (D.acts || []).includes('nest') ? ' Grow a nest each round.' : (D.acts || []).includes('wire') ? ' Wire a block, and reach their gear.' : (D.acts || []).includes('pod') ? ' Keep a pod near the people you take.' : D.motive.goal.type === 'enclose' ? ' Wall the roads into their tower and gateways (🧱).' : ''; return { text: `💡 ${D.motive.line || D.motive.text}${more || ' Land near your targets.'}` }; }
     if (w.kind === 'plan') { const k = E.knowledge(st, c, seat); return { text: `💡 The humans here have verified ${k.count} of your ${k.total} traits${k.full ? ': you are fully known' : k.unlocked ? ': their counters work' : ''}.${(st.cards.land[seat] || {}).disguise ? ' You have a disguise this round.' : ''}` }; }
     return null;
   }
@@ -126,7 +130,7 @@
       if (p.kind === 'hood' && k.targets.includes('hood') && !k.targets.includes('strong') && !sp.civ) continue;
       if (!R.TERRAIN[sp.t].hold && p.kind !== 'hood') continue;
       const near = E.within(st, c, x, 2).some(y => E.aliensAt(st, c, y).some(u => u.o === s)) || (st.seats[s].hidden && E.within(st, c, x, 2).some(y => sp.own === s || st.cities[c].sp[y].own === s));
-      if (near) out.push({ at: x, why: p.kind === 'hood' && sp.civ ? `${sp.civ} civilians to take or protect` : `${R.KIND_NAME[p.kind].toLowerCase()} they want` });
+      if (near) out.push({ at: x, why: p.kind === 'hood' && sp.civ ? `${sp.civ} ${sp.civ === 1 ? 'civilian' : 'civilians'} to take or protect` : `${R.KIND_NAME[p.kind].toLowerCase()} they want` });
     }
     return out;
   }
@@ -335,7 +339,7 @@
       if (!groups.size) continue;
       const theirs = [...groups.values()].reduce((n, g) => n + groupStrength(st, g, x, 'att').n, 0), mine = groupStrength(st, us, x, 'def').n;
       if (theirs < mine * 0.8) continue;
-      out.push({ c, at: x, mine, theirs, groups: groups.size, text: `⚠ ${capF(spName(st, c, x))} looks exposed: ${pl(groups.size, 'alien group', 'alien groups')} (about ⚔${theirs}) can reach your ⚔${mine} there this round.` });
+      out.push({ c, at: x, mine, theirs, groups: groups.size, text: `⚠ ${capF(spName(st, c, x))} ${R.many(E.CITY(st, c).spaces[x].name) ? 'look' : 'looks'} exposed: ${pl(groups.size, 'alien group', 'alien groups')} (about ⚔${theirs}) can reach your ⚔${mine} there this round.` });
     }
     return out.sort((a, b) => (b.theirs - b.mine) - (a.theirs - a.mine));
   }
@@ -436,7 +440,7 @@
       const L = cs.land[s], me = +s === viewer, n = ['g', 'h', 'f'].reduce((a, k) => a + (L.u[k] || 0), 0);
       out.push({ tag: me ? `Your move: land ${uw(L.u, 'a') || 'nobody'}` : human ? 'Plays itself: nothing to do' : "Another race's card: nothing for you to do",
         when: me ? 'Now: in the Place step, in secret.' : 'Now: they land in secret while everyone places.',
-        helps: me ? `Helps you: ${n} more in your city.` : human ? `Hurts you: ${n} more aliens in ${E.CITY(st, st.seats[s].c).name}.` : `Helps another race: ${n} more in ${E.CITY(st, st.seats[s].c).name}.`, yours: me, auto: !me });
+        helps: me ? `Helps you: ${n} more in your city.` : human ? `Hurts you: ${n} more aliens in ${R.atEnd(E.CITY(st, st.seats[s].c).name)}.` : `Helps another race: ${n} more in ${R.atEnd(E.CITY(st, st.seats[s].c).name)}.`, yours: me, auto: !me });
     }
     return out;
   }
@@ -527,7 +531,7 @@
   // a pick that the evidence argues against: an unconfirmed tip said "not this" (crossed-out values can't be picked)
   function pickWarning(st, c, s, f, v) { const e = (st.guide[c] || {})[s]; if (!e || v == null) return null; if (((e.fs || {})[f] || []).includes(v)) { const ev = evidence(st, c, s, f, v, { single: true }); return `Careful: ${ev.text.replace(/^Unconfirmed tip: /, 'a tip says it isn\'t this. ')}`; } return null; }
 
-  const H = { valueName, fieldLine, planWarnings, rulesHTML, advice, intents, whyNot, TOUR, ACH,
+  const H = { capLeft, valueName, fieldLine, planWarnings, rulesHTML, advice, intents, whyNot, TOUR, ACH,
     strengthOf, needSeen, groupStrength, stackStrength, unitCard, unitsWords, attackPreview, moveWhy, reachInfo, threats, TIGHT_LINE, notWhat, EFFECT_WORDS, howToFind, cardFacts, cardChanged, battleWhy, battleModel, cardsPlayed, SURVIVORS, evidence, payoff, GUIDE_INTRO, pickWarning };
   root.LSHelp = H;
   if (typeof module !== 'undefined' && module.exports) module.exports = H;

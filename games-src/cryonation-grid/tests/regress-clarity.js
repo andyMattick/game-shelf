@@ -7,8 +7,8 @@
 //   1. gives (Volcano update; were awards, whose fair/favour/keep/stiff split is gone): after a successful mission,
 //      each card extra there is handed out by the Czar for the place's colour, else the President (CG.awarderOf), to
 //      a leader who went, or kept; giving earns the receiver's regard +1, keeping costs 1 regard with each other joiner.
-//   2. regard (grudges and favours) changes seats and votes: the forecast changes when regard changes, and the
-//      engine follows it (3 checks that the forecast matched only because of regard)
+//   2. how close a colony stands to the President settles tied seats (version 22; it was regard, the grudges and favours): the forecast
+//      changes when the distances change, and the engine follows it
 //   3. the forecast (CG.forecast) of the next seats and the next election matches what the engine then does, checked
 //      at the last decision before the seats are filled, whenever nothing random changed the tracks in between
 //   4. the forecast follows a plan: projected standing changes it; some choices are marked as changing a seat
@@ -26,6 +26,7 @@ const TR = D.TR, SEATS = CG.SEATS;
 const fails = []; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails.push(m); };
 const fn = k => typeof CG[k] === 'function';
 const clone = x => JSON.parse(JSON.stringify(x));
+const upTo0 = (l, x) => l.slice(0, l.indexOf(x));
 const seedOf = g => g * 7919 + 13;
 // the events an action itself caused, before the engine ran on to the next decision
 const own = st => { const ev = st.ev || [], i = ev.findIndex(e => e.t === 'acted'); return i < 0 ? null : ev.slice(0, i); };
@@ -69,9 +70,8 @@ if (!CHIPS) {
     const st0 = CG.newGame(seedOf(g), {}); let st = st0, acts = 0;
     while (!st.over) {
       const who = st.step.who, a = CG.botAction(st, who), fc = CG.forecast(st);
-      if (st.rel && g <= 30) { // regard changes the forecast
-        const t = clone(st); for (const x of SEATS) for (const y of SEATS) if (x !== y) t.rel[x][y] = (y === SEATS[(g + acts) % 4] ? 3 : -3);
-        if (JSON.stringify(CG.forecast(t).seats) !== JSON.stringify(fc.seats) || JSON.stringify((CG.forecast(t).election || {}).pres) !== JSON.stringify((fc.election || {}).pres)) relMatters++;
+      if (st.pres && g <= 30) { // nearness changes the forecast
+        const near = Object.fromEntries(SEATS.map((x, i) => [x, (i + g + acts) % 4])); if (JSON.stringify(CG.forecast(st, { near }).seats) !== JSON.stringify(fc.seats)) relMatters++;
       }
       if (who === 's0' && st.step.k === 'commit' && g <= 30) { planStates++; /* (Scientists update) twice the people awake, so twice the push: was 6 and -3 */ const f2 = CG.forecast(st, { tr: { s0: { forge: 12, zenith: -6 } } }); if (JSON.stringify(f2.seats) !== JSON.stringify(fc.seats) || JSON.stringify(f2.election) !== JSON.stringify(fc.election)) planMoves++; }
       if (who === 's0' && fn('chips') && g <= 30) { const cs = CG.chips(st, 's0') || []; for (const o of cs) if ((o.chips || []).some(c => c.t === 'seat')) seatChips++; }
@@ -85,22 +85,24 @@ if (!CHIPS) {
         else {
           seatChecks++;
           const real = {}; for (const cz of D.CZ) real[cz] = n.cz[cz] || null;
-          // the decision itself can make a grudge that tips a tied seat: the forecast is told of it, as the choice's chips are
-          const acted = n.ev.findIndex(e => e.t === 'acted'), fr = CG.forecast(st, { rel: n.ev.slice(0, Math.max(0, acted)).filter(e => e.t === 'rel') });
+          // people who wake as the round opens move their colony's average, which can tip a tied seat: the forecast is told the distances counted then
+          const T = (n.ev || []).filter(e => e.t === 'czar' && e.tbl).pop(), near = T && Object.fromEntries(T.tbl.map(r => [r.s, r.near])), fr = CG.forecast(st, { near });
           if (JSON.stringify(real) !== JSON.stringify(fr.seats)) seatBad.push(`g${g} r${n.round}: forecast ${JSON.stringify(fc.seats)} vs ${JSON.stringify(real)}`);
-          if (st.rel && SEATS.some(x => SEATS.some(y => st.rel[x][y]))) { const t = clone(st); for (const x of SEATS) for (const y of SEATS) t.rel[x][y] = 0; if (JSON.stringify(CG.forecast(t).seats) !== JSON.stringify(fc.seats)) relShown++; }
+          relShown += (n.ev || []).filter(e => e.t === 'czar' && e.by === 'near').length;
         }
       }
       // the election is held before the new President's law (a decision), so it is checked at the decision before it
       const elected = (n.ev || []).find(e => e.t === 'election');
       if (elected && !n.over) {
         // (nor can anyone know who volunteers for HALCYON as the new round opens: they are gone before the vote)
-        const chance = (n.ev || []).some(e => (e.t === 'strike' && !e.fizzle) || e.t === 'punish' || e.t === 'dead' || e.t === 'volunteer');
+        const chance = (n.ev || []).some(e => (e.t === 'strike' && !e.fizzle) || e.t === 'punish' || e.t === 'dead' || e.t === 'volunteer')
+          || upTo0(n.ev, elected).some(e => e.t === 'greed'); // greed in the very tap that opens the vote costs votes at once; the forecast is of before the tap
         // people vote by what they believe at that moment: a trip or a friend in between can change that, or who is awake
         // (the last decision before a vote is often who wakes up, so the new people are added, as they were before the vote moved them)
         const upTo = n.ev.slice(0, n.ev.indexOf(elected)), t = clone(st);
         for (const v of elected.book) if (!st.col[v.id] || st.col[v.id].state !== 'awake') { const m = n.ev.find(e => e.t === 'belief' && e.el && e.cid === v.id), c = t.col[v.id] = clone(n.col[v.id]); if (m) { c.bel = m.was; c.loyal = m.from; } }
-        const fc = CG.forecast(t);
+        const put = {}; for (const c of elected.run) (put[c.s] = put[c.s] || {})[c.k] = c.cid; // nobody can know whom the others put up, so the forecast is told
+        const fc = CG.forecast(t, { put });
         if (chance || upTo.some(e => e.t === 'belief' && !e.el)) skipped++;
         else { elChecks++; if (!fc.election || fc.election.fac !== elected.fac || fc.election.pres !== elected.s) elBad.push(`g${g} r${n.round}: forecast ${JSON.stringify(fc.election && { fac: fc.election.fac, pres: fc.election.pres })} vs ${elected.fac}/${elected.s}`); }
       }
@@ -110,8 +112,8 @@ if (!CHIPS) {
   }
   ok(seatChecks >= 150 && !seatBad.length, `the forecast of the next seats matches the engine (${seatChecks} checked, ${skipped} skipped, ${seatBad.length} wrong${seatBad.length ? ': ' + seatBad.slice(0, 2).join('; ') : ''})`);
   ok(elChecks >= 20 && !elBad.length, `the forecast of the next election matches the engine (${elChecks} checked, ${elBad.length} wrong${elBad.length ? ': ' + elBad.slice(0, 2).join('; ') : ''})`);
-  ok(relMatters >= 10, `grudges and favours change the forecast seats or President (${relMatters} states)`);
-  ok(relShown >= 3, `the engine follows regard: ${relShown} checked seat fillings came out as they did only because of it`);
+  ok(relMatters >= 10, `how close the colonies stand to the President changes the forecast seats (${relMatters} states)`);
+  ok(relShown >= 3, `the engine follows it: ${relShown} seats went to the colony closest to the President`);
   ok(planStates > 0 && planMoves >= 0.2 * planStates, `the forecast follows the plan (${planMoves} of ${planStates} assign states change with projected standing)`);
   ok(seatChips >= 10, `some choices are marked as changing a seat (${seatChips} options)`);
 }

@@ -141,7 +141,7 @@
     if (p.t === 'sub') { const o = { t: 'sub', drive: p.drive, depth: p.depth, legs: p.drive === 'stop' || (p.act && p.act.k === 'ram') ? [] : p.legs.map(q => ({ x: q.x, y: q.y })), act: p.act ? Object.assign({}, p.act) : null }; if (p.card) o.card = p.card; return o; }
     const o = { t: 'alien', ships: {} }; for (const id in p.ships) o.ships[id] = { to: Object.assign({}, p.ships[id].to), act: p.ships[id].act ? Object.assign({}, p.ships[id].act) : null }; return o;
   }
-  const canPlan = () => { const v = S.view; if (!v || v.phase !== 'plan' || isPaused() || $('#overlayRoot').querySelector('.curtain')) return false; if (R && R.busy()) return false; if (!isMinePid(S.viewer)) return false; if (S.mode === 'online') return !myOrdersIn(); return SD.waitingFor(st()).includes(S.viewer); };
+  const canPlan = () => { if (Watch.on) return false; const v = S.view; if (!v || v.phase !== 'plan' || isPaused() || $('#overlayRoot').querySelector('.curtain')) return false; if (R && R.busy()) return false; if (!isMinePid(S.viewer)) return false; if (S.mode === 'online') return !myOrdersIn(); return SD.waitingFor(st()).includes(S.viewer); };
   function rangeOf(v) { const me = v.me, p = S.plan; return SD.subRange(me, p.drive, p.depth); }
   // a point inside the reach, along the line from a to b
   // (rounding to whole numbers never carries the point past the reach: the rules would refuse it as too far)
@@ -564,13 +564,17 @@
     const room = Net.Room(adapter, code, onDoc), key = await Crypt.myKey();
     const doc = await room.refresh();
     if (!doc) { room.stop(); return toast(room.offline ? 'Could not reach the server.' : `There's no room with code ${code}.`); }
-    if (doc.status === 'play') { if (doc.start && doc.start.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That game has already started.'); }
+    if (doc.status === 'play') { if (doc.start && doc.start.players.some(p => p.cid === ME)) return enterRoom(room); room.stop(); return toast('That game has already started. Press Watch to see it.'); }
     if (!doc.seats.some(s => s.cid === ME)) {
       const ok = await room.edit(d => { if (d.status !== 'lobby' || d.seats.length >= 4) return false; d.keys = d.keys || {}; d.keys[ME] = key.pub; if (d.seats.some(s => s.cid === ME)) return; d.seats.push({ cid: ME, name: myName(), side: opt.joinSide, bot: false }); });
       if (!ok) { room.stop(); return toast('That room is full or already playing.'); }
     }
     enterRoom(room);
   }
+  Watch.mount({ net: Net, adapter, me: ME, toast, name: myName, onDoc, enter: r => enterRoom(r), players: d => d.start && d.start.players,
+    again: () => { S.view = null; onDoc(S.room.doc); }, can: p => p.side !== 'sub', // the fleet's screen: the submarine's is locked to its own player
+   
+    mask: d => { if (d.t) d.t.aorders = Object.fromEntries(Object.keys(d.t.aorders || {}).map(k => [k, {}])); } }); // someone watching sees none of anybody's secrets
   function enterRoom(room) { if (S.room && S.room !== room) S.room.stop(); S.room = room; S.doc = null; S.mode = 'online'; S.game = null; S.view = null; S.seen = {}; S.pendingA = {}; S.remoteViews = {}; resetHelp(); room.start(900); onDoc(room.doc); }
   $('#leaveRoom').onclick = async () => {
     const room = S.room; if (!room) return;
@@ -614,6 +618,7 @@
   }
   function onDoc(doc) { try { onDocInner(doc); } catch (e) { console.error(e); } }
   function onDocInner(doc) {
+    doc = Watch.look(doc);
     if (!doc || !S.room || doc.code !== S.room.code) return; S.doc = doc;
     if (doc.status === 'closed') { toast('The room was closed.'); $('#leaveRoom').click(); return; }
     if (doc.status === 'lobby') {
@@ -623,7 +628,7 @@
       return renderLobby(doc);
     }
     if (doc.status === 'play' && doc.start) {
-      if (!doc.start.players.some(p => p.cid === ME)) { toast('That game has already started.'); S.room.stop(); S.room = null; return; }
+      if (!doc.start.players.some(p => p.cid === ME)) { toast('That game has already started. Press Watch to see it.'); S.room.stop(); S.room = null; return; }
       if ($('#game').classList.contains('hidden')) showGame();
       if (amReferee()) refereeDuties(doc);
       if (!doc.game) { $('#capText').textContent = amReferee() ? 'Sealing the sea…' : 'The referee\'s device is setting the sea…'; return; }
@@ -898,7 +903,7 @@
     o.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { closeOverlay(o); const x = document.querySelector(`#dock [data-act="${b.dataset.use}"]`); if (x) x.click(); });
   }
   // ---- the 💡 advice line ----
-  const coachOn = () => store.get('sd:coach', true) !== false;
+  const coachOn = () => !Watch.on && store.get('sd:coach', true) !== false;
   let adviceCache = { key: null, val: [] };
   function adviceNow() {
     const v = S.view; if (!v) return [];
@@ -939,7 +944,7 @@
     const tag = v.gid + ':' + v.side; if (S.tourAsked === tag) return; S.tourAsked = tag;
     setTimeout(() => { if (S.view && !S.tour && canPlan() && !$('#overlayRoot').children.length && !tourDone(S.view.side)) startTour(); else S.tourAsked = null; }, 900 * spd());
   }
-  function startTour() { if (!S.view) return; hideCard(); closeOverlay(); S.tour = { i: 0, side: S.view.side }; renderTour(); }
+  function startTour() { if (Watch.on) return; if (!S.view) return; hideCard(); closeOverlay(); S.tour = { i: 0, side: S.view.side }; renderTour(); }
   function endTour(skipped) { if (!S.tour) return; store.set(tourKey(S.tour.side), 'done'); S.tour = null; const b = $('#coach'); b.classList.add('hidden'); b.innerHTML = ''; tourHi(); if (skipped) toast('Tour skipped. Replay it from ☰ or How to play.'); }
   function renderTour() {
     const T = tourSteps(), t = S.tour; if (!t) return; const step = T[t.i], box = $('#coach');
