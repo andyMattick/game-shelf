@@ -75,7 +75,7 @@
   const shuffled = () => { const a = PK.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   let rivals = shuffled();
   // bots get a neutral Roman name; their personality stays secret until the war ends
-  const ROMAN = ['Marcellus', 'Valerius', 'Crassus', 'Pompeius', 'Antonius', 'Lepidus', 'Tiberius', 'Galba', 'Otho', 'Vitellius', 'Aurelius', 'Varus', 'Quintus', 'Decimus', 'Livia', 'Octavia', 'Flavia', 'Cornelia'];
+  const ROMAN = ['Claudius', 'Valerius', 'Crassus', 'Pompeius', 'Antonius', 'Lepidus', 'Tiberius', 'Galba', 'Otho', 'Vitellius', 'Aurelius', 'Varus', 'Quintus', 'Decimus', 'Livia', 'Octavia', 'Flavia', 'Cornelia'];
   const romanNames = (k, taken) => { const pool = ROMAN.filter(n => !taken.some(t => String(t).includes(n))); const out = []; while (out.length < k && pool.length) out.push('Caesar ' + pool.splice(Math.floor(Math.random() * pool.length), 1)[0]); return out; };
   const botLabel = () => romanNames(1, [])[0];
   function renderCount() {

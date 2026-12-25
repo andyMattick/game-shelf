@@ -1256,7 +1256,7 @@
     }
 
     // ---------- the 2D layer: names, unit plates, signposts, weather and effects ----------
-    let vignette = null, lastPlates = []; const hits = [];
+    let vignette = null, lastPlates = []; const hits = [], pinLog = []; // pinLog: where the pins stand on the screen (tests)
     const FONT = '"Cinzel", Georgia, "Times New Roman", serif', BODY = '"Alegreya Sans", system-ui, sans-serif';
     function rr(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
     const placed = []; const overlaps = (r, pad) => placed.some(q => r[0] < q[2] + pad && r[2] > q[0] - pad && r[1] < q[3] + pad && r[3] > q[1] - pad);
@@ -1366,8 +1366,9 @@
         ctx.beginPath(); ctx.moveTo(p[0], y + r + 9); ctx.lineTo(p[0] - 6, y + r - 2); ctx.lineTo(p[0] + 6, y + r - 2); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
         ctx.beginPath(); ctx.arc(p[0], y, r, 0, TAU); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff8e4'; ctx.stroke();
         ctx.fillStyle = '#fff'; ctx.font = `800 ${sm ? 10 : 12}px sans-serif`; ctx.fillText(glyph, p[0], y + 1); };
+      pinLog.length = 0;
       if (ui.dests) for (const d of ui.dests) { const Pt = provPt(d.to); pin([Pt[0] - 0.25, Pt[1], Pt[2] - 0.1], d.breach ? '#8a4ad0' : d.attack ? '#d93a2b' : d.mode === 'sea' ? '#2f7fb8' : '#c99a2e', d.breach ? '🗡' : d.attack ? '⚔' : d.mode === 'sea' ? '⛵' : '➜', ui.dests.length > 6); }
-      if (ui.marks) for (const x of ui.marks) { const c = cityXZ[x]; pin([c[0], hAt(c[0], c[1]), c[1]], '#c99a2e', '✚', ui.marks.length > 6); }
+      if (ui.marks) for (const x of ui.marks) { const c = cityXZ[x]; pin([c[0], hAt(c[0], c[1]), c[1]], '#c99a2e', '✚', ui.marks.length > 6); const q = project([c[0], hAt(c[0], c[1]) + 0.05, c[1]]); if (q) pinLog.push({ kind: 'prov', id: x, x: q[0], y: q[1] - (ui.marks.length > 6 ? 16 : 22) }); }
       if (ui.seaMarks) for (const z of ui.seaMarks) pin(seaPt(z), '#2f7fb8', '⛵', false);
       drawBeat(pin); drawIntents(pin); drawPlans(pin); drawSieges();
       drawParts();
@@ -1548,7 +1549,7 @@
       hitAt: hit,
       // on-screen sizes in CSS pixels: each camp (its footprint across) and each city (the model across), for the size tests
       sizes: () => { const out = { camps: [], cities: [] }; if (!vis) return out; for (const d of drawn) { if (d.tok) continue; const a = project(d.P), b = project([d.P[0] + d.cp.r, d.P[1], d.P[2]]); if (a && b && a[0] > 0 && a[0] < vw && a[1] > 0 && a[1] < vh) out.camps.push({ p: d.p, pid: d.pid, px: Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2), x: Math.round(a[0]), y: Math.round(a[1]) }); } for (let p = 0; p < P.length; p++) if (vis.city[p]) { const c = cityXZ[p], y = hAt(c[0], c[1]), a = project([c[0], y, c[1]]), cs = citySize(p), b = project([c[0] + cs, y, c[1]]); if (a && b && a[0] > 0 && a[0] < vw && a[1] > 0 && a[1] < vh) out.cities.push({ p, own: vis.own[p], px: Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) }); } out.plates = lastPlates.slice(); out.rival = rivalPtr && Object.assign({}, rivalPtr); out.hands = hits.filter(h => h.kind === 'hand').map(h => ({ p: h.id, x: Math.round((h.x0 + h.x1) / 2), y: Math.round((h.y0 + h.y1) / 2), w: Math.round(h.x1 - h.x0), h: Math.round(h.y1 - h.y0) })); return out; },
-      _debug: { queue: () => ({ n: queue.length, dur: cur ? cur.dur : null, t: curT, held: !!(hooks.paused && hooks.paused()) }), seek: k => { if (cur) { curT = cur.dur * k; cur.tick(Math.min(1, k)); } }, freeze: on => { frozen = !!on; }, project, pick, provPt, seaPt, campPos, hit, ground: (x, z) => hAt(x, z), build: root.__lrBuild, stats, bab: () => BJ && BJ.info(), visLeader: id => !!(vis && vis.leaders[id]), wallsDrawn: p => (vis && vis.city[p] && vis.fort[p] ? LR.wallLayers(vis, p).map(l => l.m) : []), falling: () => !!falling, bj: () => BJ, view: (yaw, pitch, distK, x, z) => { cam.home = false; cam.user = 1e9; Object.assign(cam.ty, { yaw, pitch, dist: cam.fitDist * distK }); if (x != null) { cam.ty.tx = x; cam.ty.tz = z; } }, snap: () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); render3D(); render2D(); } }
+      _debug: { pins: () => pinLog.slice(), rival: () => rivalPtr, queue: () => ({ n: queue.length, dur: cur ? cur.dur : null, t: curT, held: !!(hooks.paused && hooks.paused()) }), seek: k => { if (cur) { curT = cur.dur * k; cur.tick(Math.min(1, k)); } }, freeze: on => { frozen = !!on; }, project, pick, provPt, seaPt, campPos, hit, ground: (x, z) => hAt(x, z), build: root.__lrBuild, stats, bab: () => BJ && BJ.info(), visLeader: id => !!(vis && vis.leaders[id]), wallsDrawn: p => (vis && vis.city[p] && vis.fort[p] ? LR.wallLayers(vis, p).map(l => l.m) : []), falling: () => !!falling, bj: () => BJ, view: (yaw, pitch, distK, x, z) => { cam.home = false; cam.user = 1e9; Object.assign(cam.ty, { yaw, pitch, dist: cam.fitDist * distK }); if (x != null) { cam.ty.tx = x; cam.ty.tz = z; } }, snap: () => { Object.assign(cam, { yaw: cam.ty.yaw, pitch: cam.ty.pitch, dist: cam.ty.dist, tx: cam.ty.tx, tz: cam.ty.tz }); updateCam(0); render3D(); render2D(); } }
     };
   }
   // the model kit, shared with the battle arena (arena3d.js)

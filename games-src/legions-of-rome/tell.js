@@ -135,7 +135,7 @@
     const w = settle(m, me, fight ? to : null), d = diff(settle(v, me), w, me), out = { to, kind: o.kind, eff: '', lines: [] };
     const him = foe != null ? foe : own >= 0 && own !== me ? own : breach, mine = count(LR.units(m, to, me)), won = w.phase === 'over' && w.winner === me;
     const c = fight ? chance(m, me, to) : null, siege = fight && v.opts.sieges && v.city[to] && own === foe;
-    if (breach != null) out.head = `Break your peace with ${nm(v, breach)}`;
+    if (breach != null) out.head = `${fight ? 'Attack' : 'Enter'} ${name}${how}: breaks your peace with ${nm(v, breach)}`;
     else if (fight) out.head = `Attack ${name}${how}: ${mine} against ${nm(v, foe)}'s ${count(LR.units(v, to, foe))}`;
     else if (own === me) out.head = `Go to ${name}${how}: your land`;
     else out.head = `Take ${name}${how}: ${own >= 0 ? `${nm(v, own)}'s, no troops` : 'free land'}`;
@@ -213,7 +213,8 @@
     if (!poor) { const pl = placeLine(v, d); if (pl) lines.push(pl); else if (years(v)) lines.push(L(`You stay ${nth(d.p1)} with ${pts(d.to)}.`, null)); }
     if (item === 'city') { const back = Math.ceil(cost / LR.CITY_TRIB), rl = v.opts.roundLimit ? v.opts.roundLimit - v.round : null; lines.push(rl != null && back > rl ? L(`${rl ? n1(rl, 'round') + ' left' : 'No rounds left'}: it pays back ${rl * LR.CITY_TRIB} of its ${cost}.`, ['cost']) : L(`It pays for itself in ${n1(back, 'turn')}.`, ['tribute'], 1)); }
     const net = years(v) ? (poor ? give : d.to - d.from) : 0, moves = !poor && d.p0 !== d.p1 ? `, ${nth(d.p1)}` : '';
-    if (net) bits.push(`${sg(net)} point${S(net)}${moves}`); else if (years(v) && !troop && give) bits.push(`${sg(give)} point${S(give)}, but costs ${-gp}${moves}`); else if (moves) bits.push(moves.slice(2));
+    // the points after the talents it costs stop counting: "net", so a tile never reads like a penalty (Dec 25, 2026)
+    if (net) bits.push(`${net < 0 || gp ? 'net ' : ''}${sg(net)} point${S(net)}${moves}`); else if (years(v) && !troop && give) bits.push(`net 0 points (+${give}, costs ${-gp})${moves}`); else if (moves) bits.push(moves.slice(2));
     if (!bits.length) bits.push(item === 'gen' || item === 'hero' ? '1 general more' : item === 'galley' ? 'sail your legions' : item === 'road' ? 'march further' : /^fort/.test(item) ? 'safer city' : '');
     if (!lines.length) lines.push(L(ABOUT(v, me, item), [topicOf(item)]));
     return { short: bits.slice(0, 2).join(', '), lines, d, act, poor, cost };
@@ -282,7 +283,7 @@
     if (o.kind === 'sellgen') return T.deal(v, me, { kind: 'buygen', from: me, to: o.from, leader: o.leader, gold: o.gold, round: v.round });
     return T.deal(v, me, o.kind === 'peace' ? { from: o.from, to: me, years: o.years, round: v.round } : Object.assign({}, o, { to: me }));
   };
-  T.refuse = (v, me, q) => (near(v, me, q) ? L(`Say no, and ${nm(v, q)}'s ${n1(near(v, me, q), 'troop')} can still attack you.`, ['peace', q]) : L('Say no, and nothing changes.', null));
+  T.refuse = (v, me, q) => (near(v, me, q) && !LR.atPeace(v, me, q) ? L(`Say no, and ${nm(v, q)}'s ${n1(near(v, me, q), 'troop')} can still attack you.`, ['peace', q]) : L('Say no, and nothing changes.', null));
   T.betray = function (v, me, q) {
     const s = lite(v), g = s.players[me].gold; s.players[me].gold = 0; s.players[q].gold += g; s.oath[me] = s.round + LR.OATH_ROUNDS - 1;
     const d = diff(v, s, me), pay = Help.tributeLine(v, me).total, lines = [L(`${nm(v, q)} gets all your ${g} talents.`, ['oath', q], -1), L(`Your land pays ${pay} → ${Math.floor(pay / 2)} a turn for 2 years.`, ['tribute'], -1)];
@@ -345,7 +346,7 @@
       lines.push(Object.assign(L(`${nm(v, r.pid)} passed you${g > 0 ? `: ${sg(g)} for ${CAT[k][0].replace('your ', '')}` : ''}.`, ['rival', r.pid], -1), { n: 5 })); }
     const next = [];
     for (const it of (its || []).filter((x, i, l) => x.kind === 'move' && x.foe === me && l.findIndex(y => y.kind === 'move' && y.foe === me && y.to === x.to) === i).slice(0, 2)) { const m = count(LR.units(v, it.to, me)); next.push(L(m ? `${nm(v, it.pid)} may attack ${pn(it.to)}: ${count(it.u)} against your ${m}.` : `${nm(v, it.pid)} may take ${pn(it.to)}. Nobody guards it.`, ['guard', it.to], -1)); }
-    const rl = LR.roundsLeft(v); if (rl != null && rl <= 4) next.push(L(rl === 1 ? 'This is the last round.' : `${rl} rounds are left.`, null));
+    const rn = Help.roundsNow(v); if (rn && rn.left <= 4) next.push(L(rn.last ? 'This is the last round.' : `Counting this one, ${rn.left} rounds are left.`, null)); // the round being played counts (Dec 25, 2026)
     for (const x of v.treaties) if (x.until === v.round && (x.a === me || x.b === me)) next.push(L(`Your peace with ${nm(v, x.a === me ? x.b : x.a)} ends after this round.`, ['peace', x.a === me ? x.b : x.a]));
     return { head, lines: lines.sort((x, y) => Math.abs(y.n) - Math.abs(x.n)), next, up: b.n - a.n || a.place - b.place };
   };

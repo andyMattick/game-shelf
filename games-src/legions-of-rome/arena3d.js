@@ -555,6 +555,7 @@
       ctx.save(); ctx.globalAlpha = a;
       const maxW = port ? vw - 16 : Math.min(400, (vw - 100) / 2), rail = root.innerHeight <= 560 ? 10 : 62;
       const w1 = plateW(first, fs, maxW), w2 = plateW(second, fs, maxW);
+      A.plateRects = [[8, cap + 4, w1, plateH(first, fs), first === A.att ? 'att' : 'def'], port ? [8, vh - plateH(second, fs) - 6, w2, plateH(second, fs), second === A.att ? 'att' : 'def'] : [vw - w2 - rail, cap + 4, w2, plateH(second, fs), second === A.att ? 'att' : 'def']]; // tests: where the two legions' labels stand
       plate(first, 8, cap + 4, w1, fs);
       if (port) plate(second, 8, vh - plateH(second, fs) - 6, w2, fs);
       else plate(second, vw - w2 - rail, cap + 4, w2, fs);

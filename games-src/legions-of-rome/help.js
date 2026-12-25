@@ -306,7 +306,7 @@
     }
     // envoys waiting for your answer
     const off = (v.offers || []).find(o => o.to === pid);
-    if (off) add(97, 'offer', `${nm(v, off.from)} offers peace for ${plural(off.years, 'year')}: answer in 🕊️ Diplomacy`, { tab: 'diplomacy' });
+    if (off) add(97, 'offer', `${offerWords(v, off)}: tap to answer the envoys`, { tab: 'offer' });
     // the bots' likely next moves against you
     let worst = null;
     for (const it of its) {
@@ -385,8 +385,15 @@
       const gensHome = LR.leadersAt(v, home, pid).filter(l => l.kind === 'general').length, atHome = troopsOf(v, home, pid);
       if (gensHome && atHome < 3 && can('i')) add(64, 'troops', `${plural(gensHome, 'general')} in ${P[home].name} ${gensHome === 1 ? 'has' : 'have'} ${atHome ? `only ${plural(atHome, 'troop')}` : 'no troops'} to lead: buy infantry (${pr('i')} each)`, { prov: home, tab: 'i' });
       const pairs = []; for (const p of P) if (v.own[p.id] === pid && v.city[p.id]) for (const q of p.adj) if (q > p.id && roadChecklist(v, pid, p.id, q).ok) pairs.push([p.id, q]);
-      if (pairs.length) add(58, 'road', `Pave a free road from ${P[pairs[0][0]].name} to ${P[pairs[0][1]].name}: legions march any distance on your roads`, { prov: pairs[0][0], tab: 'road' });
-      if (v.opts.years && LR.roundsLeft(v) < 4) add(62, 'points', `Last year of the war: a city, walls or a galley is 2 victory points each`, { tab: 'score' });
+      if (pairs.length) add(58, 'road', `Pave a free road from ${P[pairs[0][0]].name} to ${P[pairs[0][1]].name}: ${v.opts.years ? `+${plural(LR.VP.road, 'point')}${pairs.length > 1 ? ` each (${pairs.length} to pave)` : ''}, and ` : ''}legions march any distance on your roads`, { prov: pairs[0][0], tab: 'road' });
+      if (v.opts.years && LR.roundsLeft(v) < 4) { // the last year: what still gains points, best first, roads included; never something that nets nothing
+        const w = worth(v, pid).filter(x => x.net > 0), rn = roundsNow(v), later = rn && rn.last ? afterMe(v, pid) : [];
+        const tail = later.length ? `. ${later.length > 2 ? later.length + ' rivals' : later.map(q => nm(v, q).replace(/^Caesar\s+/, '')).join(' and ')} still ${later.length === 1 ? 'moves' : 'move'} after you` : '';
+        // one line on a phone: the best thing first, a second and who still moves only while it stays short (130 on the board)
+        const fit = (t, more) => (boardNames(t + more).length <= 128 ? t + more : t);
+        if (w.length) add(79, 'points', fit(fit(`Last year of the war: ${w[0].text}`, w[1] ? `, then ${w[1].text}` : ''), tail), { tab: w[0].k, prov: w[0].prov, worth: w[0].k });
+        else add(62, 'points', fit(`Last year of the war: nothing here gains points, so keep your talents (${LR.VP.gold} are 1 point)`, tail), { tab: 'score' });
+      }
       const site = P.filter(p => v.own[p.id] === pid && !v.city[p.id]).map(p => ({ p, t: threat(v, pid, p.id) })).filter(x => !x.t || x.t.s < defence(v, pid, x.p.id)).sort((a, b) => b.p.value - a.p.value)[0];
       if (site && can('city', site.p.id) && gold >= pr('city') + pr('i')) add(50, 'city', `Found a city in ${site.p.name} (${pr('city')} talents): +${LR.CITY_TRIB} tribute a turn, paid back in ${Math.ceil(pr('city') / LR.CITY_TRIB)} turns`, { prov: site.p.id, tab: 'city' });
       if (!v.opts.noInflation && v.inflation === 1 && me.income >= LR.INFL_AT[0] - 15 && me.income < LR.INFL_AT[0]) add(30, 'inflation', `Your tribute is ${me.income}: at ${LR.INFL_AT[0]}, every price doubles for everyone`);
@@ -401,6 +408,44 @@
     return sortA(out);
   }
   const sortA = a => a.sort((x, y) => y.pri - x.pri);
+  // an offer waiting for your answer, named for what it is (Dec 25, 2026: a ransom read "offers peace for undefined years")
+  function offerWords(v, o) {
+    const who = nm(v, o.from), gen = () => { const L = v.leaders[o.leader]; return L ? 'General ' + LR.genName(v, L) : 'a general'; };
+    if (o.kind === 'ransom') return `${who} offers ${plural(o.gold, 'talent')} for ${gen()}, your prisoner`;
+    if (o.kind === 'buygen') return `${who} offers ${plural(o.gold, 'talent')} for your ${gen()}`;
+    if (o.kind === 'terms') return `${who} offers terms to lift your siege${P[o.at] ? ' of ' + P[o.at].name : ''}`;
+    if (o.kind === 'trade') return `${who} offers a trade`;
+    return `${who} offers peace for ${plural(o.years || 1, 'year')}`;
+  }
+  // the round count, counting the round being played (Dec 25, 2026: "0 rounds are left" during the last turn)
+  function roundsNow(v) {
+    const of = v.opts && v.opts.roundLimit; if (!of) return null;
+    const round = Math.min(Math.max(1, v.round), of), left = of - round + 1, last = left === 1;
+    return { round, of, left, last, text: last ? `Round ${round} of ${of}: the last round` : `Round ${round} of ${of}` };
+  }
+  // the Caesars who still take a turn this round after pid (in the last round they can still pass him)
+  function afterMe(v, pid) { const i = (v.order || []).indexOf(pid); return i < 0 || (v.opts && v.opts.simul) ? [] : v.order.slice(i + 1).filter(q => v.players[q] && !v.players[q].out); }
+  // the neighbouring cities of pid that have no road yet: each is a free road, and a road scores (LR.VP.road)
+  function roadPairs(v, pid) { const out = []; for (const p of P) if (v.own[p.id] === pid && v.city[p.id]) for (const q of p.adj) if (q > p.id && v.own[q] === pid && v.city[q] && !isRoad(v, p.id, q, pid)) out.push([p.id, q]); return out; }
+  /* Where points are still to be had, in a war of years, best first (Dec 25, 2026: a player lost 119 to 102 to +14 of free
+   * roads while the hint named walls and galleys that netted nothing). [{ k, n, pts, cost, net, prov, to, text }]:
+   * pts is what the engine scores for it (LR.VP), cost the talents, net the points left once the talents it costs stop
+   * counting (every LR.VP.gold talents kept is a point). Roads are free and can be paved in any of your buy steps; the
+   * shop's items are listed only while you can buy them. Display and advice only: it changes nothing. */
+  function worth(v, pid) {
+    const me = v.players[pid], out = []; if (!me || me.out || v.phase !== 'play' || !(v.opts && v.opts.years)) return out;
+    const VP = LR.VP, g = me.gold, lose = c => Math.floor(g / VP.gold) - Math.floor((g - c) / VP.gold), pairs = roadPairs(v, pid);
+    if (pairs.length) { const n = pairs.length, pts = n * VP.road; out.push({ k: 'road', n, pts, cost: 0, net: pts, prov: pairs[0][0], to: pairs[0][1], text: `pave ${plural(n, 'free road')} (+${plural(pts, 'point')})` }); }
+    if (v.turn === pid && v.step === 'buy') {
+      const pr = k => (LR.resOn(v) && LR.RES_ITEMS[k] ? LR.resBest(v, pid, k, 1).cost : LR.price(v, k)), can = (k, at) => { try { return buyChecklist(v, pid, k, at).ok; } catch (e) { return false; } };
+      const item = (k, pts, at, name) => { const cost = pr(k), net = pts - lose(cost); out.push({ k, n: 1, pts, cost, net, prov: at, text: `${name} (net ${net > 0 ? '+' : net < 0 ? '−' : ''}${plural(Math.abs(net), 'point')})` }); };
+      const site = P.filter(p => v.own[p.id] === pid && !v.city[p.id] && can('city', p.id)).sort((a, b) => b.value - a.value)[0]; if (site) item('city', VP.city, site.id, `a city in ${site.name}`);
+      const open = P.filter(p => v.own[p.id] === pid && v.city[p.id] && !v.fort[p.id] && can('fort', p.id))[0]; if (open) item('fort', VP.fort, open.id, `walls for ${open.name}`);
+      if (can('galley')) item('galley', VP.galley, null, 'a galley');
+      if (can('gen')) item('gen', VP.gen, null, 'a general');
+    }
+    return out.sort((a, b) => b.net - a.net);
+  }
   // the legion a leader would march with now: his own army, else the free troops of his camp (as the UI picks them)
   function legionOf(v, L) {
     if (L.u && count(L.u)) return { i: L.u.i, c: L.u.c, k: L.u.k };
@@ -422,7 +467,7 @@
       else if (f.kind === 'captured' && v.leaders[f.leader] && v.leaders[f.leader].pid === pid) L.push([9, `⛓ ${nm(v, f.by)} captured one of your generals in ${P[f.at].name}`]);
       else if (f.kind === 'treachery' && f.victim === pid) L.push([10, `🗡 ${nm(v, f.pid)} broke your treaty: their ${f.gold} talents are yours`]);
       else if (f.kind === 'treaty' && (f.to === pid || f.from === pid)) L.push([6, f.yes ? `🕊 Peace between you and ${nm(v, f.to === pid ? f.from : f.to)}` : `🕊 ${nm(v, f.to)} sent your envoys home: no peace`]);
-      else if (f.kind === 'offer' && f.to === pid) L.push([7, `🕊 ${nm(v, f.from)} offers you peace for ${plural(f.years, 'year')}`]);
+      else if (f.kind === 'offer' && f.to === pid) L.push([7, `🕊 ${offerWords(v, f)}`]);
       else if (f.kind === 'inflation') L.push([6, `📈 Inflation: every price is now ×${f.level}`]);
       else if (f.kind === 'eliminated') L.push([9, `🦅 ${nm(v, f.by)} captured Caesar ${nm(v, f.pid)}`]);
     }
@@ -589,6 +634,6 @@
 
   // a province in a line of advice is called what the board calls it: the short name of a merged province
   const boardNames = t => LR.P.slice().sort((a, b) => b.name.length - a.name.length).reduce((s, p) => (p.short && p.short !== p.name ? s.split(p.name).join(p.short) : s), t);
-  const LRHelp = { boardNames,  OLY_HOWTO, olyAdvice, genLine, awayLine, rationsLine, DEC7_HOWTO, dec7Advice, vetLine, wallLine, TABLE_HOWTO, tableAdvice, RES_HOWTO, resAdvice, view, simAdvice, promoteChecklist, SIMUL_HOWTO, PROMOTE_HOWTO, STEP_NAME, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
+  const LRHelp = { boardNames, offerWords, roundsNow, afterMe, roadPairs, worth,  OLY_HOWTO, olyAdvice, genLine, awayLine, rationsLine, DEC7_HOWTO, dec7Advice, vetLine, wallLine, TABLE_HOWTO, tableAdvice, RES_HOWTO, resAdvice, view, simAdvice, promoteChecklist, SIMUL_HOWTO, PROMOTE_HOWTO, STEP_NAME, advice, intents, intentsOf, intentText, threat, tributeLine, provStatus, campStatus, buyChecklist, roadChecklist, marchChecklist, proposeChecklist, retreatChecklist, marchOptions, legionOf, away, TOUR, ITEM_NAME, strength };
   if (typeof module !== 'undefined' && module.exports) module.exports = LRHelp; else root.LRHelp = LRHelp;
 })(typeof window !== 'undefined' ? window : globalThis);

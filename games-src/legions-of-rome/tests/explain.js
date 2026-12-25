@@ -81,7 +81,7 @@ ok(['empire', 'legions', 'muster', 'march', 'battle', 'tribute', 'buy', 'treaty'
   const st = G(3, 11), home = st.players[0].home; st.step = 'buy'; st.players[0].gold = 200;
   const a1 = byName('Thracia'), a2 = byName('Illyricum'); st.own[a1] = 0; st.own[a2] = 0; st.city[a1] = 1; st.city[a2] = 1; st.own[byName('Achaea')] = 0;
   let a = H.advice(V(st), 0);
-  ok(a.some(x => x.k === 'road' && [[a1, a2], [a2, a1]].some(([f, t]) => x.text === `Pave a free road from ${P[f].name} to ${P[t].name}: legions march any distance on your roads`)), `a free road: "${(a.find(x => x.k === 'road') || {}).text}"`);
+  ok(a.some(x => x.k === 'road' && [[a1, a2], [a2, a1]].some(([f, t]) => x.text === `Pave a free road from ${P[f].name} to ${P[t].name}: +1 point, and legions march any distance on your roads`)), `a free road: "${(a.find(x => x.k === 'road') || {}).text}"`);
   const nb = byName('Dacia'); st.own[nb] = 1; put(st, nb, 1, { i: 4 }, 1);
   a = H.advice(V(st), 0); const w = a.find(x => x.k === 'fort');
   ok(!!w && (w.prov === a1 || w.prov === a2) && w.text === `Wall ${P[w.prov].name} (24 talents): ${st.players[1].name}'s 4 are close. Walls give its defenders +1`, `walls: "${w && w.text}"`);
