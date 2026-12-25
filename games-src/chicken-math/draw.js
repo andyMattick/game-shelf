@@ -460,13 +460,14 @@ var Draw = (function () {
     // the west woods: dark trunks and round crowns
     s += `<g class="edge woods" data-edge="woods"><rect x="0" y="${top}" width="${SIDE - 3}" height="${len}" fill="${snow ? '#dfe6e8' : '#3f6a34'}"/>`;
     for (let yy = top + 10, i = 0; yy < bot - 6; yy += 22, i++) { const xx = 4 + (i % 2) * 9; s += `<path d="M${xx + 5} ${yy + 10} v8" stroke="#5a3d22" stroke-width="2.5"/><circle cx="${xx + 5}" cy="${yy + 6}" r="${7 + (i % 3)}" fill="${snow ? '#f3f6f7' : i % 2 ? '#2f5a28' : '#37652e'}" stroke="${snow ? '#c9d3d8' : '#24461f'}" stroke-width="1"/>`; }
-    if (!o.mini) s += `<text transform="translate(${(SIDE - 3) / 2 + 3} ${top + len / 2}) rotate(-90)" text-anchor="middle" font-size="9" font-weight="800" fill="${snow ? '#5b6b70' : '#e8f0d8'}" opacity=".9" letter-spacing="2">WEST WOODS</text>`;
+    const mid = FIELD + Math.floor(F.H / 2) * TS, lab = (x, rot, txt, fill) => `<text transform="translate(${x} ${mid}) rotate(${rot})" text-anchor="middle" font-size="8" font-weight="800" fill="${fill}" opacity=".95" letter-spacing="1">${txt}</text>`;
+    if (!o.mini) s += lab(10, -90, 'WEST', snow ? '#5b6b70' : '#e8f0d8') + lab(20, -90, 'WOODS', snow ? '#5b6b70' : '#e8f0d8');
     s += `</g>`;
     // the east hedge: a clipped green wall with berries
     const hx = w - SIDE + 3;
     s += `<g class="edge hedge" data-edge="hedge"><rect x="${hx}" y="${top}" width="${SIDE - 3}" height="${len}" fill="${snow ? '#e6ecee' : '#5f8f3e'}"/>`;
     for (let yy = top + 6, i = 0; yy < bot - 4; yy += 14, i++) s += `<ellipse cx="${hx + (SIDE - 3) / 2 + (i % 2 ? 3 : -3)}" cy="${yy + 4}" rx="${(SIDE - 3) / 2}" ry="7" fill="${snow ? '#f6f8f9' : i % 2 ? '#548536' : '#6a9a45'}"/>` + (snow ? '' : `<circle cx="${hx + 6 + (i * 5) % 12}" cy="${yy + 2}" r="1.4" fill="#b8323a"/>`);
-    if (!o.mini) s += `<text transform="translate(${hx + (SIDE - 3) / 2 - 3} ${top + len / 2}) rotate(90)" text-anchor="middle" font-size="9" font-weight="800" fill="${snow ? '#5b6b70' : '#f2f6e6'}" opacity=".9" letter-spacing="2">EAST HEDGE</text>`;
+    if (!o.mini) s += lab(hx + 13, 90, 'EAST', snow ? '#5b6b70' : '#f2f6e6') + lab(hx + 3, 90, 'HEDGE', snow ? '#5b6b70' : '#f2f6e6');
     s += `</g>`;
     return s;
   }
@@ -560,11 +561,11 @@ var Draw = (function () {
         s += `<g class="lane${dim ? ' dim' : ''}" data-lane-mark="${bad ? 'open' : m ? 'safe' : 'unknown'}" pointer-events="none" opacity="${dim ? 0.45 : 1}"><circle cx="${p.x}" cy="${p.y}" r="9.5" fill="${fill}" stroke="${stroke}" stroke-width="1.6"/><text x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-size="11" font-weight="900" fill="${ink}">${mark}</text></g>`;
       }
       // the animal's badge, at the corner of its side (tap it for the card)
-      const bw = 96, bh = 26;
+      const bw = 112, bh = 28;
       const pos = { field: [w / 2 - bw / 2, 3], road: [w / 2 - bw / 2, h - bh], woods: [2, 3], hedge: [w - bw - 2, 3] }[th.edge];
       const label = th.den ? 'DEN' : tonight ? (reds ? `${reds} OPEN` : 'ALL SAFE') : 'TRACKS';
       const bad = tonight && reds > 0;
-      s += `<g class="track${th.den ? ' den' : ''}" ${o.mini ? '' : `data-a="threat" data-k="${th.k}" data-edge="${th.edge}" role="button" aria-label="${escA(CM.PRED[th.k].n)} from ${escA(CM.EDGE_N[th.edge])}"`} transform="translate(${pos[0]} ${pos[1]})"><rect width="${bw}" height="${bh}" rx="8" fill="${bad ? '#fde0d8' : tonight ? '#e3f2d3' : '#fff3d1'}" stroke="${bad ? '#c0392b' : tonight ? '#5b8c32' : '#c9a868'}" stroke-width="1.5" opacity=".96"/><svg x="3" y="1" width="31" height="24" viewBox="0 0 64 50">${PRED[th.k]}</svg><text x="${(bw + 34) / 2}" y="${bh / 2 + 3.5}" text-anchor="middle" font-size="10" font-weight="800" fill="${bad ? '#a3201a' : '#2f5a17'}">${label}</text></g>`;
+      s += `<g class="track${th.den ? ' den' : ''}" ${o.mini ? '' : `data-a="threat" data-k="${th.k}" data-edge="${th.edge}" role="button" aria-label="${escA(CM.PRED[th.k].n)} from ${escA(CM.EDGE_N[th.edge])}"`} transform="translate(${pos[0]} ${pos[1]})"><rect width="${bw}" height="${bh}" rx="8" fill="${bad ? '#fde0d8' : tonight ? '#e3f2d3' : '#fff3d1'}" stroke="${bad ? '#c0392b' : tonight ? '#5b8c32' : '#c9a868'}" stroke-width="1.5" opacity=".96"/><svg x="3" y="1" width="31" height="24" viewBox="0 0 64 50">${PRED[th.k]}</svg><text x="${(bw + 34) / 2}" y="${bh / 2 + 4.5}" text-anchor="middle" font-size="13" font-weight="800" fill="${bad ? '#a3201a' : '#2f5a17'}">${label}</text></g>`;
     }
     // birds of prey circle over the field
     if (o.threats && !o.mini) o.threats.filter(th => !th.edge && !th.at && th.when === 'tonight' && PRED[th.k] && !(CM.PRED[th.k] || {}).ground && !(CM.PRED[th.k] || {}).inside).slice(0, 1).forEach(th => {

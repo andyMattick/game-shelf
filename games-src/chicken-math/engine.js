@@ -883,7 +883,7 @@ var CM = (function () {
     if (opt.allBots) st.farms[0].style = opt.style0 || styles[Math.floor(rnd(st) * 3)];
     st.market = { stock: {}, demand: 0, sold: 0 };
     st.px = newPx();
-    st.order = st.farms.map(F => F.id);
+    st.order = seatOrder(st, 0);
     dawn(st);
     return st;
   }
@@ -950,7 +950,7 @@ var CM = (function () {
     }
     for (const F of st.farms) { fixCheck(st, F); msCheck(st, F); }
     postWants(st);
-    st.order = st.farms.map((F, i) => (i + t) % st.farms.length);
+    st.order = seatOrder(st, t);
     st.turn = 0; st.acts = 0;
     if (isFair(t)) ev(st, 'fairsoon', null, 'The county fair is at the end of this Summer. Pack your best hen, rooster and young bird.', { big: true });
     if (isFair(t)) for (const F of st.farms) { F.fg = {}; if (F.bot) botFairGames(st, F); }
@@ -1170,7 +1170,7 @@ var CM = (function () {
     why.feed = `Feed ${mv('feed', ' a bag')}: the farms feed ${d.feed.birds} grown birds (usually about ${d.feed.usual}).`;
     for (const k of ['hen', 'roo', 'chick', 'duck']) why[k] = `${PX_N[k]} ${mv(k)}: farms listed ${d.kinds[k].listed}, bought ${d.kinds[k].bought}.`;
     P.why = why;
-    if (b.egg - a.egg !== seas) news.push(`eggs ${b.egg > a.egg ? 'up' : 'down'} to $${b.egg} a dozen (farms sold ${d.egg.sold} dozen, the town usually buys about ${d.egg.wanted}${topW})`);
+    if (b.egg - a.egg !== seas) news.push(`eggs ${b.egg > a.egg ? 'up to' : b.egg < a.egg ? 'down to' : 'held at'} $${b.egg} a dozen (farms sold ${d.egg.sold} dozen, the town usually buys about ${d.egg.wanted}${topW})`);
     for (const k of ['hen', 'roo', 'chick', 'duck']) if (b[k] !== a[k]) news.push(`${PX_N[k].toLowerCase()} ${b[k] > a[k] ? 'up' : 'down'} (farms listed ${d.kinds[k].listed}, bought ${d.kinds[k].bought})`);
     if (b.feed !== a.feed) news.push(`feed ${b.feed > a.feed ? 'up' : 'down'} to $${b.feed} a bag (${d.feed.birds} birds to feed)`);
     if (news.length) ev(st, 'prices', null, `Market prices: ${news.join('; ')}.`, { prices: 1 });
@@ -1790,7 +1790,7 @@ var CM = (function () {
     show: (st, F) => grownOf(F).filter(b => !isDuck(b) && (BREED[b.b].show >= 3 || b.gs || (b.rb && b.rb.length))).length,
     calm: (st, F) => F.birds.filter(b => b.s === 'r' && !isDuck(b) && b.a >= 2 && b.c >= 4).length,
     notclean: (st, F) => coops(F).filter(k => birdsIn(F, k).length && cleanOf(F, k).lvl < CLEAN.clean).length,
-    stopped: (st, F, B) => B ? Math.max(0, F.stats.stopped - (B.stop || 0)) : 0,
+    stopped: (st, F, B) => B ? Math.max(0, F.stats.stopped - (B.stop || 0)) + Math.max(0, F.stats.caught - (B.caught == null ? F.stats.caught : B.caught)) : 0,   // a board from before traps counted: none
     fancy: (st, F, B) => Math.max(0, (F.cx || 0) - (B ? B.cx : 0)),
     seasons: (st, F) => yearSales(st, F).filter(n => n > 0).length,
     dozens: (st, F) => yearSales(st, F).reduce((a, b) => a + b, 0)
@@ -1835,7 +1835,7 @@ var CM = (function () {
     const order = pick
       .sort((a, b) => CONTRACTS[a].due - CONTRACTS[b].due || CTR_KEYS.indexOf(a) - CTR_KEYS.indexOf(b));
     if (!order.length) { st.ctr = null; return; }
-    const base = {}; for (const F of st.farms) base[F.id] = { lost: F.stats.lost, cx: F.cx || 0, stop: F.stats.stopped };
+    const base = {}; for (const F of st.farms) base[F.id] = { lost: F.stats.lost, cx: F.cx || 0, stop: F.stats.stopped, caught: F.stats.caught };
     st.ctr = { y, t: st.t, cs: order.map(k => ({ k, due: t0 + CONTRACTS[k].due, sign: [], base: JSON.parse(JSON.stringify(base)), res: null })) };
   }
   const ctrOf = (st, k) => st.ctr && st.ctr.cs.find(c => c.k === k);
@@ -1843,7 +1843,7 @@ var CM = (function () {
   // what a signed farm still lacks, in a few words ("2 more show birds", "a dirty coop")
   function ctrShort(st, F, c) {
     const sc = ctrScore(st, F, c), C = CONTRACTS[c.k], out = [];
-    C.req.forEach((r, i) => { if (sc.parts[i].ok) return; const v = sc.vals[i]; out.push(r.max == null ? `${r.need - v} ${r.need - v === 1 ? r.s.replace(/s$/, '').replace(/ squares$/, ' square') : r.s}` : r.k === 'lost' ? `${v} lost` : r.k === 'notclean' ? `${v} coop${v > 1 ? 's' : ''} to clean` : `${v} to tidy`); });
+    C.req.forEach((r, i) => { if (sc.parts[i].ok) return; const v = sc.vals[i]; out.push(r.max == null ? `${r.need - v} ${r.need - v === 1 ? r.s.replace(/s$/, '').replace(/ squares$/, ' square').replace(/^(season|predator)s /, '$1 ').replace(/^chicks or young$/, 'chick or young bird') : r.s}` : r.k === 'lost' ? `${v} lost` : r.k === 'notclean' ? `${v} coop${v > 1 ? 's' : ''} to clean` : `${v} to tidy`); });
     return out;
   }
   function judgeContracts(st) {
@@ -2091,6 +2091,9 @@ var CM = (function () {
   // why this hen can't be moved to a new brood pen (or null)
   function penWhy(F, h) { return !h ? 'Pick a mother hen.' : h.br ? `${h.nm} is broody and won't leave her nest.` : !familyOf(F, h).length ? `${h.nm} has no young to raise.` : units([h].concat(familyOf(F, h))) > PEN_ROOM ? `${h.nm} and her young take more than the pen's ${PEN_ROOM} places.` : null; }
   const actor = st => st.over ? null : st.order[st.turn];
+  // who plays when, each season: the bot farms take turns to go first; a person's farm plays after them all, so the
+  // screen can show what every neighbour did on one card and nobody waits (DECISIONS.md, 2026-12-25). All bots: as before.
+  function seatOrder(st, t) { const n = st.farms.length, o = st.farms.map((F, i) => (i + t) % n); return o.filter(i => st.farms[i].bot).concat(o.filter(i => !st.farms[i].bot)); }
   function runOwners(F, k) { const out = []; for (const n of near(k)) { const o = homeAt(F, n); if (o && !F.lot[o].tr && !F.lot[o].pen && out.indexOf(o) < 0) out.push(o); } return out.sort(byKey); }
   function freeRoom(F) { return homes(F).filter(H => !H.pen).reduce((s, H) => s + Math.max(0, H.free), 0); }
   const NAME_RE = /^[A-Za-z][A-Za-z '\-]{0,13}$/;
@@ -2719,6 +2722,7 @@ var CM = (function () {
         const was = cleanOf(F, a.k), to = a.how === 'crew' ? CLEAN.crew : Math.round(a.score * 10) / 2;
         if (a.how === 'crew') money(F, -CLEAN.fee, 'upkeep');
         const now = cleanOut(st, F, a.k, to, a.how === 'self' && a.score >= 1);
+        if (a.how === 'self' && now < CLEAN.clean) delete F.lot[a.k].ct;   // a poor job by hand doesn't use up the season's clean: try again, or pay the crew (DECISIONS.md, 2026-12-25)
         if (a.how === 'self' && a.score >= 1) mcAdd(F, 'spk');
         ev(st, 'clean', pid, a.how === 'crew' ? `The clean-out crew did coop ${F.lot[a.k].L} ($${CLEAN.fee}): ${cleanOf(F, a.k).word} (${now} of 5).` : `You cleaned out coop ${F.lot[a.k].L}: ${cleanOf(F, a.k).word} (${now} of 5)${now > was.lvl ? `, up from ${was.lvl}` : ''}${a.score >= 1 ? '. Sparkling: no dirt tonight' : ''}.`, { quiet: pid !== 0, at: a.k, how: a.how, lvl: now, was: was.lvl, score: a.score });
         break;

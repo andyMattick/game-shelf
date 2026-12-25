@@ -12,10 +12,15 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   await pg.tap('[data-a="help"]'); ok(await pg.$('#sheet h2:has-text("How to play")'), 'How to play opens from the title'); await pg.tap('#sheet [data-a="close"]');
   await pg.tap('[data-a="setup"]'); await pg.tap('[data-a="begin"]');
   ok(await pg.$('#big:not([hidden]) .bigcard'), 'the first morning card welcomes you to the farm');
-  for (let i = 0; i < 100 && !(await pg.$('#coach:not([hidden])')); i++) { if (await pg.$('#big:not([hidden]) [data-a="next"]')) await pg.tap('#big [data-a="next"]'); await pg.waitForTimeout(60); }
-  ok(await pg.$('#coach:not([hidden]) .coachbox'), 'the tour starts on the first game');
+  // 2026-12-25: the first card says how you win, and the tour no longer starts by itself over the lot (a first-time
+  // player's taps went to it; tests/regress-goal-rivals.js). It is one tap away in the menu, and starts with the goal.
+  ok(/win/i.test(await pg.textContent('#big .bigcard')), 'the first morning card says how you win');
+  for (let i = 0; i < 100 && await pg.$('#big:not([hidden])'); i++) { if (await pg.$('#big:not([hidden]) [data-a="next"]')) await pg.tap('#big [data-a="next"]'); await pg.waitForTimeout(60); }
+  await pg.tap('[data-a="menu"]'); await pg.tap('#sheet [data-a="tour"]');
+  ok(await pg.$('#coach:not([hidden]) .coachbox'), 'the tour opens from the menu');
+  ok(/win/i.test(await pg.textContent('#coach .coachbox')), 'the tour starts with how you win');
   let steps = 0; while (await pg.$('#coach:not([hidden])') && steps < 10) { await pg.tap('#coach [data-a="tourNext"]'); steps++; }
-  ok(steps === 4, `the tour has 4 steps (${steps})`);
+  ok(steps === 5, `the tour has 5 steps (${steps})`);
   const adv = await pg.textContent('.advice'); ok(/💡/.test(adv) && adv.length > 10, 'advice line: ' + adv.trim().slice(0, 80));
   ok(await pg.$('#sub .tchip'), 'threat chips list what is coming and when');
   // tonight's ground predator marked on the lot (force a fox forecast if tonight is quiet)

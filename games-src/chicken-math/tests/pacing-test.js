@@ -1,5 +1,7 @@
-// Bots are watchable: with Fast bots off, every rival action and every bit of news is shown one at a time, about a
+// The night is watchable: with Fast bots off, every bit of news of your own night is shown one at a time, about a
 // second each (big moments longer), never all at once; Skip jumps to your turn; Fast bots shortens the beats.
+// Since 2026-12-25 the rival farms' turns are not played one line at a time: they are one line a farm on the next
+// morning's card (tests/regress-goal-rivals.js checks that, and tests/waiting.js counts the time saved).
 // node tests/pacing-test.js [url]
 const { chromium } = require('playwright');
 const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/index.html';
@@ -20,7 +22,7 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   let fail = 0;
   // 1. the opening news at normal speed
   if (!(await waitTurn(60000))) { console.log('never reached the player\'s turn'); fail++; }
-  // 2. end the season and watch the rivals and the evening at normal speed
+  // 2. end the season and watch the evening at normal speed
   await pg.evaluate(() => { window.__beats.length = 0; CM_UI.act({ t: 'end', skip: [] }); });
   if (!(await waitTurn(90000))) { console.log('never came back to the player'); fail++; }
   const beats = await pg.evaluate(() => window.__beats);
@@ -29,7 +31,7 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   const tooFast = gaps.filter(g => g < 250).length;
   console.log(`normal speed: ${beats.length} beats over ${Math.round((beats[beats.length - 1].t - beats[0].t) / 1000)} s; ${rivalBeats} news lines; median gap ${gaps.slice().sort((a, b) => a - b)[gaps.length >> 1]} ms; gaps under 250 ms: ${tooFast}`);
   for (const x of beats.slice(0, 8)) console.log('   ', x.txt);
-  if (beats.length < 5 || tooFast > beats.length / 4) { console.log('FAIL: rival turns are not shown step by step'); fail++; }
+  if (beats.length < 5 || tooFast > beats.length / 4) { console.log('FAIL: the night is not shown step by step'); fail++; }
   // 3. Skip: from the end of a season to the player's turn, fast
   // (the fair and morning cards wait for a tap, so tap past one if it is up, as a player would)
   await pg.evaluate(() => CM_UI.act({ t: 'end', skip: [] })); await pg.waitForTimeout(300);

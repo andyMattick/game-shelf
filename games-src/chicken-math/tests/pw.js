@@ -29,7 +29,9 @@ async function toMyTurn(pg) {
   return false;
 }
 // tap on a phone, click on a desktop
-async function press(pg, sel, mobile) { const el = await pg.$(sel); if (!el) return false; await el.scrollIntoViewIfNeeded().catch(() => {}); if (mobile) await el.tap(); else await el.click(); await pg.waitForTimeout(120); return true; }
+// (a market section that is folded shut is opened first, as a player opens it with a tap on its heading)
+async function press(pg, sel, mobile) { const el = await pg.$(sel); if (!el) return false; await unfold(pg, sel); await el.scrollIntoViewIfNeeded().catch(() => {}); if (mobile) await el.tap(); else await el.click(); await pg.waitForTimeout(120); return true; }
+const unfold = (pg, sel) => pg.evaluate(s => { let e = document.querySelector(s); let n = 0; for (e = e && e.parentElement; e; e = e.parentElement) if (e.tagName === 'DETAILS' && !e.open) { e.open = true; n++; } return n; }, sel);
 const text = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
 // no sideways scroll, and the tap targets in this part of the screen are 40px or more
 async function layout(pg, scope) {
@@ -39,7 +41,7 @@ async function layout(pg, scope) {
     return { over, small };
   }, scope);
 }
-module.exports = { SIZES, launch, page, newFarm, toMyTurn, press, text, layout };
+module.exports = { SIZES, launch, page, newFarm, toMyTurn, press, text, layout, unfold };
 // ---- what a person really sees: a browser driver scrolls hidden buttons into view by itself, which a person can't do
 // is this element on the screen, not under a bar and not cut off, and big enough to tap?
 const seen = (pg, sel) => pg.evaluate(s => {
