@@ -20,7 +20,8 @@ above and AA guns. Rules, numbers and reasons are in `BIPLANES.md`. `aces-rules.
 
 ### Waiting
 Nobody waits for anybody: all six fly at once. Of six minutes, 85% is spent in the air or rolling, 5% standing on your own field (choosing a load,
-being mended) and 10% burning, hanging from a parachute or waiting for the next plane (24 battles, measured 2026-12-24).
+being mended) and 10% burning, hanging from a parachute or waiting for the next plane (24 battles, measured 2026-12-24). Cars on the road
+keep the way there and back busy: 8% of the flying has nothing in reach, down from 31%.
 
 ### For Unity
 `aces-rules.js` is plain JavaScript with no page, clock or network in it: `battle(seed, seats)` makes a battle, `step(B, inputs)` moves it on by one
