@@ -873,3 +873,37 @@ allowed to be mean to people if they are the farthest away from us".
   games had green at 28% and smug at 23%.) Sides that ruled after 5,000 votes: Zenith 29%, Dusk 25%, Forge 23%, Verdant 22%. Zealots are 37% of
   those who run and 47% of those who win; both finalists come from one colony in 25% of votes; the same leader has the President twice running
   in 4%; whoever has the President most often wins the game 25% of the time, so it is no shortcut.
+
+## What a judge of the pictures found (2026-12-25)
+Step 5 of the 15 steps: somebody who did not build the game judged pictures of it. Phone 6 out of 10, computer 7, and 20 faults. Andy plays mostly on
+a phone, and handed the design calls on this game over. Display, layout and wording only: no rule, balance, bot or engine change.
+`tests/regress-looks.js` reaches each screen by the rules alone, so it can show the old and the new game at the same moment. It failed on the old one.
+- **Your own colony is always there on a phone.** It is first in the row of colonies, outlined; beside the seesaw in the card vote; and big under a
+  short list of choices, where the screen was empty. Tap it to see it bigger. A watcher sees the leader's name on it instead of "You".
+- **Building on a phone:** the strips above the board share one line, so the choices get over 40% of the screen. What you picked is named next to
+  "Build", its card opens at the top, and Rotate, Put back and Done stay under the list. The price: the board's squares are a little smaller, and
+  the seesaw and the name of the mood step aside while the board is up (the face and what HALCYON will do stay).
+- **New land first:** the rule is as it was, but the line at the top now says to tap the striped plots, and Done is grey and says why. It still answers a tap.
+- **The election keeps its secret.** Behind the sheets the screen says "The votes are being counted" until you close the count. The winner now stands
+  at the top of that sheet in large type, but only shows when the count is done. The maps and sums are under "Check every vote".
+- **Tiles on a phone:** the picture, one number, small pips for the crew (full badges while you send people), and the name when the tile is wide enough.
+  A dark building is dimmed with a cross in the corner. Its second number (dirty air) and its power use are on the card you get when you tap it.
+- **One message at a time**, on its own line under the board. On your move on a phone it takes the place of the heading for a moment.
+  HALCYON's remarks no longer pop up during your move on a phone; the last one is on the mood sheet. The dice stand above the map, and the names of the places move aside.
+- **Buttons that finish a step** stand under the list and never on it, on both screens.
+- **People** who share their first letters get as many letters as it takes to tell them apart (three or more), and dots on the compass step aside.
+- **The colour you played last** has a tick in the Volcano. A box with more in it than it shows says so.
+- **Watching:** when the leader you watch wins or loses a seat you get the line about it, not the sheet that says "You are ...". `regress-watch.js` failed on this
+  now and then, on the old game too, as its rooms are random.
+- **A second judge, the same day** (phone 7, computer 7) looked at those fixes. Checks 21 to 30 in the same test:
+  - While the cards everybody played are shown (about 3 seconds) the screen says so and that your next vote is coming, not "your move".
+  - The Volcano strip with numbers on, on a phone: both colours of a likely pair with its chance, and the four colours in two rows. The face steps aside there.
+  - Pods: a line above "Wake them" names who wakes and as what. "Change jobs" on it goes to the jobs.
+  - A list with more below says "more" at its bottom edge, on both screens.
+  - On a phone the note about a plot (its corner, its dirty air) heads the building's card, not the board. Titles wrap instead of being cut. "Saved" is a small tick on the menu button.
+  - "Free" means one thing: those neither on a trip, in a building nor learning. Last round's workers stay at their building, so they are not free.
+  - What the blamed leader pays is said once: the engine takes it once.
+  - On the screen where you pick who the Volcano hits, the event has the name of the bite (Frost), not of the pair (Brownout). The table of pairs shows both.
+  - Water is always the drop. "Leans to on our own" now reads "Leans our own way".
+- **Left as they are, and why:** numbers stay off until you ask (Andy's call, version 21); the opening page (Andy put changes to it on hold); the number of
+  sheets before round 1 (each tells one thing the player has to know, and joining them is a change to how the game is taught).

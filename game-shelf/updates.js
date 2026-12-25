@@ -94,6 +94,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "cryonation": [
+  {"date": "2026-12-25", "text": "A clearer screen, most of all on a phone. Your own colony is always in view, building has more room, and the buttons that finish a step stay in sight. The game says what it is waiting for and why you can't go on yet. Waking your crew shows who gets which job, and the election no longer gives away the winner before the count is done."},
   {"date": "2026-12-24", "text": "You pick which of your people run for President, one for each side, and everyone votes for whoever stands closest. You can only hurt the two leaders farthest from you, and hurting your own side turns that person away. Accidents list the top 3 reactions. Friends can now watch an online game, even one in progress."},
   {"date": "2026-12-24", "text": "The Mission Czar can no longer move supplies, and the report names who was at fault when a trip fails. Far fewer numbers on screen: tap 123 to see them all. Dice now add up in front of you, and The math shows every part."},
   {"date": "2026-12-24", "text": "One Supply Czar now looks after food and water and says which trips get supplies. The Mission Czar can move them, and the report says whose fault a failure was. Send people to trips, buildings and lessons in one step, all at the same time. New: trading, private deals, three advisors, and a card that explains every Czar's seat."},
@@ -593,4 +594,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":23,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};
