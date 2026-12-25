@@ -5,22 +5,28 @@
 //  - no rival rider's stop name appears in the riders strip, the reports, the log, the dock or the caption unless it is
 //    public (a sighting, a robbery, a capture, a jail) or also one of the viewer's own places;
 //  - the posse's hidden officers never reach an outlaw's screen.
-//   NODE_PATH=/opt/npm-tools/node_modules node tests/rival-noleak.js [turns]
+//   NODE_PATH=$(npm root -g) node tests/rival-noleak.js [turns]
+// [turns]: how many orders the people give in each of the two games (24: about half a short chase). The page looks at itself
+// about 15 times a second all the while, beats included; the board is drawn flat (the riders drawn and their tap targets
+// are the same). A game that stops moving for a minute is a failure, not a wait.
 // Online (Dec 18): MODE=online runs tests/rival-online.js, the same rule with three devices, each gang's own secret,
 // the room's writes and the hand-overs between the gangs checked as well.
 if (process.env.MODE === 'online') { const r = require('child_process').spawnSync(process.execPath, [__dirname + '/rival-online.js', process.argv[2] || 'all'], { stdio: 'inherit', env: process.env }); process.exit(r.status); }
 const { chromium } = require('playwright'); const sleep = ms => new Promise(r => setTimeout(r, ms));
-const URL = require('./serve.js').url, TURNS = +process.argv[2] || 40;
+const URL = require('./serve.js').url + '?flat=1', TURNS = +process.argv[2] || 24;
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   let fails = 0, checks = 0; const errs = [];
   for (const mode of (process.env.MODE ? [process.env.MODE] : ['bots', 'device'])) {
     const p = await b.newPage({ viewport: { width: 844, height: 390 } }); p.on('pageerror', e => { errs.push(e.message); if (errs.length < 3) console.log('PAGEERR', mode, (e.stack || '').split('\n').slice(0, 4).join(' | ')); });
-    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:tour', JSON.stringify({ j: true, l: true, g: true, gl: true })); window.JJ_TEST_SPEED = 0.05; localStorage.setItem('jj:fast', 'true'); }); await p.reload(); await sleep(300);
+    await p.addInitScript(() => { window.JJ_TEST_SPEED = 0.05; }); // (it was set before the reload, so every beat played at full length)
+    await p.goto(URL); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:tour', JSON.stringify({ j: true, l: true, g: true, gl: true })); localStorage.setItem('jj:fast', 'true'); }); await p.reload(); await sleep(300);
     await p.evaluate(m => { const players = m === 'bots' ? [{ name: 'You', side: 'j' }, { name: 'Younger bot', side: 'j', bot: true }, { name: 'Law', side: 'l', bot: true }] : [{ name: 'Ann', side: 'j' }, { name: 'Ben', side: 'j' }, { name: 'Law', side: 'l', bot: true }]; __jj.startLocal({ gm: 'gang', rivals: true, players, short: true, label: 'noleak' }); }, mode);
-    let turns = 0; if (process.env.V) console.log(mode, 'started');
-    for (let k = 0; k < 4000 && turns < TURNS; k++) {
-      const r = await p.evaluate(() => {
+    if (process.env.V) console.log(mode, 'started');
+    // the page looks at itself, then plays on: one look and at most one order each time, so nothing changes in between
+    await p.evaluate(max => {
+      const T = window.__look = { turns: 0, checks: 0, bad: [], done: false, seen: new Set() };
+      const look = () => {
         const S = __jj.S, g = S.game; if (!g) return { wait: 1 }; if (g.phase === 'over') return { over: 1 };
         const cur = document.querySelector('.overlay.curtain #cOK'); if (cur) { cur.click(); return { wait: 1 }; }
         document.querySelectorAll('#overlayRoot .overlay:not(.curtain)').forEach(o => o.remove());
@@ -41,18 +47,25 @@ const URL = require('./serve.js').url, TURNS = +process.argv[2] || 40;
           const text = ['#riders', '#news', '#sideLog', '#panel', '#hint', '#capText', '#away', '#place'].map(q => (document.querySelector(q) || {}).textContent || '').join(' | ');
           for (const r of other) { const s = g.secret.pos[r]; if (!JG.onMap(g, g.secret, r) || pub.has(s) || own.has(s)) continue; const nm = window.JJ.STOP[s].name; if (new RegExp('\\b' + nm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(text)) out.bad.push(`rival ${r}'s stop "${nm}" named on screen`); }
         }
+        if (T.turns >= max) return { over: 1 };
         // move on: our own gang's order by its bot, on our own masked copy
         if (__jj.canAct() && g.turn === 0) { const F = __jj.full(); const a = JG.botAction(F, 0); if (a) { __jj.commit(0, a); out.moved = 1; } }
         return out;
-      });
-      if (process.env.V && k % 40 === 0) console.log(mode, k, JSON.stringify(await p.evaluate(() => { const g = __jj.S.game; return g && { ph: g.phase, slot: g.slot, turn: g.turn, can: __jj.canAct(), busy: __jj.R.busy(), view: __jj.view(), ov: document.querySelectorAll('#overlayRoot .overlay').length }; })));
-      if (r.over) break; if (r.moved) turns++;
-      if (r.n) checks += r.n; if (r.bad && r.bad.length) { fails++; if (fails < 8) console.log('FAIL', mode, r.bad.join('; ')); }
-      await sleep(r.wait ? 150 : 60);
+      };
+      const tick = () => { let x; try { x = look(); } catch (e) { x = { bad: ['the look itself failed: ' + e.message] }; } if (x.n) { T.checks += x.n; T.seen.add(__jj.S.vGang == null ? 0 : __jj.S.vGang); } if (x.moved) T.turns++; if (x.bad && x.bad.length) T.bad.push(x.bad.join('; ')); if (x.over) { T.done = true; return; } setTimeout(tick, 60); };
+      tick();
+    }, TURNS);
+    let T = null, was = '', at = Date.now();
+    for (;;) {
+      await sleep(400); T = await p.evaluate(() => { const T = window.__look, g = __jj.S.game; return { turns: T.turns, checks: T.checks, bad: T.bad.slice(0, 8), n: T.bad.length, done: T.done, gangs: [...T.seen], key: g.fx.seq + ':' + g.turn + ':' + T.turns, at: { ph: g.phase, slot: g.slot, turn: g.turn, can: __jj.canAct(), busy: __jj.R.busy(), view: __jj.view(), ov: document.querySelectorAll('#overlayRoot .overlay').length } }; });
+      if (process.env.V) console.log(mode, JSON.stringify(T.at), T.turns, T.checks);
+      if (T.done) break; if (T.key !== was) { was = T.key; at = Date.now(); } else if (Date.now() - at > 60000) { fails++; console.log('FAIL', mode, 'the game stopped moving', JSON.stringify(T.at)); break; }
     }
-    console.log(mode, 'turns', turns);
+    checks += T.checks; fails += T.n; for (const x of T.bad) console.log('FAIL', mode, x);
+    if (T.turns < Math.min(5, TURNS) || T.checks < 50 || T.gangs.length < (mode === 'device' ? 2 : 1)) { fails++; console.log('FAIL', mode, 'too little was looked at', JSON.stringify([T.turns, T.checks, T.gangs])); }
+    console.log(mode, 'turns', T.turns, 'looks', T.checks, 'round', T.at.slot);
     await p.close();
   }
   console.log(`rival no-leak: ${checks} screen checks, ${fails} failed; page errors ${errs.length ? errs.slice(0, 3).join(' / ') : 'none'}`);
   await b.close(); process.exit(fails || errs.length ? 1 : 0);
-})();
+})().catch(e => { console.error(e); process.exit(1); });

@@ -207,13 +207,13 @@
     if (!sure && Saves.loadLocal()) return confirmSheet('Start a new chase?', 'You have a saved game on this device. A new one replaces it.', 'Start new', () => startLocal(setup, true));
     Snd.unlock(); clearTimeout(S.botT);
     const g = setup.gm === 'gang' ? JG.newGame({ players: setup.players, short: setup.short, opts: setup.rivals ? { rivals: true } : undefined }) : JJ.newGame({ players: setup.players, lawmen: setup.lawmen, short: setup.short, lawAssign: setup.lawAssign });
-    Object.assign(S, { mode: 'local', room: null, doc: null, game: g, sel: null, plan: null, choice: null, curtainOK: null, vGang: null, paused: false, overShown: false, reported: false, setup, mySeqs: new Set(), gsel: null });
+    Object.assign(S, { mode: 'local', room: null, doc: null, game: g, sel: null, plan: null, choice: null, curtainOK: null, vGang: null, vgHold: false, paused: false, overShown: false, reported: false, setup, mySeqs: new Set(), gsel: null });
     showGame(); saveLocal(); onState(true);
   }
   function resumeLocal(p) {
     if (!p || !p.game) return;
     Snd.unlock(); clearTimeout(S.botT);
-    Object.assign(S, { mode: 'local', room: null, doc: null, game: p.game, setup: p.setup, sel: null, plan: null, choice: null, curtainOK: null, vGang: null, paused: false, overShown: false, reported: false, mySeqs: new Set(), gsel: null });
+    Object.assign(S, { mode: 'local', room: null, doc: null, game: p.game, setup: p.setup, sel: null, plan: null, choice: null, curtainOK: null, vGang: null, vgHold: false, paused: false, overShown: false, reported: false, mySeqs: new Set(), gsel: null });
     showGame(); onState(true);
   }
   function saveLocal() {
@@ -234,12 +234,14 @@
   // Gang v Gang: the riders the people at this device ride
   const myRiders = () => { const g = st(); if (!g || !GMODE()) return []; const out = [], vg = viewGang(); for (const p of g.players) if (p.side === 'j' && humanHere(p) && (vg == null || gangOfP(p) === vg)) out.push(...p.riders); return out.sort((a, b) => a - b); };
   // Rival gangs (Andy, Dec 14): each gang sees only its own riders. On one device with two gang players, a curtain goes
-  // up between them and S.vGang says whose eyes are on the screen.
+  // up between them and S.vGang says whose eyes are on the screen. Riding both gangs, the screen turns to the other gang
+  // only when the last order has played (S.vgHold): it used to turn at once, and that order's ride, ticket note and
+  // robbery card were never seen.
   const RIV = () => !!(GMODE() && st() && st().opts.rivals);
   const gangOfP = p => (p && p.riders && p.riders.includes(0) ? 0 : 1);
   const soloBoth = () => !!(S.setup && S.setup.solo && S.mode === 'local');
   function viewGang() { const g = st(); if (!RIV() || !g) return null;
-    if (soloBoth()) { if (g.turn === 0 && g.phase === 'play') { const a = gangActor(); if (a) S.vGang = gangOfP(a); } return S.vGang != null ? S.vGang : 0; } const hs = g.players.filter(p => p.side === 'j' && humanHere(p)); if (!hs.length) return null; if (hs.length === 1) return gangOfP(hs[0]); return S.vGang != null ? S.vGang : gangOfP(hs[0]); }
+    if (soloBoth()) { if (g.turn === 0 && g.phase === 'play') { const a = gangActor(); if (a && (!S.vgHold || S.vGang == null)) S.vGang = gangOfP(a); } return S.vGang != null ? S.vGang : 0; } const hs = g.players.filter(p => p.side === 'j' && humanHere(p)); if (!hs.length) return null; if (hs.length === 1) return gangOfP(hs[0]); return S.vGang != null ? S.vGang : gangOfP(hs[0]); }
   function rivalCurtainDue() { const g = st(); if (!RIV() || S.mode !== 'local' || soloBoth() || g.phase !== 'play' || g.turn !== 0) return false; const hs = g.players.filter(p => p.side === 'j' && !p.bot); if (hs.length < 2) return false; const a = gangActor(); return !!(a && !a.bot && S.vGang !== gangOfP(a)); }
   const needCurtain = () => S.mode === 'local' && st().players.some(p => p.side === 'j' && !p.bot) && st().players.some(p => p.side === 'l' && !p.bot);
   function wantSide() { const g = st(); if (!g) return null; if (g.phase === 'over') return 'j'; return g.turn === 0 || g.phase === 'hide' || g.phase === 'judge' ? 'j' : 'l'; }
@@ -298,7 +300,7 @@
         onTap, hover: (h, x, y) => { const s2 = h && h.stop || null; if (s2 !== S.hover) { S.hover = s2; refresh(true); } if (!S.cardSticky) { if (h) showCard(h, x, y, false); else hideCard(); } },
         longPress: (h, x, y) => { if (h) showCard(h, x, y, true); },
         caption: text => { capText(text); }, seq: x => onBeat(x),
-        idle: () => { refresh(); scheduleBot(); }, isMine: e => S.mySeqs.has(e.seq) && ((e.kind === 'jesse' || e.kind === 'gang') === (viewSide() === 'j')), isMineG: e => S.mySeqs.has('g' + e.gseq), fast: fastBots,
+        idle: () => { if (S.vgHold) { S.vgHold = false; return onState(); } refresh(); scheduleBot(); }, isMine: e => S.mySeqs.has(e.seq) && ((e.kind === 'jesse' || e.kind === 'gang') === (viewSide() === 'j')), isMineG: e => S.mySeqs.has('g' + e.gseq), fast: fastBots,
         logFlash: slot => { const c = document.querySelector(`#tlog .lc[data-slot="${slot}"]`); if (c) { c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash'); c.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } },
         poster: e => poster(e), sound: k => (k === 'rob' ? Snd.rob() : k === 'show' ? Snd.show() : k === 'caught' ? Snd.caught() : null),
         tapWhileBusy: () => R && R.watching()
@@ -330,7 +332,7 @@
     if (g.phase === 'hide') return GMODE() ? 'The gang is picking its hideaways…' : 'Jesse is picking his hideaway…';
     if (g.phase === 'judge') return 'The last round is over: the chase is being judged…';
     const pi = g.turn, who = pi === 0 ? (GMODE() ? 'The gang' : 'Jesse James') : g.pieces[pi] ? g.pieces[pi].name : '';
-    if (GMODE() && pi === 0) { if (canAct()) { const a = gangActor(); return `Your move${a && st().players.filter(p => p.side === 'j' && !p.bot).length > 1 ? ', ' + a.name : ''}: pick a band, then tap a lit stop.`; } if (viewSide() !== 'j') return 'The gang is riding, in secret…'; const a = gangActor(); if (RIV() && a && viewGang() != null && gangOfP(a) !== viewGang()) return 'The rival gang is riding, in secret…'; return a && !humanHere(a) && !a.bot ? `${a.name}'s riders are riding…` : 'Your riders are riding…'; }
+    if (GMODE() && pi === 0) { if (canAct()) { const a = gangActor(); return `Your move${a && st().players.filter(p => p.side === 'j' && !p.bot).length > 1 ? ', ' + a.name : ''}: pick a band, then tap a lit stop.`; } if (viewSide() !== 'j') return 'The gang is riding, in secret…'; const a = gangActor(); if (RIV() && !S.vgHold && a && viewGang() != null && gangOfP(a) !== viewGang()) return 'The rival gang is riding, in secret…'; return a && !humanHere(a) && !a.bot ? `${a.name}'s riders are riding…` : 'Your riders are riding…'; }
     if (canAct()) return pi === 0 ? 'Your move, Jesse. Tap a lit stop.' : `Your move: ${who}. Tap a lit stop.`;
     return pi === 0 ? 'Jesse is choosing his trail…' : `${who} is riding…`;
   }
@@ -344,7 +346,7 @@
     else if (rivalCurtainDue()) curtain(true);
     refresh(false, fresh);
     const myStop = () => { const F = full(); if (g.turn > 0) return g.pieces[g.turn].pos; if (!F || !F.secret) return null; if (GMODE()) { ensureGsel(); return S.gsel ? S.gsel.at : null; } return F.secret.pos; };
-    const tk = turnKey(); if (tk !== lastTurnKey) { lastTurnKey = tk; if (canAct()) { Snd.turn(); if (g.turn > 0) S.sel = g.turn; R.focusTurn(myStop()); }
+    const tk = turnKey(); if (tk !== lastTurnKey && !S.vgHold) { lastTurnKey = tk; if (canAct()) { Snd.turn(); if (g.turn > 0) S.sel = g.turn; R.focusTurn(myStop()); }
       // your turn comes while the others' moves are still playing: the board frames your stop once they've played
       else if (g.phase === 'play' && R.busy() && localPieces().includes(g.turn) && viewSide() === (g.turn === 0 ? 'j' : 'l')) R.focusTurn(myStop()); }
     scheduleBot();
@@ -546,7 +548,7 @@
     if (S.mode === 'local') {
       const err = E.check(g, pi, act); if (err) { if (!isBot) { toast(err); Snd.bad(); } return; }
       const n = E.apply(g, pi, act); if (!isBot) { noteMine(g.fx.seq, n, pi, g.secret && g.secret.gfx ? g.secret.gfx.seq : 0); S.away = null; }
-      S.game = n; soundFor(pi, act); saveLocal(); onState(); return;
+      S.vgHold = pi === 0 && !isBot && soloBoth(); S.game = n; soundFor(pi, act); saveLocal(); onState(); if (S.vgHold && !R.busy()) { S.vgHold = false; onState(); } return;
     }
     if (GMODE() && pi === 0) return commitGangOnline(act, isBot);
     // online
@@ -1383,7 +1385,7 @@
   function hv() {
     const g = st(), side = viewSide(); if (!g || !side) return null;
     const F0 = side === 'j' && GMODE() ? full() : null;
-    const key = g.gid + ':' + g.fx.seq + ':' + g.phase + ':' + g.turn + ':' + side + ':' + g.commits.length + (F0 && F0.secret ? ':' + F0.secret.gfx.seq + ':' + JSON.stringify(F0.secret.tk[0]) : '');
+    const key = g.gid + ':' + g.fx.seq + ':' + g.phase + ':' + g.turn + ':' + side + ':' + g.commits.length + (F0 && F0.secret ? ':' + viewGang() + ':' + F0.secret.gfx.seq + ':' + JSON.stringify(F0.secret.tk[0]) : '');
     if (S.vCache && S.vCache.key === key) return S.vCache.v;
     const base = side === 'j' ? full() : EN().strip(g); if (!base) return null;
     const v = GMODE() ? GH.view(base, side) : Help.view(base, side); S.vCache = { key, v }; S.iCache = null; return v;
