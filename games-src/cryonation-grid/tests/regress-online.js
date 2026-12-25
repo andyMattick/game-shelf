@@ -132,7 +132,7 @@ async function browser() {
         R.started = (await Promise.all(pages.map(p => H.info(p)))).every(I => I && I.r >= 0);
       }
       if (R.started) {
-        const t0 = Date.now(); let lastMove = Date.now(), lastSig = '';
+        const t0 = Date.now(), hushAt = []; R.hush = 0; let lastMove = Date.now(), lastSig = '';
         const leaver = n === 3 ? 2 : -1, refresher = n === 2 ? 1 : -1, sleeper = n === 4 ? 3 : -1;
         while (Date.now() - t0 < 25 * 60e3) {
           const I = await Promise.all(pages.map(p => p.isClosed() ? null : H.info(p)));
@@ -155,8 +155,10 @@ async function browser() {
             // 7. waiting on another person
             if (x.who && x.who !== x.me && !x.modal) {
               // (read in one go: the state can move on between two reads)
-              const w = await pg.evaluate(() => { const U = window.__cg, st = U.st; if (!st || !st.step || st.step.who === U.me() || U.modal) return { hum: false }; const who = st.step.who; const hum = window.CG.humans(st).indexOf(who) >= 0; const el = document.getElementById('waitOn'); return { hum, txt: el && el.offsetParent ? el.textContent : '', name: st.P[who].name, opts: document.querySelectorAll('#pbody .opt:not([disabled]), #pbody .dcard').length }; });
-              if (w.hum) { R.wait[0]++; if (w.txt.indexOf(w.name) < 0 || w.opts) R.wait[1].push(`tab ${i + 1}: "${w.txt}" for ${w.name}, ${w.opts} choices`); }
+              const w = await pg.evaluate(() => { const U = window.__cg, st = U.st; if (!st || !st.step || st.step.who === U.me() || U.modal) return { hum: false }; const who = st.step.who; const hum = window.CG.humans(st).indexOf(who) >= 0; const el = document.getElementById('waitOn'); return { hum, hush: U.hush ? document.getElementById('now').innerText : '', txt: el && el.offsetParent ? el.textContent : '', name: st.P[who].name, opts: document.querySelectorAll('#pbody .opt:not([disabled]), #pbody .dcard').length }; });
+              // (while an election is counted a name here would give the winner away: the screen says it is counting, and not for long)
+              if (w.hush) { hushAt[i] = hushAt[i] || Date.now(); const s = Math.round((Date.now() - hushAt[i]) / 1000); R.hush++; if (!/votes are being counted/i.test(w.hush) || w.opts || s > 20) R.wait[1].push(`tab ${i + 1}: counting for ${s} s, "${w.hush.slice(0, 60)}", ${w.opts} choices`); } else hushAt[i] = 0;
+              if (w.hum && !w.hush) { R.wait[0]++; if (w.txt.indexOf(w.name) < 0 || w.opts) R.wait[1].push(`tab ${i + 1}: "${w.txt}" for ${w.name}, ${w.opts} choices`); }
             }
           }
           // 8. a refresh in round 2
@@ -189,7 +191,7 @@ async function browser() {
     ok(R.started, `${n} people: one tab creates a room, ${n - 1} join by code, the host starts`);
     ok(R.over.length && R.over.every(x => x && x === R.over[0]) && !R.stall, `${n} people: the game plays to the end and every tab sees the same end (${JSON.stringify(R.over)}${R.stall ? '; ' + R.stall : ''})`);
     ok(R.started && !R.peek.length, `${n} people: no tab ever shows another person's hand, line-up or hidden play (${R.peek.slice(0, 3).join(' | ')})`);
-    ok(R.wait[0] >= 5 && !R.wait[1].length, `${n} people: while another person decides, the screen names them and offers no choices (${R.wait[0]} looks; ${R.wait[1].slice(0, 2).join(' | ')})`);
+    ok(R.wait[0] >= 5 && !R.wait[1].length, `${n} people: while another person decides, the screen names them and offers no choices (${R.wait[0]} looks, ${R.hush} while votes were counted; ${R.wait[1].slice(0, 2).join(' | ')})`);
     if (n === 2) ok(R.refresh && R.refresh.after === R.refresh.before && R.refresh.r >= 2, `a tab refreshed mid-game rejoins its own seat (${JSON.stringify(R.refresh)})`);
     if (n === 3) ok(R.left && R.left.humans.indexOf(R.left.seat) < 0 && R.left.bot && R.left.told, `a person who leaves mid-game: a bot takes the seat and the others are told (${JSON.stringify(R.left)})`);
     if (n === 4) ok(!R.stall && R.over.length === 4, `a screen left with an open modal does not hold up the other people or the bots (${R.stall || 'no stall'})`);
