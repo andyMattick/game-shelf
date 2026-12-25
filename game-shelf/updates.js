@@ -422,6 +422,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "legions-of-rome": [
+  {"date": "2026-12-25", "text": "The advice line calls a province what the board calls it, so it is shorter and easier to find. It now warns of an attack before it suggests taking a rich province. The province card says what a city really pays: 6."},
   {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-22", "text": "Marches you plan while a rival moves now show what each one does to you, with a Why?. Next idle unit skips generals who have no troops to lead."},
   {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
@@ -587,4 +588,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":12,"iron-fronts":8,"last-stand":13,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":6,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":12,"iron-fronts":8,"last-stand":13,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};

@@ -832,7 +832,7 @@
     let a = null; try { a = Help.advice(vw(), me, { intents: its() })[0]; } catch (e) { a = null; }
     if (!a || a.k === 'buy' || a.k === 'choose' || (a.k === 'battle' && canAct())) { box.classList.add('hidden'); return; } // the battle and the shop say it themselves
     if (box.dataset.text !== a.text) {
-      box.innerHTML = `<button class="go2" title="Show me">💡 <span>${esc(a.text)}</span></button>${whyB(Tell.adviceWhy(vw(), me, a)).replace('class="whyb"', 'class="whyb" data-off="1"')}`;
+      box.innerHTML = `<button class="go2" title="Show me">💡 <span>${esc(Help.boardNames(a.text))}</span></button>${whyB(Tell.adviceWhy(vw(), me, a)).replace('class="whyb"', 'class="whyb" data-off="1"')}`;
       box.dataset.text = a.text;
     }
     box.dataset.k = a.k; box.classList.remove('hidden');
@@ -1396,7 +1396,7 @@
     }
     const p = P[h.id], o = st.own[h.id], w = st.weather && st.weather.land[h.id];
     let html = `<h4>${esc(p.name)} <span class="v">${p.value}</span></h4>`;
-    html += `<div class="mut">${o >= 0 ? `Held by <b style="color:${COLOR(st.players[o].color)}">${nm(o)}</b>` : 'Unclaimed'}${st.city[h.id] ? ` · ${st.fort[h.id] ? (LR.deepOn(st) ? `walled city (${LR.wallLayers(st, h.id).length} wall${LR.wallLayers(st, h.id).length > 1 ? 's' : ''})` : 'walled city (+1 defending)') : 'city (+5 tribute)'}` : ''}${p.home ? ' · a capital' : ''}</div>`;
+    html += `<div class="mut">${o >= 0 ? `Held by <b style="color:${COLOR(st.players[o].color)}">${nm(o)}</b>` : 'Unclaimed'}${st.city[h.id] ? ` · ${st.fort[h.id] ? (LR.deepOn(st) ? `walled city (${LR.wallLayers(st, h.id).length} wall${LR.wallLayers(st, h.id).length > 1 ? 's' : ''})` : 'walled city (+1 defending)') : `city (+${LR.CITY_TRIB} tribute)`}` : ''}${p.home ? ' · a capital' : ''}</div>`;
     if (w) html += `<div class="wx">${{ snow: '❄️ Snow: marches stop here; attackers −1', mud: '🌧️ Mud: marches stop here', sand: '🌪️ Sandstorm: marches stop here' }[w]}</div>`;
     if (st.city[h.id] && LR.deepOn(st)) html += `<div class="status">${esc(Help.wallLine(st, h.id))}</div>`; // deeper sieges: each wall and the hits it can still take
     if (o === me && mine(me)) html += `<div class="status">${esc(Help.provStatus(vw(), me, h.id))}</div>`;
