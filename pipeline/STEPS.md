@@ -26,6 +26,8 @@ Andy, Dec 24, 2026: "You don't get to choose which steps we use." So:
 | 14 | **Weekly report** | The bots play it again every week | The report is in |
 | 15 | **Unity-ready** | The rules, the data and recorded games in a form Unity can use | The unity check passes |
 
+**Step 15, Unity-ready, is dropped for every game** (Andy, Dec 25, 2026: "Ignore the unity check for all."). A game's list says so on its line 15, and nobody works on the unity check unless he asks for it again.
+
 **Changing a game that is already out:** steps 4 to 13 again, for what changed. Step 1 if the change can be read two ways.
 **Justin's games, and anybody else's:** the same list. Whoever reviews runs what the maker couldn't.
 

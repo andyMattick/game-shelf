@@ -15,4 +15,4 @@ This folder is on the shelf as `silent-deep`, version 3. It was made on 2026-11-
 12. Ship: done 2026-12-24, version 3, on the shelf since 2026-11-30 with cover and blurb (SHELF-ENTRY.md); the last news line is Watch (Dec 24). The shelf copy matches this folder. No record that the live game was opened on a phone and a computer
 13. Andy plays: next: no correction from Andy for this game is written down
 14. Weekly report: done 2026-12-13, reports/2026-12-13.md: 600 games, 0 rule errors, the sub's side 45 to 60% in every line-up, 8.1 turns (also in reports/2026-12-06.md). There is no report in reports/ since
-15. Unity-ready: not done: the unity check says WARN, not PASS. The engine loads bare, replays exactly and carries on from a save, but through the pipeline's stand-in (pipeline/adapters/silent-deep.api.js). No api.js of its own, no unity/ folder. 3 recorded games are in pipeline/golden/silent-deep
+15. Unity-ready: dropped by Andy 2026-12-25, "Ignore the unity check for all."

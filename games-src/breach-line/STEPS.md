@@ -14,4 +14,4 @@
 12. Ship: done 2026-11-30, on the shelf since then (game-shelf/games.js), version 3 now. The shelf copy was last made on 2026-12-24 and has the same files as this folder
 13. Andy plays: done 2026-12-06, his corrections of 2026-11-30 (board size, what the bugs will do, the rhythm of raids) and 2026-12-06 (Hunter and Swarm) are in pipeline/LESSONS.md and in README.md
 14. Weekly report: done 2026-12-13, in reports/2026-12-06.md and reports/2026-12-13.md (fun 21 of 25, second on the shelf). A report of 2026-12-20 also has it, on the branch report/2026-12-20, which is not merged
-15. Unity-ready: not done: the unity check gives a warning, not a pass: the game has no api.js of its own (the check uses pipeline/adapters/breach-line.api.js). Everything else in the check is right (exact replay, saves, bots off the dice), and 3 recorded games are in pipeline/golden/breach-line
+15. Unity-ready: dropped by Andy 2026-12-25, "Ignore the unity check for all."

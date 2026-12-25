@@ -15,4 +15,4 @@ This folder is on the shelf as `outlaw-trail`, version 3, under the name "Outlaw
 12. Ship: done 2026-12-24, version 3, on the shelf since 2026-11-29 with cover and blurb; the last news line is Watch (Dec 24). The shelf copy matches this folder. No record that the live game was opened on a phone and a computer
 13. Andy plays: done 2026-11-29, his corrections are in pipeline/LESSONS.md: "make it easier to control my people", "you can never scout ALL 3 locations", "more of a video game than a board game"
 14. Weekly report: done 2026-12-13, reports/2026-12-13.md: 800 runs and 80 matches, 0 rule errors (also in reports/2026-12-06.md). There is no report in reports/ since
-15. Unity-ready: not done: the unity check says WARN, not PASS. The engine loads bare, replays exactly and carries on from a save, but through the pipeline's stand-in (pipeline/adapters/outlaw-trail.api.js). No api.js of its own, no unity/ folder. 3 recorded games are in pipeline/golden/outlaw-trail
+15. Unity-ready: dropped by Andy 2026-12-25, "Ignore the unity check for all."
