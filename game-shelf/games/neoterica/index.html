@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Neoterica</title>
+<meta name="description" content="Neoterica: a reclusive inventor grows a tiny, fast-living species in a glass tank, warns them of the crises to come, watches them prepare, and sells what they invent, until they turn on you.">
+<meta name="claude:search" content="Neoterica game, tiny fast-living species, Neoterics, inventor, glass tank habitat, god game, crisis, warn them and watch them prepare, inventions, sell blueprints, shield, rebellion, market, buyers, government agencies, spies, endless mode, campaign, 3D Babylon.js, adults">
+<script src="config.js"></script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="stage" aria-label="The habitat tank"></canvas>
+  <div id="nogl" class="hidden">3D could not start on this device. The game still works from the panels.</div>
+
+  <header id="hud" class="hidden">
+    <button id="btn-menu" class="iconbtn" data-tip="Main menu: save, load, settings, how to play">☰</button>
+    <button id="btn-hist" class="iconbtn" data-tip="History: every generation of this game, what you did and what happened">🗂️</button>
+    <button id="btn-pause" class="iconbtn" data-tip="Pause: the tank stops and your game is saved">⏸</button>
+    <button id="btn-hint" class="iconbtn" data-tip="Hint: what should I do now?">💡</button>
+    <button id="btn-tape" class="iconbtn" data-tip="Tape log: every ticker-tape message from both sides, so you can look back for lies">📠</button>
+    <div id="hud-title" data-tip="Current generation (one cycle = one Neoteric generation)"></div>
+    <div id="stats"></div>
+  </header>
+  <div id="speaker" class="hidden" data-tip="The Neoterics’ Speaker. Their mood shows how they feel about you."></div>
+  <div id="queue" class="hidden"></div>
+  <div id="compass" class="hidden"></div>
+  <div id="camctl" class="hidden">
+    <button class="iconbtn" id="cam-in" data-tip="Zoom in (or mouse wheel / pinch)">＋</button>
+    <button class="iconbtn" id="cam-out" data-tip="Zoom out">－</button>
+    <button class="iconbtn" id="btn-lens" data-tip="Spy lens: drag it over the tank to read their notes, catch Shield diggers and overhear radicals. It grows with instrument tech.">🔍</button>
+    <button class="iconbtn" id="cam-home" data-tip="Recenter the view. Drag the tank to turn it.">⟲</button>
+    <button class="iconbtn" id="btn-mute" data-tip="Sound on/off">🔊</button>
+    <button class="iconbtn" id="btn-flip" data-tip="Flip: turn the game sideways to play in landscape on a phone">⤢</button>
+  </div>
+
+  <aside id="panel" class="hidden">
+    <div id="tabs">
+      <button class="tab on" data-tab="plan" data-tip="Plan the next crisis and what you tell them">🃏 <span>Plan</span></button>
+      <button class="tab" data-tab="tray" data-tip="Blueprints the Neoterics invented: sell, keep or return them">📜 <span>Out-tray</span><b id="traybadge" class="badge hidden">0</b></button>
+      <button class="tab" data-tab="lab" data-tip="Your lab: perks, supplies, meters explained">🧪 <span>Lab</span></button>
+      <button class="tab" data-tab="log" data-tip="What happened each cycle">📖 <span>Log</span></button>
+    </div>
+    <div id="tabbody"></div>
+    <div id="endbar">
+      <div id="endinfo"></div>
+      <button id="btn-end" class="btn primary big" data-tip="End this cycle: they prepare, crises strike, blueprints arrive, bills are paid">End Cycle ▶</button>
+    </div>
+  </aside>
+
+  <button id="panel-handle" class="hidden" data-tip="Show or hide the side panel (Plan, Out-tray, Lab, Log)"><span class="ph-ic">◀</span><span class="ph-tx">Panel</span></button>
+  <button id="btn-end2" class="btn primary hidden" data-tip="End this cycle: they prepare, crises strike, blueprints arrive, bills are paid">End Cycle ▶</button>
+  <div id="coach" class="hidden"></div>
+  <div id="perform" class="hidden"></div>
+  <div id="lens" class="hidden"></div>
+  <div id="menu" class="hidden"></div>
+  <div id="modal" class="hidden"></div>
+  <div id="toasts"></div>
+  <div id="tip"></div>
+  <div id="loading">Warming the tank…</div>
+</div>
+<script src="js/vendor/babylon.js"></script>
+<script src="js/data.js"></script>
+<script src="js/catalog/core.js"></script>
+<script src="js/catalog/crises.js"></script>
+<script src="js/catalog/sickness.js"></script>
+<script src="js/catalog/events-maker.js"></script>
+<script src="js/catalog/events-tank.js"></script>
+<script src="js/catalog/outside.js"></script>
+<script src="js/catalog/tech.js"></script>
+<script src="js/util.js"></script>
+<script src="js/help.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/tape.js"></script>
+<script src="js/lineage.js"></script>
+<script src="js/events.js"></script>
+<script src="js/outside.js"></script>
+<script src="js/endings.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/tank.js"></script>
+<script src="js/store.js"></script>
+<script src="js/land3d.js"></script>
+<script src="js/world3d.js"></script>
+<script src="save.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/tankui.js"></script>
+<script src="js/labui.js"></script>
+<script src="js/hands.js"></script>
+<script src="js/outui.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/main.js"></script>
+<script src="js/shelf.js"></script>
+</body>
+</html>
