@@ -1,31 +1,31 @@
-// NODE_PATH=$(npm root -g) node tests/tips.js [desktop|portrait|landscape|all] [jesse|posse|both]
+// NODE_PATH=$(npm root -g) node tests/tips.js [desktop|portrait|landscape|all] [gang|posse|both]
 // Andy, Dec 12, 2026: "The Chase for Jesse James needs to explain what all the tabs do (on hover is fine). I couldn't
-// tell what the fresh horses or back trails do." Checks, as a first-time player on each side:
+// tell what the fresh horses or back trails do." Checks, as a first-time player on each side of the game setup offers
+// (Gang v Gang, rival gangs: Andy, Dec 20):
 //   1. every visible button and tab (title screen, top bar, camera rail, riders, dock, travel choices, menu, tour) and
 //      every counter chip and log square carries an explanation (data-tip-t + data-tip), and every greyed one a reason
-//      (data-why), including Back trail with none left, Fresh horses on the last round and a robbed bank;
-//   2. Back trail and Fresh horses say what they do on the button itself (the subtitle), and the reason when greyed;
+//      (data-why), including Back trail and Double ride with none left and a job the band is too small for;
+//   2. Back trail and Double ride say what they do on the button itself (the subtitle), and the reason when greyed;
 //   3. desktop: hovering Back trail shows the styled tip (not a bare title) with what it does; phones: press and hold
 //      shows the same tip without toggling the button, a short tap still toggles it, and the ? sheet lists every button;
-//   4. the first time each of Jesse's tricks is in reach, a one-time note points at it, and a tap goes through it;
-//   5. tap targets at least 44 px, tips inside the screen, no page errors.
-// Screenshots: tests/shots/tips-<size>-<side>-*.jpg. Serves the folder itself on a free port.
+//   4. a choice of how to go says what it does on the choice itself, with a Why? (Gang v Gang has no pop-up trick notes);
+//   5. a band whose only legal rides are back trails: the hint, the 💡 line and a lit Back trail button say so;
+//   6. tap targets at least 40 px, tips inside the screen, no page errors.
+// SHOTS=<dir> saves pictures there: tips-<size>-<side>-*.jpg. It serves the game folder itself (or uses JJ_URL), on the
+// flat map; GL=1 runs it on the 3D board. The three sizes run side by side.
 const { chromium } = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..');
+const path = require('path');
 const which = process.argv[2] || 'all', sides = process.argv[3] || 'both';
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const SHOT = n => path.join(__dirname, 'shots', `tips-${n}.jpg`);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function waitFor(p, fn, arg, ms) { const t0 = Date.now(); for (;;) { if (await p.evaluate(fn, arg)) return true; if (Date.now() - t0 > (ms || 20000)) return false; await sleep(150); } }
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml' };
-const serve = () => new Promise(res => { const srv = http.createServer((q, r) => { let f = decodeURIComponent(q.url.split('?')[0]); if (f.endsWith('/')) f += 'index.html'; const fp = path.join(ROOT, f); if (!fp.startsWith(ROOT)) { r.writeHead(403); return r.end(); } fs.readFile(fp, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': TYPES[path.extname(fp)] || 'application/octet-stream' }); r.end(d); }); }); srv.listen(0, '127.0.0.1', () => res(srv)); });
 const SIZES = {
   desktop: { viewport: { width: 1280, height: 800 } },
   portrait: { viewport: { width: 390, height: 664 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   landscape: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
 };
-const myTurn = (p, pi, ms) => waitFor(p, pi => { const J = window.__jj, g = J.S.game; return !!g && (g.phase !== 'play' || (g.turn === pi && !J.R.busy() && !J.S.acting)); }, pi, ms || 240000);
+// my move (never true once the chase is over), with the board quiet and any newspaper or first-time card read and closed
+const myTurn = (p, ms) => waitFor(p, () => { const J = window.__jj, g = J.S.game; if (!g) return false; document.querySelectorAll('#overlayRoot .overlay [data-close]').forEach(b => b.click()); return g.phase === 'play' && J.canAct() && !J.S.acting && !J.R.busy() && !document.querySelector('#overlayRoot .overlay'); }, null, ms || 60000);
 // every visible control in the given roots, and what is missing
 const audit = (p, roots) => p.evaluate(roots => {
   const vis = e => e.offsetWidth > 0 && e.offsetHeight > 0 && !e.closest('.hidden');
@@ -48,121 +48,131 @@ const report = (tag, what, a) => { ok(a.n > 0 && !a.noTip.length, `${tag}: ${wha
 
 async function run(kind, side, url) {
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), errs = [];
-  const tag = `${kind}-${side}`, touch = kind !== 'desktop', pi = side === 'jesse' ? 0 : 1;
+  const tag = `${kind}-${side}`, touch = kind !== 'desktop', gang = side === 'gang'; let p;
+  const shot = n => process.env.SHOTS && p.screenshot({ path: path.join(process.env.SHOTS, `tips-${tag}-${n}.jpg`), type: 'jpeg', quality: 82 });
   try {
-    const ctx = await b.newContext(SIZES[kind]), p = await ctx.newPage(); p.setDefaultTimeout(120000);
+    const ctx = await b.newContext(SIZES[kind]); p = await ctx.newPage(); p.setDefaultTimeout(60000);
     const cdp = await ctx.newCDPSession(p);
     p.on('pageerror', e => errs.push(`${tag} PAGEERR ${e.message} ${(e.stack || '').split('\n')[1] || ''}`));
     p.on('console', m => { if (m.type() === 'error' && !/fonts|ERR_|Failed to load|net::|supabase/i.test(m.text())) errs.push(`${tag} CONSOLE ${m.text()}`); });
-    await p.addInitScript(() => { window.JJ_TEST_SPEED = 0.35; window.JJ_NOTE_MS = 120000; }); // screenshots are slow here: the note waits
+    await p.addInitScript(() => { window.JJ_TEST_SPEED = 0.2; });
     await p.goto(url);
-    // a player who has seen the tour once: the first-time trick notes are what's new
-    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:fast', 'true'); localStorage.setItem('jj:tour', JSON.stringify({ j: 'done', l: 'done' })); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); });
+    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('jj:fast', 'true'); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); });
     await p.reload();
+    const tipOn = () => waitFor(p, () => !document.getElementById('tipBox').classList.contains('hidden'), null, 5000);
+    const tipOff = () => waitFor(p, () => document.getElementById('tipBox').classList.contains('hidden'), null, 5000);
 
     // ---- the title screen, every tab ----
-    if (side === 'jesse') {
-      for (const m of ['bots', 'pass', 'online']) { await p.$eval(`.tabs [data-mode=${m}]`, e => e.click()); await sleep(100); report(tag, `title screen (${m})`, await audit(p, ['#title'])); }
+    if (gang) {
+      for (const m of ['bots', 'pass', 'online']) { await p.$eval(`.tabs [data-mode=${m}]`, e => e.click()); await waitFor(p, m => !document.getElementById('sub-' + m).classList.contains('hidden'), m, 5000); report(tag, `title screen (${m})`, await audit(p, ['#title'])); }
       await p.$eval('.tabs [data-mode=bots]', e => e.click());
-      if (!touch) { await p.hover('#lenPick [data-l=short]'); await sleep(500); const t = await tipState(p); ok(t.vis && /15 to 25/.test(t.text), `${tag}: hover a title option shows its tip`); }
+      if (!touch) { await p.hover('#lenPick [data-l=short]'); await tipOn(); const t = await tipState(p); ok(t.vis && /20 to 30 minutes/.test(t.text), `${tag}: hover a title option shows its tip: "${t.text.slice(0, 60)}…"`); await p.mouse.move(5, 5); await tipOff(); }
     } else { await p.$eval('#sidePick [data-s=l]', e => e.click()); report(tag, 'title screen (posse)', await audit(p, ['#title'])); }
     await p.$eval('#startBots', e => e.click());
-    ok(await myTurn(p, pi), `${tag}: my first move`);
-    await sleep(900);
-
-    // ---- 4. the one-time trick note (Jesse) ----
-    if (side === 'jesse') {
-      ok(await waitFor(p, () => { const n = document.querySelector('.trickNote.on'); return n && n.dataset.id === 'back'; }, null, 8000), `${tag}: the first trick note points at Back trail`);
-      const nt = await p.evaluate(() => { const n = document.querySelector('.trickNote'), a = document.getElementById('backBtn'); const r = n.getBoundingClientRect(), q = a.getBoundingClientRect(); return { text: n.textContent, pe: getComputedStyle(n).pointerEvents, hi: a.classList.contains('noteHi'), near: Math.abs((r.top + r.bottom) / 2 - (q.top + q.bottom) / 2) < 200, inside: r.left >= 0 && r.right <= innerWidth + .5 && r.top >= 0 && r.bottom <= innerHeight + .5 }; });
-      ok(/secret trail/i.test(nt.text) && /3 towns nearest/.test(nt.text), `${tag}: the note says what a back trail does: "${nt.text.slice(9, 120)}…"`);
-      ok(nt.pe === 'none' && nt.hi && nt.near && nt.inside, `${tag}: the note sits by the button, on screen, lights it, and lets taps through`);
-      await p.screenshot({ path: SHOT(`${tag}-1-first-trick`), type: 'jpeg', quality: 82 });
-      // a tap on Fresh horses goes straight through the note and works
-      if (touch) await tapAt(p, '#freshBtn'); else { await p.click('#freshBtn'); await sleep(250); }
-      ok(await p.evaluate(() => document.getElementById('freshBtn').getAttribute('aria-pressed') === 'true'), `${tag}: a tap went through the note (Fresh horses turned on)`);
-      ok(await waitFor(p, () => !document.querySelector('.trickNote.on') || document.querySelector('.trickNote.on').dataset.id !== 'back', null, 3000), `${tag}: the tap closed the note`);
-      ok(await waitFor(p, () => { const n = document.querySelector('.trickNote.on'); return n && n.dataset.id === 'fresh'; }, null, 6000), `${tag}: then the Fresh horses note, one at a time`);
-      const fn = await p.evaluate(() => (document.querySelector('.trickNote') || {}).textContent || '');
-      ok(/two rides this turn, one on foot/i.test(fn), `${tag}: the Double ride note says what it does`);
-      if (touch) await tapAt(p, '#freshBtn'); else { await p.click('#freshBtn'); await sleep(250); } // off again
-      ok(await waitFor(p, () => !document.querySelector('.trickNote.on'), null, 3000), `${tag}: the note closed`);
-      ok(await p.evaluate(() => JSON.parse(localStorage.getItem('jj:tricks')).list.join(',').includes('back,fresh')), `${tag}: each note shows once a chase`);
-      const log = await p.evaluate(() => window.__jj.S.noteLog.join(','));
-      ok(/^show back,hide back tap,show fresh,hide fresh tap/.test(log), `${tag}: one note at a time, each closed by a tap: ${log}`);
-    }
+    ok(await myTurn(p), `${tag}: my first move`);
 
     // ---- 1 and 2. every control on my turn explains itself ----
     report(tag, `my move (${side})`, await audit(p, ['#game']));
-    if (side === 'jesse') {
+    if (gang) {
       const sub = await p.evaluate(() => [...document.querySelectorAll('#backBtn small, #freshBtn small')].map(e => e.textContent));
       ok(/secret trail/i.test(sub[0]) && /on foot \+ one other/i.test(sub[1]), `${tag}: the buttons say it themselves: "${sub.join('" / "')}"`);
-      const why = await p.evaluate(() => { const g = window.__jj.S.game, T = g.pieces[0].tickets, keep = [T.b, g.slot]; T.b = 0; window.__jj.S.vCache = null; window.__jj.refresh(); const a = document.getElementById('backBtn'); const r1 = { off: a.classList.contains('off'), why: a.dataset.why, sub: a.querySelector('small').textContent }; g.slot = g.opts.rounds; window.__jj.S.vCache = null; window.__jj.refresh(); const f = document.getElementById('freshBtn'); const r2 = { off: f.classList.contains('off'), why: f.dataset.why, sub: f.querySelector('small').textContent }; g.slot = keep[1]; window.__jj.S.vCache = null; window.__jj.refresh(); return { r1, r2, keep: keep[0] }; });
+      // none left: each greyed button says why (the riders' own counts, put back after)
+      const why = await p.evaluate(() => { const J = window.__jj, sec = J.S.game.secret, who = J.gsel().who, keep = who.map(r => Object.assign({}, sec.tk[r])), re = () => { J.S.vCache = null; J.refresh(); };
+        for (const r of who) sec.tk[r].b = 0; re(); const a = document.getElementById('backBtn'), r1 = { off: a.classList.contains('off'), why: a.dataset.why, sub: a.querySelector('small').textContent };
+        who.forEach((r, i) => { sec.tk[r].b = keep[i].b; sec.tk[r].f = 0; }); re(); const f = document.getElementById('freshBtn'), r2 = { off: f.classList.contains('off'), why: f.dataset.why, sub: f.querySelector('small').textContent };
+        who.forEach((r, i) => { sec.tk[r].f = keep[i].f; sec.tk[r].b = 0; }); re(); return { r1, r2, keep: keep.map(k => k.b) }; });
       ok(why.r1.off && /no back trails left/i.test(why.r1.why) && why.r1.sub === 'None left', `${tag}: greyed Back trail says why: "${why.r1.sub}" / "${why.r1.why}"`);
-      ok(why.r2.off && /last round/i.test(why.r2.why) && /last round/i.test(why.r2.sub), `${tag}: greyed Fresh horses says why: "${why.r2.sub}"`);
-      await p.evaluate(() => { const T = window.__jj.S.game.pieces[0].tickets; T.b = 0; window.__jj.S.vCache = null; window.__jj.refresh(); });
+      ok(why.r2.off && /no double rides left/i.test(why.r2.why) && why.r2.sub === 'None left', `${tag}: greyed Double ride says why: "${why.r2.sub}" / "${why.r2.why}"`);
       report(tag, 'greyed Back trail', await audit(p, ['#game']));
-      if (!touch) { await p.hover('#backBtn'); await sleep(500); await p.screenshot({ path: SHOT(`${tag}-3-disabled-reason`), type: 'jpeg', quality: 82 }); const t = await tipState(p); ok(t.vis && /no back trails left/i.test(t.text), `${tag}: hover a greyed button: the tip says why`); await p.mouse.move(5, 400); }
-      else { await longPress(p, cdp, '#backBtn'); await p.screenshot({ path: SHOT(`${tag}-3-disabled-reason`), type: 'jpeg', quality: 82 }); const t = await tipState(p); ok(t.vis && /no back trails left/i.test(t.text), `${tag}: hold a greyed button: the tip says why`); await tapAt(p, '#hint'); }
-      await p.evaluate(k => { window.__jj.S.game.pieces[0].tickets.b = k; window.__jj.S.vCache = null; window.__jj.refresh(); }, why.keep);
+      if (!touch) { await p.hover('#backBtn'); await tipOn(); await shot('3-disabled-reason'); const t = await tipState(p); ok(t.vis && /no back trails left/i.test(t.text), `${tag}: hover a greyed button: the tip says why`); await p.mouse.move(5, 400); await tipOff(); }
+      else { await longPress(p, cdp, '#backBtn'); await shot('3-disabled-reason'); const t = await tipState(p); ok(t.vis && /no back trails left/i.test(t.text), `${tag}: hold a greyed button: the tip says why`); await tapAt(p, '#hint'); await tipOff(); }
+      await p.evaluate(k => { const J = window.__jj, sec = J.S.game.secret; J.gsel().who.forEach((r, i) => { sec.tk[r].b = k[i]; }); J.S.vCache = null; J.refresh(); }, why.keep);
     }
 
     // ---- 3. hover on a computer, press and hold on a phone ----
-    const tgt = side === 'jesse' ? '#backBtn' : '#riders [data-pi="1"]';
+    const tgt = gang ? '#backBtn' : '#riders [data-pi="1"]';
     if (!touch) {
-      await p.hover(tgt); await sleep(500);
+      await p.hover(tgt); await tipOn();
       const t = await tipState(p);
       ok(t.vis && t.inside && t.fs >= 14, `${tag}: hover ${tgt}: a styled tip, on screen, ${t.fs}px`);
-      if (side === 'jesse') ok(/3 nearest towns/i.test(t.text) && /posse never sees/i.test(t.text), `${tag}: the tip says what it does and what the posse sees`);
+      if (gang) ok(/3 towns nearest/i.test(t.text) && /posse never sees/i.test(t.text), `${tag}: the tip says what it does and what the posse sees`);
       ok(await p.evaluate(s => !document.querySelector(s).getAttribute('title'), tgt), `${tag}: no slow bare title on it`);
-      await p.screenshot({ path: SHOT(`${tag}-2-hover`), type: 'jpeg', quality: 82 });
-      await p.mouse.move(5, 300); await sleep(300); ok(!(await tipState(p)).vis, `${tag}: moving away hides it`);
-      if (side === 'jesse') { await p.hover('#freshBtn'); await sleep(500); const f = await tipState(p); ok(/one on foot and one other/i.test(f.text) && /two rounds of your log/i.test(f.text), `${tag}: hover Fresh horses: "${f.text.slice(0, 90)}…"`); await p.mouse.move(5, 300); }
+      await shot('2-hover');
+      await p.mouse.move(5, 300); ok(await tipOff(), `${tag}: moving away hides it`);
+      if (gang) { await p.hover('#freshBtn'); await tipOn(); const f = await tipState(p); ok(/one ride on foot and one other/i.test(f.text) && /never two trains/i.test(f.text), `${tag}: hover Double ride: "${f.text.slice(0, 90)}…"`); await p.mouse.move(5, 300); await tipOff(); }
     } else {
       await longPress(p, cdp, tgt);
       const t = await tipState(p);
       ok(t.vis && t.inside && t.fs >= 14, `${tag}: press and hold ${tgt}: the tip shows, on screen, ${t.fs}px`);
-      if (side === 'jesse') ok(await p.evaluate(() => document.getElementById('backBtn').getAttribute('aria-pressed') === 'false'), `${tag}: holding didn't switch Back trail on`);
-      await p.screenshot({ path: SHOT(`${tag}-2-hold`), type: 'jpeg', quality: 82 });
+      if (gang) ok(await p.evaluate(() => document.getElementById('backBtn').getAttribute('aria-pressed') === 'false'), `${tag}: holding didn't switch Back trail on`);
+      await shot('2-hold');
       await tapAt(p, '#hint'); ok(!(await tipState(p)).vis, `${tag}: a tap closes it`);
-      if (side === 'jesse') { await tapAt(p, '#backBtn'); ok(await p.evaluate(() => document.getElementById('backBtn').getAttribute('aria-pressed') === 'true') && !(await tipState(p)).vis, `${tag}: a short tap still switches Back trail on`); await tapAt(p, '#backBtn'); }
+      if (gang) { await tapAt(p, '#backBtn'); ok(await p.evaluate(() => document.getElementById('backBtn').getAttribute('aria-pressed') === 'true') && !(await tipState(p)).vis, `${tag}: a short tap still switches Back trail on`); await tapAt(p, '#backBtn'); }
       // the ? in the top bar
       await tapAt(p, '#helpBtn');
       const hs = await p.evaluate(() => { const s = document.querySelector('.helpSheet'); return s ? { text: s.textContent, rows: s.querySelectorAll('.hrow').length } : null; });
       ok(!!hs && hs.rows >= 10, `${tag}: ? lists every button on the screen (${hs ? hs.rows : 0} rows)`);
-      if (side === 'jesse') ok(hs && /Back trail/.test(hs.text) && /Double ride/.test(hs.text), `${tag}: the ? sheet explains Back trail and Fresh horses`);
+      if (gang) ok(hs && /Back trail/.test(hs.text) && /Double ride/.test(hs.text), `${tag}: the ? sheet explains Back trail and Double ride`);
       else ok(hs && /tickets/i.test(hs.text) && /travel log/i.test(hs.text), `${tag}: the ? sheet explains the tickets and the travel log`);
-      await p.screenshot({ path: SHOT(`${tag}-4-help-sheet`), type: 'jpeg', quality: 82 });
-      await p.$eval('.helpSheet [data-close]', e => e.click()); await sleep(200);
+      await shot('4-help-sheet');
+      await p.$eval('.helpSheet [data-close]', e => e.click()); await waitFor(p, () => !document.querySelector('.helpSheet'), null, 5000);
     }
 
-    // ---- the travel choices: tap a stop that several kinds of travel reach ----
-    const multi = await p.evaluate(pi => { const J = window.__jj, g = J.S.game, JJ = J.JJ; const legs = pi === 0 ? JJ.jesseLegs(J.full()).filter(L => L.tk !== 'b') : JJ.lawLegs(g, pi); const by = {}; for (const L of legs) (by[L.to] = by[L.to] || new Set()).add(L.tk); for (const s in by) if (pi > 0 && by[s].has('w')) by[s].delete('h'); const k = Object.keys(by).find(s => by[s].size >= 2 && !(pi === 0 && JJ.STOP[s].bank)); return k ? +k : null; }, pi);
+    // ---- 4. the travel choices: tap a stop that several kinds of travel reach ----
+    const multi = await p.evaluate(gang => { const J = window.__jj, g = J.S.game, JJ = J.JJ, JG = window.JJG; const legs = gang ? JG.groupLegs(J.full(), J.full().secret, J.gsel().who).filter(L => L.tk !== 'b') : JJ.lawLegs(g, g.turn); const by = {}; for (const L of legs) (by[L.to] = by[L.to] || new Set()).add(L.tk); for (const s in by) if (!gang && by[s].has('w')) by[s].delete('h'); const k = Object.keys(by).find(s => by[s].size >= 2 && !(gang && JG.jobAt(g, +s))); return k ? +k : null; }, gang);
     if (multi) {
-      await p.evaluate(s => window.__jj.onTap({ stop: s }), multi); await sleep(250);
+      await p.evaluate(s => window.__jj.onTap({ stop: s }), multi);
+      ok(await waitFor(p, () => !!window.__jj.S.choice && document.querySelectorAll('#panel .opt.two[data-tip]').length >= 2, null, 5000), `${tag}: tapping a stop two kinds of travel reach asks how to go`);
       report(tag, `travel choices to ${multi}`, await audit(p, ['#panel']));
-      const t = await p.evaluate(() => [...document.querySelectorAll('#choiceBox .opt:not(#choiceCancel)')].map(b => b.dataset.tip).join(' | '));
-      ok(side === 'jesse' ? /posse sees/i.test(t) : /tickets|free/i.test(t), `${tag}: each way to travel says its cost and what the posse sees: "${t.slice(0, 110)}…"`);
+      const t = await p.evaluate(() => { const c = document.querySelector('#panel .ct'); return { tips: [...c.parentElement.querySelectorAll('.opt.two:not(#choiceCancel)')].map(b => b.dataset.tip).join(' | '), head: c.textContent, why: !!c.querySelector('button'), effs: (c.parentElement.querySelector('.effs') || {}).textContent || '' }; });
+      ok(gang ? /posse sees/i.test(t.tips) : /tickets|free/i.test(t.tips), `${tag}: each way to travel says its cost and what the posse sees: "${t.tips.slice(0, 110)}…"`);
+      ok(t.why && t.effs.length > 8, `${tag}: the choice says what it does, with a Why?: "${t.head.slice(0, 50)}" / "${t.effs.slice(0, 80)}…"`);
       await p.evaluate(() => { window.__jj.S.choice = null; window.__jj.refresh(); });
     } else ok(true, `${tag}: (no stop with two kinds of travel this turn)`);
 
     // ---- the menu ----
-    await p.$eval('#menuBtn', e => e.click()); await sleep(200);
+    await p.$eval('#menuBtn', e => e.click()); await waitFor(p, () => !!document.querySelector('#overlayRoot [data-close]'), null, 5000);
     report(tag, 'menu', await audit(p, ['#overlayRoot']));
-    await p.$eval('#overlayRoot [data-close]', e => e.click()); await sleep(150);
+    await p.$eval('#overlayRoot [data-close]', e => e.click()); await waitFor(p, () => !document.querySelector('#overlayRoot .overlay'), null, 5000);
 
-    // ---- a bank already robbed: the greyed Rob button says why (Jesse) ----
-    if (side === 'jesse') {
-      const bank = await p.evaluate(() => { const J = window.__jj, JJ = J.JJ, L = JJ.jesseLegs(J.full()).find(x => x.tk !== 'b' && JJ.STOP[x.to].bank); if (!L) return null; J.S.game.banks[L.to] = 1; J.S.choice = { to: L.to, modes: JJ.jesseLegs(J.full()).filter(x => x.tk !== 'b' && x.to === L.to), from: J.full().secret.pos }; J.refresh(); return L.to; });
-      if (bank) {
-        await sleep(250); const r = await p.evaluate(() => { const b = document.getElementById('robOff'); return b && { why: b.dataset.why, sub: b.querySelector('small').textContent }; });
-        ok(!!r && /robbed/i.test(r.why + r.sub), `${tag}: a robbed bank's greyed button says why: "${r && r.sub}"`);
-        report(tag, 'robbed bank', await audit(p, ['#panel']));
-        await p.evaluate(s => { const J = window.__jj; delete J.S.game.banks[s]; J.S.choice = null; J.refresh(); }, bank);
-      } else ok(true, `${tag}: (no bank in reach this turn)`);
+    if (gang) {
+      // ---- a job the band is too small for: the greyed Rob button says why (one rider beside a job for a bigger crew) ----
+      const job = await p.evaluate(() => { const J = window.__jj, g = J.S.game, JG = window.JJG, sec = g.secret, who = J.gsel().who;
+        for (const s of J.JJ.MAP.stops) { for (const r of who) sec.pos[r] = s.id; const L = JG.groupLegs(g, sec, [who[0]]).filter(x => x.tk !== 'b'), hit = L.find(x => { const j = JG.jobAt(g, x.to); return j && j.crew >= 2 && JG.jobOpen(g, x.to); });
+          if (hit) { J.S.gsel = { at: s.id, who: [who[0]] }; J.S.gplan = null; J.S.vCache = null; J.S.choice = { to: hit.to, modes: L.filter(x => x.to === hit.to), from: s.id }; J.refresh(); return hit.to; } }
+        return null; });
+      ok(!!job && await waitFor(p, () => !!document.getElementById('robOff'), null, 5000), `${tag}: one rider beside a job for a bigger crew: a greyed Rob button`);
+      const r = await p.evaluate(() => { const b = document.getElementById('robOff'); return b && { why: b.dataset.why, sub: b.querySelector('small').textContent }; });
+      ok(!!r && /needs a crew of/i.test(r.why) && /needs a crew of/i.test(r.sub), `${tag}: the greyed Rob button says why: "${r && r.sub}"`);
+      report(tag, 'a job too big for the band', await audit(p, ['#panel']));
+
+      // ---- 5. only back trails are legal (on foot, no tickets, a lawman on each stop next door) ----
+      const bo = await p.evaluate(() => { const J = window.__jj, g = J.S.game, JG = window.JJG, sec = g.secret, who = [0, 1, 2];
+        for (const s of J.JJ.MAP.stops) { for (const r of who) { sec.pos[r] = s.id; sec.mt[r] = false; sec.tk[r] = { h: 0, s: 0, t: 0, b: 2, f: 0 }; }
+          const base = JG.groupLegs(g, sec, who), nb = [...new Set(base.filter(L => L.tk !== 'b').map(L => L.to))], bk = base.filter(L => L.tk === 'b').map(L => L.to);
+          if (!nb.length || nb.length > g.pieces.length - 1 || !bk.some(t => !nb.includes(t))) continue;
+          const keep = g.pieces.map(q => q.pos); nb.forEach((t, i) => { g.pieces[i + 1].pos = t; });
+          const L2 = JG.groupLegs(g, sec, who); if (L2.length && L2.every(L => L.tk === 'b')) { J.S.gsel = null; J.S.gplan = null; J.S.choice = null; J.S.vCache = null; J.refresh(); return { at: s.id, back: L2.length }; }
+          g.pieces.forEach((q, i) => { q.pos = keep[i]; }); }
+        return null; });
+      ok(!!bo, `${tag}: a band whose only legal rides are back trails (${bo ? bo.back : 0} of them)`);
+      const inDock = () => { const a = document.getElementById('backBtn'), d = document.getElementById('dock'); if (!a || !d) return false; const r = a.getBoundingClientRect(), q = d.getBoundingClientRect(); return r.top >= q.top - 1 && r.bottom <= Math.min(q.bottom, innerHeight) + 1; };
+      const seen = await waitFor(p, inDock, null, 5000);
+      const s1 = await p.evaluate(() => ({ hint: document.querySelector('#hint .now').textContent, rides: document.querySelectorAll('#panel .ropts button').length, lit: (window.__jj.uiNow().dests || []).length, hi: document.getElementById('backBtn').classList.contains('needHi'), coach: document.getElementById('coachLine').textContent, cap: document.getElementById('capText').textContent }));
+      ok(s1.rides === 0 && s1.lit === 0, `${tag}: nothing is lit and no ride is listed (${s1.lit} lit, ${s1.rides} listed)`);
+      ok(!/lit stop|Best rides/i.test(s1.hint) && /Back trail/.test(s1.hint), `${tag}: the hint says what the player can do: "${s1.hint}"`);
+      ok(s1.hi && seen, `${tag}: the Back trail button is lit${s1.hi ? '' : ' (it is not)'} and in view${seen ? '' : ' (it is not)'}`);
+      ok(!/lit stop/i.test(s1.cap) && /Back trail/.test(s1.cap), `${tag}: the line under the map says the same: "${s1.cap}"`);
+      ok(/Back trail/.test(s1.coach) && !/0 rides/.test(s1.coach), `${tag}: the 💡 line points at Back trail: "${s1.coach.slice(0, 110)}"`);
+      await shot('5-only-back-trails');
+      if (touch) await tapAt(p, '#backBtn'); else await p.click('#backBtn');
+      ok(await waitFor(p, n => (window.__jj.uiNow().dests || []).length === n && document.querySelectorAll('#panel .ropts button:not(.more)').length > 0, bo ? bo.back : -1, 5000), `${tag}: a tap on Back trail lights its stops and lists its rides`);
+      const s2 = await p.evaluate(() => ({ hint: document.querySelector('#hint .now').textContent, hi: document.getElementById('backBtn').classList.contains('needHi') }));
+      ok(/lit stop/.test(s2.hint) && !s2.hi, `${tag}: then the hint is the usual one and the button's light is off: "${s2.hint}"`);
     }
 
     // ---- the tour's controls explain themselves too ----
-    await p.evaluate(() => window.__jj.startTour()); await sleep(400);
+    await p.evaluate(() => window.__jj.startTour()); await waitFor(p, () => !document.getElementById('coach').classList.contains('hidden'), null, 5000);
     report(tag, 'tour card', await audit(p, ['#coach']));
     await p.evaluate(() => window.__jj.endTour(false));
     ok(!errs.length, `${tag}: no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' || ') : ''}`);
@@ -170,8 +180,8 @@ async function run(kind, side, url) {
 }
 
 (async () => {
-  const srv = process.env.JJ_URL ? null : await serve(), url = process.env.JJ_URL || `http://127.0.0.1:${srv.address().port}/index.html`;
-  const kinds = which === 'all' ? ['desktop', 'portrait', 'landscape'] : [which], ss = sides === 'both' ? ['jesse', 'posse'] : [sides];
-  try { for (const k of kinds) for (const s of ss) await run(k, s, url); } finally { if (srv) srv.close(); }
+  const url = process.env.JJ_URL || require('./serve.js').url + (process.env.GL ? '' : '?flat=1');
+  const kinds = which === 'all' ? ['desktop', 'portrait', 'landscape'] : [which], ss = sides === 'both' ? ['gang', 'posse'] : [sides];
+  await Promise.all(kinds.map(async k => { for (const s of ss) await run(k, s, url).catch(e => { fails++; console.log(`FAIL ${k}-${s}: stopped: ${e.stack || e}`); }); }));
   console.log(fails ? `\n${fails} FAILED` : '\nall tips checks passed'); process.exit(fails ? 1 : 0);
 })();
