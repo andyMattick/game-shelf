@@ -45,3 +45,22 @@ Riding both gangs against bots, the screen turned to the Younger gang the moment
 round. That order was never shown: no ride on the map, no ticket note, no robbery card (what the job paid). The screen
 now turns when the order has played (`S.vgHold` in `ui.js`). Rules and bots are unchanged. Found by `tests/ux.js` once
 it was brought up to date with rival gangs.
+
+## Buttons that didn't explain themselves, and a band with only back trails, Dec 25, 2026
+
+Found by `tests/tips.js` once it was brought up to date with Gang v Gang (it still played the classic chase, which setup
+no longer offers). Rules, balance and bots are unchanged.
+
+- **Watch** (Online tab) had no explanation. It now says: "Type a room code and look on without playing, even in the
+  middle of a chase. You see what the posse sees: nobody's secrets."
+- **Why?**, the **Share money** buttons ("Jesse → Frank") and the two buttons on a phone's report ribbon (**All
+  reports**, **✕**) had none either; each has one now. The ribbon's two buttons were 34 px tall on a phone; they are 40,
+  like every other button.
+- **Only back trails left.** When lawmen stand on every stop a band could ride to, nothing on the map is lit and Best
+  rides is empty, but the hint said "tap a lit stop or a ride in Best rides", the line under the map said "pick a band,
+  then tap a lit stop", and the 💡 line said "Ride away: 0 rides are safe". Now the hint says "lawmen block every open
+  trail, so nothing is lit. Tap ⬛ Back trail to light this band's secret trails", the line under the map says "no open
+  trail for this band. Tap Back trail", the 💡 line names the back trail to take, and the Back trail button is ringed in
+  gold and scrolled into view. *Choice*: the game does not switch Back trail on by itself (it spends a back trail from
+  every rider in the band, so the player taps it). `GH.onlyBack` in `gang-help.js`; `needHi` in `index.html`.
+- Not changed: the hidden classic chase has the same hint in the same spot (old saves only).

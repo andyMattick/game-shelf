@@ -278,6 +278,13 @@
       if (G.groupLegs(v, sec, who, L1.to, Ts, ncs, mts, L1.tk).some(L => L.tk !== 'b' && !reach.get(L.to))) return true; }
     return false;
   }
+  // every open ride is blocked (a lawman on each stop the band could ride to) and only back trails are left; `horse`:
+  // the band takes horses at these stables this turn (ui.js gangLegsNow)
+  function onlyBack(v, who, horse) {
+    if (!hasSecret(v) || v.phase !== 'play' || v.turn !== 0 || !who || !who.length) return false;
+    const legs = G.groupLegs(v, v.secret, who, null, null, null, who.map(r => (horse ? true : G.mtOf(v.secret, r))));
+    return legs.length > 0 && legs.every(L => L.tk === 'b');
+  }
   function gangAdvice(v, add, opts) {
     if (!hasSecret(v)) return;
     const sec = v.secret, mine = opts.riders || [0, 1, 2, 3, 4, 5], L = left(v), dl = deadline(v);
@@ -297,6 +304,7 @@
     const fn = fareNeed(v, sec, who);
     if (carry >= 150 || fn.length) { const sh = list.find(o => G.safeOpen(v, sec, o.to)); const n = nearestSafe(v, sec.pos[who[0]]); const tw = !sh && n.x != null ? (safe.length ? safe : list).filter(o => D[o.to][n.x] < n.d).sort((a, b) => D[a.to][n.x] - D[b.to][n.x] || a.danger - b.danger)[0] : null; add(90, 'stash', sh ? `Ride ${ride(sh)}: your safehouse.${fn.length ? ` Fares out for ${names(v, fn)} (${$(MON.fare)} each, from the fund).` : ''}${carry ? ` Stash ${$(carry)}.` : ''}` : n.x == null ? `The law has closed every safehouse: ${nmw} can only carry ${$(carry)} out through an exit with a fare paid` : `${nmw} carr${who.length === 1 ? 'ies' : 'y'} ${$(carry + who.length * MON.pocket)}${fn.length ? ' (enough to fill the fund: fares out!)' : ''}: the nearest safehouse is ${nm(n.x)}, ${plural(n.d, 'move')} away${tw ? `: ride ${ride(tw)} to get closer` : ''}`, { to: sh ? sh.to : tw ? tw.to : n.x }); }
     if (!safe.length && list.length) { const fc = freshChecklist(v, who, false); fc.ok = fc.ok && dblSafe(v, who); add(92, 'risk', fc.ok ? `Every ride lands within a lawman's reach: use a Double ride (on foot + one other ride)` : `Every ride lands within a lawman's reach. ${ride(best)} keeps you furthest away`, fc.ok ? { target: '#freshBtn' } : { to: best.to }); }
+    else if (!list.length && onlyBack(v, who)) { const bk = rideOptions(v, who, { back: true }), b0 = bk.filter(o => !o.danger)[0] || bk[0]; add(94, 'onlyback', `Lawmen block every open trail from ${nm(sec.pos[who[0]])}. Tap Back trail: ${nmw} can still slip away by a secret trail${b0 ? `, to ${nm(b0.to)}` : ''}`, { target: '#backBtn' }); }
     else if (lawReach(v).get(sec.pos[who[0]])) add(91, 'danger', `⚠ A lawman can reach ${nmw} next move. Ride away: ${plural(safe.length, 'ride')} ${safe.length === 1 ? 'is' : 'are'} safe`, { to: best && best.to });
     const job = safe.find(o => o.job);
     if (job && carry < 150) { const j = G.jobAt(v, job.to); add(84, 'rob', `Rob ${jobName(j)}: about ${$(j.bags)} for a crew of ${j.crew}, and no lawman can reach it next move`, { to: job.to }); }
@@ -525,6 +533,6 @@
     }
     return out.reverse();
   }
-  const API = { trapBody, trapHead, wantedCard, closedText, NEWS_CATS, newsItems, gameLog, witnessText, gazette, gazetteTally, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
+  const API = { onlyBack, trapBody, trapHead, wantedCard, closedText, NEWS_CATS, newsItems, gameLog, witnessText, gazette, gazetteTally, trackedLines, robText, brkText, jailNews, LUCKWORD, view, lawReach, nearestLaw, riderStatus, gangSummary, lawStatus, rideChecklist, backChecklist, freshChecklist, robChecklist, whyNotRide, rideOptions, lawOptions, intents, deadline, advice, stopCard, pieceCard, orderFlow, roundFlow, robFlow, lawFlow, caughtText, away, trickTip, modeTip, trickNotes, TOUR, tourFor, names, jobName, JOBWORD };
   if (node) module.exports = API; else root.JJGHelp = API;
 })(typeof window !== 'undefined' ? window : globalThis);
