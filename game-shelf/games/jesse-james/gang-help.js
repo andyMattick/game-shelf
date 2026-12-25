@@ -214,7 +214,7 @@
     o = o || {}; if (!hasSecret(v) || v.phase !== 'play' || v.turn !== 0 || !who.length) return [];
     const sec = v.secret, reach = lawReach(v), out = new Map(), from = o.from || sec.pos[who[0]];
     // o.legs: the rides the dock lights now (the second ride of fresh horses starts where the first ends)
-    const legs = (o.legs || G.groupLegs(v, sec, who)).filter(L => (o.back ? L.tk === 'b' : L.tk !== 'b'));
+    const legs = (o.legs || G.groupLegs(v, sec, who)).filter(L => o.any || (o.back ? L.tk === 'b' : L.tk !== 'b')); // o.any: the second ride of a double ride, back trails and all
     const carry = spareOf(sec, who), dests = [...new Set(who.map(r => sec.dest[r]).filter(Boolean))];
     for (const L of legs) {
       const rank = 'whstbr'.indexOf(L.tk === 'b' ? 'b' : L.mode), prev = out.get(L.to); if (prev && prev.rank <= rank) continue;
@@ -442,7 +442,7 @@
     o = o || {}; const T = who.map(r => v.secret.tk[r]), n = which === 'back' ? Math.min(...T.map(t => t.b)) : Math.min(...T.map(t => t.f));
     if (which === 'back') { const c = backChecklist(v, who), why = reasonOf(c); return { title: `Back trail (${n})`, why, sub: why ? 'None left' : o.on ? 'On: tap a dotted trail' : 'A secret trail to a near town', text: `A trail only outlaws know, to one of the 3 towns nearest the band (the dotted black lines). The posse never sees it and can't ride it; the log shows a black square, no direction. Each rider uses 1 of their own 2 back trails (fewest left: ${n}).${o.on ? ' It is on: tap it again to turn it off.' : ''}` }; }
     const c = freshChecklist(v, who, !!o.firstDone && !o.on), why = reasonOf(c);
-    return { title: `Double ride (${n})`, why, sub: why ? (c.missing.includes('first') ? 'Only before your first ride' : 'None left') : o.on ? (o.firstDone ? 'On: now your second ride' : 'On: pick your first ride') : 'On foot + one other ride', text: `This band rides twice this round: one ride on foot and one other (horse, stagecoach, train, riverboat or a back trail), either order; never two trains, two stagecoaches or two horse rides. Each rider uses 1 of their own double rides (fewest left: ${n}), and each ride its own ticket. Rob on the first ride and walk on: the getaway.${o.on ? ' It is on: tap it again to turn it off.' : ''}` };
+    return { title: `Double ride (${n})`, why, sub: why ? (c.missing.includes('first') ? 'Only before your first ride' : 'None left') : o.on ? (o.firstDone ? 'On: now your second ride' : 'On: pick your first ride') : 'On foot + one other ride', text: `This band rides twice this round: one ride on foot and one other (horse, stagecoach, train, riverboat or a back trail); never two trains, two stagecoaches or two horse rides. Either order, but a horse ride goes first: a walk leaves the horses behind. Each rider uses 1 of their own double rides (fewest left: ${n}), and each ride its own ticket. Rob on the first ride and walk on: the getaway.${o.on ? ' It is on: tap it again to turn it off.' : ''}` };
   }
   function modeTip(v, who, L) {
     const mode = L.mode || L.tk, how = { w: 'one trail, free', h: L.via ? 'two trails' : 'one trail', s: 'along a stage road', t: 'along the rail line', r: 'down the Missouri' }[mode];

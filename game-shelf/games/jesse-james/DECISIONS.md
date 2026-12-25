@@ -64,3 +64,29 @@ no longer offers). Rules, balance and bots are unchanged.
   gold and scrolled into view. *Choice*: the game does not switch Back trail on by itself (it spends a back trail from
   every rider in the band, so the player taps it). `GH.onlyBack` in `gang-help.js`; `needHi` in `index.html`.
 - Not changed: the hidden classic chase has the same hint in the same spot (old saves only).
+
+## Double ride dead end, How to play, and "rival" on your own gang, Dec 25, 2026
+
+Found by `tests/learn-shots.js` (F01, F04) once it was brought up to date. The rules engine, balance and bots are unchanged.
+
+- **Double ride never leads into a dead end.** With Double ride on, a first ride is lit and listed only if a second ride
+  exists after it (`gangLegsNow` in `ui.js`). Before, a walk to a stop with no station was offered, and then nothing was
+  lit, Best rides was empty and the dock said "pick the second ride: any ride but on foot"; only Undo worked. When some
+  first rides are left out the hint says "A first ride with no second ride after it is not lit"; when none is left it
+  says "no double ride from <stop>… Tap Double ride to turn it off"; and if a robbery on the first ride closes every
+  second ride (recognized: no train or stagecoach), it says "no second ride from <stop>. Tap Undo first ride".
+- **The second ride shows everything it may be**, back trails too, on the map and in Best rides, whatever the Back trail
+  button says. Before, a walk-then-back-trail needed Back trail switched on between the two rides, and a back trail first
+  with the button still on lit nothing for the walk.
+- **The note says what the rules allow.** It said "on foot + horse, either order", but a walk leaves the horses behind
+  (Andy's Dec 18 rule B), so walk-then-horse cannot be ridden. The note, the button's tip and How to play now say "a horse
+  ride goes first: a walk leaves the horse behind". *For Andy*: if walk-then-horse should be allowed, that is a rule
+  change in the engine (the horse would have to come along on a walk inside a double ride); it was not made.
+- **How to play** had an internal note in it ("Andy, Dec 18") and still described the classic chase and one gang of six.
+  It now describes the game setup offers: two rival gangs of three, five lawmen, each gang seeing only its own riders,
+  the fund for a gang of three, the gangs taking turns at show-yourself rounds, and who wins (the law if neither leader
+  gets away; otherwise the gang with more money away).
+- **Riding both gangs against bots**, the strip called your other gang's riders "rival · whereabouts secret". The
+  screen shows one gang at a time on purpose (each gang plays for itself; `tests/rival-noleak.js` checks it), so only the
+  words changed: "your other gang · shown on its move". *For Andy*: showing both gangs at once to a player who rides
+  both is a bigger change (the map, the cards and the no-leak test), not made.
