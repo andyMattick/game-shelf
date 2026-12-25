@@ -146,6 +146,23 @@ async function run(kind, side, url) {
       ok(!!r && /needs a crew of/i.test(r.why) && /needs a crew of/i.test(r.sub), `${tag}: the greyed Rob button says why: "${r && r.sub}"`);
       report(tag, 'a job too big for the band', await audit(p, ['#panel']));
 
+      // ---- Double ride never offers a first ride with no second ride after it (on foot, no tickets: every walk is one) ----
+      const dd = await p.evaluate(() => { const J = window.__jj, g = J.S.game, JG = window.JJG, sec = g.secret, who = [0, 1, 2];
+        for (const s of J.JJ.MAP.stops) { for (const r of who) { sec.pos[r] = s.id; sec.mt[r] = false; sec.tk[r] = { h: 0, s: 0, t: 0, b: 0, f: 1 }; }
+          const L = JG.groupLegs(g, sec, who); if (L.length < 2 || !L.every(x => x.tk === 'w')) continue;
+          if (L.some(x => JG.groupLegs(g, sec, who, x.to, who.map(() => ({ h: 0, s: 0, t: 0, b: 0, f: 0 })), null, who.map(() => false), 'w').length)) continue; // a landing: the riverboat is a second ride
+          J.S.gsel = null; J.S.gplan = null; J.S.choice = null; J.S.vCache = null; J.refresh(); return { at: J.JJ.STOP[s.id].name, walks: L.length }; }
+        return null; });
+      ok(!!dd, `${tag}: a band on foot with no tickets, ${dd ? dd.walks : 0} walks from ${dd && dd.at}`);
+      if (touch) await tapAt(p, '#freshBtn'); else await p.click('#freshBtn');
+      ok(await waitFor(p, () => !!document.querySelector('#panel .note.dbl'), null, 5000), `${tag}: Double ride on`);
+      const d1 = await p.evaluate(() => ({ lit: (window.__jj.uiNow().dests || []).length, rides: document.querySelectorAll('#panel .ropts button').length, hint: document.querySelector('#hint .now').textContent, note: document.querySelector('#panel .note.dbl').textContent }));
+      ok(d1.lit === 0 && d1.rides === 0, `${tag}: Double ride lights no walk that ends with no second ride (${d1.lit} lit, ${d1.rides} listed)`);
+      ok(/no double ride from/i.test(d1.hint) && /turn it off/i.test(d1.hint) && !/pick the first ride/.test(d1.hint), `${tag}: and the hint says why: "${d1.hint}"`);
+      ok(/horse, then/.test(d1.note) && !/🚶 \+ horse/.test(d1.note), `${tag}: the Double ride note says a horse ride goes first: "${d1.note.slice(0, 110)}…"`);
+      if (touch) await tapAt(p, '#freshBtn'); else await p.click('#freshBtn');
+      ok(await waitFor(p, n => (window.__jj.uiNow().dests || []).length === n, dd ? dd.walks : -1, 5000), `${tag}: Double ride off: the walks are lit again`);
+
       // ---- 5. only back trails are legal (on foot, no tickets, a lawman on each stop next door) ----
       const bo = await p.evaluate(() => { const J = window.__jj, g = J.S.game, JG = window.JJG, sec = g.secret, who = [0, 1, 2];
         for (const s of J.JJ.MAP.stops) { for (const r of who) { sec.pos[r] = s.id; sec.mt[r] = false; sec.tk[r] = { h: 0, s: 0, t: 0, b: 2, f: 0 }; }
