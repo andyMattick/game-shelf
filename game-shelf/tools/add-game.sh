@@ -6,6 +6,13 @@ set -e
 SRC="$1"; ID="$2"; PREFIX="$3"
 [ -n "$SRC" ] && [ -n "$ID" ] && [ -n "$PREFIX" ] || { echo "usage: sh tools/add-game.sh <folder> <id> <prefix>"; exit 1; }
 DEST="games/$ID"
+# The steps of making a game are checked here, on the way in, so none can be skipped quietly. A new game with a failed
+# check stays out. A game that is on the shelf already still updates, and the failed checks are printed.
+CHECKS="$(dirname "$0")/../../pipeline/checks/run-all.mjs"
+if ! OUT=$(node "$CHECKS" "$SRC" --quick 2>&1); then
+  echo "$OUT" | grep -E '^  FAIL|✗' || echo "$OUT"
+  if [ -d "$DEST" ]; then echo "warning: $ID misses the steps above"; else echo "not added: finish the steps above first (pipeline/README.md)"; exit 1; fi
+fi
 rm -rf "$DEST"; mkdir -p "$DEST"
 ( cd "$SRC" && tar cf - --exclude=tests --exclude=supabase --exclude='*.zip' . ) | ( cd "$DEST" && tar xf - )
 cat > "$DEST/config.js" <<CFG

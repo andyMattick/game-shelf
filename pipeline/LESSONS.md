@@ -132,6 +132,7 @@ Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once 
 - **Private plans stay on the device, never in shared state:** queue a waiting player's plans locally and send them as ordinary in-turn actions, each checked again. Count out-of-turn actions apart (`st.ov`) so bot randomness and online compare-and-set read the turn's own version. Legions of Rome, Dec 4: about 40% of a seat's own decisions (every march) moved into the wait. [tempo-plans]
 - **A tap-twice confirm is keyed by the button's job, never by its label:** a label with a live price changes between taps, so the second tap looks like a new button. Pinwheel, Dec 5, 2026 (Coach Spare's Buy never confirmed). (Could be a check: a browser test that taps twice while the label changes.)
 - **A check that keys on a file name must also check what the file is:** four games (Last Stand, Legions of Rome, Midnight Manor, Rust Runners) have their own code-drawn `art.js`, and the kit check took it for the picture hook and asked for a manifest; recopying the kit file, as it suggested, would have wiped their art. Weekly report follow-up, Dec 6, 2026. [kit: art hook marker]
+- **Nobody but Andy skips a step.** Every step of `STEPS.md` is done and written down for every game; a script fails when one is missing. (Andy, Dec 24, 2026: "You don't get to choose which steps we use", after CryoNation was built without the less-waiting step and he had to ask for choosing at the same time himself.)
 
 ## Working with helpers (Dec 24 and 25, 2026; the rules are in `AGENTS.md`)
 

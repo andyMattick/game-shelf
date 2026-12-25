@@ -16,7 +16,17 @@ const del = file => ({ file, del: true });
 const put = (file, text) => ({ file, text });
 
 const CASES = [
-  { name: 'good game passes everything', edits: [], expect: { unity: 'PASS', kit: 'PASS', explain: 'PASS', pacing: 'PASS', tests: 'PASS' } },
+  { name: 'good game passes everything', edits: [], expect: { unity: 'PASS', kit: 'PASS', explain: 'PASS', pacing: 'PASS', waiting: 'PASS', steps: 'PASS', tests: 'PASS' } },
+  // ---- f. waiting and g. steps: no step of making a game can be skipped quietly (Dec 24, 2026) ----
+  { name: 'README without Waiting: FAIL', edits: [put('README.md', '# Pebbles\n')], expect: { waiting: ['FAIL', 'same time'] } },
+  { name: 'Waiting with no numbers: FAIL', edits: [put('README.md', '# P\n\n## Waiting\n\nFine.\n')], expect: { waiting: ['FAIL', 'no numbers'] } },
+  { name: 'a game with no turns may say so', edits: [put('README.md', '# P\n\n## Waiting\n\nReal time: nobody waits.\n')], expect: { waiting: 'PASS' } },
+  { name: 'no STEPS.md: FAIL', edits: [del('STEPS.md')], expect: { steps: ['FAIL', 'no STEPS.md'] } },
+  { name: 'a step left out: FAIL', edits: [sub('STEPS.md', '7. Less waiting:', '7. Something else:')], expect: { steps: ['FAIL', 'Less waiting: nothing written'] } },
+  { name: 'a step the builder skipped: FAIL', edits: [sub('STEPS.md', 'done 2026-12-24, one round of 6 taps, 50% of them at once', 'skipped, not needed')], expect: { steps: ['FAIL', 'Less waiting'] } },
+  { name: 'a bare "done" says nothing: FAIL', edits: [sub('STEPS.md', 'done 2026-12-24, one round of 6 taps, 50% of them at once', 'done')], expect: { steps: ['FAIL', 'Less waiting'] } },
+  { name: 'the build cannot be left for later: FAIL', edits: [sub('STEPS.md', 'done 2026-12-24, plays start to finish', 'next')], expect: { steps: ['FAIL', 'Build'] } },
+  { name: 'Andy dropped a step: PASS', edits: [sub('STEPS.md', 'done 2026-12-24, one round of 6 taps, 50% of them at once', 'dropped by Andy 2026-12-24, "not for this one"')], expect: { steps: 'PASS' } },
   // ---- a. unity ----
   { name: 'engine touches document when it loads', edits: [sub('engine.js', "'use strict';", "'use strict'; const title = document.title;")], expect: { unity: ['FAIL', 'bare JS context'] } },
   { name: 'engine uses require at load', edits: [sub('engine.js', "'use strict';", "'use strict'; const fs = require('fs');")], expect: { unity: ['FAIL', 'bare JS context'] } },
