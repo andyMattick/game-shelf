@@ -360,6 +360,7 @@
     $('modal').classList.add('on');
     for (const b of $('mbox').querySelectorAll('[data-mb]')) b.onclick = () => { Snd.play('tap'); const id = b.dataset.mb; const cb = o.on && o.on[id]; closeModal(); if (cb) cb(); };
     if (o.mount) o.mount($('mbox'));
+    moreHint();
   }
   function closeModal() { U.modal = null; $('modal').classList.remove('on'); setTimeout(() => { if (!U.modal) nextModal(); }, 30); }
   $('modal').addEventListener('click', e => { if (e.target === $('modal') && U.modal && U.modal.dismiss) closeModal(); });
@@ -607,9 +608,9 @@ const hit = r.hit.indexOf(k) >= 0, tie = even[k].indexOf(r) >= 0;
     $('meBox').innerHTML = meHtml(); $('threatBox').innerHTML = techBox(); $('czarBox').innerHTML = fcHtml() + roundNotes(); moreHint();
   }
   // a box with more in it than it shows says so
-  function moreHint() { const l = $('left'), c = $('crew'); l.classList.toggle('more', l.scrollHeight - l.clientHeight - l.scrollTop > 12); c.classList.toggle('more', c.scrollWidth - c.clientWidth - c.scrollLeft > 12); for (const e of [$('pbody'), $('pbody').querySelector('.pscroll')]) if (e) e.classList.toggle('more', /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight - e.clientHeight - e.scrollTop > 24); }
+  function moreHint() { const l = $('left'), c = $('crew'), m = $('mbox'); m.classList.toggle('more', m.scrollHeight - m.clientHeight - m.scrollTop > 24); l.classList.toggle('more', l.scrollHeight - l.clientHeight - l.scrollTop > 12); c.classList.toggle('more', c.scrollWidth - c.clientWidth - c.scrollLeft > 12); for (const e of [$('pbody'), $('pbody').querySelector('.pscroll')]) if (e) e.classList.toggle('more', /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight - e.clientHeight - e.scrollTop > 24); }
   $('pbody').addEventListener('scroll', moreHint, { passive: true, capture: true });
-  $('left').addEventListener('scroll', moreHint, { passive: true }); $('crew').addEventListener('scroll', moreHint, { passive: true });
+  $('mbox').addEventListener('scroll', moreHint, { passive: true }); $('left').addEventListener('scroll', moreHint, { passive: true }); $('crew').addEventListener('scroll', moreHint, { passive: true });
 
   // ---------- the grid ----------
   function cellPx() { return $('grid').clientWidth / N; }
