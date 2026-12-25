@@ -68,7 +68,7 @@
   CG.dirtiest = dirtiest;
 
   function log(st, text, o) { st.log.push(Object.assign({ r: st.round, text }, o || {})); if (st.log.length > 400) st.log.shift(); }
-  function ev(st, e) { st.ev.push(e); }
+  function ev(st, e) { for (const k in e) if (e[k] === undefined) delete e[k]; st.ev.push(e); } // no undefined fields: a save drops them anyway, and a port wants plain data
   // where a leader's standing comes from: free (everybody starts with it), people (your first crew), trips, build, run,
   // zeal, finds, other. The parts of a track always add up to it
   function trBy(st, s, k, g, n) { const p = st.P[s], b = p.trBy = p.trBy || {}, x = b[k] = b[k] || {}; x[g] = (x[g] || 0) + n; }

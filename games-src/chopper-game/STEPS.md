@@ -14,4 +14,4 @@
 12. Ship: done 2026-11-25, on the shelf since then (game-shelf/games.js; this is before the repo's history starts on 2026-11-30), version 3 now. The shelf copy was last made on 2026-12-24 and has the same files as this folder
 13. Andy plays: not done: nothing written down says Andy played it or corrected anything, and pipeline/LESSONS.md has no line from this game. If he has not played it yet, this line is "next"
 14. Weekly report: done 2026-12-13, in reports/2026-12-06.md and reports/2026-12-13.md (fun 17 of 25). A report of 2026-12-20 also has it, on the branch report/2026-12-20, which is not merged
-15. Unity-ready: not done: the unity check gives a warning, not a pass: the game has no api.js of its own (the check uses pipeline/adapters/chopper-game.api.js). Everything else in the check is right, and recorded games are in pipeline/golden/chopper-game
+15. Unity-ready: dropped by Andy 2026-12-25, "Ignore the unity check for all."

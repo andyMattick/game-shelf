@@ -14,4 +14,4 @@
 12. Ship: done 2026-12-22, version 14 (first on the shelf 2026-12-20). The shelf copy has the same files as this folder
 13. Andy plays: not done: Andy played it, also on a phone (his words of 2026-12-21 and 2026-12-22 are in DECISIONS.md), and each correction was built with a check. But none became a line in pipeline/LESSONS.md, which is what this step asks for
 14. Weekly report: done 2026-12-20, in the weekly report of that day (1,450 bot games, no errors, fun 15 of 25, unity and kit passed). That report is on the branch report/2026-12-20, which is not merged, so reports/ in this checkout does not have it
-15. Unity-ready: not done: the unity check gives a warning, not a pass: fields set to undefined in the game's event records ($.ev[].score). The rest is right (its own api.js, exact replay, saves, bots off the dice). No recorded games have been exported
+15. Unity-ready: dropped by Andy 2026-12-25, "Ignore the unity check for all."

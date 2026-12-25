@@ -15,4 +15,4 @@ This folder is on the shelf as `unconventional-thief`, version 1. It is Sam Matt
 12. Ship: done 2026-12-20, version 1, cover, blurb and the news line "New on the shelf: Sam Mattick's night-time break-in". The shelf copy matches this folder. No record that the live game was opened on a computer
 13. Andy plays: next: no correction from Andy or Sam after playing the shelf game is written down
 14. Weekly report: next: on the shelf since 2026-12-20, and the last report in reports/ is 2026-12-13. The game has no bots, so the report cannot play it as it is
-15. Unity-ready: not done: the unity check fails. The folder has no api.js, and the pipeline has no stand-in for it (pipeline/adapters)
+15. Unity-ready: dropped by Andy 2026-12-25, "Ignore the unity check for all."
