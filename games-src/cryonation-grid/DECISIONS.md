@@ -913,6 +913,7 @@ Version 24. Two picture judges had held the computer at 7 out of 10 for its smal
 - **What was wrong:** at 1280x800 most words in the build panel were under 12px. On a bigger screen nothing grew: at 1920x1080 the same small words, a small board and empty space.
 - **No word under 13px** on a computer (`--tx` in index.html). Side panels are wider, out of the empty space beside the board.
 - **The screen grows with the window** (`--z`, set by `fitZoom` in ui.js): 1280x800 is the base, never smaller, at most twice as big. At 1920x1080 everything is 1.35 times as big.
-- **A short window** (a laptop with the browser's bars): the board gets smaller so all of it can be seen; its top and bottom used to be cut off. There a small building shows its first number only; its card has the rest.
+- **A short window** (a laptop with the browser's bars): the board gets smaller so all of it can be seen; its top and bottom used to be cut off. The choices run down to the bottom of the window beside the crew, and the rivals' farms are drawn smaller.
 - Small buildings: the picture stands in the lower corner, off the name, and both numbers are whole.
 - `tests/regress-text.js` failed first, and checks five window sizes: words, the board, dragging, the map, pop-ups.
+- A second judge gave the computer 8 out of 10 (it was 7). Fixed from that list: the words on a pod card were wider than the card, and on a short window the leaders you can hit and "Learn a job" were out of view.
