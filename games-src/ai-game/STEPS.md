@@ -14,4 +14,4 @@
 12. Ship: next, the card on the shelf says "Coming soon" (game-shelf/games.js, soon: true, added 2026-11-25) and the game has no version number
 13. Andy plays: next
 14. Weekly report: done 2026-12-13, in reports/2026-12-06.md and reports/2026-12-13.md (kit went from fail to pass, fun 14 of 25). A report of 2026-12-20 also has it, on the branch report/2026-12-20, which is not merged
-15. Unity-ready: not done: the unity check fails. The bot's choice changes when only the dice still to come change (seeds 11 and 2027). The game has no api.js of its own (the check uses pipeline/adapters/ai-game.api.js)
+15. Unity-ready: dropped by Andy 2026-12-25, "Ignore the unity check for all."

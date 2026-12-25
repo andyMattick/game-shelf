@@ -91,7 +91,12 @@
     if (!S.stash && !S.away.length) {
       const fare = who.find(r => S.dest[r]);
       const goals = fare != null ? G.EXITS[S.dest[fare]].stops : G.openSafes(v, sec), what = fare != null ? `${N([fare])}'s way out to ${G.EXITS[S.dest[fare]].name}` : 'Your nearest safehouse';
-      if (goals.length) { const d = s => Math.min(...goals.map(x => D[s][x])), a = d(S.from), b = d(o.to); add('step', a === b ? `${what} is still ${many(b, 'move')} away.` : `${what}: ${many(a, 'move')} away → ${b}.`, [fare != null ? 'exit' : 'step'], b < a ? 1 : b > a ? -1 : 0); }
+      if (goals.length) { // counted with what the band can ride, before and after this ride (L3: it counted trains and horses they did not have)
+        const T0 = who.map(r => sec.tk[r]), used = k2 => legs.filter(x => x.tk === k2).length, legs = (o.legs || []).concat([{ to: o.to, tk: o.tk || 'h' }]), lf = o.legs && o.legs.length ? o.legs[0] : null;
+        const st0 = H.bandState(v, who, { mt: who.every(r => o.horse ? true : G.mtOf(sec, r)) }), st1 = H.bandState(v, who, { at: o.to, mt: who.every(r => S.mt[r]), s: Math.max(0, Math.min(...T0.map(t => t.s)) - used('s')), t: Math.max(0, Math.min(...T0.map(t => t.t)) - used('t')), b: Math.max(0, Math.min(...T0.map(t => t.b)) - used('b')), nc: who.some(r => S.nc[r]) });
+        const wa = H.way(goals, st0, lf || o.horse ? null : G.groupLegs(v, sec, who)), wb = H.way(goals, st1), a = wa ? wa.d : null, b = wb ? wb.d : null, nx = wb && wb.steps.length ? ` Next: ${H.wayWords({ steps: wb.steps.slice(0, 1) })}.` : '';
+        if (b == null) add('step', `${what} can't be reached from here with what you ride.`, [fare != null ? 'exit' : 'step'], -1);
+        else add('step', a === b ? `${what} is still ${many(b, 'move')} away.` : a == null ? `${what}: ${many(b, 'move')} away from here.` : `${what}: ${many(a, 'move')} away → ${b}.${b < a ? nx : ''}`, [fare != null ? 'exit' : 'step'], b < a ? 1 : b > a ? -1 : 0); }
       else add('step', 'The law has closed every safehouse. You can\'t stash money any more.', ['closed'], -1);
     }
     const left = who.filter(r => !S.away.includes(r)); if (left.length) {
@@ -109,7 +114,7 @@
   T.rob = (v, seat, who, o) => {
     const S = sim(v, seat, who, Object.assign({}, o, { rob: true })), k = kOf(v, seat), sec = v.secret, j = G.jobAt(v, o.to), L = [], add = (k2, t, why, m) => L.push({ k: k2, t, why, good: m === 1, bad: m === -1 });
     add('pay', `Posted pay: ${$(j.bags)}${S.crew.length > 1 ? `, or about ${$(S.each)} each` : ''}. ${outOf(goodOdds(v)).replace('about', 'About')} jobs pay it all.`, ['luck'], 1);
-    const f0 = G.fundOf(v, sec, k), f1 = Math.round((f0 + S.spare) / 10) * 10, tg = G.fundTarget(v, k);
+    const f0 = G.fundOf(v, sec, k), f1 = Math.round((f0 + S.spare) / 5) * 5, tg = G.fundTarget(v, k);
     add('fund', G.fundOpen(v, sec, k) ? `Stash that later, and the fund grows ${$(f0)} → ${$(f1)}.` : f1 >= tg ? `Stash that later, and the fund is full: ${$(f1)} of ${$(tg)}.` : `Stash that later, and the fund has ${$(f1)} of ${$(tg)}.`, ['fund'], 1);
     const nc = JJ.copsWaiting(v); if (nc) add('cops', `The law has ${many(nc, 'hidden officer')} waiting somewhere. This could be the place.`, ['officers'], -1);
     add('seen', `All ${who.length === 1 ? 'you ride with' : who.length} get recognized: no train or stagecoach without new clothes.`.replace('All you ride with get', `${H.names(v, who)} gets`), ['seen'], -1);

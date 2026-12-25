@@ -689,7 +689,42 @@ and what the posse sees (`data-tip-t`, `data-tip`), and a greyed one says why (`
 - `net.js`, `lobby.js`, `save.js`: the shared Game Shelf kit. `config.js`: prefix `jj`.
 - For browser tests: `window.JJ_TEST_SPEED` scales every beat; `window.__jj` exposes the UI state.
 
+## Waiting
+
+How much of a chase is spent watching others (Dec 25, 2026; the short chase, 16 rounds, at the game's own pace,
+measured in the browser on the flat map; my own moves made at once, so thinking time is not in these numbers).
+
+| Seat | Decisions on my turn, a round | Watching others, a round: average | longest | With Fast bots | With Skip |
+|---|---|---|---|---|---|
+| Both gangs against the bot posse | 2 to 5 (one for each band; 6 riders) | 26 s (five lawmen, about 5 s each) | 29 s | 12 s | under 1 s |
+| The posse against two bot gangs | 5 (one a lawman), plus hiding officers | 5 s (the gangs' travel-log beat, robberies) | 8 s | not measured | under 1 s |
+
+- Against bots a gang player watches about 26 s for every 2 to 5 choices: about 7 minutes of a 16-round chase. It is
+  nearly all the three beats a lawman (pick, route, ride: about a second each, Andy's rule of Nov 29), which are as
+  they were. What changed on Dec 25 is that Skip is there from the first moment of the bots' turn. A shorter pause
+  before each bot's move (450 ms to 150 ms) was tried and taken back: about a second in 27, inside the noise.
+- `tests/pacing-test.js` now closes my own robbery card before it presses Skip or taps the board, as a player
+  does: the card lies over both, and the test failed about one run in three on that (before these changes too).
+- Two people online (one the gangs, one the posse): not measured, no second person. The gang player waits for the
+  other's five lawman moves (their thinking, and at least the same beats, about 20 s); the posse player waits for
+  two to five band orders and sees one travel-log beat (about 5 s).
+- Not built, for Andy to decide: (1) the five lawmen could ride together when one player or the bot holds them all
+  (one pick, route, ride for the posse: about 6 s a round in place of 26). It changes what a gang player can read:
+  today each lawman's ride is seen before the next one starts. (2) The two gangs could give their orders at the same
+  time when two people ride them: they already cannot see each other. It changes nothing a player knows, but the
+  second gang no longer sees whether the first one's robbery tripped a trap before it rides. (3) The posse could
+  plan while the gangs ride; it would then choose without this round's travel log, which is a rule change.
+
 ## Tests
+
+- `NODE_PATH=$(npm root -g) node tests/fresh-test.js`: the first-time player's and the picture judge's findings of
+  Dec 25 on a phone held upright (390x844): the board's height, the Now line and the first ride in view, the dock's
+  order and folds, rider cards that fit; the way out named ride by ride and counted with what the band rides; the
+  catch card and the round it names; one count of rounds left; no line naming a lawman the caption is not on; the
+  one-line reports banner. Its second part: "Ride out" in view on the start screen; a caught rider not named or lit
+  as a choice; the job a ride brings nearer; horse first; the paid-bribe line; the Double ride hint and its two rides;
+  one stash figure in the list and on the card; the way-out toast; the folded button help; a note that keeps off the
+  side panel; Skip through the whole of the posse's turn; the end sheet's words for a gang that lost.
 
 - `node tests/sim.js 1200` all-bot games: rules checked on every action, the posse's reckoning always contains the
   truth, peek check (move his secret elsewhere; a lawman bot's move must not change), the online split (public state

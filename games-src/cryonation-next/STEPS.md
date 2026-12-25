@@ -14,4 +14,4 @@
 12. Ship: done 2026-12-20, version 4 of cryonation on the shelf ("replace the shelf game with the rebuild"). Taken off on 2026-12-21, when the grid game replaced it
 13. Andy plays: not done: nothing written down says Andy played this version or corrected anything in it. It was live for one day
 14. Weekly report: done 2026-12-20, in the weekly report of that day (300 bot games, no errors, fun 18 of 25; unity and kit failed). That report is on the branch report/2026-12-20, which is not merged. No later report will have it: it is not on the shelf
-15. Unity-ready: not done: the unity check fails. A faction bot's first answer to an order changes when only the dice still to come change (seeds 11 and 2027)
+15. Unity-ready: dropped by Andy 2026-12-25, "Ignore the unity check for all."
