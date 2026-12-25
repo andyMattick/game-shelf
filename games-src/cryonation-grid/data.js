@@ -327,7 +327,7 @@
       ai: { name: 'Conscription', short: 'One leader: {n} to the AI\'s mission', text: '{n} of one leader\'s colonists work the AI\'s mission next round.' },
       planet: { name: 'Collapse', short: 'Mining crews 1 hurt; one leader {2n}', text: 'A collapse: every leader with a crew at a Mining place has 1 hurt; one leader has {2n} hurt.' } },
     'engineer+farmer': { id: 'brownout', name: 'Brownout', n: 1,
-      ai: { name: 'Climate throttled', short: 'Pot −{2n}◌; one leader −{n}◌ −{n}✿', text: 'Climate control is throttled: the pot loses {2n} water, and one leader {n} water and {n} food.' },
+      ai: { name: 'Climate throttled', short: 'Pot −{2n}💧; one leader −{n}💧 −{n}✿', text: 'Climate control is throttled: the pot loses {2n} water, and one leader {n} water and {n} food.' },
       planet: { name: 'Frost', short: 'One leader\'s farms and power −1', text: 'Frost: one leader\'s food and energy buildings make 1 less next round.' } },
     'farmer+miner': { id: 'spoiled', name: 'Spoiled Ground', n: 1,
       ai: { name: 'Soil Survey', short: 'HALCYON claims {n} of one leader\'s plots', text: 'HALCYON claims {n} of one leader\'s open plots (an empty one; else a plot they have yet to open).' },
@@ -395,7 +395,7 @@
       { id: 'devotion', name: 'Does what HALCYON says', min: 0, max: 1 },
       { id: 'trust', name: 'Leans to HALCYON', min: 2, max: 3 },
       { id: 'unease', name: 'Torn', min: 4, max: 8 },
-      { id: 'doubt', name: 'Leans to on our own', min: 9, max: 10 },
+      { id: 'doubt', name: 'Leans our own way', min: 9, max: 10 },
       { id: 'dread', name: 'On our own', min: 11, max: 12 }
     ] };
 
