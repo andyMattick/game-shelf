@@ -258,7 +258,7 @@ const TOPIC = {
   // an issue: how it is won, and what a tie does
   best: () => ({ q: 'How do I win an issue?', t: 'Have the best number on it. Some issues want low, some high, some near 5.', next: { topic: 'win', q: VOTES } }),
   look: () => ({ q: 'What should I look for?', t: 'A card that names an issue there, with the kind of number it wants.', next: { topic: 'win', q: SO } }),
-  tie: (g, me, a) => (a.mine ? { q: 'What does a tie get me?', t: 'If your number is as good as theirs, you get all the votes for that issue.', next: { topic: 'win', q: VOTES } } : { q: 'What if I tie them?', t: 'They get all the votes for that issue, and you get none.', next: { topic: 'win', q: VOTES } }),
+  tie: (g, me, a) => (a.mine ? { q: 'What does a tie get me?', t: 'Match their number and you get all the votes for that issue.', next: { topic: 'win', q: VOTES } } : { q: 'What if I tie them?', t: 'They get all the votes for that issue, and you get none.', next: { topic: 'win', q: VOTES } }),
   aim: () => ({ q: 'So what do I do?', t: 'Play for the other issues there, or go to another State.', next: { topic: 'win', q: SO } }),
   card: (g, me, a) => {
     const c = card(g, me, a.cid, a.sid); if (c.blocked) return { q: 'Why not here?', t: c.blocked, next: { topic: 'win', q: SO } };
