@@ -137,6 +137,7 @@ Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once 
 - **A tap-twice confirm is keyed by the button's job, never by its label:** a label with a live price changes between taps, so the second tap looks like a new button. Pinwheel, Dec 5, 2026 (Coach Spare's Buy never confirmed). (Could be a check: a browser test that taps twice while the label changes.)
 - **A check that keys on a file name must also check what the file is:** four games (Last Stand, Legions of Rome, Midnight Manor, Rust Runners) have their own code-drawn `art.js`, and the kit check took it for the picture hook and asked for a manifest; recopying the kit file, as it suggested, would have wiped their art. Weekly report follow-up, Dec 6, 2026. [kit: art hook marker]
 - **Keep `api.js` at the top of the game's folder, even when the engine lives in `src/`.** Weekly report, Dec 20, 2026: Dead Reckoning's `src/api.js` is invisible to the unity check, so the gate reports "no api.js" and skips every engine check. (Could be a check: look for `api.js` in the folders `index.html` loads scripts from.)
+- **Nobody but Andy skips a step.** Every step of `STEPS.md` is done and written down for every game; a script fails when one is missing. (Andy, Dec 24, 2026: "You don't get to choose which steps we use", after CryoNation was built without the less-waiting step and he had to ask for choosing at the same time himself.)
 
 ## Working with helpers (Dec 24 and 25, 2026; the rules are in `AGENTS.md`)
 

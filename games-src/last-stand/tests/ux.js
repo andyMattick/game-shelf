@@ -11,6 +11,8 @@
 //   5. intents: a space's card says "Likely target: ..." once the race's goal is confirmed; a pod's countdown reads the
 //      same on the map, the card, the alerts and the city panel; the tour replays from the ☰ menu, How to play opens;
 //   6. an alien player's first war: no resistance tour; its race, its council, its landing, and its 💡 advice line.
+//   7. a first war whose round 1 has no new troops to place (about 1 war in 4): the tour's advisors step still
+//      highlights something you can see, and "Try it (1 of 4)" still gives you something to do; the war is untouched.
 // Tap targets are at least 44 px; no page errors. It serves the game folder itself on a free port (or uses LS_URL).
 // Pictures only when asked: LS_SHOTS=1 (tests/shots/ux-<size>-*.jpg). Page timers run 8 times faster.
 const { chromium } = require('playwright');
@@ -35,10 +37,10 @@ const said = p => p.evaluate(() => window.__said.slice());
 
 // in the page: the first war's seed (a round with new troops to place), 8 times faster timers, the notes shown in the
 // dock's top line and the counters that pulsed; and staged wars
-const INSTALL = () => {
+const INSTALL = seed0 => {
   const real = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => real(f, (ms || 0) / 8, ...a);
   window.LS_TOAST_MS = 4000; let first = true, x = 7; const rv = Crypto.prototype.getRandomValues;
-  Crypto.prototype.getRandomValues = function (a) { if (!(a instanceof Uint32Array)) return rv.call(this, a); for (let i = 0; i < a.length; i++) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; a[i] = a.length === 1 && first ? 7 : x; } if (a.length === 1) first = false; return a; };
+  Crypto.prototype.getRandomValues = function (a) { if (!(a instanceof Uint32Array)) return rv.call(this, a); for (let i = 0; i < a.length; i++) { x = (Math.imul(x, 1103515245) + 12345) >>> 0; a[i] = a.length === 1 && first ? (seed0 || 7) : x; } if (a.length === 1) first = false; return a; };
   window.__said = []; window.__bumps = [];
   document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
     const t = document.getElementById('ticker'); if (t.classList.contains('flash')) { const s = t.textContent; if (window.__said[window.__said.length - 1] !== s) window.__said.push(s); }
@@ -65,7 +67,13 @@ async function run(kind, url) {
     // a real tap (phone) or click (desktop) on a space of the map
     const spot = x => p.evaluate(x => { const r = document.querySelector(`#svgBox [data-x="${x}"] circle`).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, x);
     // (the mouse first leaves the map, Escape closes a card, and the map's glide ends, so the card of the space it was resting on is not in the way)
-    const tapMap = async x => { if (kind === 'desktop') { await p.mouse.move(2, 2); await sleep(50); await p.keyboard.press('Escape'); } let [a, c] = await spot(x); for (let i = 0, same = 0; i < 40 && same < 2; i++) { await sleep(50); const [d, e] = await spot(x); same = d === a && e === c ? same + 1 : 0; [a, c] = [d, e]; } if (kind === 'phone') await p.touchscreen.tap(a, c); else await p.mouse.click(a, c); await sleep(120); };
+    // A second tap on the same spot within the map's double-tap time (400 ms, ui.js) is a double-tap: it zooms in and is
+    // not a tap on the space (unless you are placing troops or marking spaces). Two taps the test means as two taps
+    // are kept apart by that much, as a player's are.
+    let last = null;
+    const tapMap = async x => { if (kind === 'desktop') { await p.mouse.move(2, 2); await sleep(50); await p.keyboard.press('Escape'); } let [a, c] = await spot(x); for (let i = 0, same = 0; i < 40 && same < 2; i++) { await sleep(50); const [d, e] = await spot(x); same = d === a && e === c ? same + 1 : 0; [a, c] = [d, e]; }
+      if (last && Math.hypot(a - last.a, c - last.c) < 34 && await p.evaluate(() => { const S = window.__ls.S; return !S.placeK && !S.aMode && S.wallFrom == null; })) while (Date.now() - last.t < 450) await sleep(20);
+      if (kind === 'phone') await p.touchscreen.tap(a, c); else await p.mouse.click(a, c); last = { t: Date.now(), a, c }; await sleep(120); };
     // open a staged war, and let the map settle (its zoom glides back)
     const stage = async (o, src, viewer) => { const r = await p.evaluate(([o, src, v]) => window.__stage(o, src, v), [o, src, viewer || 0]); await sleep(450); return r; };
     await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); localStorage.setItem('ls:fast', 'true'); });
@@ -148,7 +156,7 @@ async function run(kind, url) {
     // take every one off: the order explains itself instead of doing nothing
     await click(p, '#panel .acts .uchip'); const dig = await p.evaluate(() => { const b = [...document.querySelectorAll('#panel .acts .btn')].find(e => /Dig in/.test(e.textContent)); const g = b.getAttribute('aria-disabled'); b.click(); return g; }); await sleep(60);
     ok(dig === 'true' && (await said(p)).includes('Pick units first.') && !(await orders(p)).length, `${kind}: with nobody picked an order looks greyed out, and tapping it says "Pick units first."`);
-    await click(p, '#panel .acts .uchip'); await click(p, '#panel .acts .uchip'); await tapMap(sc.foe); await click(p, '#atkGo'); ok((await orders(p)).length === 1 && (await orders(p))[0].endsWith(`→ ${sc.foeName}`), `${kind}: Attack sets the order: "${(await orders(p)).join()}"`);
+    await click(p, '#panel .acts .uchip'); await click(p, '#panel .acts .uchip'); await tapMap(sc.foe); ok(await waitFor(p, () => { const b = document.getElementById('atkGo'); return !!b && b.offsetWidth > 0 && !b.disabled && window.__ls.zoom.z === 1; }, null, 3000), `${kind}: a second tap on the enemy asks again, and doesn't zoom the map`); await click(p, '#atkGo'); ok((await orders(p)).length === 1 && (await orders(p))[0].endsWith(`→ ${sc.foeName}`), `${kind}: Attack sets the order: "${(await orders(p)).join()}"`);
 
     // ---- 4. a resource beat: burn a nest ----
     const ns = await stage({ at: 'plan', war: { races: ['swarm', 'takers', 'reef'] } }, QUIET + `
@@ -206,10 +214,43 @@ async function run(kind, url) {
   finally { await b.close(); }
   ok(!errs.length, `${kind}: no page errors${errs.length ? ': ' + errs.slice(0, 6).join(' | ') : ''}`);
 }
+// ---- 7. a first war with no new troops in round 1 (seed 5): the tour and the tutorial still hold ----
+async function noTroops(kind, url) {
+  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ARGS }), errs = [];
+  try {
+    const ctx = await b.newContext(kind === 'phone' ? PHONE : DESK), p = await ctx.newPage(); p.setDefaultTimeout(30000);
+    p.on('pageerror', e => errs.push(`${kind} PAGEERR ${e.message}`));
+    await p.goto(url); await p.evaluate(() => { localStorage.clear(); localStorage.setItem('arcade:profile', JSON.stringify({ name: 'Rosa' })); localStorage.setItem('ls:fast', 'true'); });
+    await p.addInitScript(INSTALL, 5); await p.reload();
+    await click(p, '#startBots');
+    ok(await waitFor(p, () => !document.getElementById('coach').classList.contains('hidden')), `${kind}, no new troops: the guided tour starts by itself`);
+    // (the bots place while the tour shows; once only you are left to press Done, the war must stay as it is)
+    ok(await waitFor(p, () => { const w = window.__ls.S.game.wait; return w.kind === 'place' && !w.opening && w.who.every(s => s === 0 || w.seal[s] != null) && w.seal[0] == null; }), `${kind}, no new troops: the bots have placed; the war waits for you`);
+    const war = () => p.evaluate(() => JSON.stringify(window.__ls.S.game)), w0 = await war();
+    ok(await p.evaluate(() => { const L = window.__ls, st = L.S.game; return st.round === 1 && st.wait.kind === 'place' && !L.E.humanPools(st).length && !L.advise().length; }), `${kind}, no new troops: round 1 has no troops to place, and no advisor has an idea yet`);
+    const TOUR = await p.evaluate(() => window.__ls.H.TOUR.map(t => ({ t: t.t, at: t.at.slice(1) }))), miss = []; let note = null, sm = [];
+    for (let i = 0; i < TOUR.length; i++) {
+      const c = await coach(p); if (!(c.vis && c.title === TOUR[i].t && c.hi === TOUR[i].at && c.seen && (!c.over || TOUR[i].at === 'stage'))) miss.push(JSON.stringify(c));
+      if (TOUR[i].at === 'advisors') { note = await p.evaluate(() => { const e = document.getElementById('advisors'), r = e.getBoundingClientRect(); return { text: e.textContent.replace(/\s+/g, ' ').trim(), on: r.width > 20 && r.height > 20 && r.top >= 0 && r.bottom <= innerHeight + 1 }; }); sm = await small(p, '#advisors button'); }
+      await click(p, '#tNext'); await sleep(60);
+    }
+    ok(!miss.length, `${kind}, no new troops: its ${TOUR.length} steps each highlight their target and don't cover it${miss.length ? ': ' + miss.join(' ') : ''}`);
+    ok(!!note && note.on && /advisors/i.test(note.text) && /No new troops/.test(note.text) && /orders/.test(note.text) && !sm.length, `${kind}, no new troops: the advisors' panel is on screen and says what they will do, and when: "${note && note.text}"`);
+    ok(await text(p, '#advisors') === '' && await p.evaluate(() => document.getElementById('advisors').offsetHeight === 0), `${kind}, no new troops: after the tour that note is gone`);
+    let hint = await text(p, '#hint .txt');
+    ok(/Try it \(1 of 4\)/.test(hint) && /No new troops/i.test(hint) && /Done/.test(hint) && await p.evaluate(() => { const d = document.getElementById('doneBtn'); return !!d && d.offsetWidth > 0 && !d.disabled && !d.getAttribute('aria-disabled'); }), `${kind}, no new troops: then you try it, and there is something to do: "${hint}"`);
+    ok(await war() === w0, `${kind}, no new troops: the tour changed nothing in the war`);
+    await click(p, '#doneBtn'); ok(await myStep(p, 'plan'), `${kind}, no new troops: Done, and it is time for orders`);
+    hint = await text(p, '#hint .txt'); const say = await text(p, '#advisors .say');
+    ok(/Try it \(2 of 4\)/.test(hint) && !!say, `${kind}, no new troops: the tutorial moves on, and the advisors speak up as promised: "${hint}" / "${say}"`);
+  } catch (e) { ok(false, `${kind}, no new troops: the test threw: ${e.message.split('\n')[0]} ${(e.stack.match(/ux\.js:\d+/) || [''])[0]}`); }
+  finally { await b.close(); }
+  ok(!errs.length, `${kind}, no new troops: no page errors${errs.length ? ': ' + errs.slice(0, 6).join(' | ') : ''}`);
+}
 // whatever happens, it ends
 setTimeout(() => { console.log('FAIL the test took more than 4 minutes'); process.exit(1); }, 240000).unref();
 (async () => {
   let srv = null, url = process.env.LS_URL; if (!url) { srv = await serve(); url = `http://127.0.0.1:${srv.address().port}/index.html`; }
-  for (const k of which === 'both' ? ['desktop', 'phone'] : [which]) await run(k, url);
+  for (const k of which === 'both' ? ['desktop', 'phone'] : [which]) { if (process.env.LS_ONLY !== '7') await run(k, url); await noTroops(k, url); }
   if (srv) srv.close(); console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);
 })();

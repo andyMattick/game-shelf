@@ -276,6 +276,8 @@ window.ARCADE_UPDATES = {
   }
  ],
  "jesse-james": [
+  {"date": "2026-12-25", "text": "A double ride never leads to a dead end: a first ride with no second ride after it is not lit. How to play now describes the two rival gangs."},
+  {"date": "2026-12-25", "text": "When lawmen block every open trail, the game now says so and lights the Back trail button. Watch, Why?, Share money and the report buttons explain themselves."},
   {"date": "2026-12-25", "text": "Against bots as the outlaws, you now see your gang's last ride of the round, its ticket and what the job paid, before the screen turns to the other gang."},
   {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-22", "text": "Every choice says what it does to you before you make it. Tap Why? and ask the next question, down to how you win. Each turn opens with what changed since your last one."},
@@ -342,6 +344,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-stand": [
+  {"date": "2026-12-25", "text": "When a war starts with no new troops, the tour now shows where your advisors will speak, and the first tutorial line says to press Done."},
   {"date": "2026-12-25", "text": "Fixed: Pause now really holds the round, so no battle goes by behind it. The countdown for captured people says the same number everywhere. Skip stays on the screen on a phone. Two tabs of one browser no longer freeze. Tidier wording, and How to play explains Skip and Fast bots."},
   {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
@@ -589,4 +592,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":13,"iron-fronts":8,"last-stand":13,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":15,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};

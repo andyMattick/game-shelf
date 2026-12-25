@@ -18,6 +18,8 @@ Need something outside your folder (the shelf's blurb, the news line, a shared f
 ## The rules
 Every game follows `game-shelf/GAME-CONTRACT.md`. The ones that come up most:
 - It works on a phone and on a computer, and nothing is cut off.
+- If people play together, let them choose at the same time wherever the order doesn't matter. Say in the README, under
+  "Waiting", how much of the game is spent watching others (or "nobody waits").
 - Pause, save and come back still work, and **old saves still load**.
 - Leave `config.js`, `net.js`, `save.js` and `lobby.js` in your folder alone. They are shared copies.
 - A game only reads and writes its own saved things. It never touches another game's saves, sign-ins or the shelf.

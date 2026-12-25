@@ -1,6 +1,6 @@
 # How the lead uses helper agents
 
-The steps of making a game are in `README.md`. This file is about the agents that do them: which
+The steps of making a game are in `STEPS.md` and `README.md`. This file is about the agents that do them: which
 jobs go to a helper, how a brief is written, and how a report is checked before anything ships. Andy asked for it on
 Dec 25, 2026. It is written for current models, which follow a brief closely and can carry a long job alone; much of
 what older briefs needed (pressure words, step-by-step scripts, "be thorough") now makes the work worse.

@@ -1025,7 +1025,7 @@
   }
   function renderAdvisors() {
     const box = $('#advisors'); box.innerHTML = '';
-    const list = advisorList(); if (!list.length || S.sel) return;   // one thing at a time: while you have troops picked, the advisors wait
+    const list = advisorList(); if (!list.length || S.sel) return tourNote(box);   // one thing at a time: while you have troops picked, the advisors wait
     const key = S.game.round + ':' + S.game.wait.kind; if (S.advKey !== key) { S.advKey = key; S.advI = 0; }
     if (S.advI >= list.length) S.advI = 0;
     const a = list[S.advI], T = ADV.member(a.who);
@@ -1042,6 +1042,16 @@
     if (list.length > 1) { const nx = el('button', 'btn small ghost nav', `Idea ${S.advI + 1} of ${list.length} ▸`); nx.setAttribute('aria-label', 'Another idea'); nx.onclick = () => { S.advI = (S.advI + 1) % list.length; refresh(); }; row.appendChild(nx); }
     card.appendChild(row); box.appendChild(card);
     learnTip('ui:advisors');
+  }
+  // the tour's "Your advisors" step when no advisor has an idea (round 1 with no new troops to place, about 1 war in 4;
+  // or the tour replayed while you wait): the panel is shown anyway, saying what they will do and when, so the step
+  // never points at nothing. Words on the screen only: the war is not touched.
+  function tourNote(box) {
+    const old = box.querySelector('.tournote'); if (old) old.remove();
+    if (!S.tour || !S.game || H.TOUR[S.tour.i].at !== '#advisors' || box.querySelector('.adv')) return;
+    const w = S.game.wait, none = S.viewer === HUMAN && w && w.kind === 'place' && w.seal[HUMAN] == null && !advisorList().length;
+    const n = el('div', 'adv tournote', `<p class="who">Your advisors</p><p class="say">${none ? 'No new troops this round, so they have nothing to suggest yet. Their first ideas come with your orders, right after you press Done.' : 'Nothing to suggest right now. Their ideas show here when you have troops to place or orders to give.'}</p>`);
+    n.style.display = 'block'; n.style.setProperty('--c', 'var(--amber2)'); box.appendChild(n);
   }
   // "Do it": set the suggestion up (an order, a placement, Field Guide picks, a Share intel) and jump the map there;
   // the player still presses Done
@@ -1131,7 +1141,8 @@
   function dockPlaceHuman(st, hint, panel) {
     const d = newDraft(HUMAN, 'place'), ez = easyFocus(), pools = E.humanPools(st).filter(p => ez == null || p.kind !== 'city' || p.c === ez);
     const left = pools.some(pool => ['g', 'h', 'f'].some(k => (pool.u[k] || 0) > d.plan.place.filter(q => q[4] === pool.i && q[0] === k).reduce((m, q) => m + q[3], 0)));
-    const coachTxt = left && !S.placeK ? coachLine(st) : null;
+    const none = !left && !d.plan.place.length;   // nothing to place this round: the tutorial's first line says so, and what to press
+    const coachTxt = (left || none) && !S.placeK ? coachLine(st, none) : null;
     hint.innerHTML = `<span class="txt"><span class="step">Place troops</span>${coachTxt || (!pools.length ? 'No new troops this round. Press <b>Done</b>.' : S.placeK ? 'Now tap a <b>green</b> space on the map.' : left ? 'Tap a troop below, then a <b>green</b> space. Then <b>Done</b>.' : 'All placed. Press <b>Done</b>.')}</span>`; if (coachTxt) coachSkip(hint); cardStack(st, hint);
     for (const pool of pools) {
       const g = st.cards.guer[pool.i], label = g.kind === 'rally' ? (g.id === 'rally' ? 'Reinforcements' : g.name) : g.name;
@@ -1857,19 +1868,19 @@
   function startTour() { if (Watch.on) return; S.tour = { i: 0 }; renderTour(); }
   function renderTour() {
     const box = $('#coach'); document.querySelectorAll('.coachHi').forEach(e => e.classList.remove('coachHi'));
-    if (!S.tour) { box.classList.add('hidden'); return; }
+    if (!S.tour) { box.classList.add('hidden'); tourNote($('#advisors')); return; }
     const t = H.TOUR[S.tour.i]; box.classList.remove('hidden');
     box.innerHTML = `<p><b>${esc(t.t)}</b> (${S.tour.i + 1}/${H.TOUR.length})</p><p>${esc(t.x)}</p><div class="cb"><button class="btn small ghost" id="tSkip">Skip tour</button><span style="flex:1"></span><button class="btn small go" id="tNext">${S.tour.i + 1 < H.TOUR.length ? 'Next' : 'Done'}</button></div>`;
-    const tg = document.querySelector(t.at); if (tg) tg.classList.add('coachHi');
+    tourNote($('#advisors')); const tg = document.querySelector(t.at); if (tg) tg.classList.add('coachHi');
     box.querySelector('#tSkip').onclick = () => { S.tour = null; store.set('ls:tour', 'done'); renderTour(); afterTour(); };
     box.querySelector('#tNext').onclick = () => { S.tour.i++; if (S.tour.i >= H.TOUR.length) { S.tour = null; store.set('ls:tour', 'done'); afterTour(); } renderTour(); };
   }
   // ---------- the first-turn tutorial: four "Try it" steps in the instruction line (it can be skipped and replayed) ----------
   function afterTour() { if (S.game && S.viewer === HUMAN && store.get('ls:coach', null) !== 'done' && S.game.phase === 'play') { S.coach = { i: S.game.step === 'place' ? 0 : 1 }; } showTip(); refresh(); }
   function coachEnd() { S.coach = null; store.set('ls:coach', 'done'); setTimeout(showTip, 50); }
-  function coachLine(st) {
+  function coachLine(st, none) {
     const C = S.coach; if (!C || S.viewer !== HUMAN || !st.wait) return null; const w = st.wait, sealed = w.seal[HUMAN] != null;
-    if (w.kind === 'place') { if (C.i > 0) return null; if (sealed) { C.i = 1; return null; } return '<b>Try it (1 of 4):</b> new troops! Tap one below, then a <b>green</b> space. Then <b>Done</b>.'; }
+    if (w.kind === 'place') { if (C.i > 0) return null; if (sealed) { C.i = 1; return null; } return none ? '<b>Try it (1 of 4):</b> no new troops this round, so there is nothing to place. Press <b>Done</b> to go on to your orders.' : '<b>Try it (1 of 4):</b> new troops! Tap one below, then a <b>green</b> space. Then <b>Done</b>.'; }
     if (w.kind !== 'plan') return null;
     if (C.i === 0) C.i = 1;
     const d = draftOf(HUMAN, 'plan'), has = d && d.plan && d.plan.orders.length;
