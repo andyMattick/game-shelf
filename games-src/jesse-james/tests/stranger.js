@@ -1,42 +1,60 @@
-// A first game as a stranger, with real touch taps only: the tour (Next to the end, or Try it now), then every turn the
-// top Best ride and the first way to go, closing each card with its own button. Screenshots every few turns.
-//   NODE_PATH=/opt/npm-tools/node_modules node tests/stranger.js [jesse|posse|gang] [outdir] [maxTurns]
+// A first game as a stranger, with real touch taps only, in today's game (Gang v Gang, rival gangs, as setup offers
+// it): the guided tour found in the ☰ menu (Next to the end, with its "Try it now" ride), then every turn the top Best
+// ride and the first way to go, closing each card with its own button.
+//   NODE_PATH=$(npm root -g) node tests/stranger.js [gangs|posse|land] [turns|long]
+// gangs: both gangs on a phone (390x664); posse: the posse on a phone; land: both gangs on a phone held sideways
+// (844x390). No second argument: the first 10 turns (about a minute); a number: that many; long: the whole chase, to
+// the result sheet. Every turn is played and checked the same way however many there are: each tap has to do something.
+// SHOTS=<dir> saves a picture every few turns there (stranger-<who>-*.jpg); without it nothing is written.
 const { chromium } = require('playwright'); const sleep = ms => new Promise(r => setTimeout(r, ms));
-const URL = require('./serve.js').url, WHO = process.argv[2] || 'jesse', OUT = (process.argv[3] || '/tmp/jj-stranger') + '/', MAX = +process.argv[4] || 40;
-require('fs').mkdirSync(OUT, { recursive: true });
+const kit = require('./play-kit.js');
+const WHO = { jesse: 'gangs', gang: 'land' }[process.argv[2]] || process.argv[2] || 'gangs', LONG = process.argv[3] === 'long', MAX = LONG ? 1e9 : +process.argv[3] || 10;
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const land = WHO === 'gang', W = land ? 844 : 390, H = land ? 390 : 664, errs = [], notes = []; notes.push = (...a) => { a.forEach(x => console.log(x)); return Array.prototype.push.apply(notes, a); };
+  const b = await kit.launch(chromium);
+  const land = WHO === 'land', W = land ? 844 : 390, H = land ? 390 : 664, errs = [], notes = []; const note = x => { console.log(x); notes.push(x); };
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }); const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message));
-  const shot = async n => { await sleep(500); await p.screenshot({ path: OUT + WHO + '-' + n + '.png' }); };
-  await p.goto(URL); await p.evaluate(() => { localStorage.clear(); window.JJ_TEST_SPEED = 0.3; }); await p.reload(); await sleep(600);
-  if (WHO === 'posse') await p.tap('#sidePick [data-s=l]'); if (WHO === 'gang') await p.tap('#modePick [data-g=gang]');
-  await shot('00-setup'); await p.tap('#startBots');
-  // tour: Next until it asks for a real ride or ends
-  for (let i = 0; i < 14; i++) { await sleep(900); const s = await p.evaluate(() => { const c = document.querySelector('#coach'); return c && c.offsetParent ? c.dataset.step : null; }); if (!s) break; if (i === 0) await shot('01-tour'); if (s === 'try') { await shot('02-tour-try'); break; } const n = await p.$('#coach [data-next]'); if (!n) break; await n.tap(); }
-  let turn = 0, last = '';
+  const shot = kit.shooter(p, `stranger-${WHO}-`);
+  await kit.start(p, { side: WHO === 'posse' ? 'l' : 'j', speed: 0.3, touch: true, gl: !!kit.SHOTS, title: () => shot('00-setup') });
+  // what a tap can change: the sheet on top, the tour's step, the open choice, the menu, and the chase itself
+  const KEY = () => { const g = __jj.S.game, F = __jj.full(), c = document.querySelector('#coach'), ov = [...document.querySelectorAll('#overlayRoot .overlay')]; return [g.phase, g.turn, g.fx.seq, F && F.secret && F.secret.gfx ? F.secret.gfx.seq : '', __jj.S.choice ? __jj.S.choice.to : '', c && !c.classList.contains('hidden') ? c.dataset.step : '', ov.length, ov.length ? ov[ov.length - 1].textContent.length : '', document.querySelectorAll('.trickNote').length, __jj.S.gsel ? __jj.S.gsel.who.join('') + '@' + __jj.S.gsel.at : ''].join(':'); };
+  const changed = k0 => p.waitForFunction(([f, k]) => new Function('return (' + f + ')()')() !== k, [KEY.toString(), k0], { timeout: 8000, polling: 50 }).then(() => true).catch(() => false);
+  const tap = async (el, what) => { const k0 = await p.evaluate(KEY); await el.scrollIntoViewIfNeeded().catch(() => {}); const hit = await el.tap({ timeout: 5000 }).then(() => true).catch(e => (note(`tap blocked on ${what}: ` + (e.message.match(/<[^>]+>[^\n]*intercepts/) || [e.message.split('\n')[0]])[0].slice(0, 140)), false)); if (!hit) return false; const did = await changed(k0); if (!did) note(`tapped ${what} but nothing happened`); return did; };
+  const first = await p.waitForFunction(() => { const g = __jj.S.game; return g.phase === 'play' && __jj.canAct() && !__jj.R.busy(); }, null, { timeout: 60000 }).then(() => true).catch(() => false);
+  ok(first, `${WHO}: my first move comes`);
+  // the tour doesn't start by itself (Dec 22): a stranger finds it in the menu
+  let dead = 0, tour = [];
+  ok(await tap(await p.$('#menuBtn'), '☰') && await tap(await p.$('#mTour'), 'the guided tour in the menu') && await p.evaluate(() => !document.querySelector('#coach').classList.contains('hidden')), `${WHO}: the guided tour starts from ☰`);
+  await shot('01-tour');
+  let turn = 0, last = '', tries = 0;
   for (let k = 0; k < 6000 && turn < MAX; k++) {
     const st = await p.evaluate(() => { const g = __jj.S.game; if (!g) return { s: 'none' }; if (g.phase === 'over') return { s: 'over' };
-      const ov = document.querySelector('#overlayRoot .overlay'); if (ov) { const t = ov.querySelector('h2'); return { s: 'overlay', t: t ? t.textContent : ov.textContent.slice(0, 60) }; }
+      const ovs = document.querySelectorAll('#overlayRoot .overlay'), ov = ovs[ovs.length - 1]; if (ov) { const t = ov.querySelector('h2'); return { s: 'overlay', t: t ? t.textContent : ov.textContent.slice(0, 60) }; }
       const nw = document.querySelector('.trickNote'); if (nw) return { s: 'note' };
-      const co = document.querySelector('#coach'); if (co && co.getClientRects().length && getComputedStyle(co).display !== 'none' && getComputedStyle(co).visibility !== 'hidden' && co.dataset.step !== 'try') return { s: 'coach', step: co.dataset.step };
-      if (!__jj.canAct() || __jj.R.busy()) return { s: 'wait' };
+      const co = document.querySelector('#coach'); if (co && !co.classList.contains('hidden') && co.dataset.step !== 'try') return { s: 'coach', step: co.dataset.step };
+      if (!__jj.canAct() || __jj.R.busy() || __jj.S.acting) return { s: 'wait' };
       const now = [...document.querySelectorAll('#hint *')].map(x => x.textContent).find(t => /Now:/.test(t)) || '';
-      return { s: 'act', now: now.slice(0, 160), round: g.slot, choice: !!document.querySelector('#choiceBox') }; });
+      return { s: 'act', now: now.slice(0, 160), round: g.slot, choice: !!document.querySelector('#choiceBox'), trying: !!co && !co.classList.contains('hidden') }; });
     if (st.s === 'over') break;
-    if (st.s === 'overlay') { if (st.t !== last) { notes.push('card: ' + st.t); last = st.t; await shot(String(turn).padStart(2, '0') + '-card'); }
-      const bt = await p.$('#overlayRoot .overlay [data-close]') || await p.$('#overlayRoot .overlay .ends button') || await p.$('#overlayRoot .overlay button'); if (bt) await bt.tap({ timeout: 5000, force: true }).catch(() => {}); await sleep(400); continue; }
-    if (st.s === 'coach') { if (!notes.includes('tour ' + st.step)) { notes.push('tour ' + st.step); await shot('01-tour-' + st.step); } const n = await p.$('#coach [data-next]') || await p.$('#coach [data-done]') || await p.$('#coach .go'); if (n) await n.tap({ timeout: 5000, force: true }).catch(async e => { notes.push('tour Next tap blocked on ' + st.step + ': ' + (e.message.match(/<[^>]+>[^\n]*intercepts/) || [''])[0].slice(0, 140)); await shot('blocked-' + st.step); await n.evaluate(x => x.click()); }); else { notes.push('tour: no Next on ' + st.step); await p.evaluate(() => __jj.endTour()); } await sleep(400); continue; }
-    if (st.s === 'note') { await p.tap('.trickNote').catch(() => {}); await sleep(300); continue; }
-    if (st.s !== 'act') { await sleep(400); continue; }
-    if (st.choice) { const o = await p.$('#choiceBox button:not(#choiceCancel):not([data-rob])') || await p.$('#choiceBox button:not(#choiceCancel)'); if (turn % 4 === 0) await shot(String(turn).padStart(2, '0') + '-confirm'); const t0 = await p.evaluate(() => __jj.S.game.fx && __jj.S.game.fx.seq + ':' + ((__jj.full() || {}).secret && __jj.full().secret.gfx ? __jj.full().secret.gfx.seq : '')); const ok = await o.tap({ timeout: 5000, force: true }).then(() => true).catch(e => (notes.push('confirm tap failed: ' + e.message.split('\n').slice(-2).join(' ').slice(0, 160)), false)); await sleep(600); const t1 = await p.evaluate(() => __jj.S.game.fx && __jj.S.game.fx.seq + ':' + ((__jj.full() || {}).secret && __jj.full().secret.gfx ? __jj.full().secret.gfx.seq : '')); if (ok && t0 === t1) notes.push('confirm tapped but nothing happened'); /* a gang's own orders are its own beats (gfx) until the round is published */ turn++; await sleep(600); continue; }
-    if (/Steal a horse/.test(st.now)) { const s2 = await p.$('#stealBtn'); if (s2) { await s2.tap({ timeout: 5000, force: true }).catch(() => {}); await sleep(300); } }
-    if (turn % 4 === 0) { await shot(String(turn).padStart(2, '0') + '-turn'); notes.push(`round ${st.round}: ${st.now}`); }
-    const r = await p.$('#rideList button[data-to]'); if (!r) { notes.push('no ride list: ' + st.now); const r2 = await p.$('#rideList button'); if (r2) await r2.tap({ timeout: 5000, force: true }).catch(() => {}); await sleep(600); continue; }
-    await r.scrollIntoViewIfNeeded().catch(() => {}); await r.tap({ timeout: 5000, force: true }).catch(() => {}); await sleep(500);
+    if (st.s === 'overlay') { if (st.t !== last) { note('card: ' + st.t); last = st.t; await shot(String(turn).padStart(2, '0') + '-card'); }
+      const bt = await p.$('#overlayRoot .overlay:last-child [data-close]') || await p.$('#overlayRoot .overlay:last-child .ends button') || await p.$('#overlayRoot .overlay:last-child button'); if (!bt || !await tap(bt, 'the button of "' + st.t + '"')) { dead++; if (++tries > 3) break; } else tries = 0; continue; }
+    if (st.s === 'coach') { if (!tour.includes(st.step)) { tour.push(st.step); await shot('01-tour-' + st.step); } const n = await p.$('#coach [data-next]'); if (!n || !await tap(n, 'the tour\'s Next on ' + st.step)) { dead++; if (++tries > 3) break; } else tries = 0; continue; }
+    if (st.s === 'note') { const n = await p.$('.trickNote'); if (n) await tap(n, 'a pop-up note'); continue; }
+    if (st.s !== 'act') { await sleep(150); continue; }
+    if (st.choice) { const o = await p.$('#choiceBox .opt.two:not(#choiceCancel):not([data-rob]):not([data-brk]):not(.off)') || await p.$('#choiceBox .opt.two:not(#choiceCancel):not(.off)') /* a way to go, not the box's Why? */; if (turn % 4 === 0) await shot(String(turn).padStart(2, '0') + '-confirm');
+      if (!await tap(o, 'a way to go')) { dead++; if (++tries > 3) break; } else { tries = 0; turn++; } continue; }
+    if (turn % 4 === 0) { await shot(String(turn).padStart(2, '0') + '-turn'); note(`round ${st.round}: ${st.now}`); }
+    const r = await p.$('#rideList button[data-to]'); if (!r) { note('no ride list: ' + st.now); dead++; if (++tries > 3) break; await sleep(300); continue; }
+    if (st.trying && !tour.includes('try')) { tour.push('try'); await shot('02-tour-try'); }
+    if (!await tap(r, 'the top ride')) { dead++; if (++tries > 3) break; } else tries = 0;
   }
-  await p.waitForSelector('#overSheet', { timeout: 60000 }).catch(() => {}); await shot('99-end');
-  const end = await p.evaluate(() => { const o = document.querySelector('#overSheet'); return o ? o.innerText.slice(0, 600) : '(no end sheet) phase ' + (__jj.S.game && __jj.S.game.phase); });
-  console.log('END:', end); console.log('turns', turn, 'page errors:', errs.length ? errs.slice(0, 4).join(' / ') : 'none');
-  await b.close();
-})();
+  const n = await p.evaluate(s => window.JJGHelp.tourFor(s).length, WHO === 'posse' ? 'l' : 'j');
+  ok(tour.length === n, `${WHO}: the tour was walked to its end with taps: ${tour.join(' ')} (${tour.length} of ${n} steps)`);
+  ok(!dead, `${WHO}: every tap did something (${turn} turns)${dead ? ': ' + dead + ' did not, see above' : ''}`);
+  if (LONG) { ok(await p.waitForSelector('#overlayRoot .sheet .tierBadge', { timeout: 60000 }).then(() => true).catch(() => false), `${WHO}: the chase ends on the result sheet`); }
+  else ok(turn >= MAX || await p.evaluate(() => __jj.S.game.phase === 'over'), `${WHO}: ${MAX} turns played, or the chase ended first`);
+  await shot('99-end');
+  console.log('END:', await p.evaluate(() => { const o = [...document.querySelectorAll('#overlayRoot .sheet')].find(x => x.querySelector('.tierBadge')), g = __jj.S.game; return o ? o.innerText.replace(/\s+/g, ' ').slice(0, 400) : `(no result sheet) ${g.phase}, round ${g.slot}`; }));
+  ok(!errs.length, `${WHO}: no page errors ${errs.slice(0, 4).join(' / ')}`);
+  await b.close(); console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
