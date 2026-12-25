@@ -540,13 +540,14 @@
     // of the home distance; nothing moves if it's all comfortably in view already
     function showPts(P, maxF, minF, force) {
       if (!P.length || (cam.user > 0 && !force)) return;
+      const top = portrait() ? Math.min(0.32, 98 / Math.max(1, vh)) : 0.14; // (Dec 25) on a phone the reports banner lies over the top of the map: a band there, with its name tag, was hidden by it
       let ok = cam.ty.dist <= cam.fitDist * maxF * 1.02;
-      if (ok) for (const q of P) { const p = project(q); if (!p || p[0] < vw * 0.1 || p[0] > vw * 0.9 || p[1] < vh * 0.14 || p[1] > vh * 0.9) { ok = false; break; } }
+      if (ok) for (const q of P) { const p = project(q); if (!p || p[0] < vw * 0.1 || p[0] > vw * 0.9 || p[1] < vh * top || p[1] > vh * 0.9) { ok = false; break; } }
       if (ok) return;
       const Q = P.length > 1 ? P : [[P[0][0] - 0.9, P[0][1], P[0][2] - 0.9], [P[0][0] + 0.9, P[0][1], P[0][2] + 0.9]];
-      const f = fitPts(Q, cam.ty.yaw, cam.ty.pitch, 0.08, 0.13, 0.08, cam.fitDist * minF, cam.fitDist * maxF);
+      const f = fitPts(Q, cam.ty.yaw, cam.ty.pitch, 0.08, portrait() ? top : 0.13, 0.08, cam.fitDist * minF, cam.fitDist * maxF);
       const f2 = Object.assign({}, f); keepOnBoard(f2);
-      for (const k of [1, 0.8, 0.6, 0.4, 0.2]) { const tx = f.tx + (f2.tx - f.tx) * k, tz = f.tz + (f2.tz - f.tz) * k, V2 = viewMat(f.yaw, f.pitch, f.dist, tx, tz).VP; let inside = true; for (const q of Q) { const v = M.ap4(V2, q), sx = v[0] / v[3], sy = v[1] / v[3]; if (v[3] <= 0 || Math.abs(sx) > 0.9 || sy > 0.82 || sy < -0.9) { inside = false; break; } } if (inside) { f.tx = tx; f.tz = tz; break; } }
+      for (const k of [1, 0.8, 0.6, 0.4, 0.2]) { const tx = f.tx + (f2.tx - f.tx) * k, tz = f.tz + (f2.tz - f.tz) * k, V2 = viewMat(f.yaw, f.pitch, f.dist, tx, tz).VP; let inside = true; for (const q of Q) { const v = M.ap4(V2, q), sx = v[0] / v[3], sy = v[1] / v[3]; if (v[3] <= 0 || Math.abs(sx) > 0.9 || sy > (portrait() ? 1 - 2 * top + 0.02 : 0.82) || sy < -0.9) { inside = false; break; } } if (inside) { f.tx = tx; f.tz = tz; break; } }
       cam.home = false; cam.ty.tx = f.tx; cam.ty.tz = f.tz; cam.ty.dist = f.dist; clampPan();
     }
     // a close view slides back so the screen's edges don't run far past the model onto the table
@@ -947,7 +948,7 @@
       const tagFs = small2 ? 11 : 12;
       const bandTagged = new Set();
       // (Dec 19) the escape signposts' names are drawn later: hold their places now so a rider's tag steps around them
-      if (GG()) for (const k in EXT) { const x = EXT[k], p = project([x.sign[0], x.sign[1] + 0.95 * 0.62, x.sign[2]]); if (!p) continue; ctx.font = `400 ${small2 ? 12 : 13}px ${DISP}`; const w = ctx.measureText(`${x.icon} ${x.name}`).width + 14, h = small2 ? 20 : 22, px = clamp(p[0], w / 2 + 3, Math.max(w / 2 + 3, vw - w / 2 - 3)); boxes.push([px - w / 2, p[1] - h * 1.5, px + w / 2, p[1] - h / 2]); } // (finish) held where it is drawn, slid inside the map
+      if (GG()) for (const L of exitLabels(small2)) boxes.push([L.px - L.w / 2 - (L.ax < 0 ? 12 : 0), L.py - L.h / 2, L.px + L.w / 2 + (L.ax > 0 ? 12 : 0), L.py + L.h / 2]); // (finish) held where it is drawn, slid inside the map
       for (const i of pieceIds()) {
         if (i === 0 && disp[0] == null && !anim[0]) continue; const pp = piecePos(i); if (!pp) continue;
         const gy = pp.y != null ? pp.y : gY(pp.x, pp.z);
@@ -978,13 +979,16 @@
       // the town's name; drawn only on an outlaw's screen (the posse never sees one)
       if (ui.backTrails && isJesseView() && SP[ui.backTrails.from]) {
         const bt = ui.backTrails, [x0, z0] = SP[bt.from];
+        let named = false; // (second picture judge, Dec 25: the dotted lines read as rides on offer) one of them says what they are
         for (const to of bt.to) {
           const [x1, z1] = SP[to], pts = []; for (let k = 0; k <= 14; k++) { const f = k / 14, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f, bow = Math.sin(f * Math.PI) * 0.12; const q = project([x + bow * (z1 - z0), gY(x + bow * (z1 - z0), z - bow * (x1 - x0)) + 0.06, z - bow * (x1 - x0)]); if (q) pts.push(q); }
           if (pts.length < 2) continue;
           ctx.save(); ctx.setLineDash(bt.on ? [7, 5] : [4, 5]); ctx.lineCap = 'round';
           ctx.strokeStyle = 'rgba(255,244,214,.75)'; ctx.lineWidth = bt.on ? 6.5 : 4.5; ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke();
           ctx.strokeStyle = '#1d1a16'; ctx.lineWidth = bt.on ? 3.5 : 2.2; ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.stroke(); ctx.restore();
-          const m = pts[Math.floor(pts.length / 2)]; if (bt.on && !small2) { ctx.font = `800 12px ${FONT}`; const tx = '🌲 back trail', w = ctx.measureText(tx).width + 12; if (free(m[0] - w / 2, m[1] - 9, m[0] + w / 2, m[1] + 9)) { plate(m[0], m[1], w, 18, '#2b2620', 'rgba(255,240,200,.9)'); ctx.fillStyle = '#ffe9b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, m[0], m[1] + 1); } }
+          const m = pts[Math.floor(pts.length / 2)];
+          if (!bt.on && !named) { ctx.font = `700 ${small2 ? 10.5 : 11.5}px ${FONT}`; const tx = '🌲 back trail', w = ctx.measureText(tx).width + 10; for (const f of [0.6, 0.75, 0.45]) { const q = pts[Math.floor(pts.length * f)]; if (q[0] - w / 2 < 2 || q[0] + w / 2 > vw - 2 || !free(q[0] - w / 2, q[1] - 8, q[0] + w / 2, q[1] + 8)) continue; named = true; plate(q[0], q[1], w, 16, '#2b2620', 'rgba(255,240,200,.7)'); ctx.fillStyle = '#ffe9b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, q[0], q[1] + 1); break; } }
+          if (bt.on && !small2) { ctx.font = `800 12px ${FONT}`; const tx = '🌲 back trail', w = ctx.measureText(tx).width + 12; if (free(m[0] - w / 2, m[1] - 9, m[0] + w / 2, m[1] + 9)) { plate(m[0], m[1], w, 18, '#2b2620', 'rgba(255,240,200,.9)'); ctx.fillStyle = '#ffe9b8'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tx, m[0], m[1] + 1); } }
         }
       }
       // places (Andy, Dec 18: no numbers, every place by name). Lit stops (where you can ride), the target, the hover and
@@ -996,7 +1000,7 @@
       const order = [];
       for (const s2 of MAP.stops) { let pr = s2.town ? 2 : 1; if (dests.has(s2.id)) pr = 10; if (ui.cloud && ui.cloud.has(s2.id) && !isJesseView()) pr = Math.max(pr, 5); if (s2.id === ui.lastSeen || s2.id === ui.target || s2.id === ui.hover || (seqHL && seqHL.to === s2.id)) pr = 9; if (GG() ? JOBSTOP.has(s2.id) || EXT[s2.id] : (s2.hideout || s2.bank)) pr = Math.max(pr, 3); order.push([pr, s2]); }
       order.sort((a, b) => b[0] - a[0] || a[1].id - b[1].id);
-      const lateLabels = []; let nBadge = 0; const maxBadge = small2 ? 7 : 14; // more lit stops than that: the rest are coloured pins (tap one for its name)
+      const lateLabels = []; let nBadge = 0; const maxBadge = small2 ? 12 : 14; // (Dec 25: a phone named only 7; a badge that finds no room still falls back to its pin) // more lit stops than that: the rest are coloured pins (tap one for its name)
       // lit towns, banks and hideouts first, then the rest (the order above puts every lit stop first)
       order.sort((a, b) => b[0] - a[0] || ((b[1].town || b[1].bank || b[1].hideout ? 1 : 0) - (a[1].town || a[1].bank || a[1].hideout ? 1 : 0)) || a[1].id - b[1].id);
       // (Dec 19) the lit stops past the badge limit are pins: drawn (and their room kept) before any badge, so no badge
@@ -1078,6 +1082,21 @@
       for (const m of fxMarks) if (m.kind === 'bag') { const [x, z] = SP[m.at], a = (t - m.t0) / m.life, p = project([x + 0.2, gY(x, z) + 1.4, z - 0.2]); if (p) { ctx.globalAlpha = a > 0.8 ? (1 - a) / 0.2 : 1; ctx.font = `400 20px ${DISP}`; ctx.fillStyle = '#ffd76a'; ctx.strokeStyle = 'rgba(30,20,10,.85)'; ctx.lineWidth = 4; let y = p[1] - 22 - 14 * a; const tw = ctx.measureText('ROBBED!').width; for (let k = 0; k < 4 && !free(p[0] - tw / 2, y - 12, p[0] + tw / 2, y + 12); k++) y -= 26; ctx.strokeText('ROBBED!', p[0], y); ctx.fillText('ROBBED!', p[0], y); ctx.globalAlpha = 1; } }
     }
     const tagsOut = [];
+    // the ways out, as labels: where each goes on the screen, which way its border lies, and which are left out
+    function exitLabels(small2) {
+      const out = [], font = `400 ${small2 ? 12 : 13}px ${DISP}`; ctx.font = font; const h = small2 ? 20 : 22;
+      for (const k in EXT) { const x = EXT[k], p = project([x.sign[0], x.sign[1] + 0.95 * 0.62, x.sign[2]]); if (!p || p[1] < 4 || p[1] > vh + h) continue;
+        const txt = `${x.icon} Out: ${x.name}`, w = ctx.measureText(txt).width + 14, px = clamp(p[0], w / 2 + 14, Math.max(w / 2 + 14, vw - w / 2 - 14)), off = px !== p[0] && (p[0] < 0 || p[0] > vw);
+        // which way the border lies on the screen: along the track, from the stop to where it leaves the board
+        const a = project([x.E[0], SC.fh, x.E[1]]), b = project([x.E[0] + x.d[0] * 2, SC.fh, x.E[1] + x.d[1] * 2]); let ax = 0, ay = -1;
+        if (off) { ax = p[0] < 0 ? -1 : 1; ay = 0; } else if (a && b) { const dx = b[0] - a[0], dy = b[1] - a[1]; if (Math.abs(dx) > Math.abs(dy)) { ax = dx < 0 ? -1 : 1; ay = 0; } else { ax = 0; ay = dy < 0 ? -1 : 1; } }
+        out.push({ k, x, txt, font, w, h, px, py: p[1] - h, ax, ay, off }); }
+      out.sort((m, n) => (m.off ? 1 : 0) - (n.off ? 1 : 0));
+      const kept = out.filter((L, i) => !out.slice(0, i).some(M => M.x.k === L.x.k && (L.off || M.off || (Math.abs(M.px - L.px) < (M.w + L.w) / 2 + 30 && Math.abs(M.py - L.py) < 70))));
+      // two different ways out never lie on each other (the whole map on a phone): the later one steps down
+      kept.forEach((L, i) => { for (let n = 0; n < 4; n++) { const hit = kept.slice(0, i).find(M => Math.abs(M.px - L.px) < (M.w + L.w) / 2 + 14 && Math.abs(M.py - L.py) < h + 8); if (!hit) break; L.py = hit.py + h + 10; } });
+      return kept;
+    }
     // Gang v Gang labels: job tags (the loot, the crew as little figures, robbed ones crossed out), the signposts' names,
     // safehouses (gang only), the riders seen this round (unnamed) and where Jesse was
     function plate(x, y, w, h, fill, stroke) { ctx.fillStyle = fill; rr(x - w / 2, y - h / 2, w, h, 6); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = stroke || 'rgba(30,18,8,.9)'; ctx.stroke(); }
@@ -1094,9 +1113,16 @@
     function gang2D(s, small2) {
       const far = cam.dist > cam.fitDist * 0.72;
       // signposts: where each escape track leaves the map
-      for (const k in EXT) { const x = EXT[k], p = project([x.sign[0], x.sign[1] + 0.95 * 0.62, x.sign[2]]); if (!p) continue; const hot = ui.tickets && ui.tickets[x.k];
-        const txt = `${x.icon} ${x.name}`; ctx.font = `400 ${small2 ? 12 : 13}px ${DISP}`; const w = ctx.measureText(txt).width + 14, h = small2 ? 20 : 22; p[0] = clamp(p[0], w / 2 + 3, Math.max(w / 2 + 3, vw - w / 2 - 3)); // (Dec 19) never half off the map
-        plate(p[0], p[1] - h, w, h, hot ? '#ffe08a' : '#e8d8b0', hot ? '#7a1e14' : null); ctx.fillStyle = '#3a1a10'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, p[0], p[1] - h + 1); boxes.push([p[0] - w / 2, p[1] - h * 1.5, p[0] + w / 2, p[1] - h / 2]);
+      // (pictures, fault 5, Dec 25) a way out looks like a way out, not a town: a dark plate with a gold edge and an
+      // arrow at the border it leaves by; one label for an exit where its two tracks would stack or one is off screen
+      for (const L of exitLabels(small2)) { const x = L.x, k = L.k, hot = ui.tickets && ui.tickets[x.k], hw = L.w / 2, hh = L.h / 2;
+        ctx.fillStyle = hot ? '#7a1e14' : '#3a2416'; ctx.beginPath(); const tip = 11;
+        if (L.ax > 0) { ctx.moveTo(L.px - hw, L.py - hh); ctx.lineTo(L.px + hw, L.py - hh); ctx.lineTo(L.px + hw + tip, L.py); ctx.lineTo(L.px + hw, L.py + hh); ctx.lineTo(L.px - hw, L.py + hh); }
+        else if (L.ax < 0) { ctx.moveTo(L.px + hw, L.py - hh); ctx.lineTo(L.px - hw, L.py - hh); ctx.lineTo(L.px - hw - tip, L.py); ctx.lineTo(L.px - hw, L.py + hh); ctx.lineTo(L.px + hw, L.py + hh); }
+        else if (L.ay < 0) { ctx.moveTo(L.px - hw, L.py + hh); ctx.lineTo(L.px - hw, L.py - hh); ctx.lineTo(L.px - 8, L.py - hh); ctx.lineTo(L.px, L.py - hh - 8); ctx.lineTo(L.px + 8, L.py - hh); ctx.lineTo(L.px + hw, L.py - hh); ctx.lineTo(L.px + hw, L.py + hh); }
+        else { ctx.moveTo(L.px - hw, L.py - hh); ctx.lineTo(L.px + hw, L.py - hh); ctx.lineTo(L.px + hw, L.py + hh); ctx.lineTo(L.px + 8, L.py + hh); ctx.lineTo(L.px, L.py + hh + 8); ctx.lineTo(L.px - 8, L.py + hh); ctx.lineTo(L.px - hw, L.py + hh); }
+        ctx.closePath(); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = hot ? '#ffe08a' : '#e0b45a'; ctx.stroke();
+        ctx.font = L.font; ctx.fillStyle = '#fff3d0'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(L.txt, L.px, L.py + 1);
         if (hot && !far) { const q = project([SP[+k][0], gY(SP[+k][0], SP[+k][1]) + 0.1, SP[+k][1]]); if (q) { ctx.font = `800 12px ${FONT}`; const t2 = `🎟 ${hot}`, w2 = ctx.measureText(t2).width + 12; plate(q[0], q[1] + 24, w2, 20, '#fff3c8', '#7a1e14'); ctx.fillStyle = '#5a1a10'; ctx.fillText(t2, q[0], q[1] + 25); } } }
       // jobs
       for (const j of st.jobs || []) {
@@ -1104,11 +1130,12 @@
         const robbed0 = !!j.robbed;
         // the full tag (loot, crew figures) when there's room for it; otherwise a round badge with the job's sign and its
         // crew number (a phone at most zooms, or wherever the full tag would cover a rider or another tag)
-        const fullW = 22 + 6 + j.crew * 9.5 + 8 + 14 + 22, fullOk = !small2 || cam.dist < cam.fitDist * 0.42;
+        const fullW = 22 + 6 + j.crew * 9.5 + 8 + 14 + 22, reachJ = !!(ui.dests || []).some(d => d.to === j.stop), fullOk = !small2 || cam.dist < cam.fitDist * 0.3 || (reachJ && cam.dist < cam.fitDist * 0.6); // (pictures, fault 4) on a phone the money tag is for a job this band can ride to now; the others are round badges until close up
         const jx = v => clamp(v, fullW / 2 + 3, Math.max(fullW / 2 + 3, vw - fullW / 2 - 3)), jy = v => clamp(v, 16, Math.max(16, vh - 16)); // (Dec 19) a job tag slides inside the map (finish: top and bottom too)
         let spot = null; if (fullOk) for (const [ox, oy] of [[0, 0], [fullW / 2 + 28, 0], [0, 60], [fullW / 2 + 28, 60]]) { const cx = jx(p[0] - fullW / 2 - 14 + ox), cy = jy(p[1] - 38 + oy); if (free(cx - fullW / 2, cy - 13, cx + fullW / 2, cy + 13)) { boxes.pop(); spot = [ox, oy]; break; } }
         if (!spot) {
-          const r0 = 11; let cx = p[0] - 16, cy = p[1] - 18; for (const [ox, oy] of [[0, 0], [32, 0], [0, 36], [32, 36], [-10, -16]]) { if (free(cx + ox - r0, cy + oy - r0, cx + ox + r0 + 8, cy + oy + r0)) { cx += ox; cy += oy; break; } }
+          const r0 = 11; let cx = p[0] - 16, cy = p[1] - 18, room = false; for (const [ox, oy] of [[0, 0], [32, 0], [0, 36], [32, 36], [-10, -16], [-26, 10], [42, -14]]) { if (free(cx + ox - r0, cy + oy - r0, cx + ox + r0 + 8, cy + oy + r0)) { cx += ox; cy += oy; room = true; break; } }
+          if (!room && !reachJ) { hits.push({ stop: j.stop, x: p[0], y: p[1], r: 22 }); continue; } // no room and not a job this band can reach: its stop keeps its pin, a tap still opens its card
           ctx.strokeStyle = 'rgba(30,18,8,.8)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(cx, cy); ctx.stroke();
           ctx.fillStyle = robbed0 ? '#a89a88' : '#f6e6bc'; ctx.beginPath(); ctx.arc(cx, cy, r0, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2b1d12'; ctx.lineWidth = 2; ctx.stroke(); jobGlyph(j.kind, cx, cy, r0 * 0.62);
           ctx.fillStyle = robbed0 ? '#6a5a48' : '#7a1e14'; ctx.beginPath(); ctx.arc(cx + r0 * 0.85, cy - r0 * 0.75, 7, 0, TAU); ctx.fill(); ctx.fillStyle = '#fff3dc'; ctx.font = `800 10px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(j.crew), cx + r0 * 0.85, cy - r0 * 0.75 + 0.5);

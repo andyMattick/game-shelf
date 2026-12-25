@@ -90,3 +90,38 @@ Found by `tests/learn-shots.js` (F01, F04) once it was brought up to date. The r
   screen shows one gang at a time on purpose (each gang plays for itself; `tests/rival-noleak.js` checks it), so only the
   words changed: "your other gang · shown on its move". *For Andy*: showing both gangs at once to a player who rides
   both is a bigger change (the map, the cards and the no-leak test), not made.
+
+## A first-time player's 24 findings and a picture judge's 14 faults, Dec 25, 2026
+
+| Call | Why |
+|---|---|
+| "N moves away" is counted with what the band can ride now (horses or not, its own stagecoach and train tickets, back trails left, no stagecoach, train or riverboat while recognized, horses to be had at stables), and from the rides open this turn. A band with a fare gets its way out ride by ride in the 💡 line, the ride that starts it first in Best rides with "🏁 the way out", and "N → N-1. Next: …" on that ride's card. When no ride leads out, or it is too far for the rounds left, the line says so. | The count took every ticket and a horse for granted, so a gang on foot read "3 moves away" on every ride (the one finding that blocked the player). |
+| With more than `moves + 3` rounds left the hint still says "rob first" and the way out is second in the list. | A hint order, not a rule: with ten rounds left, leaving early is rarely the play. |
+| On a phone held upright the dock is, top to bottom: the Now line, Best rides, last round's changes (heading only; Why? opens them), the band, Back trail and Double ride, horses, bribes, Share money, the ring colours. Bribes with nobody recognized and Share money are one row each that opens on a tap. The side panel is 27% of the height plus 52 px (was 35% plus 44). | The first ride stood up to 650 px under the Now line; the board had 330 of 844 px. The Recognized block stays open: it is the one that is urgent. |
+| A rider of mine caught since my last move gets a card of its own when my move comes ("⛓ Caught!": who, where, by whom, the money lost, whether he talked). It waits for a tap. Both gangs' riders count for a player riding both. | After Skip a catch was "1 caught" in a small row. Public facts and my own rider's money only. |
+| Catches, witnesses and closed safehouses are told in the round they happened in. The rules file the posse's half of round N under N+1; chips, Reports, the end sheet and the hints now say N. The paper's "rounds left" is the hint's. | "Caught (round 7)" under "Round 6: what changed"; "14 rounds left" after round 1 of 16. The rules' own numbers are untouched. |
+| While others ride, the dock says only "your riders wait"; the caption names who rides. | The dock named the next lawman while the caption showed the one riding. |
+| The reports banner counts and shows only reports that say something ("nobody saw riders lately" stays in 📜 Reports and its badge), is one line on a phone, and is not shown beside an open Reports panel. Reports folds itself while empty. | It covered a third of a small map with nothing to say; on the computer it showed the same thing twice and cut the buttons. |
+| Horse is the first button, On foot the second, and On foot says "only to hide a horse the law knows" when a horse ride goes to the same stop. | Both were free, foot stood first, and one slip put a gang on foot for the chase. |
+| How to play: officers hide "at any job not yet robbed, a store's till as much as a bank". The store card's warning stays. | The rules let an officer hide at any open job; the help said banks, trains and stagecoaches only. The card was right. |
+| Skip is there from the first moment of the bots' turn. The pause before a bot's move stays 450 ms (200 with Fast bots): a cut to 150 ms was tried and taken back. | The gain was about a second in 27, inside the noise of the measurement, and `pacing-test.js` leans on that pause. The three beats a move (pick, route, ride) are Andy's rule and are as they were. |
+| Left alone: a click on a lit stop rides at once on a computer (a setting since Dec 13; a confirm adds a click to every move); the tour stays in the ☰ menu (Dec 22 call); stop names that sound like lawmen; which riders a player of both gangs sees (Andy, Dec 25: "leave it for now"). | Not display faults, or already decided. |
+
+## Second pass on the same two lists, Dec 25, 2026
+
+| Call | Why |
+|---|---|
+| A way out on the map is a dark plate with a gold edge, "Out: Canada", and a point at the border it leaves by. One label where an exit's two tracks would stack or one is off the screen; two different exits never lie on each other. | They were cream plates like the towns, twice each, and slid to mid-map when their signpost was off the screen. Both tracks still show when both are in view and apart: they are different stops. |
+| On a phone a job's money tag is drawn for a job the band being moved can ride to now (and for every job close up); other jobs are the round badge with the crew number, and a badge with no room and out of reach is left to its pin (a tap on the stop still opens its card). Up to 12 lit stops are named on a phone (was 7); one with no room keeps its coloured pin. | Tags piled on each other and on the names. With the whole map on a phone the lit stops of one band sit inside a thumb's width: they cannot all be named there without covering each other, so they stay pins until the map is closer. |
+| In the game a note for anything in the side panel stands at the foot of the map, and a note for a map button stands beside it. | Notes lay on the choices they described. |
+| The start screen: smaller masthead, a two-line pitch, and the name field under "Ride out" ("others see it online"). | "Ride out" was 160 px below the fold on a phone and 125 px on a computer. The rest of the pitch is in How to play. |
+| Map buttons carry a word (All, Left, Right, Tilt, In, Out); the lawmen's ticket counts carry 🐎 🚌 🚂; a robbery card's results read as a sentence, not three pills. | Nobody could tell what they were. The foot and horse ring colours are as they were: they are the travel log's colours too. |
+| "What each button does" shows a title and one sentence a button; the rest opens on a tap. | A wall of 13-pixel paragraphs. |
+| The dock's order (Now, rides, last round, band, key) holds on every size, and while it is my move Reports keeps a fifth of the panel. | On a computer the rides were cut off by Reports as soon as it had a line in it. |
+| A ride that is not a job says which job it brings nearer when the band is looking for work; the Double ride hint names both rides; the ride list's "stash $N" counts the horses being bought. | L16, L20, L11. In L11 both figures were right for different moments: the list counted the money before the horses were paid for, the card after. "$725 → $1,330" was rounding to $10; it is $5 now. |
+
+### After the second picture judge (Dec 25)
+- A passing message stood under the reports banner. It stands below it now (`#toasts` after `#repRibbon`).
+- The dotted lines from your band are the secret back trails (Andy, Dec 18). A new player read them as rides on offer, so one of them says "back trail".
+- On a phone the camera counted a band under the reports banner as in view. It keeps the band, with its name tag, below the banner.
+- Left: stop names on the whole map on a phone (needs one placement pass for all labels), and for Andy: L4 both gangs at once, L10 why a rider is recognized again, L15 one click rides on a computer, L21 stops named like lawmen, L23 the tour waits in the menu, and lawmen who ride together (6 seconds instead of 26, but no lawman's ride shows before the next).
