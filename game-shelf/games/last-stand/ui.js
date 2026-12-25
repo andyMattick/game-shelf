@@ -260,7 +260,7 @@
   setInterval(async () => {
     if (S.mode !== 'online' || !S.room || !S.doc || S.doc.status !== 'play' || S.acting) return;
     let raw = null; try { raw = await adapter.get(((window.GAME_CONFIG && window.GAME_CONFIG.prefix) || 'sa') + '-room-' + S.room.code); } catch (e) { return; }
-    if (raw && raw.rev === S.doc.rev && raw.writer !== S.doc.writer && raw.game) onDoc(raw);
+    if (raw && (raw.rev === S.doc.rev || adapter.kind === 'local') && raw.writer !== S.doc.writer && raw.game) onDoc(raw);   // (between tabs, the late write can also put the room back a revision or two)
   }, 3000);
   function onlinePause(doc) { S.pauseShown = true; Saves.pauseSheet({ title: 'Paused', text: `${esc((doc.seats.find(s => s.cid === doc.paused.by) || {}).name || 'Someone')} paused the war.`, resume: () => S.room.edit(d => { d.paused = null; }), quit: () => { showTitle(); }, quitLabel: 'To the title' }); }
 
@@ -408,6 +408,7 @@
     renderTop(); renderMap(); renderDock(); renderLog(); fitMap(); Z.badge();
     if (S.view === '3d' && S.R3) S.R3.set(S.game, S.city, viewInfo());
   }
+  const isAre = p => (R.many(p.name) ? 'are' : 'is');
   const cityName = c => E.CITY(S.game, c).name;
   // the top bar: the round, rounds to hold out, one alert badge, the city switcher and the menu (everything else is in
   // the menu or the city panel)
@@ -433,7 +434,7 @@
   function cityWord(st, c) {
     const cs = st.cities[c]; if (cs.status === 'fallen') return 'fallen'; if (cs.status === 'freed') return 'free';
     const ph = st.seats[cs.seat].ph || [], p = ph.length ? ph[ph.length - 1].p : 0;
-    const soon = (st.caps || []).some(q => q.c === c && q.due - st.round + 1 <= 1);
+    const soon = (st.caps || []).some(q => q.c === c && capLeft(st, q) <= 1);
     return p >= 60 || soon || E.cutOff(st, c) ? 'at risk' : 'holding';
   }
   // the alert badge: what needs attention now, in plain words (each jumps to its place)
@@ -441,7 +442,7 @@
     const out = [];
     st.cities.forEach((cs, c) => {
       if (cs.status !== 'fight') return; const C = E.CITY(st, c), name = C.name, s = cs.seat, ph = st.seats[s].ph || [], p = ph.length ? ph[ph.length - 1].p : 0;
-      for (const q of (st.caps || []).filter(z => z.c === c)) { const left = q.due - st.round + 1; out.push({ c, at: q.at, hot: left <= 1, t: `${name}: ${q.n} ${q.n > 1 ? 'people' : 'person'} held at ${C.spaces[q.at].name}, shipped off ${left <= 1 ? 'at the end of this round' : `in ${left} rounds`}.` }); }
+      for (const q of (st.caps || []).filter(z => z.c === c)) { const left = capLeft(st, q); out.push({ c, at: q.at, hot: left <= 1, t: `${name}: ${q.n} ${q.n > 1 ? 'people' : 'person'} held at ${C.spaces[q.at].name}, shipped off ${left <= 1 ? 'at the end of this round' : `in ${left} rounds`}.` }); }
       if (p >= 60) out.push({ c, hot: p >= 80, t: `${name}: the aliens are ${p}% of the way to taking the city.` });
       if (E.cutOff(st, c)) out.push({ c, at: C.relay, t: `${name} is cut off: ${E.isolated(st, c) ? 'no open line out' : ''}${E.isolated(st, c) && E.silent(st, c) ? ' and ' : ''}${E.silent(st, c) ? 'no radio tower' : ''}. Help comes later.` });
       if (E.enraged(st, s)) out.push({ c, t: `${name}: the aliens are enraged. They hit harder for a while.` });
@@ -477,7 +478,7 @@
       if (cs.dark) h += line('Dark', 'Every radio is off here.', 'dark');
       if (E.enraged(st, s)) h += line('Enraged', 'Yes: they hit harder for a while.', 'rage');
       const rw = E.ringWalls(st, s); if (rw) h += line('Walls', `${rw} of ${E.wallNeed(st, c)} roads into your tower and gateways.`, 'wall');
-      const held = (st.caps || []).filter(q => q.c === c); if (held.length) h += line('In pods', held.map(q => `${q.n} at ${esc(C.spaces[q.at].name)} (${q.due - st.round + 1} round${q.due - st.round + 1 === 1 ? '' : 's'})`).join('; '), 'pod');
+      const held = (st.caps || []).filter(q => q.c === c); if (held.length) h += line('In pods', held.map(q => `${q.n} at ${esc(C.spaces[q.at].name)} (${capLeft(st, q)} round${capLeft(st, q) === 1 ? '' : 's'})`).join('; '), 'pod');
       h += line('Beacons', `${seat.nk.length} found, ${seat.nd.filter(Boolean).length} destroyed.`, 'beacon');
       h += line('Field Guide', `${k.count} of ${k.total} traits confirmed${k.full ? ': fully known' : k.unlocked ? ': counter-moves work' : `; counter-moves at ${R.KNOW.counters}`}.`, 'confirmed');
     }
@@ -656,7 +657,7 @@
     return out;
   }
   // rounds left before captives are shipped off (counting this one: 1 means at the end of this round)
-  const capLeft = (st, k) => k.due + (E.knowledge(st, k.c, k.s).weak === 'pods' ? 1 : 0) - st.round + 1;
+  const capLeft = H.capLeft;
   function terrainName(st, c, x) {
     const sp = st.cities[c].sp[x];
     if (sp.t === 'growth' && sp.go != null) { const L = looks(st, c, sp.go); return L.race && R.races[L.race].growth ? R.TERRAIN_CAUSE[R.races[L.race].growth] || 'Alien growth' : 'Alien growth'; }
@@ -984,8 +985,8 @@
     const dockEl = panel.closest('.dock'), keepTop = dockEl ? dockEl.scrollTop : 0; requestAnimationFrame(() => { if (dockEl && dockEl.scrollTop !== keepTop) dockEl.scrollTop = Math.min(keepTop, dockEl.scrollHeight); });
     panel.innerHTML = ''; const mr = $('#mainRow'); if (mr) mr.remove(); renderAdvice(); renderAdvisors(); renderTicker();
     const say = (step, txt, cards) => { hint.innerHTML = `<span class="txt"><span class="step">${esc(step)}</span>${txt}</span>`; if (cards) cardStack(st, hint); };
-    if (S.playing && S.beat && S.beat.html) { hint.innerHTML = S.beat.hint || ''; panel.innerHTML = S.beat.html; const sk = el('div', 'mainrow'); const b = el('button', 'btn small', 'Skip ⏭'); b.onclick = () => { S.skip = true; }; sk.appendChild(el('span', 'grow')); sk.appendChild(b); panel.appendChild(sk); return; }
-    if (S.playing) { say('Watch', 'Everything happens at once.'); const sk = el('div', 'mainrow'); const b = el('button', 'btn small', 'Skip ⏭'); b.onclick = () => { S.skip = true; }; sk.appendChild(el('span', 'grow')); sk.appendChild(b); panel.appendChild(sk); return; }
+    if (S.playing && S.beat && S.beat.html) { hint.innerHTML = S.beat.hint || ''; panel.innerHTML = S.beat.html; const sk = el('div', 'mainrow skiprow'); const b = el('button', 'btn small', 'Skip ⏭'); b.onclick = () => { S.skip = true; }; sk.appendChild(el('span', 'grow')); sk.appendChild(b); panel.appendChild(sk); return; }
+    if (S.playing) { say('Watch', 'Everything happens at once.'); const sk = el('div', 'mainrow skiprow'); const b = el('button', 'btn small', 'Skip ⏭'); b.onclick = () => { S.skip = true; }; sk.appendChild(el('span', 'grow')); sk.appendChild(b); panel.appendChild(sk); return; }
     if (st.phase !== 'play') { say('War over', st.result ? esc(R.LEVELS[st.result.level].name) : ''); const b = el('button', 'btn go', 'See the result'); b.onclick = () => gameOver(true); panel.appendChild(b); return; }
     const kind = w.kind;
     if (!seatIsMine(me)) { say(stepName(kind), waitLine(st), true); return; }
@@ -1245,7 +1246,7 @@
     // a combined attack through the alien network
     const combos = [];
     for (let b = 1; b < st.seats.length; b++) { if (b === me) continue; const pr = (V.allies || {})[b]; const def = pr && R.comboFor(V.race, pr); if (!def) continue; const cityOf = def.city === V.race ? me : b, cc = st.seats[cityOf].c; for (let x = 0; x < E.CITY(st, cc).spaces.length; x++) { const k = { id: def.id, b, cityOf, at: x }; if (!E.comboError(st, me, k)) { combos.push({ k, def, cc }); break; } } }
-    if (combos.length) { const r = el('div', 'acts'); for (const q of combos) { const b = el('button', 'btn small', `🔗 ${q.def.name}${d.ch.combo && d.ch.combo.id === q.def.id ? ' ✓' : ''}`); b.title = q.def.line; b.onclick = () => { if (d.ch.combo && d.ch.combo.id === q.def.id) { delete d.ch.combo; return refresh(); } S.aMode = 'combo:' + q.def.id; S.city = q.cc; toast(`${q.def.name}: tap the target in ${cityName(q.cc)}.`); refresh(); }; r.appendChild(b); } panel.appendChild(r); }
+    if (combos.length) { const r = el('div', 'acts'); for (const q of combos) { const b = el('button', 'btn small', `🔗 ${q.def.name}${d.ch.combo && d.ch.combo.id === q.def.id ? ' ✓' : ''}`); b.title = q.def.line; b.onclick = () => { if (d.ch.combo && d.ch.combo.id === q.def.id) { delete d.ch.combo; return refresh(); } S.aMode = 'combo:' + q.def.id; S.city = q.cc; toast(`${q.def.name}: tap the target in ${R.atEnd(cityName(q.cc))}.`); refresh(); }; r.appendChild(b); } panel.appendChild(r); }
     if (S.aMode && S.aMode.startsWith('combo:')) { const id = S.aMode.slice(6), q = combos.find(z => z.def.id === id); if (q) { const old = onTapOverride; onTapOverride = x => { const k = Object.assign({}, q.k, { at: x }); const e = E.comboError(st, me, k); if (e) return toast(e, 'bad'); d.ch.combo = k; S.aMode = null; onTapOverride = null; S.city = c; refresh(); }; } }
     // the machine mind: spring a sleeper (the gear turns now)
     if (D.acts.includes('hijack') && st.taps) {
@@ -1283,7 +1284,7 @@
     // strength at a glance: each side's total here, and a button for the unit cards
     { const hu = units.filter(u => u.o === HUMAN), au = units.filter(u => u.o !== HUMAN); if (units.length) html += `<div class="strow">${hu.length ? `<span class="sv me">You ⚔${H.groupStrength(st, hu, x, null).n}</span>` : ''}${au.length ? `<span class="sv them" style="--c:${L.col}">Them ⚔${H.groupStrength(st, au, x, null).n}</span>` : ''}<button class="btn small ghost" id="unitInfo">ℹ Units</button></div>`; }
 
-    if (sp.civ) html += `<div class="mut">👥 ${sp.civ} civilians</div>`; if (sp.pris) html += `<div class="st danger">⛓ ${sp.pris} prisoners</div>`;
+    if (sp.civ) html += `<div class="mut">👥 ${sp.civ} ${sp.civ === 1 ? 'civilian' : 'civilians'}</div>`; if (sp.pris) html += `<div class="st danger">⛓ ${sp.pris} ${sp.pris === 1 ? 'prisoner' : 'prisoners'}</div>`;
     if (sp.bar) html += `<div class="mut">🚧 Barricade (${sp.bar} more rounds)</div>`; if (sp.rig) html += `<div class="mut">💣 Rigged to blow</div>`;
     if (sp.t === 'spire' && sp.go != null) { const o = st.seats[sp.go]; html += `<div class="st danger">🏗 The Spire: ${o.salv || 0} of ${E.goalN(st, 'spire')} salvage (stage ${E.spireStage(st, sp.go)} of 4). Stand here alone at the end of a round to tear ${R.SALVAGE.wreck} down.</div>`; }
     const hs = (st.hauls || []).filter(h => h.c === c && h.at === x); if (hs.length) html += `<div class="st warn">🚚 A salvage hauler (${hs.reduce((n, h) => n + h.n, 0)} load${hs.reduce((n, h) => n + h.n, 0) > 1 ? 's' : ''}) heading for their build site. Catch it here with no aliens around: the parts arm your fighters.</div>`;
@@ -1425,7 +1426,9 @@
     S.playing = false; S.beat = null; S.arrows = null; S.skip = false; if (S.coach && S.coach.i === 4 && S.game && S.game.step !== 'plan') coachEnd(); refresh(); pump(); showTip();
     if (S.game && S.game.round > S.sumShown && S.game.phase === 'play') { const r = S.game.round - 1; S.sumShown = S.game.round; if (r >= 1) showSummary(r); }
   }
-  const T = ms => S.skip ? Promise.resolve() : sleep(S.fast ? ms * 0.35 : ms);
+  // a pause holds what is playing where it is, until Resume (battles must not go by behind the "The war waits" sheet)
+  const held = async () => { while (S.game && (S.paused || (S.doc && S.doc.paused))) await sleep(120); };
+  const T = ms => S.skip ? Promise.resolve() : sleep(S.fast ? ms * 0.35 : ms).then(held);
   const cap1 = t => t.charAt(0).toUpperCase() + t.slice(1);
   function follow(c) { if (c != null && c !== S.city && !S.sel) { S.city = c; hideCard(); } }
   async function beat(f) {
@@ -1494,7 +1497,7 @@
       const cls = f.to === 'rubble' ? 'fx-dust' : f.to === 'fire' ? 'fx-fire' : f.to === 'growth' ? 'fx-grow' : 'fx-ring', col = f.to === 'fire' ? '#ff7a2a' : f.to === 'growth' ? '#8a6cff' : f.to === 'pen' ? '#e0913a' : f.to === 'scorched' ? '#5a3a2a' : '#b9a58a';
       if (f.c !== S.city && !S.fast) follow(f.c);
       S.flash[f.c + ':' + f.at] = { cls, col }; refresh(); if (f.to === 'rubble' || f.to === 'fire') Snd.boom(); else Snd.build();
-      toast(`${cityName(f.c)}: ${P(st, f.c, f.at).name} is now ${(f.tc && R.TERRAIN_CAUSE[f.tc] && f.to !== 'fire' ? R.TERRAIN_CAUSE[f.tc] : R.TERRAIN[f.to].name).toLowerCase()}.`);
+      toast(`${cityName(f.c)}: ${P(st, f.c, f.at).name} ${isAre(P(st, f.c, f.at))} now ${(f.tc && R.TERRAIN_CAUSE[f.tc] && f.to !== 'fire' ? R.TERRAIN_CAUSE[f.tc] : R.TERRAIN[f.to].name).toLowerCase()}.`);
       await T(900); delete S.flash[f.c + ':' + f.at]; return;
     }
     if (f.k === 'fog') {
@@ -1517,7 +1520,7 @@
     if (f.k === 'cutoff') { banner(`${cityName(f.c)} is cut off`, 'Help comes a round later', '#d8433a'); Snd.alarm(); return T(1400); }
     if (f.k === 'mission') { toast(`🎯 Mission: ${f.what}. Help comes sooner.`, 'good'); Snd.flag(); return T(600); }
     if (f.k === 'nodeDown') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#c7b8ff' }; refresh(); Snd.boom(); await T(800); delete S.flash[f.c + ':' + f.at]; return; }
-    if (f.k === 'node') { toast(`📍 An alien beacon found in ${cityName(f.c)}.`, 'guide'); return T(400); }
+    if (f.k === 'node') { toast(`📍 An alien beacon found in ${R.atEnd(cityName(f.c))}.`, 'guide'); return T(400); }
     if (f.k === 'towerDown' || f.k === 'lineDown') { Snd.boom(); return T(600); }
     if (f.k === 'snatch') { toast(`${cityName(f.c)}: ${f.num} ${f.num === 1 ? 'civilian' : 'civilians'} taken from ${P(st, f.c, f.at).name}.`, 'bad'); return T(500); }
     if (f.k === 'strike' || f.k === 'surface') { if (f.c === S.city) { S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#c7b8ff' }; refresh(); await T(500); delete S.flash[f.c + ':' + f.at]; } return; }
@@ -1525,12 +1528,12 @@
     if (f.k === 'vanish') { toast(`${cityName(f.c)}: the aliens landed and vanished.`); return T(500); }
     if (f.k === 'blast') { S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#ffb347' }; refresh(); Snd.boom(); await T(700); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'site') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#9ff2e4' }; refresh(); toast(`${cityName(f.c)}: a build site is laid out at ${P(st, f.c, f.at).name}. Something tall is going up.`); Snd.build(); await T(900); delete S.flash[f.c + ':' + f.at]; return; }
-    if (f.k === 'strip') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#3fb6a8' }; refresh(); toast(`${cityName(f.c)}: ${P(st, f.c, f.at).name} is stripped to the bones. A hauler loads the parts.`, 'bad'); Snd.build(); await T(900); delete S.flash[f.c + ':' + f.at]; return; }
+    if (f.k === 'strip') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#3fb6a8' }; refresh(); toast(`${cityName(f.c)}: ${P(st, f.c, f.at).name} ${isAre(P(st, f.c, f.at))} stripped to the bones. A hauler loads the parts.`, 'bad'); Snd.build(); await T(900); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'haul') { const moves = [f]; while (S.fxq.length && S.fxq[0].k === 'haul') moves.push(S.fxq.shift()); const c = moves.some(m => m.c === S.city) ? S.city : moves[0].c; follow(c); S.arrows = { c, list: moves.filter(m => m.c === c).map(m => ({ from: m.from, to: m.to, o: -1 })) }; refresh(); Snd.engine(); await T(900); S.arrows = null; return; }
     if (f.k === 'deliver') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-ring', col: '#9ff2e4' }; refresh(); if (f.grew) banner('The Spire grows', `${cityName(f.c)}: stage ${f.stage} of 4`, '#3fb6a8'); else toast(`${cityName(f.c)}: salvage reaches the build site.`, 'bad'); Snd.build(); await T(f.grew ? 1500 : 700); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'ambushHaul') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#ffb347' }; refresh(); banner('Salvage run ambushed', `${cityName(f.c)}: ${f.vets ? `the parts arm ${f.vets} of your fighters` : 'the hauler is wrecked'}`, '#7dff9a'); Snd.boom(); await T(1300); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'wreck') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-dust', col: '#ffb347' }; refresh(); toast(`🏗 ${cityName(f.c)}: you tear ${f.num} salvage off their Spire.`, 'good'); Snd.boom(); await T(900); delete S.flash[f.c + ':' + f.at]; return; }
-    if (f.k === 'nest') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-grow', col: '#9bc23a' }; refresh(); toast(`${cityName(f.c)}: ${P(st, f.c, f.at).name} is overgrown. A nest.`, 'bad'); Snd.build(); await T(800); delete S.flash[f.c + ':' + f.at]; return; }
+    if (f.k === 'nest') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-grow', col: '#9bc23a' }; refresh(); toast(`${cityName(f.c)}: ${P(st, f.c, f.at).name} ${isAre(P(st, f.c, f.at))} overgrown. A nest.`, 'bad'); Snd.build(); await T(800); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'breed') { if (f.c === S.city) { S.flash[f.c + ':' + f.at] = { cls: 'fx-grow', col: '#d9ff8a' }; refresh(); await T(260); delete S.flash[f.c + ':' + f.at]; } return; }
     if (f.k === 'nestBurn') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-fire', col: '#ff7a2a' }; refresh(); banner(f.num > 1 ? `${f.num} nests burn` : 'A nest burns', `${cityName(f.c)}: scorched ground, never to nest again`, '#ff9a4a'); Snd.boom(); await T(1300); delete S.flash[f.c + ':' + f.at]; return; }
     if (f.k === 'wire') { follow(f.c); S.flash[f.c + ':' + f.at] = { cls: 'fx-grow', col: '#5fd0ff' }; refresh(); toast(`${cityName(f.c)}: the lights at ${P(st, f.c, f.at).name} blink in a new, polite rhythm. A wired block.`, 'bad'); Snd.radio(); await T(800); delete S.flash[f.c + ':' + f.at]; return; }

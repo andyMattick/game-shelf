@@ -51,6 +51,7 @@
   const term = id => (GLOSSARY[id] || [id, ''])[0];
 
   // ---------- plain words over the engine's text ----------
+  const PLACES = new Set(Object.values(R.cities).flatMap(C => C.spaces.map(p => p.name)));
   function holdOut(st) { return Math.max(0, st.clock - st.round + 1); }
   function plain(t, st) {
     let s = String(t == null ? '' : t);
@@ -65,6 +66,9 @@
     s = s.replace(/single sighting/g, 'unconfirmed tip');
     s = s.replace(/ (at|from|of|to|in|into|on|near|across) The /g, ' $1 the ');
     s = s.replace(/\b1 join you\b/g, '1 joins you').replace(/\(1 of your fighters join you again\)/g, '(1 of your fighters joins you again)');
+    s = s.replace(/(^|[^\d.])1 prisoners escape\b/g, '$11 prisoner escapes').replace(/(^|[^\d.])1 (civilian|prisoner)s\b/g, '$11 $2');
+    // a place with a plural name, at the start of the line: "Downtown towers are overgrown"
+    s = s.replace(/^([^A-Za-z]*)([^:.;]+?) (is|was) /, (m, a, name, v) => (PLACES.has(name) && R.many(name) ? `${a}${name} ${v === 'is' ? 'are' : 'were'} ` : m));
     s = s.replace(/\bRally troops\b/g, 'Reinforcements').replace(/\bRally\b/g, 'Reinforcements');
     return s;
   }
@@ -83,15 +87,16 @@
   // ---------- the end-of-round summary: one plain line for every kind of event ----------
   const nm = (st, c, x) => { try { return E.CITY(st, c).spaces[x].name.replace(/^The /, 'the '); } catch (e) { return 'a space'; } };
   const who = (st, c, s) => { try { return E.alienName(st, c, s); } catch (e) { return 'the aliens'; } };
+  const be = (st, f, one, many) => (R.many(nm(st, f.c, f.at)) ? many : one);
   // each returns [text, weight] (higher weight shows first); null means "nothing worth saying"
   const SUMMARY = {
     cards: () => null, step: () => null, opening: () => null, move: () => null, warEnd: () => null, strike: () => null, surface: () => null, breed: () => null, haul: () => null,
     battle: (st, f) => [`Battle at ${nm(st, f.c, f.at)}: ${f.win === 'h' ? 'you won' : f.win === 'a' ? 'they won' : 'nobody won'} (you lost ${f.hLoss || 0}, they lost ${f.aLoss || 0}).`, f.win === 'h' ? 5 : 4],
-    terrain: (st, f) => [`${nm(st, f.c, f.at)} is now ${f.to === 'fire' ? '' : ''}${String((f.tc && R.TERRAIN_CAUSE[f.tc] && f.to !== 'fire') ? R.TERRAIN_CAUSE[f.tc] : (R.TERRAIN[f.to] || { name: f.to }).name).toLowerCase()}.`, 2],
+    terrain: (st, f) => [`${nm(st, f.c, f.at)} ${be(st, f, 'is', 'are')} now ${f.to === 'fire' ? '' : ''}${String((f.tc && R.TERRAIN_CAUSE[f.tc] && f.to !== 'fire') ? R.TERRAIN_CAUSE[f.tc] : (R.TERRAIN[f.to] || { name: f.to }).name).toLowerCase()}.`, 2],
     fog: (st, f) => [`A signal node is down: you can see around ${nm(st, f.c, f.at)} for good.`, 6],
     combo: (st, f) => [`Team attack: ${f.name}.`, 6],
     quiet: (st, f) => [plain(f.text || 'An alien race has gone quiet: it can no longer team up.', st), 6],
-    intel: (st, f) => [f.ok ? `Share intel worked: ${(f.fields || []).length} traits confirmed.` : `Share intel was wrong (${f.wrong} wrong), and it cost you.`, 7],
+    intel: (st, f) => [f.ok ? `Share intel worked: ${(f.fields || []).length} ${(f.fields || []).length === 1 ? 'trait' : 'traits'} confirmed.` : `Share intel was wrong (${f.wrong} wrong), and it cost you.`, 7],
     unlocked: (st, f) => [`${f.count} traits confirmed: your counter-moves work now.`, 7],
     tideTurns: () => ['Fully known: the tide turns here.', 9],
     bonus: (st, f) => [`${cap(who(st, f.c, f.s))} gained a bonus (more of them land).`, 3],
@@ -106,19 +111,19 @@
     node: () => [`An alien beacon is found.`, 5],
     towerDown: () => [`A radio tower is blown up.`, 6],
     lineDown: () => [`A line out of the city is cut.`, 5],
-    snatch: (st, f) => [`${f.num} civilians taken from ${nm(st, f.c, f.at)}.`, 5],
+    snatch: (st, f) => [`${f.num} ${f.num === 1 ? 'civilian' : 'civilians'} taken from ${nm(st, f.c, f.at)}.`, 5],
     captive: () => ['An alien is taken alive: a strong clue.', 4],
     vanish: () => ['Aliens landed and vanished.', 2],
     blast: (st, f) => [`${nm(st, f.c, f.at)} blew up.`, 3],
     turned: () => ['A prisoner came back as one of them.', 5],
     site: (st, f) => [`They laid out a build site at ${nm(st, f.c, f.at)}.`, 5],
-    strip: (st, f) => [`${nm(st, f.c, f.at)} was stripped for parts.`, 4],
+    strip: (st, f) => [`${nm(st, f.c, f.at)} ${be(st, f, 'was', 'were')} stripped for parts.`, 4],
     deliver: (st, f) => [f.grew ? `Their Spire grew (stage ${f.stage} of 4).` : 'Salvage reached their build site.', 5],
     ambushHaul: () => ['You ambushed a salvage hauler.', 7],
     wreck: (st, f) => [`You tore ${f.num} salvage off their Spire.`, 7],
     nest: (st, f) => [`The Swarm grew a nest at ${nm(st, f.c, f.at)}.`, 5],
     nestBurn: (st, f) => [f.num > 1 ? `You burned ${f.num} nests.` : 'You burned a nest.', 8],
-    wire: (st, f) => [`${nm(st, f.c, f.at)} is wired: its lights answer to them now.`, 4],
+    wire: (st, f) => [`${nm(st, f.c, f.at)} ${be(st, f, 'is wired: its', 'are wired: their')} lights answer to them now.`, 4],
     flicker: () => ['One of your radios flickered: something may be listening.', 5],
     spring: (st, f) => [`Your ${R.UNIT.human[f.uk] ? R.UNIT.human[f.uk].one : 'gear'} was hijacked.`, 8],
     unhijack: () => ['Your hijacked gear answers you again.', 7],

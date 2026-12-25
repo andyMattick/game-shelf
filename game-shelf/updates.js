@@ -175,6 +175,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "state-of-the-onion": [
+  {"date": "2026-12-25", "text": "One sentence in Tell me is shorter."},
   {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {"date": "2026-12-22", "text": "Why? now asks the questions a person would ask, each one answered by the next. 5 steps at most, and plain facts no longer have one."},
   {"date": "2026-12-22", "text": "Three event cards now count. Regional Spotlight: the State in that Region counts as 2 toward its Region bonus. Landslide Watch: the State with the most cards counts as 2. Media Frenzy: the party with the fewest votes wins every tie that round. The game tells you what each one means for you, and who won it."},
@@ -340,6 +341,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-stand": [
+  {"date": "2026-12-25", "text": "Fixed: Pause now really holds the round, so no battle goes by behind it. The countdown for captured people says the same number everywhere. Skip stays on the screen on a phone. Two tabs of one browser no longer freeze. Tidier wording, and How to play explains Skip and Fast bots."},
   {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-13",
@@ -528,6 +530,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "last-fleet": [
+  {"date": "2026-12-25", "text": "Two buttons are a little taller, easier to tap on a phone."},
   {"date": "2026-12-24", "text": "New Watch button beside Join: type a room code to look on without playing, even in the middle of a game."},
   {
    "date": "2026-12-12",
@@ -584,4 +587,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":6,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":12,"iron-fronts":8,"last-stand":12,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":6,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":3,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":22,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":12,"iron-fronts":8,"last-stand":13,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":6,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};
