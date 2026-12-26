@@ -740,3 +740,16 @@ details.more { margin: 6px 0; } details.more summary { min-height: 44px; display
 @media (max-width: 699px) and (max-height: 700px) { #sub.hasnote.hasdanger .chips { display: none; } }
 @media (max-height: 600px) { .todohead .tt b { -webkit-line-clamp: 1; } .advice.danger { font-size: 12.5px; line-height: 1.2; padding: 2px 6px; margin-bottom: 2px; } }
 @media (max-width: 699px) { .todolist { max-height: calc(100dvh - 390px); } }   /* the open list ends above the End button, with the danger line over it */
+
+/* ---- version 16: the race. One line a rival (who gained on you, and by what); the morning card opens on your place,
+   last night and what was won, and folds the rest (finding L9) ---- */
+.nbrow.gain { border-color: #d9a441; background: #fff8e6; }
+.nbrow.gain small { color: #6b4a00; }
+.nbrow.gain small::before { content: '▲ '; }
+.mnest { background: #f6f0fb; border-left: 4px solid #a58bd0; padding: 2px 8px; border-radius: 12px; font-size: 14px; } .mnest p { margin: 4px 0; }
+.mmore { border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+.mmore > summary { min-height: 44px; display: flex; align-items: center; padding: 0 10px; font-weight: 700; font-size: 15px; cursor: pointer; }
+.mmore[open] > summary { border-bottom: 1px solid var(--line); }
+.mmore > div, .mmore > p { margin: 6px 8px; }
+.rival .race { margin: 2px 0 6px; font-size: 15px; font-weight: 600; } .rival .race.gain { color: #6b4a00; }
+.rival .whyb { margin: 0 0 8px; }

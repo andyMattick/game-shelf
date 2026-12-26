@@ -951,6 +951,8 @@ var CM = (function () {
     }
     for (const F of st.farms) { fixCheck(st, F); msCheck(st, F); }
     postWants(st);
+    // each farm's worth at this dawn and at the last one: the morning card says who gained on whom over the season
+    st.wd = [(st.wd || [])[1] || null, st.farms.map(F => worth(st, F))];
     st.order = seatOrder(st, t);
     st.turn = 0; st.acts = 0;
     if (isFair(t)) ev(st, 'fairsoon', null, 'The county fair is at the end of this Summer. Pack your best hen, rooster and young bird.', { big: true });

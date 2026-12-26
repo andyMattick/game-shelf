@@ -40,6 +40,35 @@ var CMTell = (function () {
     let out = ''; for (const b of bits) { if (out && (out + '. ' + b).length > max) break; out = out ? out + '. ' + b : b; }
     return out ? out + '.' : 'A quiet season so far.';
   }
+  // ---------- the race: who gained on you over the last season, and by what ----------
+  // From dawn to dawn (st.wd), in dollars against your own gain, with the one thing that did most of it. Everything it
+  // reads is public: the farm's worth, its market trip, its ribbons, the contract results, last night's visitors.
+  // { d, txt }: d over 0 means the farm gained on you. null before the second season (or in a save from before 16).
+  function race(st, F, pid) {
+    const wd = st.wd; if (!wd || !wd[0] || !wd[1] || wd[0][F.id] == null || wd[0][pid] == null || F.id === pid) return null;
+    const d = (wd[1][F.id] - wd[0][F.id]) - (wd[1][pid] - wd[0][pid]), t = st.t - 1, evs = st.ev.filter(e => e.f === F.id && e.t === t);
+    // what the farm did last season
+    const T = (evs.find(e => e.k === 'back') || {}).trip, kinds = {}; let birds = 0;
+    for (const x of (T ? T.bought : [])) {
+      const m = /^(\d+|an?) (.+?) (hens?|pullets?)$/.exec(x), from = /\(from /.test(x), k = m && (+m[1] || 1);
+      if (m) { const br = m[2].toLowerCase(); kinds[br] = (kinds[br] || 0) + k; birds += k; } else if (from) { kinds['?'] = (kinds['?'] || 0) + 1; birds++; }
+    }
+    const ks = Object.keys(kinds), breed = ks.length === 1 && ks[0] !== '?' ? Object.keys(CM.BREED).find(k => CM.BREED[k].n.toLowerCase() === ks[0]) : null;
+    const hens = birds ? `${birds} new ${breed ? CM.BREED[breed].n + (birds > 1 ? 's' : '') : birds > 1 ? 'hens' : 'hen'}` : '';
+    const rb = F.ribbons.filter(r => r.t === t), prize = rb.reduce((n, r) => n + (r.c === 'bis' ? CM.BIS : CM.PRIZE[r.place] || 0), 0);
+    let ctr = 0, ctrN = ''; for (const c of (st.ctrPast || []).concat(st.ctr ? st.ctr.cs : [])) if (c.res && c.due === t) { const r = c.res.rows.find(z => z.f === F.id); if (r && r.pay) { ctr += r.pay; ctrN = CM.CONTRACTS[c.k].n; } }
+    const built = {}; for (const e of evs) if (e.k === 'build' && (e.what === 'coop' || e.what === 'run')) built[e.what] = (built[e.what] || 0) + 1;
+    const room = built.coop ? (built.coop > 1 ? `${built.coop} new coops` : 'a new coop') : built.run ? (built.run > 1 ? `${built.run} new runs` : 'a new run') : '';
+    const lost = evs.filter(e => e.k === 'pred' && e.res === 'ate' && (e.who || []).length), lostN = lost.reduce((n, e) => n + e.who.length, 0);
+    const eggs = T && T.cashIn ? `sold $${T.cashIn} at market` : '';
+    const won = prize || ctr ? (prize && prize >= ctr ? `${plural(rb.length, 'ribbon')} at the fair, $${prize}` : `${ctrN}, $${ctr}`) : '';
+    let why;
+    if (d > 0) why = prize + ctr >= d / 2 && won ? won : birds >= 3 ? hens : room || (birds >= 2 ? hens : '') || eggs || won || hens;
+    else if (d < 0) why = lostN ? `lost ${lostN} to ${(CM.PRED[lost[0].pred] || {}).who || 'a predator'}` : evs.some(e => e.k === 'hunger') ? 'birds went hungry' : room ? `paid for ${room}` : hens ? `paid for ${hens}` : '';
+    else why = hens || room || won || eggs;
+    const head = d > 0 ? `Gained $${d} on you` : d < 0 ? `Fell $${-d} back` : 'Kept pace with you';
+    return { d, txt: head + (why ? ': ' + why : '') + '.' };
+  }
   // ---------- a choice, played on a copy: your cash, your worth and your place, before and after ----------
   function effect(st, pid, a) {
     if (CM.check(st, pid, a)) return null;
@@ -177,6 +206,9 @@ var CMTell = (function () {
     fair: (st) => ({ ask: 'What does a ribbon pay?', t: `1st in a class pays $${CM.PRIZE[0]}, 2nd $${CM.PRIZE[1]}. Best in Show pays $${CM.BIS} more.`, next: ['cash', null, 'Why does prize money matter?'] }),
     clean: (st, F, k) => { const c = CM.cleanOf(F, k), C = CM.CLEAN, L = (F.lot[k] || {}).L || '';
       return { ask: 'Why clean the coop?', t: `Coop ${L} is ${c.word.toLowerCase()}: ${c.lvl} of 5. At ${C.clean} or more, hens lay ${Math.round((C.lay.clean - 1) * 100)}% more. Under ${C.dirty}, they lay ${Math.round((1 - C.lay.dirty) * 100)}% less.`, next: ['eggs', null, 'Why do I want more eggs?'] }; },
+    // a rival's plan, said as the rule every farm on the board follows (never this farm's hidden style)
+    rival: (st, F, f) => { const G = st.farms[f], mine = CM.worth(st, F), theirs = G ? CM.worth(st, G) : 0;
+      return { ask: 'What is this farm up to?', t: `${G ? G.name : 'A farm'} is worth $${theirs}, you $${mine}. A farm that sees another get ahead stops saving and buys hens.`, next: ['birds', null, 'Why do more hens matter?'] }; },
     hatch: (st, F) => ({ ask: 'Should I hatch eggs?', t: `A dozen eggs sells for $${CM.eggPrice(st)} today. A hatched chick lays her first egg two seasons on.`, next: ['birds', null, 'Why would I want more hens?'] })
   };
   const TOPICS = Object.keys(WHY);
@@ -188,6 +220,6 @@ var CMTell = (function () {
   }
   const chain = (st, pid, topic, arg) => steps(st, pid, topic, arg).map(x => x.t);
   const ask = (st, pid, topic, arg) => WHY[topic] ? WHY[topic](st, me(st, pid), arg).ask : '';
-  return { TOPICS, steps, chain, ask, place, standing, neighbour, effect, effectWords, buy, buyWords, sell, contract, eggsYear };
+  return { TOPICS, steps, chain, ask, place, standing, neighbour, race, effect, effectWords, buy, buyWords, sell, contract, eggsYear };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = CMTell;

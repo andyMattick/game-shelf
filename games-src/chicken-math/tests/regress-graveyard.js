@@ -33,8 +33,8 @@ function night(st) {
 }
 
 // a hard winter on purpose: 20 named birds in one coop, no feed and no money, so a few starve every night
-function build() {
-  let st = CM.newGame(4343, { farms: 2, years: 3 });
+function build(seed) {
+  let st = CM.newGame(seed, { farms: 2, years: 3 });
   while (CM.actor(st) !== 0) { const p = CM.actor(st); st = CM.apply(st, p, Bot.act(st, p)); }
   const F = st.farms[0], A = CM.key(1, 2);
   F.cash = 0; F.feed = 0; F.birds = []; F.graves = [];
@@ -58,12 +58,18 @@ function build() {
 
 let built = null;
 try {
-  let st = build();
-  const lost0 = st.farms[0].stats.lost;
+  // Who starves first is the dice's choice, and the dice move with what the rival farm does. The checks further down
+  // need Clover alive after her mother Mabel (her card must link to a grave), so the hard winter is played from the
+  // first seed where she is (2026-12-26: with version 16's rivals seed 4343 lost Clover too, and the card check
+  // failed on a bird that was not there). No check is changed.
+  let st, lost0, seen, aliveBefore, pinedBy;
+  for (let seed = 4343; seed < 4343 + 40; seed++) {
+  st = build(seed);
+  lost0 = st.farms[0].stats.lost;
   let nights = 0;
-  const seen = {};                 // id -> the bird as she was the last time we saw her alive
-  const aliveBefore = {};          // id of the dead -> the birds alive the moment before her night
-  const pinedBy = {};              // id of the dead -> flock-mates who woke up missing her
+  seen = {};                 // id -> the bird as she was the last time we saw her alive
+  aliveBefore = {};          // id of the dead -> the birds alive the moment before her night
+  pinedBy = {};              // id of the dead -> flock-mates who woke up missing her
   while (st.farms[0].stats.lost - lost0 <= 12 && st.farms[0].birds.length > 3 && nights++ < 12) {
     const F0 = st.farms[0];
     for (const b of F0.birds) seen[b.id] = copy(b);
@@ -72,6 +78,8 @@ try {
     st = night(st);
     for (const id of ids) if (!st.farms[0].birds.some(b => b.id === id)) aliveBefore[id] = alive;
     for (const g of st.farms[0].graves) if (ids.has(g.id) && !pinedBy[g.id]) pinedBy[g.id] = st.farms[0].birds.filter(x => typeof x.miss === 'string' && x.mt === g.t && new RegExp('\\b' + g.nm + '\\b').test(x.miss)).map(x => x.nm);
+  }
+  if (st.farms[0].stats.lost - lost0 > 12 && st.farms[0].birds.some(b => b.nm === 'Clover') && st.farms[0].graves.some(g => g.nm === 'Mabel')) break;
   }
   const F = st.farms[0], lost = F.stats.lost - lost0;
   built = copy(st);

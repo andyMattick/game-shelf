@@ -62,6 +62,8 @@ for(let g=0;g<N;g++){
     st=CM.apply(st,0,{t:'end',skip});
   }
   const f=st.farms[0].stats; add('hatched',f.hatched); add('processed',f.processed); add('statSold',f.sold); add('lost',f.lost); add('worth',CM.worthParts(st.farms[0],st).total); add('cash',st.farms[0].cash); add('birdsEnd',st.farms[0].birds.length);
+  // the race: is this farm worth more than every rival's when its six seasons are up?
+  { const mine=CM.worthParts(st.farms[0],st).total, best=Math.max(...st.farms.slice(1).map(F=>CM.worthParts(F,st).total)); add('bestRival',best); add('first',mine>best?1:0); }
 }
 for (const k in tot) tot[k] = +(tot[k] / N).toFixed(2);
 return { seasons: per.map(p => ({ birds: p.birds / N, units: p.units / N, places: p.room / N, crowded: Math.round(100 * p.crowd / N) })), tot };

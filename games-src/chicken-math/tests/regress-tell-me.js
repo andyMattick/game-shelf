@@ -33,6 +33,7 @@ function topics(st) {
   for (const k in CM.UP) out.push(['build', { k, n: CM.UP[k].n, p: CM.UP[k].p }], ['pred', k]);
   if (st.ctr) for (const c of st.ctr.cs) if (!c.res) out.push(['contract', c.k], ['ctrpay', c.k]);
   for (const H of CM.homes(F)) if (!H.pond && F.lot[H.key] && F.lot[H.key].k === 'coop') out.push(['clean', H.key]);
+  for (const G of st.farms) if (G.id) out.push(['rival', G.id]);   // version 16: "What is this farm up to?" on the Rivals tab
   void hen; return out;
 }
 const used = new Set();
@@ -54,6 +55,7 @@ function allWords(st) {
   for (const r of CM.forSale(st, 0)) if (r.src === 'trader') out.push(T.buyWords(T.buy(st, 0, r.it, r.br, r.p)));
   if (st.ctr) for (const c of st.ctr.cs) if (!c.res) { const x = T.contract(st, 0, c); out.push(x.line, x.you); }
   for (const F of st.farms) if (F.id) out.push(T.neighbour(st, F, st.t, 90));
+  for (const F of st.farms) if (F.id) out.push((T.race(st, F, 0) || {}).txt || '');   // version 16: the race line reads nothing hidden either
   return JSON.stringify(out);
 }
 function scramble(st) {

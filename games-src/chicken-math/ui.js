@@ -164,9 +164,12 @@
   const nbWords = (F, t, max) => CMTell.neighbour(S.st, F, t, max);
   function nbHtml(t) {
     const s = S.st, was = (S.wp || {})[t - 1];
-    return `<div class="mnb"><p class="standline">🏆 <b>${esc(standLine())}</b></p>${s.farms.filter(F => F.id !== ME).map(F => { const w = CM.worth(s, F), w0 = was ? was[F.id] : null;
-      return `<button class="nbrow" data-a="rival" data-f="${F.id}" type="button"><span class="nbn"><b>${esc(F.name)}</b><i>${w0 != null && w0 !== w ? `$${w0} → ` : ''}$${w}</i></span><small>${esc(nbWords(F, t, 96 - F.name.length))}</small></button>`; }).join('')}<p class="hint">The neighbours have played this season. Tap one to see the farm.</p></div>`;
+    // one line a rival: who gained on you over the last season and by what (in the first Spring, and in a save from
+    // before version 16: what the farm has done so far this season)
+    return `<div class="mnb"><p class="standline">🏆 <b>${esc(standLine())}</b></p>${s.farms.filter(F => F.id !== ME).map(F => { const w = CM.worth(s, F), w0 = was ? was[F.id] : null, r = raceOf(F);
+      return `<button class="nbrow ${r && r.d > 0 ? 'gain' : ''}" data-a="rival" data-f="${F.id}" type="button"><span class="nbn"><b>${esc(F.name)}</b><i>${w0 != null && w0 !== w ? `$${w0} → ` : ''}$${w}</i></span><small>${esc(r ? r.txt : nbWords(F, t, 96 - F.name.length))}</small></button>`; }).join('')}<p class="hint">The neighbours have played this season. Tap one to see the farm.</p></div>`;
   }
+  const raceOf = F => (window.CMTell && CMTell.race ? CMTell.race(S.st, F, ME) : null);
   function standingSheet() {
     openSheet(() => { const s = S.st, p = standing();
       return `${closeBtn}<h2>🏆 Who is winning</h2><p class="goal"><b>${esc(goalWords(s))}</b> ${esc(WORTH_WORDS)}</p><p class="standline">${esc(standLine())}</p>${p.rows.map((r, i) => `<button class="standrow ${r.f === ME ? 'me' : ''}" data-a="${r.f === ME ? 'myWorth' : 'rival'}" data-f="${r.f}" type="button"><span>${i + 1}. ${esc(r.f === ME ? 'You' : r.name)}</span><b>$${r.w}</b><small>${esc(CM.worthWords(CM.worthParts(s.farms[r.f], s)).replace(/^\$-?\d+ = /, ''))}</small></button>`).join('')}${whyBox('place')}`; });
@@ -320,27 +323,33 @@
       if (e.k === 'boss' || e.k === 'squabble' || e.k === 'escape' || e.k === 'sick' || e.k === 'retire' || e.k === 'broody' || e.k === 'grow') mood.push(e);
     }
     const F = me(), g = F.graves || [];
-    let h = `<div class="morning">${cur && !S.st.eternal && t === S.st.end - 1 ? `<p class="lastseason">⏳ <b>Last season.</b> What you hold tonight is your score: cash in full, birds at today's price, buildings at half. Nothing you buy today has time to pay for itself.</p>` : ''}${cur ? nbHtml(t) : ''}${ctrMorning(t)}`;
+    let h = `<div class="morning">${cur && !S.st.eternal && t === S.st.end - 1 ? `<p class="lastseason">⏳ <b>Last season.</b> What you hold tonight is your score: cash in full, birds at today's price, buildings at half. Nothing you buy today has time to pay for itself.</p>` : ''}${cur ? nbHtml(t) : ''}`;
     if (lost.length) h += `<div class="mloss"><h3>We lost</h3>${lost.map(x => { const gr = g.slice().reverse().find(z => z.nm === x.n); return gr ? `<button class="mrow" data-a="bird" data-id="${gr.id}" type="button">${Draw.portrait(ghost(gr), 44)}<div><b>${esc(x.n)}</b><small>${esc(cap(howWords(gr)))}${gr.eg && gr.s === 'h' ? `, ${gr.eg} eggs in her life` : ''}</small><small class="ep">${esc(epitaph(gr))}</small></div></button>` : `<div class="mrow"><div><b>${esc(x.n)}</b><small>${esc(x.how)}</small></div></div>`; }).join('')}<p class="hint">${lost.length > 1 ? 'They rest' : 'A headstone stands'} under the old apple tree at the top of your lot. Tap ${lost.length > 1 ? 'a name' : 'the name'} to read ${lost.length > 1 ? 'their stories' : 'the story'}.</p></div>`;
     if (lost.length) { const pine = {}; for (const b of F.birds) if (b.miss && b.mt === st().t - 1) { const L = CM.homeLetter(F, b.h); (pine[L] = pine[L] || new Set()).add(b.miss); } const lines = Object.keys(pine).map(L => `The hens of coop ${L} are quiet today: they miss ${andList([...pine[L]])} (a heart each).`); if (lines.length) h += `<div class="mmood">${lines.map(x => `<p>🕯️ ${esc(x)}</p>`).join('')}</div>`; }
     if (night.length) h += `<div class="mnight"><h3>Last night</h3>${night.map(e => { const bad = e.res === 'ate' && ((e.who || []).length || e.eggs || e.bags) || e.k === 'cat' || e.k === 'dog'; return `<p class="${bad ? 'warn' : ''}">${CM.PRED[e.pred] ? `<span class="pic">${Draw.predator(e.pred, 26)}</span>` : e.k === 'cat' || e.k === 'dog' ? `<span class="pic">${Draw.farmAnimal(e.k, 26)}</span>` : ''}${bad ? '' : '✓ '}${esc(e.txt)}</p>`; }).join('')}${night.some(e => e.broke) ? `<p class="hint">🔧 Broken defences don't work until repaired: tap them on the lot ($${CM.REPAIR} each)${CM.helpOf(me(), 'hand') ? ', or your chore hand mends them at dawn' : ', or hire a chore hand to mend them'}.</p>` : ''}</div>`;
-    if (good.length) h += `<div class="mgood">${good.map(x => `<p>✓ ${esc(x)}</p>`).join('')}</div>`;
-    if (helped.length) h += `<div class="mhelp">${helped.map(x => `<p>🧑‍🌾 ${esc(x)}</p>`).join('')}</div>`;
-    if (born.length) h += born.map(x => `<div class="mborn"><div><p>🐣 ${esc(x.txt)}</p>${(x.who || []).length ? `<div class="birdgrid">${x.who.map(n => F.birds.find(b => b.nm === n)).filter(Boolean).map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 40)}<small>${esc(b.nm)}</small></button>`).join('')}</div>` : ''}</div></div>`).join('');
-    const MI = { boss: '😠', squabble: '🐓', escape: '🏃', sick: '🤒', retire: '🧓', broody: '🪺', grow: '🌱' };
-    if (mood.length) h += `<div class="mmood">${mood.map(e => `<p>${MI[e.k]} ${esc(e.txt)}</p>`).join('')}</div>`;
-    if (market.length) h += `<div class="mmarket">${market.map(e => `<p class="${e.k === 'unsold' ? 'warn' : ''}">${e.k === 'unsold' ? '⚠️' : e.k === 'sold' ? '💰' : '🏷️'} ${esc(e.txt)}</p>`).join('')}</div>`;
-    const pn = st().ev.find(e => e.k === 'prices' && e.t === t);
-    if (pn) h += `<p class="mprices">📈 ${esc(pn.txt)} <button class="linkbtn small" data-a="tab" data-tab="market" type="button">Prices</button></p>`;
+    // (finding L9, 2026-12-26: "place, last night, what I won; fold the rest")
     const nl = evs.filter(e => e.k === 'nestlost');
-    if (nl.length) h += `<div class="mmood">${nl.map(e => `<p class="warn">🥚 ${esc(e.txt)}</p>`).join('')}</div>`;
-    const dz = evs.filter(e => e.k === 'dirty' || e.k === 'overdue' || (e.k === 'clean' && e.lvl == null));
-    if (dz.length) h += `<div class="mmood">${dz.map(e => `<p class="${e.k === 'clean' ? '' : 'warn'}">🧹 ${esc(e.txt)}</p>`).join('')}</div>`;
+    if (nl.length) h += `<div class="mnest">${nl.map(e => `<p class="warn">🥚 ${esc(e.txt)}</p>`).join('')}</div>`;
+    h += ctrMorning(t);
     const wait = t === st().t ? CM.nestN(F) : 0;
     if (F.farm2 && eggs2) h += `<p>🏚️ ${esc(F.farm2.nm)}: ${eggs2} eggs laid there.</p>`;
     h += `<p>🥚 ${eggs} eggs laid${wait ? `: ${wait} wait in the nest boxes. Tap the basket on a coop to collect them, or collect all at once from the to-do list` : ''}. ${F.birds.length} birds on the lot. $${F.cash} in the tin.</p>`;
     const th = CM.threats(st(), F).filter(x => x.when === 'tonight');
     if (th.length) h += `<p class="hint">Tonight: ${esc(th.map(x => x.txt).join('; '))}.</p>`;
+    // the rest of the morning's news, folded shut: who laid most, the helpers, hatchings, moods, sales, prices, dirt
+    let more = '';
+    if (good.length) more += `<div class="mgood">${good.map(x => `<p>✓ ${esc(x)}</p>`).join('')}</div>`;
+    if (helped.length) more += `<div class="mhelp">${helped.map(x => `<p>🧑‍🌾 ${esc(x)}</p>`).join('')}</div>`;
+    if (born.length) more += born.map(x => `<div class="mborn"><div><p>🐣 ${esc(x.txt)}</p>${(x.who || []).length ? `<div class="birdgrid">${x.who.map(n => F.birds.find(b => b.nm === n)).filter(Boolean).map(b => `<button class="bchip" data-a="bird" data-id="${b.id}" type="button">${Draw.portrait(b, 40)}<small>${esc(b.nm)}</small></button>`).join('')}</div>` : ''}</div></div>`).join('');
+    const MI = { boss: '😠', squabble: '🐓', escape: '🏃', sick: '🤒', retire: '🧓', broody: '🪺', grow: '🌱' };
+    if (mood.length) more += `<div class="mmood">${mood.map(e => `<p>${MI[e.k]} ${esc(e.txt)}</p>`).join('')}</div>`;
+    if (market.length) more += `<div class="mmarket">${market.map(e => `<p class="${e.k === 'unsold' ? 'warn' : ''}">${e.k === 'unsold' ? '⚠️' : e.k === 'sold' ? '💰' : '🏷️'} ${esc(e.txt)}</p>`).join('')}</div>`;
+    const pn = st().ev.find(e => e.k === 'prices' && e.t === t);
+    if (pn) more += `<p class="mprices">📈 ${esc(pn.txt)} <button class="linkbtn small" data-a="tab" data-tab="market" type="button">Prices</button></p>`;
+    const dz = evs.filter(e => e.k === 'dirty' || e.k === 'overdue' || (e.k === 'clean' && e.lvl == null));
+    if (dz.length) more += `<div class="mmood">${dz.map(e => `<p class="${e.k === 'clean' ? '' : 'warn'}">🧹 ${esc(e.txt)}</p>`).join('')}</div>`;
+    if (more) { const n = (more.match(/<p[ >]/g) || []).length, w = (more.match(/class="warn"/g) || []).length;
+      h += `<details class="mmore"><summary>🗞️ The rest of the news (${n}${w ? `, ${w} to see to` : ''})</summary>${more}</details>`; }
     return h + '</div>';
   }
   function hideNews() { $('news').hidden = true; $('big').hidden = true; }
@@ -1609,7 +1618,8 @@
   // ---------- rivals ----------
   function rivalsTab() {
     const s = st();
-    return `<div class="pad"><h2>👀 The neighbours</h2>${s.farms.filter(F => F.id !== ME).map(F => `<section class="card rival"><h3>${esc(F.name)}</h3><div class="minilot">${Draw.lot(F, { mini: true, season: s.t % 4 })}</div>
+    const race = F => { const r = S && !s.over ? raceOf(F) : null; return r ? `<p class="race ${r.d > 0 ? 'gain' : ''}">${r.d > 0 ? '▲' : r.d < 0 ? '▼' : '='} ${esc(r.txt)}</p>${whyBtn('rival', F.id)}` : ''; };
+    return `<div class="pad"><h2>👀 The neighbours</h2>${s.farms.filter(F => F.id !== ME).map(F => `<section class="card rival"><h3>${esc(F.name)}</h3>${race(F)}<div class="minilot">${Draw.lot(F, { mini: true, season: s.t % 4 })}</div>
       <div class="kv"><span>Birds</span><b>${F.birds.length}</b></div><div class="kv"><span>Ribbons</span><b>${F.ribbons.length}</b></div>${F.help && F.help.length ? `<div class="kv"><span>Hired help</span><b>${esc(F.help.map(x => x.nm).join(', '))}</b></div>` : ''}${worthBox(s, F)}</section>`).join('')}
       <section class="card"><h3>Your farm</h3>${worthBox(s, me())}<p class="hint">Worth = cash + every bird at today's market price + half what the buildings cost − anything owed on the land. Tap a farm's worth to see the parts.</p></section></div>`;
   }

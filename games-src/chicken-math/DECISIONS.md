@@ -797,3 +797,96 @@ smoke.js still printed a pass: it counts turns taken, not seasons ended. The ord
 tests/regress-loose-ends.js wants.
 The bots' games moved a hair with the snake preview: 300 games give the same average worth, $381, and 17 of 900
 careful farms broke where 16 did.
+
+## Dec 26, 2026: rivals that keep up (version 16)
+
+A first-time player won a Short game $555 to $262, $191 and $111, was $253 ahead before the last season, stopped
+reading what the farms did and called year 2 work. Andy: "fix the rivals in chicken math next". What was promised: a
+real race in year 2; a good player can still win; no rival that slides backwards; the morning card says who is
+catching up and how; no cheating (no free money, no hidden bonus, nothing a player could not know) and no rule that
+holds the leader back.
+
+**Measured first.** tests/good-player.js is a stand-in for that player: a frozen copy of version 15's rival with the
+winner's habits switched on one at a time. tests/race.js plays it (and a beginner) against the rivals. Against version
+15's rivals, Short game, 3 rivals, 150 games: it ends on $463, wins 89 games in 100 and is $116 ahead at the dawn of
+the last season. $555 or more comes in 12 games of 100: the player's own game was a good one of its kind.
+
+| Habit, added one at a time | Ends on | What it is worth |
+|---|---|---|
+| A version 15 rival's head in the player's seat, "Collect all", no fair games | $289 | wins 31 in 100 |
+| Eggs collected by hand (none crack) | $316 | +$27 |
+| The fair games played well | $345 | +$29, and $13 off the best rival |
+| No kennel, tractor, pond or school | $341 | −$4 |
+| Defences only for the animal that comes tonight | $374 | +$33 |
+| A young show bird in Summer, the visits spent on the birds entered | $385 | +$11 |
+| Planning: room built before the market trip from the egg money to come, the real bills kept back, every place filled | $453 | +$68 |
+| The best layers first | $463 | +$10 |
+
+So about $56 (and $13 off the rivals) is the player's own cleverness with eggs and fair games. That stays theirs: a
+rival's eggs still crack 1 in 20, 15 or 10 and its fair game is still a chance table. About $118 was play any farm
+could copy. The guess in the last report (rivals stop investing in the last year) was wrong as the main cause: the
+rivals never grew in year 1 (7 to 9 hens all year, about $35 on defences for later nights, extras and idle money),
+and their old starting hens retired in year 2.
+
+| Decision | Why |
+|---|---|
+| **A rival goes all in when it is behind.** Each farm reads what the Rivals tab shows everyone: worth, hens, room. If another farm is $25 or more ahead, has 2 more laying hens or 2 more places, it stops being careful (`CMBot.behind`). All in means: only tonight's real bills and $14 stay in the tin; room is built before the market trip out of the egg money it is about to make; every free place is filled with its style's best layer; dens and tonight's animal are paid for with the last dollars; defences for later nights, kennel, tractor, pond, brooder, incubator and school wait until after the trip and need the old careful cushion. Level again, it is careful again. | The $118. Nothing is given: the same prices, stock, dice and cracks. Tried first: a trigger on worth alone at $40. It fired too late, because a lead is hens and room for a year before it is money. |
+| **Every farm opens all in (Spring of year 1).** | With a one-season wait the good player still won 83 in 100, $69 ahead. A farmer who has farmed before does not start by sitting on $70. |
+| **A farm with fewer than 6 laying hens is all in too, with a $2 cushion, and lets the land payment wait** while it owes less than two payments. | Rivals under a new farm's worth ($141) at the end: the first all-in versions made 4 to 6 in 100, most of them farms that had lost birds and then sat on their money. |
+| **A hawk or owl that comes back is tonight's job in both moods**: nets on the open runs before anything else. | A fault in version 15 that the faster game showed: the farm saved for later nights while the same owl took a bird every night. |
+| **The three styles still show.** Grower: Reds and Leghorns, new coops, chicks. Guard: Barred Rocks behind fences, locks, nets and tracks. Showman: Barred Rocks and Easter Eggers when all in, Silkies and Orpingtons when level, a young show bird each Summer and the ribbons. | Asked for. At the end the grower is worth $369 on average, the guard $317, the showman $305 (Short, 3 rivals, 150 games), so the order a player can learn is the same as before. |
+| **Ducks are the guard's, in a long game.** All in, only a guard that no farm is $25 ahead of digs a pond (from Fall of year 1, with 7 seasons or more to go, 8 laying hens, and the money for a drake and a duck counted before it digs); the drake and a first duck are bought before the hens, one place on the pond stays free for ducklings, and the brooder and incubator come before the hens' room. A careful farm keeps the old rule. No rival farm digs a pond in a Short game. | Andy, Dec 21: "teach the bots to hatch ducklings", with a check (ducklings in 1 all-bot game of 4). The first all-in rivals hatched them in 9 games of 300: the money went to hens, and ponds dug after the trip stood empty. But ducks, drake, brooder and incubator cost a farm about $50 of its race: with every grower and guard digging from year 1 the good player won 78 Standard games in 100 and was $98 ahead. So they went to the style that plays safe. Now: ducklings in 126 of 300 all-bot games, and the table below. |
+| **No difficulty setting, and no rival that plays worse on purpose.** | Andy does not want settings. See the conflict below. |
+| **One line a rival, from dawn to dawn**: "Gained $41 on you: 4 new Leghorns." / "Fell $12 back: lost 1 to a hawk." / "Kept pace with you: a new coop." (`CMTell.race`, worths kept in `st.wd` at each dawn). It stands on the morning card in place of the list of what the farm did (a tap on the line still opens the farm and all it did), and on the Rivals tab under each name. A farm that gained has a gold line and ▲. In the first Spring, and in a save from version 15, the old line shows. | Asked for; and the old line was a list of deeds without the one number that matters. The dollars are the two farms' own worths, the reason is the biggest thing that farm did in public: ribbons, a contract, birds brought home, a coop or run, egg money; for a fall, birds lost, hunger, or what it paid for. Checked against the events in tests/regress-rivals-race.js. |
+| **"What is this farm up to?"** beside the line on the Rivals tab: "Maple Hollow is worth $286, you $219. A farm that sees another get ahead stops saving and buys hens." Then "Why do more hens matter?", then how you win. | A rival's plan is now a rule of the board, so it is said. It names the rule every farm follows, never the farm's hidden style. |
+| **The morning card opens on your place and the rivals, then "We lost" and last night (with eggs lost from the nests), then what the contracts paid, then the eggs line and tonight's hint. The rest is folded shut under "The rest of the news (7, 2 to see to)"**: who laid most, the helpers, hatchings, moods, broody and old hens, sales, prices, dirty coops. | The first-time player's finding L9: "place, last night, what I won; fold the rest." Before, the card ran to three phone screens. The heading counts the lines and the warnings, so a warning is not hidden without a word; every one of them is also a job on the to-do list. |
+
+**The targets, 200 games each (tests/race.js targets 200).** Before = version 15's rivals, after = version 16's.
+
+| Game | Good player wins (aim 50 to 65) | Ahead of the best rival before the last season (aim $60 or less) | Rivals under $141 (aim 1 in 100) | Rivals lower than a year before |
+|---|---|---|---|---|
+| Short, 2 rivals | 90 → 63 | $121 → $28 | 2.8 → 0.8 | 6.5 → 2.3 |
+| Short, 3 rivals | 87 → 56 | $111 → $15 | 2.5 → 1.0 | 9.0 → 2.8 |
+| Standard, 2 rivals | 93 → 64 | $258 → $57 | 2.5 → 1.3 | 9.0 → 5.8 |
+| Standard, 3 rivals | 88 → 62 | $227 → $29 | 3.0 → 1.5 | 8.2 → 5.5 |
+
+Three of the four aims are met at every table size but one: rivals under $141 in a Standard game are 1.3 and 1.5
+in 100, not 1. Standard with 2 rivals sits at the edge of two aims (64 wins, $57).
+
+The good player ends on $413 to $422 in a Short game (before $456 to $461) and $573 to $577 in a Standard game
+(before $694). They did not get worse: the egg price falls when every farm sells more, and the best birds sell out.
+
+**The conflict: the beginner.** The aim was 20 wins in 100 against 3 rivals. It was not met before and is further off
+now. A scripted beginner who plays the whole game (Collect all, one coop too few, two hens a trip, never hatches) won
+2 Short games in 100 against version 15 and wins 0 to 1 now. A player who follows the game's own advice for six
+seasons (tests/new-player.js) was ahead of every rival in 22 of 100 and is in 5 of 100 now. The two aims pull against
+each other, because what beats the good player is rivals that grow from the first Spring, and that is what a beginner
+cannot follow. Tried: rivals that only go all in against the person's farm, not against each other. Beginner 9 in
+100 by the advice measure and 3 in 100 in whole games, but the good player wins 79 in 100 and is $70 ahead (Short) and
+$130 ahead (Standard, 2 rivals). Chosen: the race, since that is what this version is for. What would help a
+beginner without a setting is better advice (the game telling a new player to build room before the trip), not
+weaker rivals; that is a job for the next version.
+
+**Still not fun in year 2**, as far as the numbers can say: in 21 to 24 Short games of 100 and 38 to 45 Standard
+games of 100 the good player is still over $100 ahead before the last season; a rival that lost its birds twice can
+still end low (1 in 100 under $141); and the last season has nothing to decide but selling. The race line tells
+who is coming, but nothing lets a player answer a rival directly.
+
+**Checks.** New: tests/regress-rivals-race.js (47 checks: words, plan, race, card and tab at three sizes),
+tests/good-player.js, tests/race.js. tests/new-player.js gained two totals (the best rival's worth, and how often the
+player is first). No check was loosened. Three old tests were changed, each after looking for what was wrong:
+
+| Test | What was wrong | What changed |
+|---|---|---|
+| tests/regress-tell-me.js | It rightly failed: the new question "What is this farm up to?" had no walk. | The question is walked for every rival, and the race line joined the words that must not change when hidden things (hearts, styles, the dice) are scrambled. Stricter. |
+| tests/regress-graveyard.js | It starves a flock on one fixed seed and then needs Clover alive after her mother. Who starves is the dice's choice, and the dice move with the rival's play: with the new rivals Clover died too, and the card check failed on a bird that was not there. | The hard winter is played from the first seed (4343 on) where Clover outlives Mabel and more than 12 birds are lost. Every check is as it was. |
+| tests/regress-prices.js | Its helper gives every farm 20 more birds after the last farm has already said which bills it pays, then applies that answer. Version 15's rivals had spare money and got away with it; a rival that keeps only tonight's bills was refused by the engine (rightly). | The farm is asked again after the birds arrive. Every check is as it was. |
+
+tests/regress-bots-new-stuff.js failed on the first all-in rivals (ducklings in 9 of 300 all-bot games, 1 in 4
+wanted). The check stands; the rivals were changed (see "Ducks are the guard's" above) and 300 games pass.
+tests/regress-brood-move.js failed twice at 375x505 in a run that was stopped half way, and passed in the two full
+runs after it with no change to it or to the screen it tests; it is worth watching.
+
+**All-bot games after the change** (tests/sim.js, 1,000 games of 3 years): $438 a farm (was $387), 17 of 2,999 careful
+farms broke (was 33), no errors or stalls. Wins by style: showman 19%, guard 28%, grower 53% (was 25, 30, 45). The
+grower gained most; the gap between the styles is wider than it was and is Andy's to weigh.

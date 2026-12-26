@@ -25,14 +25,17 @@ const tryIt = (name, f) => { try { f(); } catch (e) { fail(name + ' crashed: ' +
 const KEYS = ['egg', 'colour', 'duckegg', 'feed', 'hen', 'roo', 'chick', 'duck'];
 // all bots play one season; `fix` runs just before the night, to set what the farms sold and listed
 function season(st, fix) {
-  const t0 = st.t; let n = 0;
+  const t0 = st.t; let n = 0, fixed = false;
   while (st.t === t0 && !st.over && n++ < 4000) {
     const pid = CM.actor(st);
     // the rooster listings below stay unwarned through the season too, or a bot processes them after one warning and
     // whether any rooster is left to list rests on which farms happened to hatch cockerels (seed luck)
     for (const b of st.farms[pid].birds) if (b.fs && b.ask === 99) delete b.lw;
-    const a = Bot.act(st, pid);
-    if (a.t === 'end' && st.turn === st.order.length - 1 && fix) fix(st);
+    let a = Bot.act(st, pid);
+    // fix() changes the farms just before the last farm ends the season. That farm chose which bills to pay before
+    // the change, so it is asked again after it (2026-12-26: a rival that keeps only tonight's bills in the tin was
+    // handed 20 more birds to feed after it had answered, and the engine rightly refused its unpaid bills)
+    if (a.t === 'end' && st.turn === st.order.length - 1 && fix && !fixed) { fix(st); fixed = true; a = Bot.act(st, pid); }
     st = CM.apply(st, pid, a);
   }
   return st;

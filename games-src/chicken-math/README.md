@@ -95,7 +95,7 @@ Every design call, with its reason, is in `DECISIONS.md`.
 | File | What it is |
 |---|---|
 | `engine.js` | The rules (`CM`): pure and deterministic, plain JSON state with its own seeded dice (`st.rng`), `apply(st, pid, action)` returns a new state, `check` says why an action is not allowed. Every number is in the tables at the top. `threats` lists what is coming and how soon; `wouldMeet` says what a predator would reach on one way in from a side; `bills` lists the season's bills and who pays for skipping each. `CONTRACTS`, `ctrScore` and `ctrSeen` are the contract board and its scores (all of them, or what a rival can see). |
-| `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). They never read the dice to come or which way in from its side a predator will really take. |
+| `bots.js` | The rival farmers (`CMBot.act`): three hidden styles (grower, guard, showman). Each opens all in and goes all in again when it sees another farm ahead of it in worth, hens or room (`CMBot.behind`): only tonight's bills stay in the tin, the rest goes into room and its style's best layers. They never read the dice to come or which way in from its side a predator will really take. |
 | `api.js` | The standard engine API for the pipeline checks and a Unity/C# port. |
 | `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, the cat and dog, the four sides with tonight's ways in (red where it would get in, green where something stops it), broken defences and rats, memorial markers, dice, ribbons. |
 | `fair-games.js`, `fair.css` | The county fair's tips (`CMFair`: each likely entry's score parts, what would raise it, the rivals' likely entries from what anyone can see, the reasons for each placing) and its three fair-day games, which send one `fairgame` action when they end. |
@@ -168,6 +168,9 @@ node tests/regress-tell-me.js          # Why? on every choice, each chain ends a
 node tests/regress-loose-ends.js       # 35 smaller faults a first player and a picture judge found (red first, Dec 25). These five start their own server (tests/serve.js); GAME=<folder> checks another copy
 node tests/regress-looks-two.js         # a second judge's faults: messages wait for the open card, the farm's size on a phone and a computer, what a building brings later, the crew's bill, contract words, the fair's ribbons (red first, Dec 26)
 node tests/regress-round-three.js       # the last faults before version 15: one top line with tonight's worst danger and what to do, the question before eggs crack on the way to market, a snake with nothing to eat, the last night, an old hen's choices, the Fair tab, the to-do list, the computer's column, a 300-pixel farm on a small phone
+node tests/regress-rivals-race.js       # version 16: one line a rival (who gained on you and by what), the morning card's order and fold, a rival that is behind goes all in, and the race against the stand-in player (red first, Dec 26; about 4 minutes)
+node tests/race.js targets 200          # the race in numbers: a good player (tests/good-player.js) and a beginner against the rivals, Short and Standard, 2 and 3 rivals (3 processes, about 15 minutes)
+node tests/race.js good 2 4 150         # one table: good|new, years, farms, games [, seed, switches]. GAME=<folder> measures another copy of the game
 node ../../pipeline/checks/run-all.mjs .   # the pipeline gates
 ```
 
@@ -187,8 +190,10 @@ front of you, one line a second. Counted over 40 two-year games a table size (`n
 
 Could everyone choose at the same time? Yes, and now they do: in a game started from the screen your farm plays last
 each season, so every rival has played by the time your morning card comes up. The card has one line a neighbour
-(what they lost, built and did at market, and their worth from last season to this), it waits for your tap, and a tap
-on a line opens that farm with everything it did. Nothing a rival does is hidden; nothing has to be sat through. The
+(their worth from last season to this, and from the second season the race: "Gained $41 on you: 4 new Leghorns." or
+"Fell $12 back: lost 1 to a hawk."), it waits for your tap, and a tap on a line opens that farm with everything it
+did. The card opens on your place and the rivals, last night and what was won; the rest of the news is folded shut
+under one heading. Nothing a rival does is hidden; nothing has to be sat through. The
 night on your own lot is still played out (about 7 s a season, "Skip the night" ends it): it is your farm, and it is
 the game's one moment of suspense. A first-time player found 10 of 10 rival lines were up for under 50 ms a letter,
 which is why they are now read at your own speed.
@@ -232,3 +237,19 @@ before: $381, broke 15, showman 28%, guard 29%, grower 44%). 1,000 games: $387 (
 careful farms broke 33 of 2,999, contract money $43, prize money $74, birds lost 1.7 a farm, 17% of predator visits
 ate something, no errors or stalls in 603 actions a game, wins showman 25%, guard 30%, grower 45%. The grower still
 wins most; that is as it was and is Andy's to weigh.
+
+Version 16 (Dec 26, 2026: rivals that keep up, see DECISIONS.md). 1,000 all-bot games of 3 years: a farm is worth $438
+on average (10th $296, 90th $582, max $810; was $387), careful farms broke 17 of 2,999 (was 33), prize money $78,
+contract money $45, birds lost 1.4 a farm, 14% of predator visits ate something, no errors or stalls in 657 actions
+a game. Wins by style: showman 19%, guard 28%, grower 53% (was 25, 30, 45): the grower gained most from growing
+early, and that gap is wider than it was. 300 games: $434, broke 4 of 900. The race against a person, 200 games a
+table (`node tests/race.js targets 200`; before → now):
+
+| Game | A good player wins, in 100 | Ahead of the best rival before the last season | Rivals under $141 at the end, in 100 |
+|---|---|---|---|
+| Short, 2 rivals | 90 → 63 | $121 → $28 | 2.8 → 0.8 |
+| Short, 3 rivals | 87 → 56 | $111 → $15 | 2.5 → 1.0 |
+| Standard, 2 rivals | 93 → 64 | $258 → $57 | 2.5 → 1.3 |
+| Standard, 3 rivals | 88 → 62 | $227 → $29 | 3.0 → 1.5 |
+
+A beginner (Collect all, too little room, two hens a trip) won 0 to 7 games in 100 before and wins 0 to 1 now.
