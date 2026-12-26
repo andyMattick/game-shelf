@@ -550,11 +550,11 @@ var Draw = (function () {
       if (!th.edge || !PRED[th.k]) continue;
       const lanes = th.lane != null ? [th.lane] : Array.from({ length: CM.laneCount(F, th.edge) }, (_, i) => i);
       const tonight = th.when === 'tonight' && !o.mini && CM.wouldMeet;
-      let reds = 0;
+      let reds = 0, food = 0;
       for (const l of lanes) {
         const dim = th.clue && (l < th.clue[0] || l > th.clue[1]), p = laneEntry(F, th.edge, l, h);
         const m = tonight && !dim ? CM.wouldMeet(F, th.k, th.edge, l) : null, bad = m && m.res === 'open' && !m.guard;
-        if (bad) reds++;
+        if (bad) reds++; if (m && m.res !== 'nothing') food++;
         if (m && m.at && bad) {
           const tp = tileXY(F, m.at), cx = tp.x + TS / 2, cy = tp.y + TS / 2, side = th.edge === 'woods' || th.edge === 'hedge';
           s += `<path d="M${p.x} ${p.y} L${side ? cx : p.x} ${side ? p.y : cy} L${cx} ${cy}" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round" opacity=".8" pointer-events="none"/>`;
@@ -567,7 +567,7 @@ var Draw = (function () {
       // the animal's badge, at the corner of its side (tap it for the card)
       const bw = 112, bh = 28;
       const pos = { field: [w / 2 - bw / 2, 3], road: [w / 2 - bw / 2, h - bh], woods: [2, 3], hedge: [w - bw - 2, 3] }[th.edge];
-      const label = th.den ? 'DEN' : tonight ? (reds ? `${reds} OPEN` : 'ALL SAFE') : 'TRACKS';
+      const label = th.den ? 'DEN' : tonight ? (reds ? `${reds} OPEN` : food ? 'ALL SAFE' : 'NO FOOD') : 'TRACKS';   // NO FOOD: nothing here that it eats
       const bad = tonight && reds > 0;
       s += `<g class="track${th.den ? ' den' : ''}" ${o.mini ? '' : `data-a="threat" data-k="${th.k}" data-edge="${th.edge}" role="button" aria-label="${escA(CM.PRED[th.k].n)} from ${escA(CM.EDGE_N[th.edge])}"`} transform="translate(${pos[0]} ${pos[1]})"><rect width="${bw}" height="${bh}" rx="8" fill="${bad ? '#fde0d8' : tonight ? '#e3f2d3' : '#fff3d1'}" stroke="${bad ? '#c0392b' : tonight ? '#5b8c32' : '#c9a868'}" stroke-width="1.5" opacity=".96"/><svg x="3" y="1" width="31" height="24" viewBox="0 0 64 50">${PRED[th.k]}</svg><text x="${(bw + 34) / 2}" y="${bh / 2 + 4.5}" text-anchor="middle" font-size="13" font-weight="800" fill="${bad ? '#a3201a' : '#2f5a17'}">${label}</text></g>`;
     }

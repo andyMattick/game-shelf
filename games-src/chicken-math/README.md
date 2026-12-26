@@ -103,7 +103,7 @@ Every design call, with its reason, is in `DECISIONS.md`.
 | `tell.js` | What each choice does for you (`CMTell`): the one-line effects under a choice and the answers behind every **Why?**, each ending at how you win. It only reads the game, and works every number out on a copy. |
 | `chores.js` | The chores as mini games (`Chores`): collecting the eggs and cleaning out a coop. Each only reads the state and sends one action when it ends (`collect` or `clean`), like any other tap. |
 | `sound.js` | Sound (`CMSound`): synthesised cues and the yard's ambience. It only listens: `ui.js` hands it each new state and each news line it shows, and it hears taps on birds itself. Each cue has a minimum gap and at most 4 sound at once. `CMSound.count[cue]` counts cue calls for the tests; `CMSound.render(cue)` renders one offline. |
-| `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair, Board (contracts, farms for sale) and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
+| `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair, Board (contracts, farms for sale) and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. The top line of the screen is `danger()`: tonight's worst open danger and what to do about it (the animal with the most ways in open, then a bird of prey over a run with no netting, then the feed); with none, the hint from `advice()`. |
 | `save.js`, `net.js`, `lobby.js`, `config.js` | The arcade kit, unchanged (there is no online play). |
 
 ## Tests
@@ -167,6 +167,7 @@ node tests/regress-chore-taps.js       # the cleaning clock starts at your touch
 node tests/regress-tell-me.js          # Why? on every choice, each chain ends at how you win; what a bird is worth now and later; contract cards in words (red first, Dec 25)
 node tests/regress-loose-ends.js       # 35 smaller faults a first player and a picture judge found (red first, Dec 25). These five start their own server (tests/serve.js); GAME=<folder> checks another copy
 node tests/regress-looks-two.js         # a second judge's faults: messages wait for the open card, the farm's size on a phone and a computer, what a building brings later, the crew's bill, contract words, the fair's ribbons (red first, Dec 26)
+node tests/regress-round-three.js       # the last faults before version 15: one top line with tonight's worst danger and what to do, the question before eggs crack on the way to market, a snake with nothing to eat, the last night, an old hen's choices, the Fair tab, the to-do list, the computer's column, a 300-pixel farm on a small phone
 node ../../pipeline/checks/run-all.mjs .   # the pipeline gates
 ```
 

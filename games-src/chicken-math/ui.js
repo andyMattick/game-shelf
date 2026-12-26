@@ -38,7 +38,7 @@
   function take(newSt, fromMe) {
     if (window.CMSound) CMSound.take(S.st, newSt, fromMe);
     const old = S.st.evN, sameSeason = newSt.t === S.st.t; if (newSt.t > S.st.t) U.before = homeView(S.st); S.st = newSt;
-    const fresh = newSt.ev.filter(e => e.n > old);
+    const fresh = newSt.over ? newSt.ev.filter(e => e.n > old).map(lastNight).filter(Boolean) : newSt.ev.filter(e => e.n > old);
     for (const e of fresh) {
       if (fromMe && e.f === ME && (e.k === 'collect' || e.k === 'clean') && window.Chores && Chores.open()) continue;   // the mini game shows its own score card
       // a milestone from your own tap: a toast with the fanfare, out of the way; one in the night: a card in the morning
@@ -53,6 +53,15 @@
     }
     S.seen = newSt.evN;
     saveNow();
+  }
+  // the last night of a game: what only matters next season is left out (a coop gone dirty, a hen to decide about,
+  // a bird nobody bought), and so is the advice at the end of a line ("repair it ($2)", "reset the trap")
+  const NO_NEXT = { dirty: 1, overdue: 1, retire: 1, broody: 1, unsold: 1, boss: 1, squabble: 1, sick: 1, escape: 1 };
+  function lastNight(e) {
+    if (e.f !== ME) return e;
+    if (NO_NEXT[e.k] || (e.k === 'crowd' && !e.kills)) return null;
+    const txt = String(e.txt).replace(/: repair it \(\$\d+\)\./, '.').replace(/ The latch is bent: it holds once more\. Repair it \(\$\d+\)\./, ' The latch is bent.').replace(/ Reset the trap \(\$\d+\)\./, '').replace(/ Clean it out[^.]*\.$/, '');
+    return txt === e.txt ? e : Object.assign({}, e, { txt });
   }
   // the evening before, on the home farm (the night is played on it)
   function homeView(s) { const F = s.farms[ME]; return F && F.at ? Object.assign({}, s, { farms: s.farms.map((G, i) => i === ME ? CM.homeLot(G) : G) }) : s; }
@@ -285,12 +294,12 @@
     if (e.k === 'season') { art = `<div class="bigicon">${SICON[e.t % 4]}</div>`; title = e.txt; body = morningReport(e.t); }
     else if (e.k === 'fairsoon') { art = `<div class="ribrow">${Draw.ribbon(0, 40)}${Draw.ribbon(1, 40)}</div>`; title = 'County fair this Summer'; body = `<p>At the end of this season your best hen, rooster and young bird walk the ring. Hearts count: spend time with the birds you mean to show. The Fair tab has tips and the fair-day games.</p>${window.CMFair && e.t === st().t ? `<div class="tipsmini">${CMFair.tipsHtml({ compact: true })}</div>` : ''}`; }
     else if (e.k === 'fair') { const j = st().fairs.findIndex(f => f.t === e.t); return showFair(j >= 0 ? j : e.fair); }   // by its season: a long game drops old fairs
-    else if (e.k === 'over') { art = Draw.logo(220); title = 'The last season is over'; }
+    else if (e.k === 'over') { art = Draw.logo(220); title = 'The last season is over'; body = `${ctrMorning(st().t, true)}<p>Now every farm is counted: cash in full, birds at today's price, buildings at half.</p>`; }
     else if (e.k === 'land') { art = '<div class="bigicon">🌾</div>'; title = 'More land'; }
     else if (e.k === 'pred') { art = Draw.predator(e.pred, 110); title = 'At a rival farm'; }
     else if (e.k === 'buyfarm') { art = `<div class="bigicon">🏚️</div>`; title = 'A second farm'; body = `<p>${esc(e.txt)}</p><p class="hint">Switch farms with the tabs above the lot.</p>`; }
     b.innerHTML = `<div class="bigcard ${e.warn ? 'warn' : ''}" role="dialog" aria-live="polite">${art}<h2>${esc(title)}</h2>${body}
-      <div class="row"><button class="btn go" data-a="next" type="button">${e.k === 'season' ? 'Start the season' : 'Next'}</button>${e.k === 'season' ? '' : '<button class="btn" data-a="skip" type="button">Skip to my turn ⏭</button>'}</div></div>`;
+      <div class="row"><button class="btn go" data-a="next" type="button">${e.k === 'season' ? 'Start the season' : e.k === 'over' ? 'See who won ▶' : 'Next'}</button>${e.k === 'season' || e.k === 'over' ? '' : `<button class="btn" data-a="skip" type="button">${st().over ? 'Skip to the end ⏭' : 'Skip to my turn ⏭'}</button>`}</div></div>`;
   }
   // the morning: what last night did to your farm, by name
   function morningReport(t) {
@@ -419,7 +428,7 @@
   }
 
   // ---------- advice: one line, always the most useful next thing ----------
-  function undecidedOld() { return me().birds.filter(b => CM.stageOf(b) === 'old' && !b.pet); }
+  function undecidedOld() { return me().birds.filter(b => CM.stageOf(b) === 'old' && !b.pet && !b.fs); }   // for sale is a decision too
   // fertile eggs to hold back for broody hens who have none under them yet
   function keepFertile(F) { return Math.min(CM.fertN(F), F.birds.filter(b => b.br && !b.sit).length * CM.SIT_MAX); }
   // fertile eggs, lot by lot: "Barred × Red: 8 → Sex-link"
@@ -476,6 +485,48 @@
     return { txt: 'All set. End the season when you are ready.' };
   }
 
+  // tonight's worst danger that is still open, and what to do about it: one line, always at the top. The animal
+  // with the most ways in open comes first, then a bird of prey over runs with no netting, then the feed.
+  // { txt, id: its to-do line, threat: its place in threats() | tab | tile }
+  function danger() {
+    if (!S || S.st.over) return null;
+    const s = st(), F = me(), th = CM.threats(s, F);
+    let best = null, bestN = 0, sky = null;
+    th.forEach((x, i) => {
+      if (x.when !== 'tonight') return;
+      const P = CM.PRED[x.k]; if (!P || P.inside) return;
+      if (!P.ground) {
+        const runs = []; for (const H of CM.homes(F)) if (H.birds.some(b => b.s !== 'c')) for (const k of H.runs) if (!F.lot[k].net) runs.push(k);
+        if (runs.length && !sky) sky = { warn: true, danger: true, id: 'sky:' + x.k, threat: i, txt: `${P.n} overhead tonight: put netting on ${runs.length > 1 ? `your ${runs.length} runs` : 'the run'} ($${CM.UP.net.p}${runs.length > 1 ? ' each' : ''}). Tap a run.` };
+        return;
+      }
+      if (x.edge == null) return;
+      const ways = CM.wayIn(s, F, x), open = ways.filter(m => m.res === 'open' && !m.guard); if (!open.length || open.length <= bestN) return;
+      const whats = []; for (const m of open) if (whats.indexOf(m.what) < 0) whats.push(m.what);
+      const lockable = w => P.lock && /coop|brooder|shed/.test(w) && !/run/.test(w), locks = whats.filter(lockable), gap = x.k === 'snake' ? 'a trap' : 'a fence or trap';
+      let fix;
+      if (locks.length === whats.length) fix = `lock ${andList(locks)} ($${CM.UP.lock.p}${locks.length > 1 ? ' each' : ''}), or put ${gap} in its way`;
+      else {
+        // is there an empty square on that way in, before what it would reach?
+        const m = open.find(o => !lockable(o.what)), steps = CM.laneSteps(F, x.edge, m.lane), stop = steps.findIndex(z => z.k === m.at || z.look.indexOf(m.at) >= 0), room = steps.slice(0, stop < 0 ? steps.length : stop + 1).some(z => !F.lot[z.k]);
+        fix = room ? `put ${gap} between ${CM.EDGE_N[x.edge]} and ${m.what}` : `nothing fits between ${CM.EDGE_N[x.edge]} and ${m.what}: a night watch, or a dog's kennel beside it, guards it`;
+      }
+      // a broken fence, a sprung trap or a broken lock on a way that is open: mending it comes first
+      for (const o of open) {
+        let mend = '';
+        for (const z of CM.laneSteps(F, x.edge, o.lane)) { const d = CM.defence(F, z.k); if (d && d.broken && d.kind === 'trap') mend = `reset the trap ${CM.placeName(F, z.k)} ($${CM.UP.reset.p})`; else if (d && d.broken && d.kind === 'fence' && P.fence) mend = `repair the fence ${CM.placeName(F, z.k)} ($${CM.REPAIR})`; if (mend || z.k === o.at || z.look.indexOf(o.at) >= 0) break; }
+        const dl = mend ? null : CM.defence(F, o.at); if (dl && dl.kind === 'lock' && dl.broken && P.lock) mend = `repair the lock on ${o.what} ($${CM.REPAIR})`;
+        if (mend) { fix = mend; break; }
+      }
+      bestN = open.length;
+      best = { warn: true, danger: true, id: `pred:${x.k}:${x.den ? 'den' : x.edge}`, threat: i, txt: `${P.n} tonight, ${x.den ? 'it knows its way in' : `${open.length} way${open.length > 1 ? 's' : ''} in open`}: ${fix}.` };
+    });
+    if (best || sky) return best || sky;
+    const need = CM.feedNeed(F, s.t), i = th.findIndex(x => x.k === 'hunger');
+    if (F.feed < need) return { warn: true, danger: true, id: 'feed', threat: i, tab: F.tripped ? null : 'market', txt: F.trip ? `Feed tonight: ${F.feed} of ${need} bags. Buy ${need - F.feed} more here before you drive home.` : !F.tripped ? `Feed tonight: ${F.feed} of ${need} bags. Drive to market for ${need - F.feed} more.` : `Feed tonight: ${F.feed} of ${need} bags. The neighbour sells ${need - F.feed} at $${CM.NEIGHBOUR_BAG} a bag with tonight's bills; skip that and ${andList(CM.hungerVictims(F, need - F.feed).map(b => b.nm)) || 'someone'} will starve.` };
+    return null;
+  }
+
   // ---------- drawing the screen ----------
   function render() {
     if (!S) return;
@@ -507,15 +558,20 @@
     const th = CM.threats(s, F);
     // lean: when they do not all fit, tonight's show only their name (where it comes from is on the farm and its card)
     // tonight's first; of those, what the farm's picture does not show (a cold snap, an illness) before the animals it does
-    const rank = x => x.when !== 'tonight' ? 0 : CM.PRED[x.k] ? 1 : 2;
+    // (since 2026-12-26: the danger the top line names has the first chip, ahead of them all)
+    const dg = danger();
+    const rank = x => x.when !== 'tonight' ? 0 : dg && th[dg.threat] === x ? 3 : CM.PRED[x.k] ? 1 : 2;
     const chipsOf = lean => th.map((x, i) => [x, i]).sort((a, b) => rank(b[0]) - rank(a[0])).map(([x, i], j, all) => `<button class="tchip ${x.when === 'tonight' ? 'now' : ''}" data-a="threatI" data-i="${i}" type="button">${CM.PRED[x.k] ? Draw.predator(x.k, 24) : `<span class="ti">${{ cold: '❄️', sick: '🤒', hunger: '🌾' }[x.k] || '!'}</span>`}<span>${x.when === 'tonight' && j > 0 ? '' : `<b>${esc(x.when.replace(/ seasons?$/, ''))}</b> `}${esc(x.when === 'tonight' ? (lean ? shortThreat(x).split(',')[0] : shortThreat(x)) : ({ hawk: 'Hawks', owl: 'Owls', snake: 'Snakes', fox: 'Foxes', cold: 'Cold snap' })[x.k] || shortThreat(x))}</span></button>`), chipArr = chipsOf(false), chips = chipArr.join('');
-    const adv = advice();
-    const note = window.CMGuide ? CMGuide.noteHtml() : '', onLot = U.tab === 'lot';
+    const adv = dg || advice(), onLot = U.tab === 'lot';
+    const note = window.CMGuide ? CMGuide.noteHtml() : '';
+    const tap = dg ? (dg.tab ? `data-a="tab" data-tab="${dg.tab}"` : dg.threat >= 0 ? `data-a="threatI" data-i="${dg.threat}"` : '') + ' role="button" tabindex="0"'
+      : adv.tab ? `data-a="tab" data-tab="${adv.tab}" role="button" tabindex="0"` : adv.bird ? `data-a="bird" data-id="${adv.bird}" role="button" tabindex="0"` : adv.tile ? `data-a="tile" data-k="${adv.tile}" role="button" tabindex="0"` : `data-a="advice" role="button" tabindex="0" aria-expanded="${!!U.advOpen}"`;
+    // the top line: tonight's worst danger on every tab; with none, the hint for the lot (a first-game tip takes its place)
+    const top = dg || (onLot && !note) ? `<div class="advice ${adv.warn ? 'warn' : ''}${dg ? ' danger' : ''}" ${tap}>${dg ? '⚠️' : '💡'} <span class="${U.advOpen || dg ? 'open' : ''}">${esc(adv.txt)}</span></div>` : '';
     document.body.classList.toggle('night', !!U.night); if (!U.night) U.gapH = 0;
     if (U.night) $('sub').innerHTML = `<div class="nightgap" aria-hidden="true" style="min-height:${U.gapH || 112}px"></div>`;
-    else $('sub').innerHTML = `${onLot ? `<div class="chips" aria-label="Threats">${chips || '<span class="calm">Nothing on the horizon</span>'}</div>` : ''}${todoRow()}${note}${note || !onLot ? '' : `
-      <div class="advice ${adv.warn ? 'warn' : ''}" ${adv.tab ? `data-a="tab" data-tab="${adv.tab}" role="button" tabindex="0"` : adv.bird ? `data-a="bird" data-id="${adv.bird}" role="button" tabindex="0"` : adv.tile ? `data-a="tile" data-k="${adv.tile}" role="button" tabindex="0"` : `data-a="advice" role="button" tabindex="0" aria-expanded="${!!U.advOpen}"`}>💡 <span class="${U.advOpen ? 'open' : ''}">${esc(U.advOpen || !adv.short ? adv.txt : todoHead() === adv.head ? adv.short : `${adv.head}: ${adv.fix}.`)}</span></div>`}`;
-    $('sub').classList.toggle('hasnote', !!note && onLot);
+    else $('sub').innerHTML = `${top}${onLot ? `<div class="chips" aria-label="Threats">${chips || '<span class="calm">Nothing on the horizon</span>'}</div>` : ''}${todoRow(dg)}${note}`;
+    $('sub').classList.toggle('hasnote', !!note && onLot); $('sub').classList.toggle('hasdanger', !!dg);   // (a phone, a tip and a danger together: the to-do bar waits for "Got it", so the farm keeps its size)
     fitChips(chipArr, th.filter(x => x.when === 'tonight').length > 1 ? chipsOf(true) : null);   // one thing tonight keeps its side; two or more show their names, so each is seen
     // the advice line opens on a tap only when part of it is cut off: a line that shows whole offers nothing to tap
     { const ad = document.querySelector('#sub .advice[data-a="advice"]'), sp = ad && ad.querySelector('span'); if (sp && !U.advOpen && sp.scrollHeight <= sp.clientHeight + 1) { ad.removeAttribute('data-a'); ad.removeAttribute('role'); ad.removeAttribute('tabindex'); ad.removeAttribute('aria-expanded'); } }
@@ -540,18 +596,24 @@
     for (const r of now) { const x = T.items.find(y => y.id === r.id); if (x) { x.txt = r.txt; x.go = r.go; x.done = false; } else T.items.push({ id: r.id, txt: r.txt, go: r.go, done: false }); }
     T.items = T.items.filter(x => !/^ms:/.test(x.id) || now.some(r => r.id === x.id));   // one milestone line: a hint that gave way goes
     for (const x of T.items) if (!now.some(r => r.id === x.id)) { x.done = true; if (x.id === 'pets' && F.pets >= CM.PETS) x.txt = `Time with the birds: all ${CM.PETS} visits made`; }
+    // what is still to do, in the engine's order (tonight's dangers, the feed, the eggs, then the rest); what is done, after
+    const at = x => { const i = now.findIndex(r => r.id === x.id); return i < 0 ? 1e3 : i; }, was = T.items.slice();
+    T.items.sort((a, b) => at(a) - at(b) || was.indexOf(a) - was.indexOf(b));
     return T.items;
   }
-  // the line the to-do bar shows: its first words, to tell whether it already names tonight's animal
-  function todoHead() { if (!S || S.st.over) return ''; const o = syncTodo().filter(x => !x.done)[0]; if (!o) return ''; const m = /^(.+? tonight)\b/.exec(o.txt); return m ? m[1] : ''; }
-  function todoRow() {
+  // dg: the danger the top line already names. The bar then shows the job after it ("Then: ..."), so the same
+  // danger is not said twice; the open list has every line, the danger first. A milestone that is close is no job:
+  // it stands apart, under the jobs, and is not counted with them.
+  function todoRow(dg) {
     if (!S || S.st.over) return '';
-    const items = syncTodo(), open = items.filter(x => !x.done), done = items.length - open.length;
-    const head = open.length ? `<b>${esc(open[0].txt)}</b>${open.length > 1 ? `<small>+${open.length - 1} more</small>` : ''}` : `<b>${items.length ? 'All done for now' : 'Nothing to do yet'}</b>`;
+    const all = syncTodo(), isMs = x => /^ms:/.test(x.id), items = all.filter(x => !isMs(x)), open = items.filter(x => !x.done), done = items.length - open.length;
+    const rest = dg ? open.filter(x => x.id !== dg.id) : open, said = rest.length < open.length;
+    const head = rest.length ? `<b>${said ? 'Then: ' : ''}${esc(rest[0].txt)}</b>${rest.length > 1 ? `<small>+${rest.length - 1} more</small>` : ''}` : `<b>${said ? 'Nothing else to do yet' : items.length ? 'All done for now' : 'Nothing to do yet'}</b>`;
     let h = `<div class="todo"><div class="todobar"><button class="todohead" data-a="todoOpen" type="button" aria-expanded="${!!U.todoOpen}"><span class="ti">📋</span><span class="tt">${head}</span><span class="tc">${done}/${items.length} ${U.todoOpen ? '▴' : '▾'}</span></button>
       <button class="mini" data-a="morning" type="button" aria-label="This morning's report">☀️<small>Morning</small></button>${held('recent') ? '' : '<button class="mini" data-a="recent" type="button" aria-label="Just now: the last messages">🕑<small>Just now</small></button>'}</div>`;
     const nest = CM.nestN(me()), crack = nest ? CM.crackPreview(me(), nest, CM.COLLECT.all) : 0;
-    if (U.todoOpen && items.length) h += `<div class="todolist">${items.map((x, i) => `<button class="tdi${x.done ? ' done' : ''}" data-a="todo" data-i="${i}" data-id="${esc(x.id)}" type="button"><span>${x.done ? '✓' : '○'}</span>${esc(x.txt)}</button>`).join('')}${nest && myTurn() ? `<button class="tdi quick" data-a="collectAll" type="button"><span>🧺</span>Collect all ${nest} eggs now, one tap (${crack ? `${crack} crack` : 'none crack'}: 1 in ${CM.COLLECT.all})</button>` : ''}</div>`;
+    const row = x => `<button class="tdi${x.done ? ' done' : ''}${isMs(x) ? ' ms' : ''}" data-a="todo" data-i="${all.indexOf(x)}" data-id="${esc(x.id)}" type="button"><span>${isMs(x) ? '🏅' : x.done ? '✓' : '○'}</span>${esc(isMs(x) ? x.txt.replace(/^\S+ Almost: /, '') : x.txt)}</button>`;
+    if (U.todoOpen && all.length) h += `<div class="todolist">${items.map(row).join('')}${all.some(isMs) ? `<div class="tdsep">Nearly a milestone (a goal, not a job)</div>${all.filter(isMs).map(row).join('')}` : ''}${nest && myTurn() ? `<button class="tdi quick" data-a="collectAll" type="button"><span>🧺</span>Collect all ${nest} eggs now, one tap (${crack ? `${crack} crack` : 'none crack'}: 1 in ${CM.COLLECT.all})</button>` : ''}</div>`;
     return h + '</div>';
   }
   // a to-do line goes where it is done
@@ -596,7 +658,7 @@
     const side = `<div class="side"><div class="card homes">${H.slice().sort((a, b) => a.letter < b.letter ? -1 : 1).map(x => `<button class="hrow" data-a="tile" data-k="${x.key}" type="button"><span class="hl" style="background:${Draw.homeColor(x.letter)}">${x.letter}</span><span><b>${esc(cap(x.name))}</b> <small>${x.units} of ${x.room} places${x.crowded ? ' · <em class="bad">crowded</em>' : ''}${soonLine(x)}${x.lock ? ' · 🔒' : ''}${me().lot[x.key].rats ? ` · 🐀 ${me().lot[x.key].rats}` : ''}</small></span></button><div class="who">${x.birds.map(b => `<button class="wb" data-a="bird" data-id="${b.id}" type="button" title="${esc(b.nm)}">${Draw.portrait(b, 30)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`).join('')}${CM.pondHomes(F).map(x => `<button class="hrow" data-a="tile" data-k="${x.key}" type="button"><span class="hl pondl">🦆</span><span><b>${esc(cap(x.name))}</b> <small>${x.units} of ${x.room} ducks${x.mud ? ' · <em class="bad">muddy</em>' : ''}</small></span></button><div class="who">${x.birds.map(b => `<button class="wb" data-a="bird" data-id="${b.id}" type="button" title="${esc(b.nm)}">${Draw.portrait(b, 30)}<small>${esc(b.nm)}</small></button>`).join('')}</div>`).join('')}
       <div class="kv"><span>Feed</span><b>${F.feed} of ${CM.storeCap(F)} bags</b></div>${held('fert') ? `<div class="kv"><span>Fertile eggs</span><b>${CM.fertN(F) || 'none'}</b></div>` : fertPanel(F)}${held('milestones') ? '' : `<button class="btn small wide" data-a="milestones" type="button">🏅 Milestones: ${Object.keys(F.ms || {}).length} of ${Object.keys(CM.MILESTONES).length}</button>`}${sale ? `<button class="btn small wide" data-a="deals" type="button">🏚️ Run-down farms for sale: ${sale}</button>` : ''}<button class="btn small wide" data-a="petsSheet" type="button">🤲 Time with the birds: ${CM.PETS - F.pets} of ${CM.PETS} left</button>${ctrBtn()}${held('helpers') ? '' : `<button class="btn small wide" data-a="helpers" type="button">🧑‍🌾 Hired help${(F.help || []).length ? `: ${esc(F.help.map(x => x.nm).join(', '))}` : ''}</button>`}${F.owed ? `<div class="kv bad"><span>Owed on the land</span><b>$${F.owed}</b></div>` : ''}
       ${!F.strip && !held('land') ? `<button class="btn small" data-a="land" type="button" ${dis({ t: 'land' })}>Buy the back strip: 2 rows ($${CM.STRIP_P})</button>` : ''}</div></div>`;
-    return `${tabs}${troubleHtml(s, F)}<div class="lotwrap"><div class="lotbox">${lot}</div>${side}</div>`;
+    return `${tabs}${troubleHtml(s, F)}<div class="lotwrap"><div class="lotbox" style="--lot-r:${(z => (z.h / z.w).toFixed(3))(Draw.lotSize(F))}">${lot}</div>${side}</div>`;
   }
   // the second farm's trouble: what is left to fix, counted; once fixed, what it would sell for
   function troubleHtml(s, F) {
@@ -792,7 +854,14 @@
           const free = other ? coops.filter(H => !F.birds.some(x => x.pet && x.h === H.key)) : [];
           const keepBtn = other ? `<p class="why">${esc(cap(CM.homeName(F, b.h)))} already has a pet, ${esc(other.nm)}: one pet keeps a coop calm. ${free.length ? `Move ${esc(b.nm)} to a coop with no pet first, then keep her:` : 'Every coop with room has a pet; sell her or process her.'}</p>${free.length ? `<div class="row">${free.map(H => `<button class="btn small" data-a="move" data-id="${b.id}" data-to="${H.key}" type="button" ${dis({ t: 'move', ids: [b.id], to: H.key })}>Move to ${esc(cap(H.name))}</button>`).join('')}</div>` : ''}`
             : `<button class="btn" data-a="keep" data-id="${b.id}" type="button">Keep her as a pet</button>`;
-          acts += `<div class="dilemma"><p><b>${esc(b.nm)} has stopped laying</b> after ${b.eg} eggs.</p>${keepBtn}<small>A pet eats a share of feed, and keeps her coop calm: no bossing, and the flock doesn't pine after a loss.</small><button class="btn" data-a="mark" data-id="${b.id}" type="button" aria-pressed="${!!b.fs}">${b.fs ? `🏷️ For sale at $${b.ask}: tap to take her off` : `Put her up for sale (suggested $${CM.suggestPrice(st(), b).p})`}</button>${sellNowBtn(F, [b], 'quickSell')}<button class="btn ghost" data-a="processAsk" data-id="${b.id}" type="button">Process her for the table: you get $${CM.processValue(b)}</button></div>`;
+          // what she counts in your worth today, from the game's own sum (a copy of the game with her processed)
+          const pv = CM.processValue(b), eP = window.CMTell ? CMTell.effect(S.st, ME, { t: 'process', id: b.id }) : null, counts = eP ? pv - (eP.worth[1] - eP.worth[0]) : CM.birdValue(b, st());
+          const feedS = window.CMTell ? CMTell.sell(S.st, ME, b).feed : 0, dp = CM.dealerPrice(st(), b), sp = F.trip || !F.tripped ? CM.offers(st(), ME, [b.id]).total : null;
+          const line = t => `<small class="tell">${esc(t)}</small>`, chg = d => d === 0 ? 'Worth stays the same' : `Worth ${d > 0 ? 'up' : 'down'} $${Math.abs(d)}`;
+          const tKeep = other ? '' : line(`Cash stays the same. Worth stays the same: she counts $${counts}.${feedS ? ` She eats about $${feedS} of feed a season.` : ''}`);
+          const tMark = line(b.fs ? `Nobody is buying: farms never buy a hen who has stopped laying. The dealer takes her for $${dp} if she stays unsold.` : `Nobody is buying: farms never buy a hen who has stopped laying. Unsold for two seasons, she goes to the dealer for $${dp}. Until then, cash and worth stay the same.`);
+          const tSell = sp == null ? '' : line(`Cash up $${sp}. ${chg(sp - counts)}: she counts $${counts} today.`), tProc = line(`Cash up $${pv}. ${chg(pv - counts)}: she counts $${counts} today.`);
+          acts += `<div class="dilemma"><p><b>${esc(b.nm)} has stopped laying</b> after ${b.eg} eggs.</p>${keepBtn}${tKeep}<small>A pet keeps her coop calm: no bossing, and the flock doesn't pine after a loss.</small><button class="btn" data-a="mark" data-id="${b.id}" type="button" aria-pressed="${!!b.fs}">${b.fs ? `🏷️ For sale at $${b.ask}: tap to take her off` : `Put her up for sale (suggested $${CM.suggestPrice(st(), b).p})`}</button>${tMark}${sellNowBtn(F, [b], 'quickSell')}${tSell}<button class="btn ghost" data-a="processAsk" data-id="${b.id}" type="button">Process her for the table: you get $${pv}</button>${tProc}</div>`;
         }
         if (b.s !== 'c' && coops.length) acts += `<div class="row"><span>Move to:</span>${coops.map(H => `<button class="btn small" data-a="move" data-id="${b.id}" data-to="${H.key}" type="button" ${dis({ t: 'move', ids: [b.id], to: H.key })}>${esc(cap(H.name))} <small>${H.units}/${H.room}</small></button>`).join('')}</div>`;
         if (F.away && F.farm2 && b.s !== 'c') acts += `<button class="btn small" data-a="haul" data-id="${b.id}" type="button" ${dis({ t: 'haul', ids: [b.id] })}>🚚 Take ${him} ${F.at ? 'home' : 'to ' + esc(F.farm2.nm)}</button>${whyNot({ t: 'haul', ids: [b.id] })}`;
@@ -943,6 +1012,17 @@
       <p class="hint">You get $${CM.processValue(b)}. ${b.c >= 4 ? `${esc(b.nm)} follows you around the yard.` : ''}</p>
       <div class="row"><button class="btn" data-a="close" type="button">Not today</button><button class="btn bad" data-a="process" data-id="${b.id}" type="button">Process ${esc(b.nm)}</button></div>`);
   }
+  // "Drive to market" with eggs still in the nest boxes: the truck would grab them in a rush, and some crack. Ask
+  // first, with the number, and offer collecting by hand. True when it asked (nothing has happened yet).
+  function goAsk(act0, ids) {
+    const F = me(), n = CM.nestN(F), c = n && myTurn() && !F.trip && !CM.check(st(), ME, { t: 'go' }) ? CM.crackPreview(F, n, CM.COLLECT.all) : 0;
+    if (!c) return false;
+    const k = CM.nestKeys(F)[0];
+    openSheet(() => `${closeBtn}<div class="goask"><p class="big">🧺</p><h2>${n} eggs are still in the nest boxes</h2>
+      <p>Drive off now and you grab them in a rush: <b>${c} of them crack</b>, and ${n - c} go in the basket. Collect them by hand first and you can save them all.</p>
+      <div class="row"><button class="btn go" data-a="goCollect" data-k="${k}" type="button">🧺 Collect them by hand first</button><button class="btn" data-a="${act0 || 'go'}" ${ids ? `data-ids="${esc(ids)}" ` : ''}data-sure="1" type="button">🚚 Drive now: ${c} crack</button></div></div>`);
+    return true;
+  }
   function askOldHens() {
     S.asked = S.asked || [];
     const b = undecidedOld().find(x => S.asked.indexOf(x.id) < 0);
@@ -1066,7 +1146,7 @@
     if (!T) {
       if (F.tripped) return `<div class="pad"><div class="scene market">${marketArt()}</div><h2>Market</h2><p>You have been to market this season. It opens again next season.</p>${lastTrip()}</div>`;
       const need = CM.feedNeed(F, s.t);
-      return `<div class="pad"><h2>Saturday market</h2><button class="btn go big" data-a="go" type="button" ${dis({ t: 'go' })}>🚚 Drive to market</button>${buyersCard(F)}<div class="scene market">${marketArt()}</div>${held('stall') ? '' : stallPreview(M)}<p>One trip a season. The truck carries ${CM.TRUCK} loads home: a bag of feed, a crate of 3 birds or a box of 10 chicks each.</p>
+      return `<div class="pad"><h2>Saturday market</h2><button class="btn go big" data-a="go" type="button" ${dis({ t: 'go' })}>🚚 Drive to market</button>${CM.freeRoom(F) > 0 ? '' : `<p class="noroom">Room at home for 0 more birds. To buy a bird, build a run or a coop on the Lot before you drive: nothing can be built from the market.</p>`}${buyersCard(F)}<div class="scene market">${marketArt()}</div>${held('stall') ? '' : stallPreview(M)}<p>One trip a season. The truck carries ${CM.TRUCK} loads home: a bag of feed, a crate of 3 birds or a box of 10 chicks each.</p>
         <ul class="plain"><li>🥚 ${CM.eggTotal(F)} eggs to sell (${Math.floor(CM.eggTotal(F) / 12)} dozen at $${CM.eggPrice(s)})</li>${CM.fertN(F) && !held('fert') ? `<li>🐣 ${CM.fertN(F)} of them fertile: up to ${CM.HATCH_DZ - F.hdz} dozen sell as hatching eggs, $${Math.min(...Object.values(CM.HATCH_P))} to $${Math.max(...Object.values(CM.HATCH_P))} a dozen</li>` : ''}<li>🌾 Feed: ${F.feed} bags at home; tonight your birds eat ${need}; room to store ${CM.storeCap(F)}</li><li>🐔 Room at home for ${CM.freeRoom(F)} more bird${CM.freeRoom(F) === 1 ? '' : 's'}; room for ${CM.brooderRoom(F)} more chick${CM.brooderRoom(F) === 1 ? '' : 's'} in the brooder</li></ul>
         ${forSaleCard(F, false)}${held('prices') ? '' : priceBoard()}</div>`;
     }
@@ -1253,7 +1333,7 @@
     if (!BTABS.some(T => T.k === U.btab)) U.btab = (BTABS.find(T => count[T.k]) || BTABS[0]).k;
     const T = BTABS.find(x => x.k === U.btab), rows = inTab(T);
     const ms = mums(F), wing = wingTotal(F), gr = CM.freeRoom(F), cr = CM.brooderRoom(F);
-    let h = `<section class="card birds"><h3>🐣 Birds</h3><p class="hint">The other farms' birds for sale, and the travelling trader's. Room at home for ${gr} grown bird${gr === 1 ? '' : 's'} and ${cr} chick${cr === 1 ? '' : 's'} in the brooder${wing ? `, and ${wing} more with ${ms.length > 1 ? 'your Motherly hens' : esc(ms[0].nm)}` : ''}. Hover or tap ⓘ for a bird's details.</p>`;
+    let h = `<section class="card birds"><h3>🐣 Birds</h3><p class="hint">The other farms' birds for sale, and the travelling trader's. Room at home for ${gr} grown bird${gr === 1 ? '' : 's'} and ${cr} chick${cr === 1 ? '' : 's'} in the brooder${wing ? `, and ${wing} more with ${ms.length > 1 ? 'your Motherly hens' : esc(ms[0].nm)}` : ''}. ${canHover() ? 'Hover or tap ⓘ' : 'Tap ⓘ'} for a bird's details.</p>`;
     const yr = Math.floor(gr / CM.PLACE.young);
     h += `<p class="chickroom${yr < 1 ? ' why' : ''}">🐥 Chicks sleep in the brooder tonight, then move to a coop as young birds, ½ a place each. Your coops have ${placeN(gr)} place${gr > 1 ? 's' : ''} free, so ${yr} of them fit tonight.</p>`;
     h += `<div class="btabs" role="tablist">${BTABS.map(x => `<button class="btab${x === T ? ' on' : ''}" role="tab" aria-selected="${x === T}" data-a="btab" data-btab="${x.k}" type="button"><span>${x.icon} ${x.n}</span><em>${count[x.k] ? count[x.k] + ' for sale' : 'none today'}</em></button>`).join('')}</div>`;
@@ -1290,11 +1370,20 @@
     return d > 0 ? `<span class="arr up" title="up $${d} on last season">▲$${d}</span>` : d < 0 ? `<span class="arr down" title="down $${-d} on last season">▼$${-d}</span>` : '';
   }
   const kindKey = b => CM.kindOf(b);
+  // a bird that takes tonight's feed over what the truck and the store hold: said on its row, before the buy
+  function bagMore(a) {
+    if (!S || !myTurn() || !me().trip || CM.check(st(), ME, a)) return '';
+    try {
+      const t = st().t, home = CM.apply(st(), ME, { t: 'back' }).farms[ME], with1 = CM.apply(CM.apply(st(), ME, a), ME, { t: 'back' }).farms[ME];
+      const n0 = CM.feedNeed(home, t), n1 = CM.feedNeed(with1, t);
+      return n1 > n0 && n1 > with1.feed ? `<small class="bagmore">+${n1 - n0} bag${n1 - n0 > 1 ? 's' : ''} of feed tonight: you would have ${with1.feed} of ${n1}.</small>` : '';
+    } catch (e) { return ''; }
+  }
   // a bird another farm is selling
   function listRow(F, r) {
     const b = r.b, to = b.s === 'c' && !CM.isDuck(b) ? chickTo(F) : null, a = { t: 'buyBird', from: r.src, id: r.id }; if (to) a.to = to.id;
     const val = CM.birdValue(b, st()), deal = r.p < val ? 'below today\'s price' : r.p > val ? 'above today\'s price' : 'today\'s price';
-    return `<div class="buyrow" data-seller="${r.src}" data-breed="${b.b}" data-id="${b.id}"><span class="hv" data-hv="L:${r.src}:${b.id}">${Draw.portrait(b, 40)}<span class="bname"><b>${esc(b.nm)}</b><small>${esc(r.seller)} · ${esc(CM.BREED[b.b].n)} ${esc(stageWord(b))}, ${b.a} season${b.a === 1 ? '' : 's'}${b.q.length ? ' · ' + esc(b.q.map(q => CM.quirkOf(q, b).n).join(', ')) : ''}</small><small>$${r.p} (${deal}, $${val})${sp(arrow(kindKey(b)))}</small><small class="tell">Counts $${val} of the $${r.p} in your worth today.</small></span></span><span class="btns"><button class="info" data-a="info" data-hv="L:${r.src}:${b.id}" type="button" aria-label="About ${esc(b.nm)}">ⓘ</button><button class="btn small go" data-a="buyBird" data-from="${r.src}" data-id="${b.id}"${to ? ` data-to="${to.id}"` : ''} type="button" ${dis(a)}>Buy $${r.p}</button></span></div>`;
+    return `<div class="buyrow" data-seller="${r.src}" data-breed="${b.b}" data-id="${b.id}"><span class="hv" data-hv="L:${r.src}:${b.id}">${Draw.portrait(b, 40)}<span class="bname"><b>${esc(b.nm)}</b><small>${esc(r.seller)} · ${esc(CM.BREED[b.b].n)} ${esc(stageWord(b))}, ${b.a} season${b.a === 1 ? '' : 's'}${b.q.length ? ' · ' + esc(b.q.map(q => CM.quirkOf(q, b).n).join(', ')) : ''}</small><small>$${r.p} (${deal}, $${val})${sp(arrow(kindKey(b)))}</small><small class="tell">Counts $${val} of the $${r.p} in your worth today.</small>${bagMore(a)}</span></span><span class="btns"><button class="info" data-a="info" data-hv="L:${r.src}:${b.id}" type="button" aria-label="About ${esc(b.nm)}">ⓘ</button><button class="btn small go" data-a="buyBird" data-from="${r.src}" data-id="${b.id}"${to ? ` data-to="${to.id}"` : ''} type="button" ${dis(a)}>Buy $${r.p}</button></span></div>`;
   }
   function buyRow(F, x) {
     const { it, br, left } = x, duck = br === 'duck', to = it === 'chick' && !duck ? chickTo(F) : null;
@@ -1303,7 +1392,7 @@
       : { pullet: ['Pullet', 'lays next season'], hen: ['Laying hen', 'lays now'], rooster: ['Rooster', 'fertile eggs'], chick: ['Chick', to ? `for ${to.nm} to raise` : 'needs a brooder or a mother'] }[it];
     const sample = { b: br, s: it === 'rooster' ? 'r' : it === 'chick' ? 'c' : 'h', lk: { col: 0, comb: it === 'rooster' ? 0 : 1, mark: 0 }, c: 2, q: [] };
     const p = CM.buyPrice(st(), it, br), hv = `T:${it}:${br}`;
-    return `<div class="buyrow" data-seller="trader" data-breed="${br}"><span class="hv" data-hv="${hv}">${Draw.portrait(sample, 40)}<span class="bname"><b>${what[0]}</b><small>$${p} each · ${left} left · ${esc(what[1])}</small><small>the travelling trader</small></span></span><span class="btns"><button class="info" data-a="info" data-hv="${hv}" type="button" aria-label="About the ${esc(CM.BREED[br].n)} ${esc(what[0].toLowerCase())}">ⓘ</button>${[...new Set([1, Math.min(3, left)])].filter(n => n > 0).map(n => `<button class="btn small" data-a="buy" data-item="${it}" data-breed="${br}" data-n="${n}"${to ? ` data-to="${to.id}"` : ''} type="button" ${dis(Object.assign({}, a, { n }))}>+${n}</button>`).join('')}</span></div>${(() => { if (!window.CMTell) return ''; const x = CMTell.buy(S.st, ME, it, br, p); return `<div class="buytell"><small class="tell">${esc(CMTell.buyWords(x))}</small>${whyBtn('buy', x)}</div>`; })()}`;
+    return `<div class="buyrow" data-seller="trader" data-breed="${br}"><span class="hv" data-hv="${hv}">${Draw.portrait(sample, 40)}<span class="bname"><b>${what[0]}</b><small>$${p} each · ${left} left · ${esc(what[1])}</small><small>the travelling trader</small>${bagMore(Object.assign({}, a, { n: 1 }))}</span></span><span class="btns"><button class="info" data-a="info" data-hv="${hv}" type="button" aria-label="About the ${esc(CM.BREED[br].n)} ${esc(what[0].toLowerCase())}">ⓘ</button>${[...new Set([1, Math.min(3, left)])].filter(n => n > 0).map(n => `<button class="btn small" data-a="buy" data-item="${it}" data-breed="${br}" data-n="${n}"${to ? ` data-to="${to.id}"` : ''} type="button" ${dis(Object.assign({}, a, { n }))}>+${n}</button>`).join('')}</span></div>${(() => { if (!window.CMTell) return ''; const x = CMTell.buy(S.st, ME, it, br, p); return `<div class="buytell"><small class="tell">${esc(CMTell.buyWords(x))}</small>${whyBtn('buy', x)}</div>`; })()}`;
   }
   // where bought chicks go: the brooder, or under a Motherly hen's wing (U.chickTo: her id, or null for the brooder)
   function chickTo(F) { const h = U.chickTo != null ? F.birds.find(b => b.id === U.chickTo) : null; if (!h || !CM.canMother(h)) { U.chickTo = null; return null; } return h; }
@@ -1490,13 +1579,14 @@
     return `<button class="btn small wide ctrbtn" data-a="tab" data-tab="board" type="button">📋 Contracts: ${esc(txt)}</button>`;
   }
   // the morning after a judging: each contract's winner and every signed farm's points
-  function ctrMorning(t) {
-    const s = st(), all = (s.ctrPast || []).concat(s.ctr ? s.ctr.cs : []).filter(c => c.res && c.due === t - 1);
+  // (last: on the card that ends the game, the contracts judged on the last night)
+  function ctrMorning(t, last) {
+    const s = st(), all = (s.ctrPast || []).concat(s.ctr ? s.ctr.cs : []).filter(c => c.res && c.due === (last ? s.end - 1 : t - 1));
     let h = '';
     if (all.length) h += `<div class="mctr"><h3>📋 Contracts</h3>${all.map(c => { const C = CM.CONTRACTS[c.k], R = c.res, nm = f => f === ME ? 'You' : s.farms[f].name;
       const mine = R.rows.find(r => r.f === ME), miss = mine ? C.req.map((q, i) => (q.max != null ? mine.vals[i] <= q.max : mine.vals[i] >= q.need) ? '' : `${q.max != null ? (q.max === 0 ? 'no ' : 'at most ' + q.max + ' ') : q.need + ' or more '}${q.n} (you had ${mine.vals[i]})`).filter(Boolean) : [];
       return `<p><b>${C.i} ${esc(C.n)}</b>: ${R.win.length ? `🏆 ${esc(R.win.map(nm).join(' and '))} $${R.rows[0].pay}` : 'nobody had every must'}${miss.length ? `. <span class="warn">You missed: ${esc(miss.join('; '))}.</span>` : ''}</p><div class="ctrmini">${R.rows.map(r => `<span class="${r.f === ME ? 'me' : ''}">${esc(nm(r.f))} <b>${r.pts} pts</b> ${C.req.map((q, i) => `${q.i}${r.vals[i]}`).join(' ')}${r.pay ? ` <b>$${r.pay}</b>` : ''}</span>`).join('')}</div>`; }).join('')}</div>`;
-    if (t % 4 === 0 && t > 0 && s.ctr && s.ctr.t === t && !held('contracts')) h += `<p class="mctr">📋 New contracts: ${s.ctr.cs.map(c => `${CM.CONTRACTS[c.k].i} ${esc(CM.CONTRACTS[c.k].n)}`).join(', ')}. <button class="linkbtn small" data-a="tab" data-tab="board" type="button">Board</button></p>`;
+    if (!last && t % 4 === 0 && t > 0 && s.ctr && s.ctr.t === t && !held('contracts')) h += `<p class="mctr">📋 New contracts: ${s.ctr.cs.map(c => `${CM.CONTRACTS[c.k].i} ${esc(CM.CONTRACTS[c.k].n)}`).join(', ')}. <button class="linkbtn small" data-a="tab" data-tab="board" type="button">Board</button></p>`;
     return h;
   }
 
@@ -1546,10 +1636,13 @@
     }
     return Object.values(by).sort((a, b) => b.bad - a.bad || b.n - a.n);
   }
+  const EATS = { fox: '1 to 3 grown birds, from a run, a pond or an open coop', raccoon: '2 birds, 3 chicks or a bag of feed', possum: 'eggs (up to 6), and sometimes a bird', snake: 'eggs and chicks only, never grown birds', weasel: 'chicks (up to 3); with no chicks, a bird', stray: 'a grown bird', hawk: 'a bird out in a run with no netting', owl: 'a bird out in a run with no netting', rat: 'eggs, feed and chicks' };
   function threatCard(i) {
     const x = CM.threats(st(), me())[i]; if (!x) return;
     const P = CM.PRED[x.k], plan = intents(me(), x);
-    openSheet(() => `${closeBtn}<div class="center">${P ? Draw.predator(x.k, 110) : `<div class="bigicon">${{ cold: '❄️', sick: '🤒', hunger: '🌾' }[x.k] || '!'}</div>`}</div><h2>${esc(x.txt)}</h2><p><b>When:</b> ${esc(x.when)}</p>${plan.length ? `<div class="kvs">${plan.map(p => `<div class="kv ${p.bad ? 'bad' : ''}"><span>${x.den ? 'Its way in' : `${p.n} way${p.n > 1 ? 's' : ''} in`}</span><b>${esc(cap(p.txt))}</b></div>`).join('')}</div>` : ''}${P && P.ground && x.edge && !x.den && x.when === 'tonight' ? tracksBtn(x) : ''}${x.k === 'cold' ? '<p>A hard frost. In a coop with no fresh bedding, a chick or an old hen may die of cold (1 chance in 6 each).</p>' : ''}<p><b>What stops it:</b> ${esc(x.stop)}${x.k === 'cold' ? `. Fresh bedding is on the bills when you end ${x.when === 'tonight' ? 'tonight' : 'Winter'}, already ticked: leave it ticked` : ''}.</p>${P ? `<details class="more"><summary>More about ${esc(P.who || 'it')}</summary><p class="hint">${esc(P.d)}</p>` : ''}${P && P.ground && !P.inside ? `<p class="hint">Ground predators come in from one side (the north field, the west woods, the east hedge or the south road) and walk straight across the lot. The first fence (or set trap) on their way stops them, and a fence that stops one is broken until you repair it. Otherwise they go for the first thing they can eat on their way or beside it. The lot marks every way in from tonight's side: red where it would get in.</p>` : ''}${P ? '</details>' : ''}`);
+    const ways = P && P.ground && x.edge && x.when === 'tonight' ? CM.wayIn(st(), me(), x) : [], none = ways.length > 0 && ways.every(m => m.res === 'nothing');
+    const eats = EATS[x.k] ? `<p class="eats"><b>It eats:</b> ${esc(EATS[x.k])}.${none ? ` <b class="good">You have none of that tonight: it will find nothing.</b>` : ''}</p>` : '';
+    openSheet(() => `${closeBtn}<div class="center">${P ? Draw.predator(x.k, 110) : `<div class="bigicon">${{ cold: '❄️', sick: '🤒', hunger: '🌾' }[x.k] || '!'}</div>`}</div><h2>${esc(x.txt)}</h2>${eats}<p><b>When:</b> ${esc(x.when)}</p>${plan.length ? `<div class="kvs">${plan.map(p => `<div class="kv ${p.bad ? 'bad' : ''}"><span>${x.den ? 'Its way in' : `${p.n} way${p.n > 1 ? 's' : ''} in`}</span><b>${esc(cap(p.txt))}</b></div>`).join('')}</div>` : ''}${P && P.ground && x.edge && !x.den && x.when === 'tonight' ? tracksBtn(x) : ''}${x.k === 'cold' ? '<p>A hard frost. In a coop with no fresh bedding, a chick or an old hen may die of cold (1 chance in 6 each).</p>' : ''}<p><b>What stops it:</b> ${esc(x.stop)}${x.k === 'cold' ? `. Fresh bedding is on the bills when you end ${x.when === 'tonight' ? 'tonight' : 'Winter'}, already ticked: leave it ticked` : ''}.</p>${P ? `<details class="more"><summary>More about ${esc(P.who || 'it')}</summary><p class="hint">${esc(P.d)}</p>` : ''}${P && P.ground && !P.inside ? `<p class="hint">Ground predators come in from one side (the north field, the west woods, the east hedge or the south road) and walk straight across the lot. The first fence (or set trap) on their way stops them, and a fence that stops one is broken until you repair it. Otherwise they go for the first thing they can eat on their way or beside it. The lot marks every way in from tonight's side: red where it would get in.</p>` : ''}${P ? '</details>' : ''}`);
   }
   // looking for tracks: a visit, and the warning narrows to one half of the side
   function tracksBtn(x) {
@@ -1706,6 +1799,7 @@
       const tot = CM.billTotal(st(), F, skip), ok = tot <= F.cash;
       const warn = [];
       if (CM.eggTotal(F) >= 12 && !F.tripped) warn.push(`${CM.eggTotal(F)} eggs will go bad tonight: you haven't been to market.`);
+      else if (CM.eggTotal(F)) warn.push(`${CM.eggTotal(F)} egg${CM.eggTotal(F) > 1 ? 's' : ''} left in the basket will go bad tonight: eggs keep one night${F.tripped ? '' : ', and the market buys whole dozens'}.`);
       if (CM.nestN(F)) warn.push(`${CM.nestN(F)} eggs are still in the nest boxes: tonight the hens peck them and they crack.`);
       for (const b of F.birds) if (b.br && !b.sit && CM.fertN(F)) warn.push(`${b.nm} is broody with no eggs under her.`);
       return `${closeBtn}<h2>End of ${CM.seasonName(st().t)}: the bills</h2><p class="hint">Untick what you can't pay. The cost of skipping lands on the birds named.</p>
@@ -1735,7 +1829,7 @@
   const HELP = () => `<h2>How to play</h2>
     <p><b>Your acre.</b> A lot 6 squares wide by the road, with an open field behind it. Everything you build takes a square, and every bird has to live somewhere: room is the main limit, alongside money. You can buy the back strip of the field once (2 more rows, $${CM.STRIP_P}).</p>
     <p><b>Goal:</b> after the last season, the farm worth the most wins. Worth = cash + every bird at today's market price + half what your buildings cost − anything owed on the land; the Rivals tab and the end screen show each farm's parts. Fair ribbons pay prize money.</p>
-    <h3>The market between the farms</h3><p>The birds for sale are the other farms' birds: each row says which farm, with the bird's name, age, quirks and price (hover a row, or tap ⓘ, for the details). The <b>travelling trader</b> is the only seller from outside: he always has ducks, and brings common chickens only when the farms list too few. To sell, put a bird up for sale from her card (or several from the Flock tab's Select): you get a suggested price, with the working ("Barred rooster: usual $6 × 90% = $5"). The other farms buy on their trip if the price is fair. <b>Who's buying</b> on the Market tab says, before you list, which farms are looking for birds: they pay today's full price on the spot. A bird nobody is looking for can still be listed, but few sell; after two unsold nights the dealer collects her. The dealer buys any bird, any time, for two thirds of today's price.</p><p><b>An egg-and-chick farm.</b> Townsfolk buy chicks hatched on your farm, ${CM.CHICK_WANT.join(', ')} of them in Spring, Summer, Fall and Winter, for $${CM.CHICK_P.mix} to $${CM.CHICK_P.silkie} each by breed; farmers buy hatching eggs. Eggs set tonight are chicks to sell next season, before they need room. To keep to eggs, turn hatching off on the Flock tab.</p>
+    <h3>The market between the farms</h3><p>The birds for sale are the other farms' birds: each row says which farm, with the bird's name, age, quirks and price (tap ⓘ on a row for the details). The <b>travelling trader</b> is the only seller from outside: he always has ducks, and brings common chickens only when the farms list too few. To sell, put a bird up for sale from her card (or several from the Flock tab's Select): you get a suggested price, with the working ("Barred rooster: usual $6 × 90% = $5"). The other farms buy on their trip if the price is fair. <b>Who's buying</b> on the Market tab says, before you list, which farms are looking for birds: they pay today's full price on the spot. A bird nobody is looking for can still be listed, but few sell; after two unsold nights the dealer collects her. The dealer buys any bird, any time, for two thirds of today's price.</p><p><b>An egg-and-chick farm.</b> Townsfolk buy chicks hatched on your farm, ${CM.CHICK_WANT.join(', ')} of them in Spring, Summer, Fall and Winter, for $${CM.CHICK_P.mix} to $${CM.CHICK_P.silkie} each by breed; farmers buy hatching eggs. Eggs set tonight are chicks to sell next season, before they need room. To keep to eggs, turn hatching off on the Flock tab.</p>
     <p><b>Prices move.</b> Eggs get cheaper after a season when the farms sold more than the town wanted, dearer when few were sold; a kind of bird gets cheaper when farms list many and buy few, and dearer when they buy what is listed; feed costs more when the farms have many birds to feed. Each price has a chart and the reason it moved on the Market tab, and the morning report says what changed. Eggs still keep only one night.</p>
     <h3>Your birds</h3><p>Every bird has a name (tap ✎ to rename), a look, quirks, hearts and a story. A fed coop with room brings a bird up to 3 hearts; above that takes your time: spend time with up to ${CM.PETS} birds a season. Hearts mean more eggs and a better showing at the fair. Crowding, hunger, skipped bedding and losing a flock-mate cost hearts.</p>
     <p>Birds you lose rest under the old apple tree at the top of your lot: tap a headstone to read her story, her family and who missed her.</p>
@@ -1958,7 +2052,8 @@
       case 'process': act({ t: 'process', id: num(d.id) }); break;
       case 'move': act({ t: 'move', ids: [num(d.id)], to: d.to }, true); break;
       case 'rename': { const b = birdById(num(d.id)); if (!b) break; const n = prompt(`A new name for ${b.nm}:`, b.nm); if (n && n.trim() && n.trim() !== b.nm) act({ t: 'name', id: b.id, nm: n.trim() }, true); break; }
-      case 'go': if (act({ t: 'go' })) { U.tab = 'market'; render(); } break;
+      case 'go': if (!d.sure && goAsk()) break; if (act({ t: 'go' })) { U.tab = 'market'; render(); } break;
+      case 'goCollect': closeSheet(); if (myTurn() && !me().trip) Chores.eggs(d.k); break;
       case 'driveHome': if (act({ t: 'back' })) { U.tab = 'lot'; render(); } break;
       case 'sellEggs': act({ t: 'sellEggs', dz: U.q.dz }); break;
       case 'sellAllEggs': act({ t: 'sellEggs', dz: sellableDz(me()) }); break;
@@ -1991,6 +2086,7 @@
       case 'plan': act({ t: 'plan', hatch: d.on === '1' }); break;
       case 'quickSell': case 'famSell': case 'groupSell': case 'pickSell': {
         const ids = d.ids.split(',').map(Number).filter(id => me().birds.some(b => b.id === id)); if (!ids.length) break;
+        if (!me().trip && !d.sure && goAsk(a, d.ids)) break;
         if (!me().trip && !act({ t: 'go' })) break;
         if (act({ t: 'sellBest', ids })) { U.picked = []; U.flockSel = false; U.tab = 'market'; closeSheet(); render(); }
         break;

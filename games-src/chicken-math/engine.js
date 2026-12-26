@@ -1001,10 +1001,12 @@ var CM = (function () {
     const out = [], add = (id, txt, go) => out.push({ id, txt, go });
     if (st.over) return out;
     // the night's eggs in the nest boxes: tap them in, or collect all at once for a few cracked
-    for (const k of nestKeys(F)) { const n = nestN(F, k), c = crackPreview(F, n, COLLECT.all); add('eggs:' + k, `Collect eggs (${homeName(F, k)}, ${n}): tap them in, or all at once (${c ? `${c} crack` : 'none crack'})`, { collect: k }); }
-    for (const b of F.birds) if (stageOf(b) === 'old' && !b.pet) add('old:' + b.id, `${b.nm} has stopped laying: keep her as a pet, sell her or process her`, { bird: b.id });
+    const nestLine = () => {
+      const ks = nestKeys(F); if (!ks.length) return;
+      const n = nestN(F), c = crackPreview(F, n, COLLECT.all), one = allHomes(F).length < 2;
+      add('eggs:' + (one ? ks[0] : 'all'), `Collect eggs (${ks.length === 1 ? homeName(F, ks[0]) : ks.length + ' coops'}, ${n}): tap them in, or all at once (${c ? `${c} crack` : 'none crack'})`, { collect: ks[0] });
+    };
     const need = feedNeed(F, st.t);
-    if (F.feed < need) add('feed', `Feed: ${F.feed} of ${need} bags for tonight`, { tab: 'market' });
     const th = threats(st, F);
     th.forEach((x, i) => {
       if (x.when !== 'tonight') return;
@@ -1019,9 +1021,14 @@ var CM = (function () {
         if (runs.length) add('sky:' + x.k, `${P.n} overhead tonight: net ${runs.length} run${runs.length > 1 ? 's' : ''}`, { tile: runs[0] });
       }
     });
+    if (F.feed < need) add('feed', `Feed: ${F.feed} of ${need} bags for tonight`, { tab: 'market' });
+    nestLine();
+    for (const b of F.birds) if (stageOf(b) === 'old' && !b.pet && !b.fs) add('old:' + b.id, `${b.nm} has stopped laying: keep her as a pet, sell her or process her`, { bird: b.id });
     // what a predator broke: one tap mends it
     for (const k of Object.keys(F.lot).sort(byKey)) { const d = defence(F, k); if (!d || !d.dm || d.kind === 'trap') continue; add('repair:' + k, `${cap(defWords(F, k))} is ${d.kind === 'net' ? 'torn' : d.bent ? 'bent (it holds once more)' : 'broken'}: repair $${REPAIR}`, { tile: k }); }
-    for (const b of F.birds) if (b.br && !b.sit) add('broody:' + b.id, fertN(F) ? `${b.nm} is broody: give her eggs` : `${b.nm} is broody, with no fertile eggs for her`, { bird: b.id });
+    { const br = F.birds.filter(b => b.br && !b.sit);
+      if (br.length === 1) add('broody:' + br[0].id, fertN(F) ? `${br[0].nm} is broody: give her eggs` : `${br[0].nm} is broody, with no fertile eggs for her`, { bird: br[0].id });
+      else if (br.length) add('broody:all', `${br.length} hens are broody (${andList(br.map(b => b.nm))}): ${fertN(F) ? 'give them eggs' : 'no fertile eggs for them'}`, { bird: br[0].id }); }
     for (const H of homes(F)) if (H.crowded) add('crowd:' + H.key, `${cap(H.name)} is crowded: ${H.units} places taken of ${H.room}`, { tile: H.key });
       else {
         // the young there will need more room: said the season before it pinches, and the one before that
@@ -1171,7 +1178,9 @@ var CM = (function () {
     why.feed = `Feed ${mv('feed', ' a bag')}: the farms feed ${d.feed.birds} grown birds (usually about ${d.feed.usual}).`;
     for (const k of ['hen', 'roo', 'chick', 'duck']) why[k] = `${PX_N[k]} ${mv(k)}: farms listed ${d.kinds[k].listed}, bought ${d.kinds[k].bought}.`;
     P.why = why;
-    if (b.egg - a.egg !== seas) news.push(`eggs ${b.egg > a.egg ? 'up to' : b.egg < a.egg ? 'down to' : 'held at'} $${b.egg} a dozen (farms sold ${d.egg.sold} dozen, the town usually buys about ${d.egg.wanted}${topW})`);
+    if (b.egg - a.egg !== seas) news.push(b.egg === a.egg
+      ? `eggs held at $${b.egg} a dozen: ${SEASONS[sNew]} eggs are usually $${Math.abs(seas)} ${seas > 0 ? 'dearer' : 'cheaper'}, but farms sold ${d.egg.sold} dozen and the town usually buys about ${d.egg.wanted}${topW}, which ${seas > 0 ? 'took' : 'put'} the $${Math.abs(seas)} ${seas > 0 ? 'off again' : 'back on'}`
+      : `eggs ${b.egg > a.egg ? 'up to' : 'down to'} $${b.egg} a dozen (farms sold ${d.egg.sold} dozen, the town usually buys about ${d.egg.wanted}${topW})`);
     for (const k of ['hen', 'roo', 'chick', 'duck']) if (b[k] !== a[k]) news.push(`${PX_N[k].toLowerCase()} ${b[k] > a[k] ? 'up' : 'down'} (farms listed ${d.kinds[k].listed}, bought ${d.kinds[k].bought})`);
     if (b.feed !== a.feed) news.push(`feed ${b.feed > a.feed ? 'up' : 'down'} to $${b.feed} a bag (${d.feed.birds} birds to feed)`);
     if (news.length) ev(st, 'prices', null, `Market prices: ${news.join('; ')}.`, { prices: 1 });
@@ -1247,13 +1256,21 @@ var CM = (function () {
       if (food && reach.indexOf(step.k) >= 0) return { res: 'dog', at: step.k };
       if (T && T.k === 'trap' && T.armed) return { res: 'trap', at: step.k };
       for (const tk of step.look) {
-        const w = wants(F, type, tk); if (!w) continue;
+        const w = wants(F, type, tk); if (!w || !takes(F, type, tk)) continue;
         const d = doorStop(F, type, tk);
         if (d) return { res: d.res, at: d.at, what: w.what, door: tk };
         return Object.assign({ res: 'open', at: tk, what: w.what }, reach.indexOf(tk) >= 0 ? { guard: 'dog' } : {});
       }
     }
     return { res: 'nothing', at: null };
+  }
+  // would it take anything there tonight? A snake eats eggs and chicks, never grown birds: in a coop with neither
+  // (and no eggs under a sitting hen, none in the basket) it finds nothing, as target() has it in the night.
+  function takes(F, type, tk) {
+    const X = F.lot[tk];
+    if (type !== 'snake' || !X || X.k !== 'coop') return true;
+    const bs = birdsIn(F, tk);
+    return bs.some(b => b.s === 'c') || bs.some(b => b.sit > 0) || allEggs(F) > 0;
   }
   // a defence that stopped something takes a knock: returns what broke ('fence', 'lock', 'net') or null
   function knock(F, k) {

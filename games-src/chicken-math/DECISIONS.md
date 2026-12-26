@@ -751,3 +751,49 @@ Checks changed: tests/explain.js reads the first-game notes ("Got it") before it
 fox's name from the to-do bar or the 💡 line; tests/regress-chore-taps.js gained the title check. New:
 tests/regress-looks-two.js (26 checks; 13 of its first 25 failed on the game of Dec 25, and 13 on the game before it).
 tests/regress-goal-rivals.js waits half a second for the morning card to stop growing before it measures it.
+
+## Dec 26, 2026: the last faults before version 15
+
+A first-time player finished a whole Short game on a phone (won, never stuck: 0 blocked, 7 confused, 8 slowed) and a
+third look at the pictures gave the phone 7 of 10 and the computer 7. Each claim was checked in the game before
+anything was changed. Check: tests/regress-round-three.js (100 checks; 76 of the 98 it reaches fail on the game of Dec 26).
+
+| Decision | Why |
+|---|---|
+| **One line at the top always says tonight's worst open danger and what to do**: "Possum tonight, 3 ways in open: lock coop A ($6), or put a fence or trap in its way." It is the first thing under the header on every tab, in a red box, never cut short, and a tap opens the animal's card. Worst means: the walking animal with the most ways in open; then a hawk or owl over a run with no netting; then feed short for tonight. When a broken fence, a sprung trap or a broken lock is what leaves the way open, the line says to mend it ("repair the fence along the field ($2)"), not to build another. With nothing open, the 💡 hint has the line as before. | "The chips say Cold snap and Feed, the to-do bar says Collect eggs, the hint says Feed": the possum with 7 ways in was named nowhere. A cold snap and a sick bird are not on the line: both are paid for with the bills, already ticked. |
+| **Chips, to-do and hint agree with it.** That danger has the first chip; after it, as before, what the farm's picture does not show (a cold snap, an illness, the feed), then tonight's other animals. The open to-do list starts with it. The to-do bar goes on to the next job ("Then: Feed: 0 of 2 bags for tonight"), so the danger is said once, not twice. | The judge's own suggestion; "the same danger three times" was a fault of the round before. |
+| **On a phone, while a first-game tip and a danger line are both up, the to-do bar waits for "Got it"** (on a 393x672 phone the row of warning chips waits too). The top of the screen is then two things: the danger and the tip. | With all four the farm shrank to 363 pixels on a 390 phone. Tried first: the tip waiting for the danger. tests/regress-first-game.js and regress-contracts.js showed what that costs: a player who leaves the fox alone would never see a tip, so the tips stay. |
+| **"Drive to market" asks first when eggs in the nest boxes would crack**: "60 eggs are still in the nest boxes. Drive off now and you grab them in a rush: 6 of them crack", with "Collect them by hand first" and "Drive now: 6 crack". The same from a bird's "Drive to market and sell". When none would crack (a handful of eggs), there is no question. | The player lost 14 eggs "and nobody told me". The claim was half right: a message did come up and "Just now" listed it, but only after the eggs were gone, and it looked like any other message. |
+| **The bills name every egg that goes bad tonight**, also the odd ones under a dozen after a trip. | The only other place the egg count fell without a word before: under 12 left-over eggs spoiled with no line at all. (Rats, a possum, a snake and eggs left in the nests were already said in the night and on the bills.) |
+| **A snake that can take nothing is not shown in red.** The way-in preview now asks what the night asks: are there eggs, chicks or eggs under a sitting hen? With none, its marks are green dots, its badge reads NO FOOD, and no to-do or top line names it. **Every animal's card says what it eats first**: "It eats: eggs and chicks only, never grown birds. You have none of that tonight: it will find nothing." | "3 OPEN and a red line mean I will lose something." The rule is unchanged: the picture now matches it. The rival farms read the same preview, so a rival no longer spends a visit or a trap on a snake that can take nothing. |
+| **The last night shows only what counts.** Left out: a coop gone dirty, a missed clean-out, a hen who stopped laying, a broody hen, a bird nobody bought, bossing, squabbles, a bird fallen ill, an escape; and the advice at the end of a line ("repair it ($2)", "Reset the trap"). **"The last season is over" lists each contract judged that night**, with the winner, your points and what you missed, and has one button, "See who won". Cards before it say "Skip to the end". | "I never heard whether I won my last contract"; "the game gives me chores after the game has ended". |
+| **Each choice for a hen who has stopped laying says what it does to cash and worth**, from the game's own sum: keep ("Cash stays the same. Worth stays the same: she counts $4. She eats about $3 of feed a season."), for sale ("Nobody is buying: farms never buy a hen who has stopped laying. Unsold for two seasons, she goes to the dealer for $2."), sell now, process. **Up for sale counts as decided**: the to-do and the hint stop asking. | "Four buttons, none with what it does to my worth." The sale button stays, with the truth on it: taking it away would change what a player can do. |
+| **Fair tab on a phone: a rival's bird and farm have a line of their own**, the estimate and the verdict under them. **A tie says how it was decided**: "A tie on 13 goes to the better show score: Twinkle 7, Ruby 6." | "Featherstone and 4 overlap"; "I won a tie and don't know why". The rule was already: total, then show score, then the order of the farms. |
+| **On a computer the to-do box has the column's whole width** (320 pixels), Morning and Just now under it; the night's message has its button under the words; the side panel runs down to the End button and fades out at its edge. | "Five short lines in a narrow box, cut at 3 o..."; "two or three words wide beside Skip the night"; "cut through the middle of a line with an empty band beneath it". |
+| **On a phone the farm is never under 300 pixels wide**: a tall farm (the back strip, the memorial strip) scrolls instead of shrinking. The to-do bar has two lines on a short phone. | "About 230 wide, squares about 33 pixels" on the 393x672 phone. |
+| **The to-do list**: tonight's animal, then the feed, then the eggs; one line for all the eggs on a farm with two or more coops ("Collect eggs (3 coops, 93)"), one for all the broody hens; a milestone that is close stands under the jobs with its own heading ("Nearly a milestone (a goal, not a job)") and is not counted with them. | "12 to 15 lines in year 2 ... milestones that look like jobs." |
+| **A price that held says why**: "eggs held at $6 a dozen: Winter eggs are usually $1 dearer, but farms sold 31 dozen and the town usually buys about 12, which took the $1 off again." | "The egg price reason argues with itself." |
+| **The market page says "Room at home for 0 more birds ... build a run or a coop on the Lot before you drive"** right under the Drive button. **A bird whose feed is more than the store and the truck hold says so on its row**: "+1 bag of feed tonight: you would have 2 of 3." **"Hover" is said only where there is a pointer to hover with.** | L12, L13 and the judge's "Hover included". The room was already said, lower down the page. |
+
+Claims that were not as written: the eggs lost on the way to market were announced (after the fact); the room for 0
+birds was on the market page (far down). Everything else was as the player and the judge said.
+
+Left, with the reason:
+
+- **The morning report's length, the long buying screen, one round trip for each run's netting** (L9, L10, L11): not
+  in this round, by the lead's word. So is making the rival farms keep up: only measured (numbers in the lead's report).
+- **A side's name under an entry mark when two animals come from two sides** (one picture on a computer). Seen once;
+  moving the name means drawing the side strips again.
+- **A tall narrow note beside the portrait on a bird's card on the small phone.** Minor, by the judge's own word.
+- **On a computer a long open to-do list still ends in the middle of a line** at the bottom of its column (it scrolls).
+- **The egg job's "Collect all" under the edge on the small phone, a rival's facts under its picture on a computer,
+  the coop card's order, small untidiness**: as in the round before.
+
+Checks changed: none loosened. tests/regress-round-three.js is new. Three older files answer the new question
+before a drive ("Drive now"), as a player would: tests/pw.js (its `press` helper), tests/smoke.js and
+tests/regress-sound.js. Without that the two walked through their seasons without ever reaching the market, and
+smoke.js still printed a pass: it counts turns taken, not seasons ended. The order of the warning chips changed in one way
+(the animal on the top line now has the first chip); the cold snap still follows on the row, as
+tests/regress-loose-ends.js wants.
+The bots' games moved a hair with the snake preview: 300 games give the same average worth, $381, and 17 of 900
+careful farms broke where 16 did.

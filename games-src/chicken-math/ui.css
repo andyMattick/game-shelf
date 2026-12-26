@@ -708,3 +708,35 @@ details.more { margin: 6px 0; } details.more summary { min-height: 44px; display
   body.night #app:has(#main.islot) ~ #news { left: calc(max(0px, 50% - 550px) + 8px); transform: none; width: 274px; top: 72px; flex-wrap: wrap; }
   #app:has(#main.islot) .side { flex: 0 0 240px; }
 }
+/* ---- 2026-12-26: one line at the top names tonight's worst danger and what to do; it is never cut short */
+.advice.danger { align-items: flex-start; background: #fde0d8; border: 2px solid #c0392b; border-radius: 10px; padding: 4px 8px; margin: 0 0 4px; min-height: 0; line-height: 1.25; cursor: pointer; }
+.advice.danger span { display: block; overflow: visible; }
+.tdsep { font-size: 12px; font-weight: 700; color: var(--muted); margin: 6px 2px 0; }
+.tdi.ms { font-style: italic; background: transparent; border-style: dashed; }
+.goask .big { font-size: 34px; text-align: center; margin: 0; }
+.dilemma .tell, .noroom { display: block; }
+.noroom { background: #fde0d8; border: 2px solid #c0392b; border-radius: 10px; padding: 6px 8px; margin: 6px 0; font-weight: 700; color: #7a2a12; }
+.bagmore { display: block; color: #7a2a12; font-weight: 700; }
+/* a phone: the farm is never narrower than 300 px (a tall farm scrolls instead of shrinking) */
+@media (max-width: 899px) { .lotbox svg { max-height: max(330px, calc(100cqh - 8px), calc(min(300px, 100cqw - 16px) * var(--lot-r, 1))); } }
+@media (max-width: 699px) and (max-height: 700px) { .advice.danger { font-size: 13px; padding: 3px 6px; margin-bottom: 3px; } }
+/* a computer: the to-do box takes the column's whole width, with Morning and Just now under it; the night's
+   message has its button under the words; the side panel runs down to the End button */
+@media (min-width: 1000px) {
+  #app:has(#main.islot) { grid-template-columns: 320px minmax(0, 1fr); }
+  #app:has(#main.islot) > #sub .todobar { flex-wrap: wrap; }
+  #app:has(#main.islot) > #sub .todohead { flex: 1 1 100%; }
+  #app:has(#main.islot) > #sub .todobar .mini { flex: 1 1 0; flex-direction: row; gap: 6px; min-height: 40px; justify-content: center; }
+  #app:has(#main.islot) > #sub .todohead .tt b { -webkit-line-clamp: 8; }
+  body.night #app:has(#main.islot) ~ #news { width: 304px; }
+  body.night #app:has(#main.islot) ~ #news .nb { flex: 1 1 100%; }
+  #app:has(#main.islot) .side { max-height: calc(100cqh - 12px); }
+}
+@media (min-width: 1000px) { #app:has(#main.islot) .side { padding-bottom: 26px; -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); } }
+@media (max-width: 699px) and (max-height: 700px) { .todohead .tt b { -webkit-line-clamp: 2; } }
+/* a phone, with a first-game tip and a danger line together: the to-do bar (and on a short phone the row of
+   warnings) waits until the tip is read, so the farm keeps its size */
+@media (max-width: 699px) { #sub.hasnote.hasdanger .todo { display: none; } }
+@media (max-width: 699px) and (max-height: 700px) { #sub.hasnote.hasdanger .chips { display: none; } }
+@media (max-height: 600px) { .todohead .tt b { -webkit-line-clamp: 1; } .advice.danger { font-size: 12.5px; line-height: 1.2; padding: 2px 6px; margin-bottom: 2px; } }
+@media (max-width: 699px) { .todolist { max-height: calc(100dvh - 390px); } }   /* the open list ends above the End button, with the danger line over it */

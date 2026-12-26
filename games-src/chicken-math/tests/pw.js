@@ -30,7 +30,10 @@ async function toMyTurn(pg) {
 }
 // tap on a phone, click on a desktop
 // (a market section that is folded shut is opened first, as a player opens it with a tap on its heading)
-async function press(pg, sel, mobile) { const el = await pg.$(sel); if (!el) return false; await unfold(pg, sel); await el.scrollIntoViewIfNeeded().catch(() => {}); if (mobile) await el.tap(); else await el.click(); await pg.waitForTimeout(120); return true; }
+// (since 2026-12-26 "Drive to market" asks first when eggs in the nest boxes would crack; a press on it answers
+// "Drive now", as a player in a hurry would, so an older test still gets to the market)
+async function press(pg, sel, mobile) { const el = await pg.$(sel); if (!el) return false; await unfold(pg, sel); await el.scrollIntoViewIfNeeded().catch(() => {}); if (mobile) await el.tap(); else await el.click(); await pg.waitForTimeout(120); if (/data-a="go"/.test(sel)) await driveNow(pg, mobile); return true; }
+async function driveNow(pg, mobile) { const b = await pg.$('#sheet:not([hidden]) .goask [data-sure]'); if (!b) return false; if (mobile) await b.tap(); else await b.click(); await pg.waitForTimeout(120); return true; }
 const unfold = (pg, sel) => pg.evaluate(s => { let e = document.querySelector(s); let n = 0; for (e = e && e.parentElement; e; e = e.parentElement) if (e.tagName === 'DETAILS' && e.classList.contains('fold') && !e.open) { e.open = true; n++; } return n; }, sel);
 const text = (pg, sel) => pg.evaluate(s => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
 // no sideways scroll, and the tap targets in this part of the screen are 40px or more
@@ -44,7 +47,7 @@ async function layout(pg, scope) {
 // At market, since 2026-12-25, everything but eggs and feed is folded shut under a heading. A player taps the heading;
 // this opens every folded section the same way (a click on its heading), so an older test finds what it looks for.
 const unfoldAll = async pg => { for (let i = 0; i < 12; i++) { const n = await pg.evaluate(() => { const d = document.querySelector('#main details.fold:not([open]) > summary'); if (!d) return 0; d.click(); return 1; }); if (!n) break; await pg.waitForTimeout(60); } };
-module.exports = { SIZES, launch, page, newFarm, toMyTurn, press, text, layout, unfold, unfoldAll };
+module.exports = { SIZES, launch, page, newFarm, toMyTurn, press, driveNow, text, layout, unfold, unfoldAll };
 // ---- what a person really sees: a browser driver scrolls hidden buttons into view by itself, which a person can't do
 // is this element on the screen, not under a bar and not cut off, and big enough to tap?
 const seen = (pg, sel) => pg.evaluate(s => {
