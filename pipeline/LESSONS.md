@@ -142,6 +142,9 @@ Read `briefs/12-first-attempt-bar.md`. Every item here came back from Andy once 
 - **A warning is red only when something can be lost.** Chicken Math, Dec 26, 2026: the snake's way in stayed red when there was nothing it eats.
 - **Rivals must stay near enough to matter.** Chicken Math, Dec 26, 2026: bots were even among themselves (1,000 games), but a first-time player was $253 ahead before the last season, and the second year was work. Measure the gap to a person who plays well, not only bot against bot.
 - **A new question in front of a common button stalls scripted players without a failure.** Chicken Math, Dec 26, 2026: the smoke test counted turns taken, not seasons ended, and passed while stuck.
+- **Losing your piece must not send you to a chair.** They Came for the Cows, Dec 26, 2026: with the shared pool empty a first-time player sat at a ground gun for over 2 minutes at a stretch, and lost both battles there. Measure the longest time a person has nothing real to do, in 95 battles of 100, and give the waiting job a payoff on screen ("-5 s").
+- **A bot that is polite to people needs an "unless they can't".** They Came for the Cows, Dec 26, 2026: friends left the last heart to the only person, who had no plane, and the last city fell. Test every "leave it to the player" rule with a player who can't, and with one who only hangs about.
+- **Play by taps after the simulations pass.** They Came for the Cows, Dec 26, 2026: in both rounds a battle played by taps found faults that thousands of simulated ones missed.
 - **Nobody but Andy skips a step.** Every step of `STEPS.md` is done and written down for every game; a script fails when one is missing. (Andy, Dec 24, 2026: "You don't get to choose which steps we use", after CryoNation was built without the less-waiting step and he had to ask for choosing at the same time himself.)
 
 ## Working with helpers (Dec 24 and 25, 2026; the rules are in `AGENTS.md`)

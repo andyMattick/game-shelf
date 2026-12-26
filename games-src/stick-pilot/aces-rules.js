@@ -32,7 +32,7 @@
   const ground = x => Math.max(4, hills(Math.min(Math.abs(x), Math.abs(LEN - x))));
   const rnd = B => { B.rng = (B.rng + 0x6D2B79F5) >>> 0; let t = B.rng; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const gauss = B => Math.sqrt(-2 * Math.log(1 - rnd(B))) * Math.cos(TAU * rnd(B));
-  const alt = p => p.y - ground(p.x), flying = p => p.st === 'air' && !p.gone, face = p => (Math.cos(p.a) * p.turnK >= 0 ? 1 : -1), upright = p => p.up * Math.cos(p.a) > -.15;
+  const alt = p => p.y - (p.gy == null ? ground(p.x) : p.gy), /* gy: how high the ground is under it, in a battle over another country (cows-rules.js) */ flying = p => p.st === 'air' && !p.gone, face = p => (Math.cos(p.a) * p.turnK >= 0 ? 1 : -1), upright = p => p.up * Math.cos(p.a) > -.15;
 
   function battle(o) {
     const B = { t: 0, rng: (o.seed >>> 0) || 1, own: o.own ? new Set(o.own) : null, me: o.me || 'x', n: 0, seen: {}, out: [], news: [], score: [0, 0], planes: [], shots: [], shells: [], bombs: [], over: false, secs: o.secs || SECS,
@@ -72,9 +72,7 @@
     if (p.st === 'burn') {
       p.burn += DT; p.v = Math.min(60, p.v + 5 * DT); const d = Math.cos(p.a) >= 0 ? -1.1 : Math.PI + 1.1; p.a += wrap(d - p.a) * .9 * DT; p.x += Math.cos(p.a) * p.v * DT; p.y += Math.sin(p.a) * p.v * DT;
       if (I.jump && alt(p) > 40) { p.st = 'chute'; p.v = 0; p.alive = true; p.burn = 0; return; } if (alt(p) <= 0) { p.y = ground(p.x); end(p); } return; }
-    p.thr = cl(I.t == null ? p.thr : p.thr + cl(I.t - p.thr, -DT, DT), 0, 1);
-    p.cd -= DT; if (p.jam > 0) { p.jam -= DT; if (p.jam <= 0) p.heat = 0; } else if (!I.fire) p.heat = Math.max(0, p.heat - DT / GUN.cool);
-    const pow = 4.6 * p.thr * (p.hp < S.hp / 2 ? .75 : 1) * (p.y > CEIL ? .4 : 1), heavy = p.load === 'bomb' ? 1 + p.n * .035 : 1;
+    const pow = engine(p, I, S), heavy = p.load === 'bomb' ? 1 + p.n * .035 : 1;
     if (p.st === 'field') {
       if (I.load && I.load !== p.load && p.v < 1) { p.load = I.load; stock(p); }
       const w = Math.cos(p.a) >= 0 ? 1 : -1; p.top = false; p.y = E; p.v = Math.max(0, p.v + (p.thr > .05 ? pow * 1.5 / heavy : -9) * DT); p.x += w * p.v * DT; const off = Math.abs(p.x - home(p.side)) > FIELD;
@@ -85,13 +83,7 @@
     }
     // ----- in the air -----
     if (p.top) return above(B, p, I, S, pow, heavy);
-    const auth = cl((p.v - 13) / 16, .12, 1), want = cl(I.p || 0, -1, 1) * S.turn * auth * p.up; p.w += (want - p.w) * Math.min(1, 9 * DT);
-    if (I.turn && !p.turn) { if (!upright(p)) p.up = -p.up; else if (alt(p) > 10) { p.turn = DT; p.a0 = p.a; } }
-    if (p.turn) { p.turn += DT / 1.3; p.turnK = 1 - 2 * cl(p.turn, 0, 1); if (p.turn >= 1) { p.a = wrap(Math.PI - p.a0); p.up = -p.up; p.turn = 0; p.turnK = 1; p.v *= .8; p.w = 0; } }
-    else p.a = wrap(p.a + p.w * DT);
-    const sn = Math.sin(p.a); p.v += (pow - 4.6 * (p.v / S.v) ** 2 * heavy - G * .55 * sn - Math.abs(p.w) * 1.7) * DT; p.v = cl(p.v, 8, 74);
-    if (p.v < STALL && !p.turn) { p.stall = B.t; const k = (STALL - p.v) / STALL; p.a = wrap(p.a + cl(wrap((Math.cos(p.a) >= 0 ? -1.2 : Math.PI + 1.2) - p.a), -1, 1) * 3.4 * k * DT); p.y -= 9 * k * DT; }
-    p.x += Math.cos(p.a) * p.turnK * p.v * DT; p.y += sn * p.v * DT;
+    const sn = wing(B, p, I, S, pow, heavy);
     if (p.x < -WALL || p.x > LEN + WALL) { p.x = cl(p.x, -WALL, LEN + WALL); if (!p.turn && Math.cos(p.a) * Math.sign(p.x - FRONT) > 0) { p.turn = DT; p.a0 = p.a; } }
     if (I.fire && p.cd <= 0 && p.jam <= 0 && p.ammo > 0 && !p.turn) shoot(B, p);
     if (I.look && over(p)) { p.top = true; p.z = p.z0 = (rnd(B) - .5) * 90; p.vz = 0; p.a = Math.cos(p.a) >= 0 ? 0 : Math.PI; p.up = p.a ? -1 : 1; p.w = 0; p.hold = p.y; return; }
@@ -100,6 +92,19 @@
       if (Math.abs(p.x - home(p.side)) <= FIELD + 60 && upright(p) && level < .3 && sink < 6 && p.v < 43) { p.st = 'field'; p.y = E; p.a = w > 0 ? 0 : Math.PI; p.up = w; p.w = 0; p.ready = 0; p.full = false; p.landed = B.t; p.sink = sink; if (sink > 3.5) { p.hp = Math.max(8, p.hp - (sink - 3.5) * 14); p.bent = B.t; } }
       else { p.y = ground(p.x); p.how = Math.abs(p.x - home(p.side)) > FIELD ? 'ground' : !upright(p) ? 'over' : p.v >= 43 ? 'fast' : 'steep'; lose(B, p, true); } }
   }
+  function engine(p, I, S) { // the engine and the gun's heat; gives back how hard it pulls
+    p.thr = cl(I.t == null ? p.thr : p.thr + cl(I.t - p.thr, -DT, DT), 0, 1);
+    p.cd -= DT; if (p.jam > 0) { p.jam -= DT; if (p.jam <= 0) p.heat = 0; } else if (!I.fire) p.heat = Math.max(0, p.heat - DT / GUN.cool);
+    return 4.6 * p.thr * (p.hp < S.hp / 2 ? .75 : 1) * (p.y > CEIL ? .4 : 1); }
+  function wing(B, p, I, S, pow, heavy) { // flying itself: nose, turning round, speed, stalling. The same in every battle
+    const auth = cl((p.v - 13) / 16, .12, 1), want = cl(I.p || 0, -1, 1) * S.turn * auth * p.up; p.w += (want - p.w) * Math.min(1, 9 * DT);
+    if (I.turn && !p.turn) { if (!upright(p)) p.up = -p.up; else if (alt(p) > 10) { p.turn = DT; p.a0 = p.a; } }
+    if (p.turn) { p.turn += DT / 1.3; p.turnK = 1 - 2 * cl(p.turn, 0, 1); if (p.turn >= 1) { p.a = wrap(Math.PI - p.a0); p.up = -p.up; p.turn = 0; p.turnK = 1; p.v *= .8; p.w = 0; } }
+    else p.a = wrap(p.a + p.w * DT);
+    const sn = Math.sin(p.a); p.v += (pow - 4.6 * (p.v / S.v) ** 2 * heavy - G * .55 * sn - Math.abs(p.w) * 1.7) * DT; p.v = cl(p.v, 8, 74);
+    if (p.v < STALL && !p.turn) { p.stall = B.t; const k = (STALL - p.v) / STALL; p.a = wrap(p.a + cl(wrap((Math.cos(p.a) >= 0 ? -1.2 : Math.PI + 1.2) - p.a), -1, 1) * 3.4 * k * DT); p.y -= 9 * k * DT; }
+    p.x += Math.cos(p.a) * p.turnK * p.v * DT; p.y += sn * p.v * DT;
+    return sn; }
   const zone = s => at(s, ZONE), over = p => { const d = (zone(1 - p.side) - p.x) * (Math.cos(p.a) >= 0 ? 1 : -1); return p.st === 'air' && !p.turn && d < LOOK && d > -AFTER && alt(p) > 30 && upright(p) && Math.abs(Math.sin(p.a)) < .6; };
   // straight down: the plane holds its height, the nose buttons slide it left and right
   const fallT = h => Math.sqrt(Math.max(5, h) / G / 2), lead = p => p.v * fallT(alt(p)) * .75, scatter = p => alt(p) * .035;
@@ -117,10 +122,11 @@
   const ghostShot = (B, p) => { const c = Math.cos(p.a), s = Math.sin(p.a); B.shots.push({ x: p.x + c * 5, y: p.y + 1.6 + s * 5, vx: c * (GUN.v + p.v), vy: s * (GUN.v + p.v), t: 0, side: p.side, by: p.id, live: false }); };
 
   // ---------- everything else in the sky ----------
+  const passed = (b, x0, y0, x, y, r) => { const dx = b.x - x0, dy = b.y - y0, k = cl(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(x0 + dx * k - x, y0 + dy * k - y) < r; }; // did a bullet, on its way from x0,y0, come within r of x,y
   function bullets(B) {
     for (const b of B.shots) {
       b.t += DT; const x0 = b.x, y0 = b.y; b.x += b.vx * DT; b.y += b.vy * DT; if (!b.live) { if (b.y < ground(b.x)) b.t = 9; continue; } const o = 1 - b.side;
-      const near = (x, y, r) => { const dx = b.x - x0, dy = b.y - y0, k = cl(((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(x0 + dx * k - x, y0 + dy * k - y) < r; };
+      const near = (x, y, r) => passed(b, x0, y0, x, y, r);
       const v = b.y < ground(b.x) + 14 && B.cars[o].find(q => q.hp > 0 && !q.home && near(q.x, ground(q.x) + 3, CAR.r)); if (v) { b.t = 9; v.spark = B.t; emit(B, { k: 'car', s: o, g: v.n, d: b.d, by: b.by }); continue; } if (b.y < ground(b.x)) { b.t = 9; continue; }
       for (const p of B.planes) if (p.side === o && flying(p) && near(p.x, p.y + 1.6, GUN.r)) { b.t = 9; p.spark = B.t; emit(B, { k: 'hit', to: p.id, d: b.d, by: b.by }); break; }
       if (b.t > 8) continue; const l = B.balloon[o]; if (l.hp > 0 && near(l.x, l.y, BR)) { b.t = 9; l.spark = B.t; emit(B, { k: 'balloon', s: o, g: l.gen, d: b.d, by: b.by }); continue; }
@@ -235,6 +241,6 @@
     if (p.load !== 'gun') return Math.abs(e - p.x) < LOOK && !upright(p) ? 'Level out to look down' : `Their targets: ${far} feet ${e > p.x ? 'right' : 'left'}`;
     const bl = B.balloon[1 - p.side], bm = B.bomber[1 - p.side]; if (bm && bm.hp > 0 && (!bm.home || Math.abs(bm.x - p.x) < 600) && !(bl.hp > 0 && Math.abs(bl.x - p.x) < Math.abs(bm.x - p.x))) return `Their bomber: ${Math.round(Math.abs(bm.x - p.x) * 3.281 / 100) * 100} feet ${bm.x > p.x ? 'right' : 'left'}`; return bl.hp > 0 ? `Their balloon: ${Math.round(Math.abs(bl.x - p.x) * 3.281 / 100) * 100} feet ${bl.x > p.x ? 'right' : 'left'}` : 'Look for somebody to shoot'; }
   const path = (s, x) => { const d = (x - home(s)) * way(s) - 150; return d < 0 || d > 850 ? null : E + 2 + d * GLIDE; }; // the way down to a side's own field
-  const api = { path, DT, LEN, FRONT, SECS, FIELD, E, SIDES, PLANES, LOADS, PTS, GUN, FLAK, SKILL, TR, ZONE, LOOK, BOMBER, CAR, carAhead, BR, BHP, STALL, home, way, at, zone, ground, alt, flying, upright, over, lead, scatter, fallT, spec, by, battle, step, emit, apply, ghostShot, fresh, next, owns, wrap, face };
+  const api = { path, DT, LEN, FRONT, SECS, FIELD, E, SIDES, PLANES, LOADS, PTS, GUN, FLAK, SKILL, TR, ZONE, LOOK, BOMBER, CAR, carAhead, BR, BHP, STALL, home, way, at, zone, ground, alt, flying, upright, over, lead, scatter, fallT, spec, by, battle, step, emit, apply, ghostShot, fresh, next, owns, wrap, face, cl, rnd, gauss, engine, wing, shoot, passed, aim };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StickAces = api;
 })(typeof window !== 'undefined' ? window : globalThis);
