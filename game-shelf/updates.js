@@ -859,7 +859,19 @@ window.ARCADE_UPDATES = {
    "date": "2026-12-23",
    "text": "Added to the shelf"
   }
+ ],
+ "neoterica": [
+  {
+   "date": "2026-12-25",
+   "text": "Added to the shelf"
+  }
+ ],
+ "art-shop": [
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":24,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12,"ten-lands":1,"wildhearth":1,"mini-golf-playorama":1,"block-brawlers":1,"doodle-clash":1,"car-fall":1,"archer-ragdoll":1,"sea-ship":1};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":24,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12,"ten-lands":1,"wildhearth":1,"mini-golf-playorama":1,"block-brawlers":1,"doodle-clash":1,"car-fall":1,"archer-ragdoll":1,"sea-ship":1,"neoterica":1,"art-shop":1};
