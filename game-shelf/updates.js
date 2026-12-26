@@ -248,17 +248,29 @@ window.ARCADE_UPDATES = {
  ],
  "wildhearth": [
   {
+   "date": "2026-12-26",
+   "text": "Add Babylon.js's license to four of Justin's games"
+  },
+  {
    "date": "2026-12-23",
    "text": "Added to the shelf"
   }
  ],
  "mini-golf-playorama": [
   {
+   "date": "2026-12-26",
+   "text": "Add Babylon.js's license to four of Justin's games"
+  },
+  {
    "date": "2026-12-23",
    "text": "Added to the shelf"
   }
  ],
  "block-brawlers": [
+  {
+   "date": "2026-12-26",
+   "text": "Add Babylon.js's license to four of Justin's games"
+  },
   {
    "date": "2026-12-23",
    "text": "Added to the shelf"
@@ -271,6 +283,10 @@ window.ARCADE_UPDATES = {
   }
  ],
  "car-fall": [
+  {
+   "date": "2026-12-26",
+   "text": "Add Babylon.js's license to four of Justin's games"
+  },
   {
    "date": "2026-12-23",
    "text": "Added to the shelf"
@@ -287,6 +303,18 @@ window.ARCADE_UPDATES = {
    "date": "2026-12-23",
    "text": "Sea Ship: Water Hand tool, rebuilt wave/buoyancy physics, fresh-eyes Newton fixes"
   },
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
+ ],
+ "neoterica": [
+  {
+   "date": "2026-12-25",
+   "text": "Added to the shelf"
+  }
+ ],
+ "art-shop": [
   {
    "date": "2026-12-23",
    "text": "Added to the shelf"
@@ -702,4 +730,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":4,"cryonation":25,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"ten-lands":1,"wildhearth":1,"mini-golf-playorama":1,"block-brawlers":1,"doodle-clash":1,"car-fall":1,"archer-ragdoll":1,"sea-ship":1,"breach-line":6,"outlaw-trail":7,"jesse-james":20,"iron-fronts":13,"last-stand":16,"rebels-redcoats":6,"spirit-76":5,"iron-veil":5,"legions-of-rome":25,"silent-deep":4,"sky-aces":6,"midnight-manor":6,"rust-runners":5,"strata-strike":5,"end-of-track":4,"last-fleet":9,"wanderdisc":2,"pinwheel":28};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":4,"cryonation":25,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"ten-lands":1,"wildhearth":2,"mini-golf-playorama":2,"block-brawlers":2,"doodle-clash":1,"car-fall":2,"archer-ragdoll":1,"sea-ship":1,"neoterica":1,"art-shop":1,"breach-line":6,"outlaw-trail":7,"jesse-james":20,"iron-fronts":13,"last-stand":16,"rebels-redcoats":6,"spirit-76":5,"iron-veil":5,"legions-of-rome":25,"silent-deep":4,"sky-aces":6,"midnight-manor":6,"rust-runners":5,"strata-strike":5,"end-of-track":4,"last-fleet":9,"wanderdisc":2,"pinwheel":28};
