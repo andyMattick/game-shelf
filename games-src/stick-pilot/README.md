@@ -27,6 +27,17 @@ keep the way there and back busy: 8% of the flying has nothing in reach, down fr
 `aces-rules.js` is plain JavaScript with no page, clock or network in it: `battle(seed, seats)` makes a battle, `step(B, inputs)` moves it on by one
 sixtieth of a second, and the battle is plain data that can be saved as JSON and carried on. The same seed gives the same battle.
 
+## They Came for the Cows
+Andy, 2026-12-26, asked for aliens that come down, blow up buildings and take people and cows, with everybody on the same side against them. Mother
+ships hang over cities. Each has a clock; at zero its belly opens for five seconds, and a plane flown in takes one of its three hearts. Four maps, one to
+six people, bots in the empty seats. Rules, numbers, balance and reasons are in `COWS.md`. `cows-rules.js` has the rules, the bots and the one line that
+says what to do next, with no screens (node, Unity); `cows-art.js` the drawings; `cows.js` the four maps and everything on the screen. It runs inside The
+Front's screen (`aces.js`, `start({ play })`) and rooms (`aces-net.js`, `cows: true`). The first person's device keeps the ships, saucers, cities and pool;
+the others run the same rules in between and take its word. Kept on the device in `sp:cows`; nothing else is touched. Start: front page, "They Came for the Cows".
+
+### Waiting for the next plane
+WAITING
+
 ## Watching
 Anybody with the room code can press Watch, even in the middle: an air taxi day, a race or a biplane battle. The camera goes along with one
 plane and a button goes to the next. A watcher writes nothing to the room (`tests/watch.js`).
@@ -157,6 +168,9 @@ node tests/regress-brakes.js     # 60 knots to stopped on the runway in 5 to 7 s
 node tests/regress-ghosts.js     # racing your own past flights
 node tests/activities.js        # a test pilot flies the rings and catches the tanker
 node tests/skills.js            # a test pilot flies every skill mission: possible, but not a giveaway
+node tests/cows-rules.js          # They Came for the Cows: every rule in COWS.md, same seed same battle, saved in the middle, bots
+node tests/cows.js                # its screens at five sizes: nothing cut off or covered, no small letters, a heart, a catch, the ground gun, winning, losing
+node tests/cows-net.js            # its rooms, on a pretend server: join in the middle, the leader leaves, a sleeping tab, watching, the end
 node tests/save-test.js         # kills the page and comes back, damaged save, leaving a flight, score pad
 ```
 There is no `api.js` (the pipeline's standard engine API): this is a real-time flying game with live gusts, not a game of
