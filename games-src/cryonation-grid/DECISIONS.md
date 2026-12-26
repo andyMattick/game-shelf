@@ -918,3 +918,4 @@ Version 24. Two picture judges had held the computer at 7 out of 10 for its smal
 - `tests/regress-text.js` failed first, and checks five window sizes: words, the board, dragging, the map, pop-ups.
 - A second judge gave the computer 8 out of 10 (it was 7). Fixed from that list: the words on a pod card were wider than the card, and on a short window the leaders you can hit and "Learn a job" were out of view.
 - Short messages stand above the board, between its title and the Map button; on a short window they stand at the top of the choices for a moment. The bigger board had taken their place, so they lay on it: `tests/regress-looks.js` found that in the full run, and `tests/regress-text.js` now checks it at every size.
+- Crew cards are a little wider: with the bigger words the name of the building somebody works in was cut on six of them. `tests/regress-people.js` met one by chance; `tests/regress-text.js` now tries every building.
