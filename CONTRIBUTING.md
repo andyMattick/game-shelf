@@ -5,7 +5,7 @@ request fails if anything else was touched. Nothing goes live until Andy says ye
 
 | Who | Games |
 |---|---|
-| Justin (`Mattick4-prog`) | Lanternmoor (`game-shelf/games/lanternmoor/`), Castle Siege (`game-shelf/games/castle-siege/`), Tales of the Ten Lands (`ten-lands`), Wildhearth (`wildhearth`), Mini Golf Playorama (`mini-golf-playorama`), Block Brawlers (`block-brawlers`), Doodle Clash (`doodle-clash`), Car Fall (`car-fall`), Archer Ragdoll (`archer-ragdoll`), Sea Ship Sandbox (`sea-ship`), each in `game-shelf/games/<id>/` |
+| Justin (`Mattick4-prog`) | Lanternmoor (`game-shelf/games/lanternmoor/`), Castle Siege (`game-shelf/games/castle-siege/`), Tales of the Ten Lands (`ten-lands`), Wildhearth (`wildhearth`), Mini Golf Playorama (`mini-golf-playorama`), Block Brawlers (`block-brawlers`), Doodle Clash (`doodle-clash`), Car Fall (`car-fall`), Archer Ragdoll (`archer-ragdoll`), Sea Ship Sandbox (`sea-ship`), Neoterica (`neoterica`), Art Shop (`art-shop`), each in `game-shelf/games/<id>/` |
 
 ## How to send a change
 1. On GitHub, press **Fork**. That gives you your own copy. (No invitation needed.)
