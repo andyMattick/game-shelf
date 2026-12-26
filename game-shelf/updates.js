@@ -71,6 +71,7 @@ window.ARCADE_UPDATES = {
   }
  ],
  "chicken-math": [
+  {"date": "2026-12-26", "text": "See your place and what each rival farm did, every morning. One line at the top names tonight's worst danger and how to stop it. Why? buttons answer on every choice, all the way to how you win. Buildings and old hens show what they do to your cash and worth, and driving to market asks before any eggs crack. The farm is bigger on a phone, and you no longer wait while the rivals play."},
   {
    "date": "2026-12-22",
    "text": "Chicks grow up over three seasons and take much less room while they are small, so your coops fill up more slowly. One tap moves a mother hen and all her chicks to a pen of their own. The market shows who wants your birds before you list them, birds somebody wants sell on the spot, and the town buys the chicks you hatch. Contracts and farms for sale have their own Board tab."
@@ -874,4 +875,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":24,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12,"ten-lands":1,"wildhearth":1,"mini-golf-playorama":1,"block-brawlers":1,"doodle-clash":1,"car-fall":1,"archer-ragdoll":1,"sea-ship":1,"neoterica":1,"art-shop":1};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":15,"unconventional-thief":1,"dead-reckoning":2,"cryonation":24,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12,"ten-lands":1,"wildhearth":1,"mini-golf-playorama":1,"block-brawlers":1,"doodle-clash":1,"car-fall":1,"archer-ragdoll":1,"sea-ship":1,"neoterica":1,"art-shop":1};

@@ -883,7 +883,8 @@ var CM = (function () {
     if (opt.allBots) st.farms[0].style = opt.style0 || styles[Math.floor(rnd(st) * 3)];
     st.market = { stock: {}, demand: 0, sold: 0 };
     st.px = newPx();
-    st.order = st.farms.map(F => F.id);
+    if (opt.meLast) st.meLast = true;
+    st.order = seatOrder(st, 0);
     dawn(st);
     return st;
   }
@@ -950,7 +951,7 @@ var CM = (function () {
     }
     for (const F of st.farms) { fixCheck(st, F); msCheck(st, F); }
     postWants(st);
-    st.order = st.farms.map((F, i) => (i + t) % st.farms.length);
+    st.order = seatOrder(st, t);
     st.turn = 0; st.acts = 0;
     if (isFair(t)) ev(st, 'fairsoon', null, 'The county fair is at the end of this Summer. Pack your best hen, rooster and young bird.', { big: true });
     if (isFair(t)) for (const F of st.farms) { F.fg = {}; if (F.bot) botFairGames(st, F); }
@@ -1000,10 +1001,12 @@ var CM = (function () {
     const out = [], add = (id, txt, go) => out.push({ id, txt, go });
     if (st.over) return out;
     // the night's eggs in the nest boxes: tap them in, or collect all at once for a few cracked
-    for (const k of nestKeys(F)) { const n = nestN(F, k), c = crackPreview(F, n, COLLECT.all); add('eggs:' + k, `Collect eggs (${homeName(F, k)}, ${n}): tap them in, or collect all and ${c ? `lose ${c} to cracks` : 'lose none'}`, { collect: k }); }
-    for (const b of F.birds) if (stageOf(b) === 'old' && !b.pet) add('old:' + b.id, `${b.nm} has stopped laying: keep her as a pet, sell her or process her`, { bird: b.id });
+    const nestLine = () => {
+      const ks = nestKeys(F); if (!ks.length) return;
+      const n = nestN(F), c = crackPreview(F, n, COLLECT.all), one = allHomes(F).length < 2;
+      add('eggs:' + (one ? ks[0] : 'all'), `Collect eggs (${ks.length === 1 ? homeName(F, ks[0]) : ks.length + ' coops'}, ${n}): tap them in, or all at once (${c ? `${c} crack` : 'none crack'})`, { collect: ks[0] });
+    };
     const need = feedNeed(F, st.t);
-    if (F.feed < need) add('feed', `Feed: ${F.feed} of ${need} bags for tonight`, { tab: 'market' });
     const th = threats(st, F);
     th.forEach((x, i) => {
       if (x.when !== 'tonight') return;
@@ -1018,9 +1021,14 @@ var CM = (function () {
         if (runs.length) add('sky:' + x.k, `${P.n} overhead tonight: net ${runs.length} run${runs.length > 1 ? 's' : ''}`, { tile: runs[0] });
       }
     });
+    if (F.feed < need) add('feed', `Feed: ${F.feed} of ${need} bags for tonight`, { tab: 'market' });
+    nestLine();
+    for (const b of F.birds) if (stageOf(b) === 'old' && !b.pet && !b.fs) add('old:' + b.id, `${b.nm} has stopped laying: keep her as a pet, sell her or process her`, { bird: b.id });
     // what a predator broke: one tap mends it
     for (const k of Object.keys(F.lot).sort(byKey)) { const d = defence(F, k); if (!d || !d.dm || d.kind === 'trap') continue; add('repair:' + k, `${cap(defWords(F, k))} is ${d.kind === 'net' ? 'torn' : d.bent ? 'bent (it holds once more)' : 'broken'}: repair $${REPAIR}`, { tile: k }); }
-    for (const b of F.birds) if (b.br && !b.sit) add('broody:' + b.id, fertN(F) ? `${b.nm} is broody: give her eggs` : `${b.nm} is broody, with no fertile eggs for her`, { bird: b.id });
+    { const br = F.birds.filter(b => b.br && !b.sit);
+      if (br.length === 1) add('broody:' + br[0].id, fertN(F) ? `${br[0].nm} is broody: give her eggs` : `${br[0].nm} is broody, with no fertile eggs for her`, { bird: br[0].id });
+      else if (br.length) add('broody:all', `${br.length} hens are broody (${andList(br.map(b => b.nm))}): ${fertN(F) ? 'give them eggs' : 'no fertile eggs for them'}`, { bird: br[0].id }); }
     for (const H of homes(F)) if (H.crowded) add('crowd:' + H.key, `${cap(H.name)} is crowded: ${H.units} places taken of ${H.room}`, { tile: H.key });
       else {
         // the young there will need more room: said the season before it pinches, and the one before that
@@ -1170,7 +1178,9 @@ var CM = (function () {
     why.feed = `Feed ${mv('feed', ' a bag')}: the farms feed ${d.feed.birds} grown birds (usually about ${d.feed.usual}).`;
     for (const k of ['hen', 'roo', 'chick', 'duck']) why[k] = `${PX_N[k]} ${mv(k)}: farms listed ${d.kinds[k].listed}, bought ${d.kinds[k].bought}.`;
     P.why = why;
-    if (b.egg - a.egg !== seas) news.push(`eggs ${b.egg > a.egg ? 'up' : 'down'} to $${b.egg} a dozen (farms sold ${d.egg.sold} dozen, the town usually buys about ${d.egg.wanted}${topW})`);
+    if (b.egg - a.egg !== seas) news.push(b.egg === a.egg
+      ? `eggs held at $${b.egg} a dozen: ${SEASONS[sNew]} eggs are usually $${Math.abs(seas)} ${seas > 0 ? 'dearer' : 'cheaper'}, but farms sold ${d.egg.sold} dozen and the town usually buys about ${d.egg.wanted}${topW}, which ${seas > 0 ? 'took' : 'put'} the $${Math.abs(seas)} ${seas > 0 ? 'off again' : 'back on'}`
+      : `eggs ${b.egg > a.egg ? 'up to' : 'down to'} $${b.egg} a dozen (farms sold ${d.egg.sold} dozen, the town usually buys about ${d.egg.wanted}${topW})`);
     for (const k of ['hen', 'roo', 'chick', 'duck']) if (b[k] !== a[k]) news.push(`${PX_N[k].toLowerCase()} ${b[k] > a[k] ? 'up' : 'down'} (farms listed ${d.kinds[k].listed}, bought ${d.kinds[k].bought})`);
     if (b.feed !== a.feed) news.push(`feed ${b.feed > a.feed ? 'up' : 'down'} to $${b.feed} a bag (${d.feed.birds} birds to feed)`);
     if (news.length) ev(st, 'prices', null, `Market prices: ${news.join('; ')}.`, { prices: 1 });
@@ -1246,13 +1256,21 @@ var CM = (function () {
       if (food && reach.indexOf(step.k) >= 0) return { res: 'dog', at: step.k };
       if (T && T.k === 'trap' && T.armed) return { res: 'trap', at: step.k };
       for (const tk of step.look) {
-        const w = wants(F, type, tk); if (!w) continue;
+        const w = wants(F, type, tk); if (!w || !takes(F, type, tk)) continue;
         const d = doorStop(F, type, tk);
         if (d) return { res: d.res, at: d.at, what: w.what, door: tk };
         return Object.assign({ res: 'open', at: tk, what: w.what }, reach.indexOf(tk) >= 0 ? { guard: 'dog' } : {});
       }
     }
     return { res: 'nothing', at: null };
+  }
+  // would it take anything there tonight? A snake eats eggs and chicks, never grown birds: in a coop with neither
+  // (and no eggs under a sitting hen, none in the basket) it finds nothing, as target() has it in the night.
+  function takes(F, type, tk) {
+    const X = F.lot[tk];
+    if (type !== 'snake' || !X || X.k !== 'coop') return true;
+    const bs = birdsIn(F, tk);
+    return bs.some(b => b.s === 'c') || bs.some(b => b.sit > 0) || allEggs(F) > 0;
   }
   // a defence that stopped something takes a knock: returns what broke ('fence', 'lock', 'net') or null
   function knock(F, k) {
@@ -1758,7 +1776,7 @@ var CM = (function () {
       { k: 'untidy', s: 'tidy lot', n: 'broken defences and dirty coops', i: '🧹', max: 0, pts: 3 }] },
     maze: { n: 'Corn maze', i: '🌽', due: 2, prize: 24, fee: 6, req: [
       { k: 'strip', s: 'back strip', n: 'the back strip bought', i: '🌾', need: 1, per: 2, cap: 1 },
-      { k: 'open', s: 'empty strip squares', n: 'empty squares in the back strip', i: '⬜', need: 6, per: 1, cap: 12 }] },
+      { k: 'open', s: 'empty strip squares', n: 'empty squares in the back strip', i: '🌱', need: 6, per: 1, cap: 12 }] },
     movie: { n: 'Movie filming', i: '🎬', due: 2, prize: 20, fee: 5, req: [
       { k: 'show', s: 'show birds', n: 'grown Silkies, Orpingtons, show stock or ribbon winners', i: '⭐', need: 3, per: 2, cap: 5 },
       { k: 'calm', s: 'calm rooster', n: 'grown roosters with 4+ hearts', i: '🐓', need: 1, per: 3, cap: 1, hid: 1 },
@@ -1790,7 +1808,7 @@ var CM = (function () {
     show: (st, F) => grownOf(F).filter(b => !isDuck(b) && (BREED[b.b].show >= 3 || b.gs || (b.rb && b.rb.length))).length,
     calm: (st, F) => F.birds.filter(b => b.s === 'r' && !isDuck(b) && b.a >= 2 && b.c >= 4).length,
     notclean: (st, F) => coops(F).filter(k => birdsIn(F, k).length && cleanOf(F, k).lvl < CLEAN.clean).length,
-    stopped: (st, F, B) => B ? Math.max(0, F.stats.stopped - (B.stop || 0)) : 0,
+    stopped: (st, F, B) => B ? Math.max(0, F.stats.stopped - (B.stop || 0)) + Math.max(0, F.stats.caught - (B.caught == null ? F.stats.caught : B.caught)) : 0,   // a board from before traps counted: none
     fancy: (st, F, B) => Math.max(0, (F.cx || 0) - (B ? B.cx : 0)),
     seasons: (st, F) => yearSales(st, F).filter(n => n > 0).length,
     dozens: (st, F) => yearSales(st, F).reduce((a, b) => a + b, 0)
@@ -1835,7 +1853,7 @@ var CM = (function () {
     const order = pick
       .sort((a, b) => CONTRACTS[a].due - CONTRACTS[b].due || CTR_KEYS.indexOf(a) - CTR_KEYS.indexOf(b));
     if (!order.length) { st.ctr = null; return; }
-    const base = {}; for (const F of st.farms) base[F.id] = { lost: F.stats.lost, cx: F.cx || 0, stop: F.stats.stopped };
+    const base = {}; for (const F of st.farms) base[F.id] = { lost: F.stats.lost, cx: F.cx || 0, stop: F.stats.stopped, caught: F.stats.caught };
     st.ctr = { y, t: st.t, cs: order.map(k => ({ k, due: t0 + CONTRACTS[k].due, sign: [], base: JSON.parse(JSON.stringify(base)), res: null })) };
   }
   const ctrOf = (st, k) => st.ctr && st.ctr.cs.find(c => c.k === k);
@@ -1843,7 +1861,7 @@ var CM = (function () {
   // what a signed farm still lacks, in a few words ("2 more show birds", "a dirty coop")
   function ctrShort(st, F, c) {
     const sc = ctrScore(st, F, c), C = CONTRACTS[c.k], out = [];
-    C.req.forEach((r, i) => { if (sc.parts[i].ok) return; const v = sc.vals[i]; out.push(r.max == null ? `${r.need - v} ${r.need - v === 1 ? r.s.replace(/s$/, '').replace(/ squares$/, ' square') : r.s}` : r.k === 'lost' ? `${v} lost` : r.k === 'notclean' ? `${v} coop${v > 1 ? 's' : ''} to clean` : `${v} to tidy`); });
+    C.req.forEach((r, i) => { if (sc.parts[i].ok) return; const v = sc.vals[i]; out.push(r.max == null ? `${r.need - v} ${r.need - v === 1 ? r.s.replace(/s$/, '').replace(/ squares$/, ' square').replace(/^(season|predator)s /, '$1 ').replace(/^chicks or young$/, 'chick or young bird') : r.s}` : r.k === 'lost' ? `${v} lost` : r.k === 'notclean' ? `${v} coop${v > 1 ? 's' : ''} to clean` : `${v} to tidy`); });
     return out;
   }
   function judgeContracts(st) {
@@ -2091,6 +2109,10 @@ var CM = (function () {
   // why this hen can't be moved to a new brood pen (or null)
   function penWhy(F, h) { return !h ? 'Pick a mother hen.' : h.br ? `${h.nm} is broody and won't leave her nest.` : !familyOf(F, h).length ? `${h.nm} has no young to raise.` : units([h].concat(familyOf(F, h))) > PEN_ROOM ? `${h.nm} and her young take more than the pen's ${PEN_ROOM} places.` : null; }
   const actor = st => st.over ? null : st.order[st.turn];
+  // who plays when, each season: the bot farms take turns to go first; a person's farm plays after them all, so the
+  // screen can show what every neighbour did on one card and nobody waits (DECISIONS.md, 2026-12-25). All bots: as before.
+  // Only in a game started with { meLast: true } (the screen does); any other game keeps the plain rotation.
+  function seatOrder(st, t) { const n = st.farms.length, o = st.farms.map((F, i) => (i + t) % n); return st.meLast ? o.filter(i => st.farms[i].bot).concat(o.filter(i => !st.farms[i].bot)) : o; }
   function runOwners(F, k) { const out = []; for (const n of near(k)) { const o = homeAt(F, n); if (o && !F.lot[o].tr && !F.lot[o].pen && out.indexOf(o) < 0) out.push(o); } return out.sort(byKey); }
   function freeRoom(F) { return homes(F).filter(H => !H.pen).reduce((s, H) => s + Math.max(0, H.free), 0); }
   const NAME_RE = /^[A-Za-z][A-Za-z '\-]{0,13}$/;
