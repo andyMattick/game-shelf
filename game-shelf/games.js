@@ -113,6 +113,18 @@ window.ARCADE_GAMES = [
     added: '2026-12-26'
   },
   {
+    id: 'neoterica', prefix: 'neo', name: 'Neoterica', by: 'Justin Mattick', players: '1 player', time: 'about 30 to 60 minutes a tank', band: '#4fe0cf',
+    blurb: 'Grow a tiny, fast-living people in a glass tank on your lab bench. Warn them of the crises your machines will send, watch them prepare, and sell what they invent, while six nosy government agencies watch your lab. Lie to them if it pays. Or switch sides and play the tiny people, building a secret Shield under the giant\'s nose.',
+    how: 'Play alone. Endless tank, a seven-habitat campaign, or play the Neoterics.',
+    added: '2026-12-26'
+  },
+  {
+    id: 'art-shop', prefix: 'as', name: 'Art Shop', by: 'Justin Mattick', players: '1 player', time: 'one order at a time', band: '#f2a33a',
+    blurb: 'Run a little art shop. Customers ask for a bead necklace, a pot, a T-shirt or a face painting, and you make it step by step: mould and string the beads, shape a pot on the spinning wheel, heat-press pictures on a shirt, or paint a tiger face. Earn coins, buy new colours and designs, and hang your best pieces on the gallery wall.',
+    how: 'Tap or click, on a phone or a computer. Saves by itself, with save slots and profiles.',
+    added: '2026-12-26'
+  },
+  {
     id: 'breach-line', prefix: 'bl', name: 'Breach Line', players: '1 to 4 players, co-op or as the Hive', time: 'about 40 to 60 minutes', band: '#ff8a2a',
     blurb: 'Giant bugs crawl out of an ocean rift toward the sea wall. Hold the line with cards and three giant mechs, beat the bosses, then dive into the rift to kill the Hive Mother. Or play the Hive.',
     added: '2026-11-30'
