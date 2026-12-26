@@ -799,7 +799,67 @@ window.ARCADE_UPDATES = {
    "date": "2026-12-10",
    "text": "The party cake goes away when the party ends, and the shop highlights what your bookings need"
   }
+ ],
+ "ten-lands": [
+  {
+   "date": "2026-12-25",
+   "text": "Ten Lands: fixes found by 10-minute plays at three sizes"
+  },
+  {
+   "date": "2026-12-25",
+   "text": "Ten Lands: touch controls, phone layout, title, shelf hookup, Mission Journal, Message Log"
+  },
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
+ ],
+ "wildhearth": [
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
+ ],
+ "mini-golf-playorama": [
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
+ ],
+ "block-brawlers": [
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
+ ],
+ "doodle-clash": [
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
+ ],
+ "car-fall": [
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
+ ],
+ "archer-ragdoll": [
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
+ ],
+ "sea-ship": [
+  {
+   "date": "2026-12-23",
+   "text": "Sea Ship: Water Hand tool, rebuilt wave/buoyancy physics, fresh-eyes Newton fixes"
+  },
+  {
+   "date": "2026-12-23",
+   "text": "Added to the shelf"
+  }
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":24,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12};
+window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":14,"unconventional-thief":1,"dead-reckoning":2,"cryonation":24,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12,"ten-lands":1,"wildhearth":1,"mini-golf-playorama":1,"block-brawlers":1,"doodle-clash":1,"car-fall":1,"archer-ragdoll":1,"sea-ship":1};
