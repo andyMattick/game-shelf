@@ -36,9 +36,11 @@ Front's screen (`aces.js`, `start({ play })`) and rooms (`aces-net.js`, `cows: t
 the others run the same rules in between and take its word. Kept on the device in `sp:cows`; nothing else is touched. Start: front page, "They Came for the Cows".
 
 ### Waiting for the next plane
-Everybody flies at once, so nobody waits for a turn. For one person with bots, 82% of a battle is in the air, 9% rolling or standing on the street (taking
-off, being mended), 7% burning, hanging from a parachute or waiting five seconds for the next plane, and 2% at a ground gun because the pool is empty
-(4,000 battles between bots, 2026-12-26). With six people the ground gun is 8%: they use planes up faster. The gun shoots, so nobody only watches.
+Everybody flies at once, so nobody waits for a turn. For one person with bots, 84% of a battle is in the air, 9% rolling or standing on the street (taking
+off, being mended), 7% burning, hanging from a parachute or waiting five seconds for the next plane, and under 1% at a ground gun because the pool is
+empty (4,000 battles between bots, 2026-12-26). With six people the ground gun is 2%. **Nobody is without a plane for more than 40 seconds**, in 4,800
+battles: people get a plane before bots do, and the city whose gun you fire builds you one 40 seconds after you lost yours, 5 seconds sooner for each
+saucer the gun brings down. The board counts down to it. Before that the longest wait was over three minutes in some battles.
 
 ## Watching
 Anybody with the room code can press Watch, even in the middle: an air taxi day, a race or a biplane battle. The camera goes along with one
@@ -171,7 +173,7 @@ node tests/regress-ghosts.js     # racing your own past flights
 node tests/activities.js        # a test pilot flies the rings and catches the tanker
 node tests/skills.js            # a test pilot flies every skill mission: possible, but not a giveaway
 node tests/cows-rules.js          # They Came for the Cows: every rule in COWS.md, same seed same battle, saved in the middle, bots
-node tests/cows.js                # its screens at five sizes: nothing cut off or covered, no small letters, a heart, a catch, the ground gun, winning, losing
+node tests/cows.js                # its screens at eight sizes: nothing cut off or covered, no small letters, a heart, a catch, the ground gun, winning, losing
 node tests/cows-net.js            # its rooms, on a pretend server: join in the middle, the leader leaves, a sleeping tab, watching, the end
 node tests/save-test.js         # kills the page and comes back, damaged save, leaving a flight, score pad
 ```

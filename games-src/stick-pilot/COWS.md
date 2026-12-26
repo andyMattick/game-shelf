@@ -35,13 +35,16 @@ people, bots in the empty seats. All at once, nobody takes turns.
 - **Each city builds a plane at a set time:** 185 seconds on The Farm, 140 on The Coast, 90 in The Mountains, 110 in The Big City. The cities take turns. A bar over it fills up. The plane goes into the pool for everybody. No city, no planes.
 - The pool starts with 4, besides the six in the air. It stands at the top of the screen, big.
 - Crash, get shot down or fly into a ship: your next plane comes out of the pool, five seconds later.
-- **Pool empty? You are not sitting out.** You fire a city's AA gun until the next plane is built.
+- **People come first.** A plane in the pool goes to a waiting person before a bot, and is kept for a person who is still on the way down.
+- **Pool empty? You are not sitting out.** You fire a ground gun, at the city where the next belly opens or the saucers are. A city whose gun
+  you fire builds you a plane of your own: **40 seconds after you lost yours at the latest**, sooner if the pool gets one first. Each saucer your gun
+  brings down takes **5 seconds** off, and puts 5 seconds of work into the next plane for everybody. Your bullets hold an open belly open, like a friend's.
 - Land on any main street: mended, and the gun filled (110 bullets), in three seconds.
 
 ## Saving people and cows
 - Shoot a saucer that is lifting somebody and they float down on a parachute. Catch them with the hook: fly just over them.
 - Nobody caught them? They land and walk home, but a saucer can take them again.
-- **Every ten you catch build one more plane at once.** Cows count double.
+- **Every ten saved build one more plane at once.** Cows count double. A pilot who comes down alive by parachute counts as one.
 
 ## Eight minutes
 It starts slowly and gets worse. At eight minutes the ships stop waiting: the clock is 15 seconds from then on. That is
@@ -62,9 +65,10 @@ The pool, the clock and hearts of each ship, a small map with cities, ships and 
 thing to do ("The belly opens in 9! Fly at the light"). When you lose, it says what was lost and when.
 
 ## Why each choice matters
+- **Jump, or stay in?** The heart and the plane are the same. Jump and your pilot counts as one saved toward the next plane; stay in and you get the medal.
 - **Fly in now, or save the plane?** A heart brings you closer to winning. The pool brings you closer to losing.
 - **Guard a city, or hunt?** A city is a plane every so often for the rest of the battle, and saucers left alone pile up.
-- **Save the cow?** Four cows aboard and the ship fires sooner. Five caught and you get a plane.
+- **Save the cow?** Four cows aboard and the ship fires sooner. Five cows caught and you get a plane.
 
 ## Not in it
 Points between pilots: it is one team. Bombs and cameras: the guns, the hook and your own plane are enough to learn.
@@ -72,8 +76,16 @@ Nothing here touches the taxi company or The Front. The aliens, ships, maps and 
 
 ## Changed while building
 Each with the reason. Andy's words hold for all of them.
-- **The last heart of a ship is left to people.** Bots fly into bellies, but never for the last heart while a person is in the battle. Without
-  this they won while the player watched. With nobody flying in the player's seat no battle is won.
+- **The last heart of a ship is left to people, while one can take it.** Without this bots won while the player watched. But it also lost battles: the
+  last heart was left alone while the only person sat at a ground gun. Now it waits only for a person in the air who can get there in time, or one who
+  stands on the street with a plane they never started. When no person can, or the city is about to be lost, a bot goes, with one plane left too.
+  With nobody flying in the player's seat no battle is won.
+- **People get the first go at every belly, once.** Friends keep out of the way of a person near the light. When it shuts and nobody went in, they
+  do not wait at that ship's next opening. Before this, a person who hung about under the ships kept five friends from doing anything.
+- **Nobody sits out.** A first-time player spent over three minutes of a lost battle at the ground gun, 2 minutes 24 of it at a stretch. Hence the plane of
+  your own, people first, and the 5 seconds a saucer. Cities still build at a set time for everybody; this one comes on top.
+- **The more people play, the slower saucers come and the less they burn** (with six: by a fifth to two fifths; `room` in `MAPS`). A gun brings down
+  5 to 14 saucers a minute and a careful beginner's plane about 1.5, so six people who no longer sit at guns guarded worse: The Mountains was won 1 time in 100.
 - **How long a city takes to build a plane differs by map** (it was 75 seconds everywhere). At 75 the pool held six or more planes three quarters
   of the time, and then flying one into a belly costs nothing. The cities also take turns: when they all built at the same moment, an empty pool
   could mean two minutes at the ground gun.
@@ -95,17 +107,27 @@ Battles won in a hundred:
 
 | Who flies | The Farm | The Coast | The Mountains | The Big City |
 |---|---|---|---|---|
-| **One careful beginner and five bots** (1,000 battles a map) | 61 | 41 | 36 | 24 |
-| Six careful beginners (200) | 53 | 45 | 8 | 15 |
-| Six who only ram (100) | 14 | 2 | 0 | 0 |
+| **One careful beginner and five bots** (1,000 battles a map) | 61 | 41 | 31 | 20 |
+| Six careful beginners (200) | 66 | 53 | 30 | 27 |
+| Six who only ram (100) | 21 | 14 | 2 | 3 |
 | Six who never ram (100) | 0 | 0 | 0 | 0 |
 | Six who only catch (100) | 0 | 0 | 0 | 0 |
-| One who only rams, and five bots (100; The Big City 400) | 56 | 33 | 35 | 30 |
-| One who never rams, and five bots (100) | 0 | 0 | 0 | 0 |
-| One who only catches, and five bots (100) | 0 | 0 | 0 | 0 |
+| One who only rams, and five bots (100) | 62 | 41 | 25 | 31 |
+| One who flies but never rams, and five bots (100) | 7 | 8 | 2 | 1 |
+| One who only catches, and five bots (100) | 5 | 0 | 0 | 0 |
+| Nobody in the player's seat, and five bots (100) | 0 | 0 | 0 | 0 |
 
-The aim was 60, 40, 30, 20. A whole team with one trick loses nearly always, and nobody wins without
-ramming. One person who only goes for bellies while five bots guard does about as well as one who does everything (at The Big City a little
-better: 30 in a hundred against 24): somebody has to guard, and there the bots do. A win takes a bit over five minutes on the first
-two maps and six and a half to seven on the last two. In the six-people runs two at most go for the same belly, as people do who read "Biscuit is going in!".
+The aim was 60, 40, 30, 20 for one, and at least 20 on every map for six. A whole team with one trick loses far more often than one that does
+everything. One person who only goes for bellies while five bots guard does about as well as one who does everything: somebody has to guard, and
+there the bots do. Bots win a few on their own for somebody who flies and never goes in, because they now take the last heart when that person cannot
+get there. A win takes about five minutes on the first two maps, six on The Mountains and seven in The Big City. In the six-people runs two at
+most go for the same belly, as people do who read "Biscuit is going in!".
+
+The longest a person is without a plane, in the same battles (losing it to standing by the next one):
+
+| | 95 of 100 battles, at most | The worst | Before: 95 of 100 | Before: the worst |
+|---|---|---|---|---|
+| One person: Farm, Coast, Mountains, Big City | 30, 25, 5, 15 s | 40 s | 122, 82, 5, 30 s | 212 s |
+| Six people | 35, 35, 35, 40 s | 40 s | 266, 166, 142, 191 s | 328 s |
+
 These are bots flying: how it goes for people is for people to find out.
