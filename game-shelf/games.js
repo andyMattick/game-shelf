@@ -65,49 +65,49 @@ window.ARCADE_GAMES = [
   /* Justin Mattick's eight new games (pull requests #173 to #180). Each waits as "soon" until Andy merges the game itself;
    * then drop its soon flag and set added to that day. Prefix: the room and save marker; Ten Lands' own config.js uses 'tenlands'. */
   {
-    id: 'ten-lands', soon: true, prefix: 'tenlands', name: 'Tales of the Ten Lands', by: 'Justin Mattick', players: '1 player, or 2 on one screen', time: 'as long as you like, saved as you go', band: '#b8862e',
+    id: 'ten-lands', prefix: 'tenlands', name: 'Tales of the Ten Lands', by: 'Justin Mattick', players: '1 player, or 2 on one screen', time: 'as long as you like, saved as you go', band: '#b8862e',
     blurb: 'Ten mythical lands run by gangs of monsters, from the haunted harbor of Gloomharbor to Corsair Coast, Deepforge Hold and Frostfjord. Answer the speaking stones for missions, take a wagon, a beast or a boat to get around, work shifts for steady gold, and keep the Watch off your back. Earn a land\'s respect to free it and open the road to the next one. Every gang hides what it really wants: collect the clues. Cartoon fights, no gore. Made for teens and adults.',
     how: 'Keyboard, or touch controls on a phone. Three save slots and an autosave.',
     added: '2026-12-26'
   },
   {
-    id: 'wildhearth', soon: true, prefix: 'wh', name: 'Wildhearth', by: 'Justin Mattick', players: '1 to 5 families, each a person on this device or the computer', time: '24 rounds', band: '#4f7a3a',
+    id: 'wildhearth', prefix: 'wh', name: 'Wildhearth', by: 'Justin Mattick', players: '1 to 5 families, each a person on this device or the computer', time: '24 rounds', band: '#4f7a3a',
     blurb: 'Your family steps off the boat in Philobosachusetts, a wild country where giants, centaurs and other mythical peoples already live. Each turn, move along the roads, then clear, build, gather, explore and make deals. Feed everyone through the winters, grow New Ashford from a camp into a town, win over (or anger) your neighbours, and find out what happened to the lost Greywater Company. The family with the most standing at Founders\' Rock wins. Made for teens and adults.',
     how: 'Ned the tutor walks you through the first turns. Saves as you go, with named saves too.',
     added: '2026-12-26'
   },
   {
-    id: 'mini-golf-playorama', soon: true, prefix: 'mg', name: 'Mini Golf Playorama', by: 'Justin Mattick', players: '1 player', time: 'a park you keep growing (Relaxed, Standard or Tycoon)', band: '#2f7fd6',
+    id: 'mini-golf-playorama', prefix: 'mg', name: 'Mini Golf Playorama', by: 'Justin Mattick', players: '1 player', time: 'a park you keep growing (Relaxed, Standard or Tycoon)', band: '#2f7fd6',
     blurb: 'Design mini golf holes tile by tile, then putt them in 3D. Open the park, set prices, hire a crew and keep the place clean, because every customer really putts your holes and reviews them. Seven themed courses, from Backyard Classic and Pirate Cove to Dino Valley and Candy Land, a rival park across town plotting against you, and Marge, who steals at night. Made for teens and adults.',
     how: 'Hank the groundskeeper shows you how to build your first hole. Several save slots.',
     added: '2026-12-26'
   },
   {
-    id: 'block-brawlers', soon: true, prefix: 'bb', name: 'Block Brawlers', by: 'Justin Mattick', players: '1 player vs computer cars', time: 'up to 3 minutes a brawl', band: '#f08a24',
+    id: 'block-brawlers', prefix: 'bb', name: 'Block Brawlers', by: 'Justin Mattick', players: '1 player vs computer cars', time: 'up to 3 minutes a brawl', band: '#f08a24',
     blurb: 'Build a car block by block in the garage: wood, steel, engines, wheels and weapons. Every block has real weight, so a tall car tips over and a heavy one hits hard. Then drive it into an arena and knock the blocks off your rivals until you are the last car moving. Nine arenas, each with a duel, a melee and a boss, and coins and salvage for better parts and traps. Made for teens and adults.',
     how: 'Keyboard (WASD, Space to fire), or on-screen buttons on a phone. Several save slots.',
     added: '2026-12-26'
   },
   {
-    id: 'doodle-clash', soon: true, prefix: 'dc', name: 'Doodle Clash', by: 'Justin Mattick', players: '1 player vs the computer, or 2 on one device', time: 'one fort at a time', band: '#3b6fd8',
+    id: 'doodle-clash', prefix: 'dc', name: 'Doodle Clash', by: 'Justin Mattick', players: '1 player vs the computer, or 2 on one device', time: 'one fort at a time', band: '#3b6fd8',
     blurb: 'Draw your own cannon, soldiers and weapons, then name them: the name decides what they can do, so a soldier named Knight or Dragon fights his own way. Send them across the notebook page and smash the other fort. Story, quick battles on a map, puzzles, a draw-off and a sandbox. Made for teens and adults.',
     how: 'Draw with a finger or the mouse. Saves by itself, with save slots and profiles.',
     added: '2026-12-26'
   },
   {
-    id: 'car-fall', soon: true, prefix: 'cf', name: 'Car Fall', by: 'Justin Mattick', players: '1 player', time: 'one jump at a time', band: '#e0a81c',
+    id: 'car-fall', prefix: 'cf', name: 'Car Fall', by: 'Justin Mattick', players: '1 player', time: 'one jump at a time', band: '#e0a81c',
     blurb: 'Hold Drive, hit the ramp and fly off the mountain. Steer through rings, bonk the balloons and see how far you get. Then fix your dented car, or melt it down into cubes and build a new one from a blueprint. Six places to fly from, from Sunny Meadows to a low-gravity Moon Crater. Made for teens and adults.',
     how: 'Hold Drive and steer, on a phone or a computer. Saves by itself, with save slots and profiles.',
     added: '2026-12-26'
   },
   {
-    id: 'archer-ragdoll', soon: true, prefix: 'ar', name: 'Archer Ragdoll', by: 'Justin Mattick', players: '1 player vs the computer', time: 'one duel at a time', band: '#8a5a2b',
+    id: 'archer-ragdoll', prefix: 'ar', name: 'Archer Ragdoll', by: 'Justin Mattick', players: '1 player vs the computer', time: 'one duel at a time', band: '#8a5a2b',
     blurb: 'Pull back, let go and hit him: an archery duel between two castles, where every arrow lands on a head, chest, arm or leg. Send swordsmen, knights and shovelers across, build up your castle\'s defences, and buy new arrows, armour and buddies between rounds. Four levels, from Easy to Nightmare. Made for teens and adults.',
     how: 'Drag back and let go, on a phone or a computer. Saves by itself, with save slots and profiles.',
     added: '2026-12-26'
   },
   {
-    id: 'sea-ship', soon: true, prefix: 'sh', name: 'Sea Ship Sandbox', by: 'Justin Mattick', players: '1 player', time: 'as long as you like', band: '#1e6fb0',
+    id: 'sea-ship', prefix: 'sh', name: 'Sea Ship Sandbox', by: 'Justin Mattick', players: '1 player', time: 'as long as you like', band: '#1e6fb0',
     blurb: 'A sea you can play with. Sink ships with cannonballs, rocks and more, or grab the water itself with the Water Hand and pull up waves and trenches. Then send a diver down to the wreck to search for treasure and dodge the sharks. 16 ships and 17 tools to collect. Made for teens and adults.',
     how: 'Tap the sea to use a tool, on a phone or a computer. Saves by itself, with save slots and profiles.',
     added: '2026-12-26'
