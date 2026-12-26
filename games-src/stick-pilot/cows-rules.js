@@ -16,17 +16,18 @@
   const LATE = 480, POOL = 4, BACK = 5, MEND = 3, CATCH = 10, AMMO = 110, CEIL = 430;
   const HOOK = { x: 13, up: 26, down: 6 }, FALL = 6, LIFT = 13;       // the hook takes whoever is this near under you; how fast they float down and go up
   const SAUCER = { hp: 6, r: 9, lift: { v: 27, h: 64, cap: 2 }, shoot: { v: 27, h: 84, every: 1.5 }, chase: { v: 37, every: 1.7, far: 200, dmg: 9 } };
+  const PILE = { old: 22, most: 18 }; // a saucer left alone this many seconds no longer counts, so another comes: they pile up, sixteen at most
   const AA = { every: .24, v: 230, life: 1.5, d: 2, turn: 1.5 };
   // four maps, each harder. ships: [city, when it comes, seconds on its first clock]. bots: how good your friends are; dare: how often one of them flies in when nobody else will
   const MAPS = [
-    { n: 'The Farm', t: 'Lots of cows. Flat country, clear sky.', cities: [['Buttermilk', 320], ['Haybale', 940], ['Mudpie', 1560], ['Clover', 2180]], len: 2500, ships: [[2, 0, 45], [0, 0, 62]], cows: 14, land: 'farm', wind: 0, build: 150,
-      first: 2, more: 80, max: 6, gap: 7, mix: ['lift', 'shoot', 'lift', 'chase'], bite: 5, aim: .075, bots: 1, dare: .5 },
-    { n: 'The Coast', t: 'Wind, two cities on islands, and long ways over water.', cities: [['Saltwick', 320], ['Gull Rock', 980], ['Pebble Island', 1640], ['Crabhaven', 2300]], len: 2620, ships: [[1, 0, 45], [3, 0, 62]], cows: 10, land: 'coast', wind: 5, build: 130,
-      first: 2, more: 65, max: 7, gap: 6, mix: ['lift', 'shoot', 'chase'], bite: 6, aim: .07, bots: 1, dare: .5 },
+    { n: 'The Farm', t: 'Lots of cows. Flat country, clear sky.', cities: [['Buttermilk', 320], ['Haybale', 940], ['Mudpie', 1560], ['Clover', 2180]], len: 2500, ships: [[2, 0, 45], [0, 0, 62]], cows: 14, land: 'farm', wind: 0, build: 180,
+      first: 2, more: 60, max: 7, gap: 7, mix: ['lift', 'shoot', 'lift', 'chase'], bite: 20, aim: .075, bots: 1, dare: .5 },
+    { n: 'The Coast', t: 'Wind, two cities on islands, and long ways over water.', cities: [['Saltwick', 320], ['Gull Rock', 980], ['Pebble Island', 1640], ['Crabhaven', 2300]], len: 2620, ships: [[1, 0, 45], [3, 0, 62]], cows: 10, land: 'coast', wind: 5, build: 140,
+      first: 2, more: 65, max: 7, gap: 6, mix: ['lift', 'shoot', 'chase', 'lift'], bite: 10, aim: .075, bots: 1, dare: .5 },
     { n: 'The Mountains', t: 'Peaks between the cities, clouds round the ships.', cities: [['Goatfoot', 420], ['Snowbell', 1220], ['High Nap', 2020]], len: 2440, ships: [[0, 0, 45], [2, 0, 65], [1, 150, 50]], cows: 9, land: 'peaks', wind: 0, build: 90, clouds: 1,
-      first: 2, more: 70, max: 7, gap: 6, mix: ['lift', 'shoot', 'chase'], bite: 5, aim: .07, bots: 1, dare: .5 },
-    { n: 'The Big City', t: 'Night. Towers to fly between, searchlights, saucers in packs.', cities: [['Uptown', 420], ['Midtown', 1280], ['Downtown', 2140]], len: 2560, ships: [[1, 0, 45], [0, 0, 65], [2, 140, 50]], cows: 7, land: 'city', wind: 0, build: 75, night: 1, pack: 3,
-      towers: [[765, 34, 92], [850, 30, 134], [935, 36, 80], [1625, 36, 98], [1710, 30, 140], [1795, 34, 84]], first: 3, more: 70, max: 8, gap: 6, mix: ['lift', 'chase', 'shoot'], bite: 5, aim: .065, bots: 1, dare: .5 }];
+      first: 2, more: 70, max: 7, gap: 6, mix: ['lift', 'shoot', 'chase', 'lift', 'shoot'], bite: 5, aim: .085, bots: 1, dare: .5 },
+    { n: 'The Big City', t: 'Night. Towers to fly between, searchlights, saucers in packs.', cities: [['Uptown', 420], ['Midtown', 1280], ['Downtown', 2140]], len: 2560, ships: [[1, 0, 50], [0, 0, 75], [2, 200, 50]], cows: 7, land: 'city', wind: 0, build: 95, night: 1, pack: 3,
+      towers: [[765, 34, 92], [850, 30, 134], [935, 36, 80], [1625, 36, 98], [1710, 30, 140], [1795, 34, 84]], first: 3, more: 80, max: 6, gap: 7, mix: ['lift', 'shoot', 'chase', 'lift', 'shoot', 'lift'], bite: 5, aim: .07, bots: 1, dare: .5 }];
 
   // ---------- the country ----------
   const mapOf = B => MAPS[B.map];
@@ -49,9 +50,9 @@
 
   function battle(o) {
     const M = MAPS[o.map || 0], B = { cows: 1, map: o.map || 0, t: 0, rng: (o.seed >>> 0) || 1, own: o.own ? new Set(o.own) : null, auth: true, me: o.me || 'x', n: 0, seen: {}, out: [], news: [], ids: 0, pool: POOL, caught: 0, given: {}, planes: [], shots: [], bolts: [], drones: [], saucers: [], beasts: [], nextUp: 3, breed: 10, sent: 0, over: false, win: null, endT: 0, log: [], tally: {},
-      cities: M.cities.map(([n, x], i) => ({ i, n, x, bar: 0, dead: 0, b: HOUSES[M.cities.length < 4 ? 1 : 0].map(d => ({ x: x + d, hp: 100 })) })),
+      cities: M.cities.map(([n, x], i) => ({ i, n, x, bar: M.build * i / M.cities.length, dead: 0, b: HOUSES[M.cities.length < 4 ? 1 : 0].map(d => ({ x: x + d, hp: 100 })) })),
       ships: M.ships.map(([c, at, clock], i) => ({ i, c, at, x: M.cities[c][1], y: SHIP.y + 330, hearts: SHIP.hearts, st: 'come', clock, ot: 0, more: 0, held: 0, w: 0, fuel: 0, ft: 0, dare: 0 })) };
-    for (const s of o.seats) { const i = B.planes.length, p = { id: s.id, name: s.name, side: 0, kind: s.kind || 0, bot: !!s.bot, person: !!s.person, skill: s.skill == null ? M.bots : s.skill, slot: i, load: 'gun', n: 0, film: [], lives: 0, top: false, z: 0, vz: 0 }; B.planes.push(p); B.tally[p.id] = { saucers: 0, people: 0, cows: 0, rams: 0, lost: 0, shots: 0, held: 0 }; B.given[p.id] = 0; ready(B, p, B.cities[(i + 1) % B.cities.length], i >= B.cities.length); }
+    for (const s of o.seats) { const i = B.planes.length, p = { id: s.id, name: s.name, side: 0, kind: s.kind || 0, bot: !!s.bot, person: !!s.person, skill: s.skill == null ? M.bots : s.skill, slot: i, load: 'gun', n: 0, film: [], lives: 0, top: false, z: 0, vz: 0 }; B.planes.push(p); B.tally[p.id] = { saucers: 0, people: 0, cows: 0, rams: 0, lost: 0, shots: 0, held: 0 }; B.given[p.id] = 0; ready(B, p, B.cities[(M.ships[0][0] + i) % B.cities.length], i >= B.cities.length); } // the first seat starts right under the first ship
     for (let i = 0; i < M.cows; i++) born(B, 'cow'); for (const c of B.cities) for (let i = 0; i < 3; i++) born(B, 'man', c);
     return B; }
   function ready(B, p, c, second) { // a plane on a main street, facing the middle of the map
@@ -143,9 +144,9 @@
 
   // ---------- saucers, and the people and cows they came for ----------
   function launch(B) {
-    const M = mapOf(B), n = B.saucers.filter(s => s.hp > 0).length, want = Math.min(M.max, M.first + Math.floor(B.t / M.more)); if (B.t < B.nextUp || n >= want) return; const l = B.ships.filter(up); if (!l.length) return;
-    const k = Math.min(want - n, M.pack || 1), s = l[B.sent % l.length]; for (let i = 0; i < k; i++) { let kind = M.mix[B.sent++ % M.mix.length]; if (kind === 'chase' && B.t < 40) kind = 'shoot'; B.saucers.push({ i: ++B.ids, k: kind, x: s.x + (i - 1) * 34 + (rnd(B) - .5) * 120, y: s.y - 8 - i * 9, vx: 0, vy: 0, hp: SAUCER.hp, home: s.i, tg: 0, load: [], cd: 2 + rnd(B), wait: 0 }); }
-    B.nextUp = B.t + M.gap * (k > 1 ? 1.6 : 1); }
+    const M = mapOf(B), live = B.saucers.filter(s => s.hp > 0), n = live.filter(s => B.t - s.on < PILE.old).length, want = Math.min(M.max, M.first + Math.floor(B.t / M.more)); if (B.t < B.nextUp || n >= want || live.length >= PILE.most) return; const l = B.ships.filter(up); if (!l.length) return;
+    const k = Math.min(want - n, M.pack || 1), s = l[B.sent % l.length]; for (let i = 0; i < k; i++) { let kind = M.mix[B.sent++ % M.mix.length]; if (kind === 'chase' && B.t < 40) kind = 'shoot'; B.saucers.push({ i: ++B.ids, k: kind, x: s.x + (i - 1) * 34 + (rnd(B) - .5) * 120, y: s.y - 8 - i * 9, vx: 0, vy: 0, hp: SAUCER.hp, home: s.i, tg: 0, load: [], cd: 2 + rnd(B), wait: 0, on: B.t }); }
+    B.nextUp = B.t + M.gap * k; }
   function saucers(B) {
     const M = mapOf(B);
     for (const s of B.saucers) {
@@ -209,28 +210,29 @@
   const others = (B, p, job, id) => B.planes.filter(q => q !== p && q.ai && q.st === 'air' && q.ai.job === job && q.ai.id === id).length;
   function plan(B, p, a, k) { // what is most worth doing now
     const M = mapOf(B), was = a.job; a.job = 'patrol'; a.id = 0; const gone = a.go; a.go = 0; const hurt = p.hp < A.PLANES[p.kind].hp * .4 || p.ammo < 8;
+    // p.only: a pilot with one trick (ram, never, catch), for the balance tests
     // fly into a belly? A bot only goes when nobody is lined up for it, the pool can stand it, and never for the last heart: that one is for a person
-    let best = null, bd = 1e9; for (const s of B.ships) { if (!up(s) || !['wait', 'open'].includes(s.st)) continue; const d = Math.hypot(s.x - p.x, s.y - p.y), T = d / 38 + (Math.cos(p.a) * (s.x - p.x) < 0 ? 1.4 : 0); if (open(s) ? T > shuts(s) - .1 : T < until(s) - 11 || until(s) > 16 || T > until(s) + 4) continue; if (d < bd) { bd = d; best = s; } }
+    let best = null, bd = 1e9; if (p.only !== 'catch' && p.only !== 'never') for (const s of B.ships) { if (!up(s) || !['wait', 'open'].includes(s.st)) continue; const d = Math.hypot(s.x - p.x, s.y - p.y), T = d / 38 + (Math.cos(p.a) * (s.x - p.x) < 0 ? 1.4 : 0); if (open(s) ? T > shuts(s) - .1 : T < until(s) - 11 || until(s) > 16 || T > until(s) + 4) continue; if (d < bd) { bd = d; best = s; } }
     if (best && was === 'ram' && gone && open(best)) { a.job = 'ram'; a.id = best.i; a.go = 1; return; }
     if (best && !(p.person && hurt && p.hp < 25)) {
-      if (p.person ? B.pool >= 1 || best.hearts === 1 || B.t > LATE : !(people(B) && best.hearts === 1) && (B.pool >= (B.t > LATE ? 1 : 2)) && !lining(B, best) && !others(B, p, 'ram', best.i) && (open(best) ? best.dare < M.dare : true)) { a.job = 'ram'; a.id = best.i; a.go = was === 'ram' ? gone : 0; if (was !== 'ram') a.miss = gauss(B) * k.aim * .55; return; }
-      if (!p.person && open(best) && bd < 260 && p.ammo > 20) { a.job = 'hold'; a.id = best.i; return; } }
+      if (p.person ? p.only === 'ram' || B.pool >= 1 || best.hearts === 1 || B.t > LATE : !(people(B) && best.hearts === 1) && (B.pool >= (B.t > LATE ? 1 : 2)) && !lining(B, best) && !others(B, p, 'ram', best.i) && (open(best) ? best.dare < M.dare : true)) { a.job = 'ram'; a.id = best.i; a.go = was === 'ram' ? gone : 0; if (was !== 'ram') a.miss = gauss(B) * k.aim * .55; return; }
+      if (!p.person && (open(best) || until(best) < 9 && lining(B, best)) && bd < 520 && p.ammo > 20 && others(B, p, 'hold', best.i) < 2) { a.job = 'hold'; a.id = best.i; return; } } // help whoever is on the way in: bullets into the belly keep it open
     if (hurt) { a.job = 'land'; if (was !== 'land') a.leg = 0; return; }
     let v = 0; for (const c of B.beasts) if (c.st === 'chute') { const d = Math.hypot(c.x - p.x, c.y - p.y), T = d / 40; if (c.y - T * FALL < ground(B, c.x) + 14 || d > 420) continue; const e = 520 - d + (c.k === 'cow' ? 60 : 0) - 400 * others(B, p, 'catch', c.i); if (e > v) { v = e; a.job = 'catch'; a.id = c.i; } }
-    if (v > 150) return; const f = Math.cos(p.a) >= 0 ? 1 : -1; let w = -1e9, r = null; for (const s of B.saucers) if (s.hp > 0) { const d = Math.hypot(s.x - p.x, s.y - p.y), e = (s.k === 'lift' ? 160 + 90 * s.load.length : s.k === 'shoot' ? 190 : 60) - d + (s.i === a.last ? 120 : 0) - 230 * others(B, p, 'saucer', s.i) - ((s.x - p.x) * f < 0 ? 60 : 0) - (s.y > SHIP.y - 40 ? 250 : 0); if (e > w && d < 1300) { w = e; r = s; } }
+    if (v > 150 && p.only !== 'ram') return; if (p.only === 'ram' || p.only === 'catch') { if (p.only === 'ram') a.job = 'patrol'; return; } const f = Math.cos(p.a) >= 0 ? 1 : -1; let w = -1e9, r = null; for (const s of B.saucers) if (s.hp > 0) { const d = Math.hypot(s.x - p.x, s.y - p.y), e = (s.k === 'lift' ? 160 + 90 * s.load.length : s.k === 'shoot' ? 190 : 60) - d + (s.i === a.last ? 120 : 0) - 230 * others(B, p, 'saucer', s.i) - ((s.x - p.x) * f < 0 ? 60 : 0) - (s.y > SHIP.y - 40 ? 250 : 0); if (e > w && d < 1300) { w = e; r = s; } }
     if (r && (!v || w > v)) { a.job = 'saucer'; a.id = a.last = r.i; } else if (v) return; else { a.job = 'patrol'; } }
   function steer(B, p, a, k, I) {
     const f = Math.cos(p.a) >= 0 ? 1 : -1, go = w => A.aim(B, p, I, w), to = (x, y) => { const s = cl((y - p.y) / 130, -.45, .38); return go(x > p.x ? s : Math.PI - s); };
     if (alt(p) < 35 && B.t - p.left < 6) return go(f > 0 ? (p.v > 30 ? .22 : .06) : Math.PI - (p.v > 30 ? .22 : .06));
     const s = a.job === 'ram' || a.job === 'hold' ? B.ships[a.id] : null;
     // keep out of the hull, and out from under a belly that is about to fire
-    if (!a.go) for (const q of B.ships) { if (!up(q)) continue; const T = 1.7, x = p.x + Math.cos(p.a) * p.turnK * p.v * T, y = p.y + Math.sin(p.a) * p.v * T; if (inHull(q, x, y, 26) || inHull(q, p.x, p.y, 20)) { const dn = p.y < q.y + SHIP.ry; return go(f > 0 ? (dn ? -.5 : .5) : Math.PI - (dn ? -.5 : .5)); }
+    if (!a.go && !(a.job === 'hold' && Math.hypot(s.x - p.x, s.y - p.y) > 85)) for (const q of B.ships) { if (!up(q)) continue; const T = 1.7, x = p.x + Math.cos(p.a) * p.turnK * p.v * T, y = p.y + Math.sin(p.a) * p.v * T; if (inHull(q, x, y, 26) || inHull(q, p.x, p.y, 20)) { const dn = p.y < q.y + SHIP.ry; return go(f > 0 ? (dn ? -.5 : .5) : Math.PI - (dn ? -.5 : .5)); }
       const off = (p.x - q.x) * f, near = open(q) && shuts(q) < 3 || until(q) < .1 || q.st === 'fire' && q.ft < 1.4; if (near && p.y < q.y && off > -130 && off < 48) return go((off < -45) === (f > 0) ? Math.PI : 0); }
     if (a.job === 'ram') {
       const d = Math.hypot(s.x - p.x, s.y + 8 - p.y), T = d / 34 + (Math.abs(wrap(Math.atan2(s.y + 8 - p.y, s.x - p.x) - p.a)) > 1.5 ? 1.5 : 0); if (!a.go && (open(s) || until(s) < T - (p.person ? .5 : .9)) && s.y - p.y > 35) a.go = 1; if (a.go && !open(s) && until(s) > T + .2) a.go = 0; if (a.go && open(s) && shuts(s) < d / 45) a.go = 0;
       if (a.go) { if (lined(p, s) && open(s) && d < 75 && a.bold < .75) I.jump = true; return go(Math.atan2(s.y + 8 - p.y, s.x - p.x) + a.miss * cl(d / 150, .25, 1)); }
       if (Math.abs(p.x - s.x) > 150 && (p.x - s.x) * a.side > 0) a.side = -a.side; return to(s.x + a.side * 190, s.y - 125); } // wait below, a little to the side
-    if (a.job === 'hold') { const w = Math.atan2(s.y + 6 - p.y, s.x - p.x), d = Math.hypot(s.x - p.x, s.y - p.y); if (d < 95) return go(f > 0 ? -.4 : Math.PI + .4); I.fire = Math.abs(wrap(w - p.a)) < 22 / d && d < 190 && p.heat < .82; return go(w); }
+    if (a.job === 'hold') { const w = Math.atan2(s.y + 6 - p.y, s.x - p.x), d = Math.hypot(s.x - p.x, s.y - p.y); if (!open(s) && d < 220 + 40 * until(s)) return to(p.x + f * 200, s.y - 130); if (d < 80) return go(f > 0 ? -.4 : Math.PI + .4); I.fire = Math.abs(wrap(w - p.a)) < 24 / d && d < 250 && p.heat < .85; return go(w); }
     if (a.job === 'land') return land(B, p, a, I, go, to);
     if (a.job === 'catch') { const c = B.beasts.find(q => q.i === a.id && q.st === 'chute'); if (c) { const T = Math.abs(c.x - p.x) / 38, y = c.y - FALL * T + 9, w = Math.atan2(y - p.y, c.x - p.x); return Math.abs(Math.sin(w)) < .7 ? go(w + a.err * .2) : to(c.x + f * 160, y + 15); } }
     if (a.job === 'saucer') { const q = B.saucers.find(z => z.i === a.id && z.hp > 0); if (q) {
@@ -264,13 +266,13 @@
   function pack(B, hi) {
     return { t: r2(B.t), hi, po: B.pool, ca: B.caught, gv: B.given, nu: r1(B.nextUp), br: r1(B.breed), se: B.sent, id: B.ids, win: B.win, why: B.why, et: r1(B.endT), ov: B.over ? 1 : 0, y: B.tally, lg: B.log.slice(-30), nn: B.news.length + (B.nb || 0), nw: B.news.slice(-14),
       c: B.cities.map(c => [r1(c.bar), r1(c.dead), c.b.map(b => b.hp)]), s: B.ships.map(s => [s.c, r1(s.x), r1(s.y), s.hearts, s.st, r2(s.clock), r2(s.ot), s.more, s.held, s.w, s.fuel, r2(s.ft), r2(s.dare), s.took || 0, s.zap || 0, s.seen || 0, r1(s.at), r1(s.down || 0)]),
-      u: B.saucers.map(s => [s.i, s.k, r1(s.x), r1(s.y), r1(s.vx), r1(s.vy), s.hp, s.home, s.tg, s.load.map(q => [q.i, q.k]), r1(s.cd), r1(s.wait), s.c == null ? -1 : s.c, s.b == null ? -1 : s.b, s.tp || '', r1(s.died || 0)]), b: B.beasts.map(c => [c.i, c.k === 'cow' ? 1 : 0, 'wuc'['walk,up,chute'.split(',').indexOf(c.st)], r1(c.x), r1(c.y), c.d, c.by || 0]) }; }
+      u: B.saucers.map(s => [s.i, s.k, r1(s.x), r1(s.y), r1(s.vx), r1(s.vy), s.hp, s.home, s.tg, s.load.map(q => [q.i, q.k]), r1(s.cd), r1(s.wait), s.c == null ? -1 : s.c, s.b == null ? -1 : s.b, s.tp || '', r1(s.died || 0), r1(s.on)]), b: B.beasts.map(c => [c.i, c.k === 'cow' ? 1 : 0, 'wuc'['walk,up,chute'.split(',').indexOf(c.st)], r1(c.x), r1(c.y), c.d, c.by || 0]) }; }
   function unpack(B, S, first, more) { // take it, carry it on to now, and lay on top what this device did that the other one has not seen yet
     const now = B.t, old = {}; for (const s of B.saucers) old[s.i] = s; const oldS = B.ships, news = B.news.length;
     B.pool = S.po; B.caught = S.ca; B.given = Object.assign({}, S.gv); B.nextUp = S.nu; B.breed = S.br; B.sent = S.se; B.ids = S.id; B.win = S.win; B.why = S.why; B.endT = S.et; B.tally = JSON.parse(JSON.stringify(S.y)); B.log = S.lg.slice();
     S.c.forEach((c, i) => { const q = B.cities[i]; q.bar = c[0]; q.dead = c[1]; c[2].forEach((h, j) => { if (h < q.b[j].hp) { q.b[j].jolt = now; if (h <= 0) q.b[j].gone = first ? -99 : now; } q.b[j].hp = h; }); });
     S.s.forEach((s, i) => { const o = oldS[i], j = s[3] < o.hearts; [o.c, o.x, o.y, o.hearts, o.st, o.clock, o.ot, o.more, o.held, o.w, o.fuel, o.ft, o.dare, o.took, o.zap, o.seen, o.at, o.down] = s; if (j && !first && now - (o.jolt || -9) > 2) o.jolt = now; });
-    B.saucers = S.u.map(u => { const o = old[u[0]], s = { i: u[0], k: u[1], x: u[2], y: u[3], vx: u[4], vy: u[5], hp: u[6], home: u[7], tg: u[8], load: u[9].map(q => ({ i: q[0], k: q[1] })), cd: u[10], wait: u[11], died: u[15] }; if (u[12] >= 0) s.c = u[12]; if (u[13] >= 0) s.b = u[13]; if (u[14]) s.tp = u[14]; if (o) { s.spark = o.spark; s.fired = o.fired; s.cd = o.cd; } return s; });
+    B.saucers = S.u.map(u => { const o = old[u[0]], s = { i: u[0], k: u[1], x: u[2], y: u[3], vx: u[4], vy: u[5], hp: u[6], home: u[7], tg: u[8], load: u[9].map(q => ({ i: q[0], k: q[1] })), cd: u[10], wait: u[11], died: u[15], on: u[16] }; if (u[12] >= 0) s.c = u[12]; if (u[13] >= 0) s.b = u[13]; if (u[14]) s.tp = u[14]; if (o) { s.spark = o.spark; s.fired = o.fired; s.cd = o.cd; } return s; });
     B.beasts = S.b.map(b => ({ i: b[0], k: b[1] ? 'cow' : 'man', st: { w: 'walk', u: 'up', c: 'chute' }[b[2]], x: b[3], y: b[4], d: b[5], by: b[6] }));
     for (const e of B.out) if (+e.id.slice(B.me.length) > (S.hi[B.me] || 0)) effect(B, e); for (const e of more || []) effect(B, e); // still on its way to the device that keeps the world
     const n = first ? 0 : Math.min(60, Math.max(0, Math.round((now - S.t) / DT))), a = B.auth; B.auth = false; B.t = S.t; for (let i = 0; i < n; i++) { B.t += DT; ships(B); saucers(B); beasts(B); } B.t = first ? S.t : now; B.auth = a;
@@ -278,7 +280,7 @@
 
   // ---------- one line: what to do next ----------
   const feet = m => { const f = Math.round(m * 3.281 / 100) * 100; return `${f.toLocaleString('en-US')} feet`; };
-  const where = (p, x) => `${feet(Math.abs(x - p.x))} ${x > p.x ? 'right' : 'left'}`;
+  const where = (p, x) => Math.abs(x - p.x) < 16 ? 'right here' : `${feet(Math.abs(x - p.x))} ${x > p.x ? 'right' : 'left'}`;
   const LOST = { shot: 'A saucer shot you down', ground: 'You flew into the ground', over: 'You landed upside down', fast: 'Too fast to land. Under 80 knots', steep: 'Too steep to land', water: 'You went swimming', tower: 'You hit a tower', hull: 'You hit the hull. Aim for the light', beam: 'The beam got you', ram: 'Straight in. What a pilot', jump: 'You are out' };
   function next(B, p) {
     if (B.win) return 'The last one is coming down!'; if (B.win === false) return B.why === 'cities' ? 'The last city is gone' : 'No planes left';
@@ -287,16 +289,17 @@
     if (p.st === 'burn') return alt(p) > 30 ? 'JUMP!' : 'Too low to jump';
     if (p.st === 'field') { if (p.landed && !p.full && p.v < 1) return p.thr > .05 ? 'Engine off, and they mend your plane' : 'Mending and loading. Three seconds'; if (p.landed && !p.full) return p.thr > .5 && p.v > 24 ? 'Nose up to go round again' : p.thr > .05 ? 'Engine off to stop' : 'Rolling to a stop'; const c = B.cities[p.city]; if (p.v < 1 && (c.x - p.x) * Math.cos(p.a) < 0 && Math.abs(c.x - p.x) > 60) return 'Turn round: the street is behind you'; return p.v < 1 ? 'Start the engine' : p.v > 28 ? 'Nose up' : 'Wait for 55 knots'; }
     if (p.v < STALL && !p.turn) return alt(p) < 25 && nearestCity(B, p.x) && Math.abs(nearestCity(B, p.x).x - p.x) < STREET ? 'Nose level, let it sink' : 'Too slow: nose down'; if (!upright(p) && Math.abs(p.w) < .3) return 'You are upside down. Turn round rolls you upright';
-    const L = B.ships.filter(up), n = L.filter(s => s.st === 'wait' || open(s)).sort((a, b) => until(a) - until(b) + (Math.abs(a.x - p.x) - Math.abs(b.x - p.x)) / 60), s = n[0];
-    for (const q of L) if (open(q)) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (lined(p, q) && arrives(p, q) < shuts(q)) return d < 85 ? 'JUMP NOW, or stay in!' : 'Straight at the light! Hold it there'; if (d < 420 && d / 38 < shuts(q) + .6) return `THE BELLY IS OPEN! Fly into the light, ${Math.ceil(shuts(q))}`; if (Math.abs(p.x - q.x) < 75 && shuts(q) < 2.2) return 'Get out from under it! The beam!'; }
+    const L = B.ships.filter(up), n = L.filter(s => s.st === 'wait').sort((a, b) => until(a) - until(b) + (Math.abs(a.x - p.x) - Math.abs(b.x - p.x)) / 60), s = n[0];
+    for (const q of L) if (open(q)) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (lined(p, q) && arrives(p, q) < shuts(q)) return d < 85 ? 'JUMP NOW, or stay in!' : 'Straight at the light! Hold it there'; const f = d < 520 && B.planes.find(z => z !== p && lined(z, q) && z.y > q.y - 200 && Math.hypot(z.x - q.x, z.y - q.y) < d - 25); if (f) return `${f.name} is going in! Shoot into the light to hold it open`; if (d < 420 && d / 38 < shuts(q) + .6) return `THE BELLY IS OPEN! Fly into the light, ${Math.ceil(shuts(q))}`; if (Math.abs(p.x - q.x) < 75 && shuts(q) < 2.2) return 'Get out from under it! The beam!'; }
     if (p.jam > 0) return `Gun jammed, ${Math.ceil(p.jam)}`;
     const c = nearestCity(B, p.x), hurt = p.hp < A.PLANES[p.kind].hp * .35; if ((hurt || p.ammo <= 0) && c) { const d = Math.abs(c.x - p.x), why = hurt ? 'Badly hit' : 'No bullets'; if (d < 420 && p.y - E < 95) return (c.x - p.x) * Math.cos(p.a) < 0 && d > STREET ? `${why}. Turn round: ${c.n} is behind you` : p.v > 42 ? 'Engine off. Too fast to land' : 'Engine off, nose level, sink onto the street'; return `${why}. Land in ${c.n}, ${where(p, c.x)}`; }
     if (s && until(s) <= 12 && Math.abs(s.x - p.x) / 40 < until(s) + 5) { const d = Math.abs(s.x - p.x); return d < 260 && p.y > s.y - 45 && p.y < s.y + 90 ? `Get below it! The belly opens in ${Math.ceil(until(s))}` : `The belly opens in ${Math.ceil(until(s))}! ${d > 330 ? where(p, s.x) : 'Wait below, then climb into it'}`; }
     const f = Math.cos(p.a) >= 0 ? 1 : -1, fall = B.beasts.filter(q => q.st === 'chute' && Math.abs(q.x - p.x) < 420).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0]; if (fall) return `${fall.k === 'cow' ? 'A cow is' : 'Somebody is'} floating down! Fly just over ${fall.k === 'cow' ? 'it' : 'them'}, ${where(p, fall.x)}`;
-    const u = near(B, p, 520); if (u && p.ammo > 0) return u.k === 'lift' ? `${u.load.length || B.beasts.some(q => q.by === u.i && q.st === 'up') ? `It has ${u.load.some(q => q.k === 'cow') || B.beasts.some(q => q.by === u.i && q.k === 'cow') ? 'a cow' : 'somebody'}! Shoot` : 'It is after somebody! Shoot'} the green saucer, ${where(p, u.x)}` : u.k === 'shoot' ? `Shoot the red saucer: it is burning ${(B.cities[u.c == null ? 0 : u.c] || {}).n}` : 'The yellow saucer is after you! Turn and shoot';
-    if (s) return `Go to ${B.cities[s.c].n}, ${where(p, s.x)}. The belly opens in ${Math.ceil(until(s))}`; const m = L[0]; return m ? `${m.st === 'move' ? `It is on its way to ${B.cities[m.c].n}` : 'Shoot saucers until the next belly opens'}` : 'More of them are coming. Shoot the saucers'; }
+    const u = near(B, p, 520); if (u && p.ammo > 0) return u.k === 'lift' ? `${u.load.length || B.beasts.some(q => q.by === u.i && q.st === 'up') ? `It has ${u.load.some(q => q.k === 'cow') || B.beasts.some(q => q.by === u.i && q.k === 'cow') ? 'a cow' : 'somebody'}! Shoot` : 'It is after somebody! Shoot'} the green saucer, ${where(p, u.x)}` : u.k === 'shoot' ? `Shoot the red saucer, ${where(p, u.x)}: it is burning ${(B.cities[u.c == null ? 0 : u.c] || {}).n}` : 'The yellow saucer is after you! Turn and shoot';
+    if (s && Math.abs(s.x - p.x) < 230) return `Circle under it. The belly opens in ${Math.ceil(until(s))}`;
+    if (s) return `Go to ${B.cities[s.c].n}, ${where(p, s.x)}. The belly opens in ${Math.ceil(until(s))}`; const m = L[0]; return m ? `${m.st === 'move' ? `It is on its way to ${B.cities[m.c].n}` : open(m) ? 'Too far for this one. Stay out of the beam' : 'Shoot saucers until the next belly opens'}` : (() => { const q = B.ships.find(z => z.st === 'come' && B.t >= z.at && afloat(z)); return q ? `Look up! It is coming down over ${B.cities[q.c].n}` : 'More of them are coming. Shoot the saucers'; })(); }
 
   const flat = B => Object.assign({}, B, { own: null }); // plain data: JSON of this is a saved battle
-  const api = Object.assign({}, A, { MAPS, SHIP, SAUCER, AA, LATE, buildTime, POOL, BACK, CATCH, AMMO, STREET, HOUSES, HOOK, LOST, mapOf, ground, solid, wet, wind, alive, cities, left, nearestCity, afloat, up, full, until, open, shuts, lined, arrives, canJump, inHole, inHull, beamX, lining, near, battle, step, emit, apply, next, feet, where, pack, unpack, flat, ready, CEIL });
+  const api = Object.assign({}, A, { MAPS, SHIP, SAUCER, PILE, AA, LATE, buildTime, POOL, BACK, CATCH, AMMO, STREET, HOUSES, HOOK, LOST, mapOf, ground, solid, wet, wind, alive, cities, left, nearestCity, afloat, up, full, until, open, shuts, lined, arrives, canJump, inHole, inHull, beamX, lining, near, battle, step, pilot: think, emit, apply, next, feet, where, pack, unpack, flat, ready, CEIL });
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.StickCows = api;
 })(typeof window !== 'undefined' ? window : globalThis);
