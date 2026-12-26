@@ -17,7 +17,7 @@ people, bots in the empty seats. All at once, nobody takes turns.
 - **Lose:** every city is gone, or the pool is empty and nobody is in the air.
 
 ## Mother ships
-- A shield stops everything. Under each ship a big clock counts down to its beam: 45 seconds. Everybody sees it.
+- A shield stops everything. Under each ship a big clock counts down to its beam: 45 to 65 seconds, 55 to 80 in The Big City. Everybody sees it.
 - At zero the belly opens. **For 5 seconds you can fly a plane into it.** Then the beam fires and wrecks two buildings of the city below.
 - A plane flown in is gone, and takes one of the ship's **three hearts**. Do it in time and the beam doesn't fire at all.
 - **Jump** before you hit and the pilot floats home. Stay in, and it is the graveyard, with a medal. Either way it costs one plane.
@@ -32,7 +32,7 @@ people, bots in the empty seats. All at once, nobody takes turns.
 
 ## Cities and planes
 - Four cities of six buildings on the first two maps, three of eight on the others. A city is gone when its last building is.
-- **Each city builds a plane at a set time:** 180 seconds on The Farm, 140 on The Coast, 90 in The Mountains, 95 in The Big City. The cities take turns. A bar over it fills up. The plane goes into the pool for everybody. No city, no planes.
+- **Each city builds a plane at a set time:** 185 seconds on The Farm, 140 on The Coast, 90 in The Mountains, 110 in The Big City. The cities take turns. A bar over it fills up. The plane goes into the pool for everybody. No city, no planes.
 - The pool starts with 4, besides the six in the air. It stands at the top of the screen, big.
 - Crash, get shot down or fly into a ship: your next plane comes out of the pool, five seconds later.
 - **Pool empty? You are not sitting out.** You fire a city's AA gun until the next plane is built.
@@ -77,6 +77,10 @@ Each with the reason. Andy's words hold for all of them.
 - **How long a city takes to build a plane differs by map** (it was 75 seconds everywhere). At 75 the pool held six or more planes three quarters
   of the time, and then flying one into a belly costs nothing. The cities also take turns: when they all built at the same moment, an empty pool
   could mean two minutes at the ground gun.
+- **Clocks differ by ship and map** (it was 45 seconds everywhere), so two bellies seldom open together. The Big City has the longest clocks and slow
+  building: with short clocks and fast building there, six people who only rammed won as often as six who played sensibly.
+- **What is drawn counts.** A plane between the open doors is in the belly. At first it had to reach the hull itself, and hung in the light with
+  nothing happening. That made every map far easier (The Farm went from 66 to 89 in a hundred), so saucers now come faster and wreck more.
 - **Three cities have eight buildings each**, so every map has 24. With six the hard maps were over in four minutes.
 - **The third ship comes later.** Three from the start could not be fought, and "it gets worse" is better than "it is bad".
 - **Saucers left alone pile up.** Before this the best way to play was one trick: everybody rams every time and nobody guards anything.
@@ -87,5 +91,21 @@ Each with the reason. Andy's words hold for all of them.
 
 ## Balance
 A careful beginner (the bot that thinks slowest and aims worst) in the player's seat, five bots beside it. 1,000 battles a map, 2026-12-26:
-BALANCE
+Battles won in a hundred:
 
+| Who flies | The Farm | The Coast | The Mountains | The Big City |
+|---|---|---|---|---|
+| **One careful beginner and five bots** (1,000 battles a map) | 61 | 41 | 36 | 24 |
+| Six careful beginners (200) | 53 | 45 | 8 | 15 |
+| Six who only ram (100) | 14 | 2 | 0 | 0 |
+| Six who never ram (100) | 0 | 0 | 0 | 0 |
+| Six who only catch (100) | 0 | 0 | 0 | 0 |
+| One who only rams, and five bots (100; The Big City 400) | 56 | 33 | 35 | 30 |
+| One who never rams, and five bots (100) | 0 | 0 | 0 | 0 |
+| One who only catches, and five bots (100) | 0 | 0 | 0 | 0 |
+
+The aim was 60, 40, 30, 20. A whole team with one trick loses nearly always, and nobody wins without
+ramming. One person who only goes for bellies while five bots guard does about as well as one who does everything (at The Big City a little
+better: 30 in a hundred against 24): somebody has to guard, and there the bots do. A win takes a bit over five minutes on the first
+two maps and six and a half to seven on the last two. In the six-people runs two at most go for the same belly, as people do who read "Biscuit is going in!".
+These are bots flying: how it goes for people is for people to find out.

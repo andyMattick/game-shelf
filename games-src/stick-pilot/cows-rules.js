@@ -12,22 +12,22 @@
   const { DT, E, GUN, SKILL, STALL, cl, rnd, gauss, wrap, upright, alt, by, owns, passed } = A;
   // ---------- the numbers ----------
   const STREET = 170, HOUSES = [[-128, -80, -32, 22, 74, 124], [-140, -101, -62, -23, 20, 60, 101, 141]];        // the main street is the runway: metres either side of the middle, and where the buildings stand: six, or eight on the maps with only three cities
-  const SHIP = { rx: 125, ry: 36, y: E + 212, hole: 27, hearts: 3, clock: 45, least: 25, late: 15, sooner: 5, per: 4, open: 5, more: .5, hits: 10, most: 3, fire: 1.7, wreck: 2, v: 22, col: 30 };
+  const SHIP = { rx: 125, ry: 36, y: E + 212, hole: 27, mouth: 24, hearts: 3, clock: 45, least: 25, late: 15, sooner: 5, per: 4, open: 5, more: .5, hits: 10, most: 3, fire: 1.7, wreck: 2, v: 22, col: 30 };
   const LATE = 480, POOL = 4, BACK = 5, MEND = 3, CATCH = 10, AMMO = 110, CEIL = 430;
   const HOOK = { x: 13, up: 26, down: 6 }, FALL = 6, LIFT = 13;       // the hook takes whoever is this near under you; how fast they float down and go up
   const SAUCER = { hp: 6, r: 9, lift: { v: 27, h: 64, cap: 2 }, shoot: { v: 27, h: 84, every: 1.5 }, chase: { v: 37, every: 1.7, far: 200, dmg: 9 } };
-  const PILE = { old: 22, most: 18 }; // a saucer left alone this many seconds no longer counts, so another comes: they pile up, sixteen at most
+  const PILE = { old: 22, most: 18 }; // a saucer left alone this many seconds no longer counts, so another comes: they pile up, eighteen at most
   const AA = { every: .24, v: 230, life: 1.5, d: 2, turn: 1.5 };
   // four maps, each harder. ships: [city, when it comes, seconds on its first clock]. bots: how good your friends are; dare: how often one of them flies in when nobody else will
   const MAPS = [
-    { n: 'The Farm', t: 'Lots of cows. Flat country, clear sky.', cities: [['Buttermilk', 320], ['Haybale', 940], ['Mudpie', 1560], ['Clover', 2180]], len: 2500, ships: [[2, 0, 45], [0, 0, 62]], cows: 14, land: 'farm', wind: 0, build: 180,
-      first: 2, more: 60, max: 7, gap: 7, mix: ['lift', 'shoot', 'lift', 'chase'], bite: 20, aim: .075, bots: 1, dare: .5 },
+    { n: 'The Farm', t: 'Lots of cows. Flat country, clear sky.', cities: [['Buttermilk', 320], ['Haybale', 940], ['Mudpie', 1560], ['Clover', 2180]], len: 2500, ships: [[2, 0, 45], [0, 0, 62]], cows: 14, land: 'farm', wind: 0, build: 185,
+      first: 2, more: 48, max: 8, gap: 5.9, mix: ['lift', 'shoot', 'lift', 'chase'], bite: 34, aim: .075, bots: 1, dare: .35 },
     { n: 'The Coast', t: 'Wind, two cities on islands, and long ways over water.', cities: [['Saltwick', 320], ['Gull Rock', 980], ['Pebble Island', 1640], ['Crabhaven', 2300]], len: 2620, ships: [[1, 0, 45], [3, 0, 62]], cows: 10, land: 'coast', wind: 5, build: 140,
-      first: 2, more: 65, max: 7, gap: 6, mix: ['lift', 'shoot', 'chase', 'lift'], bite: 10, aim: .075, bots: 1, dare: .5 },
+      first: 2, more: 42, max: 8, gap: 5.5, mix: ['lift', 'shoot', 'chase', 'lift'], bite: 34, aim: .075, bots: 1, dare: .35 },
     { n: 'The Mountains', t: 'Peaks between the cities, clouds round the ships.', cities: [['Goatfoot', 420], ['Snowbell', 1220], ['High Nap', 2020]], len: 2440, ships: [[0, 0, 45], [2, 0, 65], [1, 150, 50]], cows: 9, land: 'peaks', wind: 0, build: 90, clouds: 1,
-      first: 2, more: 70, max: 7, gap: 6, mix: ['lift', 'shoot', 'chase', 'lift', 'shoot'], bite: 5, aim: .085, bots: 1, dare: .5 },
-    { n: 'The Big City', t: 'Night. Towers to fly between, searchlights, saucers in packs.', cities: [['Uptown', 420], ['Midtown', 1280], ['Downtown', 2140]], len: 2560, ships: [[1, 0, 50], [0, 0, 75], [2, 200, 50]], cows: 7, land: 'city', wind: 0, build: 95, night: 1, pack: 3,
-      towers: [[765, 34, 92], [850, 30, 134], [935, 36, 80], [1625, 36, 98], [1710, 30, 140], [1795, 34, 84]], first: 3, more: 80, max: 6, gap: 7, mix: ['lift', 'shoot', 'chase', 'lift', 'shoot', 'lift'], bite: 5, aim: .07, bots: 1, dare: .5 }];
+      first: 2, more: 53, max: 7, gap: 6, mix: ['lift', 'shoot', 'chase', 'lift', 'shoot'], bite: 22, aim: .085, bots: 1, dare: .5 },
+    { n: 'The Big City', t: 'Night. Towers to fly between, searchlights, saucers in packs.', cities: [['Uptown', 420], ['Midtown', 1280], ['Downtown', 2140]], len: 2560, ships: [[1, 0, 55], [0, 0, 80], [2, 200, 55]], cows: 7, land: 'city', wind: 0, build: 110, night: 1, pack: 3,
+      towers: [[765, 34, 92], [850, 30, 134], [935, 36, 80], [1625, 36, 98], [1710, 30, 140], [1795, 34, 84]], first: 3, more: 80, max: 6, gap: 7, mix: ['lift', 'shoot', 'chase', 'lift', 'shoot', 'lift'], bite: 12, aim: .07, bots: 1, dare: .7 }];
 
   // ---------- the country ----------
   const mapOf = B => MAPS[B.map];
@@ -82,7 +82,7 @@
   function lose(B, p, how) { // this plane is gone. how: 'shot', 'ground', 'over', 'fast', 'steep', 'water', 'tower', 'hull', 'beam', 'ram', 'jump'
     p.how = how; p.hp = 0; p.lostT = B.t; p.top = false; p.burn = 0; p.alive = how === 'jump'; p.hero = how === 'ram' ? 1 : 0; p.st = how === 'shot' || how === 'beam' ? 'burn' : how === 'jump' ? 'chute' : 'gone'; p.v = p.st === 'gone' ? 0 : p.v;
     p.cause = { shot: 'was shot down by a saucer', water: 'went swimming with the engine on', tower: 'flew into a tower', hull: 'hit a mother ship with the door shut', beam: 'stood in the beam', ram: 'flew into the belly of a mother ship and stayed in', over: 'landed upside down', fast: 'landed much too fast', steep: 'landed nose first' }[how] || 'flew into the ground'; emit(B, { k: 'down', who: p.id, how }); }
-  const inHole = (s, x, y) => Math.abs(x - s.x) < SHIP.hole && y > s.y - 6 && y < s.y + SHIP.ry, inHull = (s, x, y, m = 0) => ((x - s.x) / (SHIP.rx + m)) ** 2 + ((y - s.y - SHIP.ry + 2) / (SHIP.ry + m)) ** 2 < 1;
+  const inHole = (s, x, y) => Math.abs(x - s.x) < SHIP.hole && y > s.y - SHIP.mouth && y < s.y + SHIP.ry, inHull = (s, x, y, m = 0) => ((x - s.x) / (SHIP.rx + m)) ** 2 + ((y - s.y - SHIP.ry + 2) / (SHIP.ry + m)) ** 2 < 1;
   // would a plane that goes straight on from here fly into the open belly
   const lined = (p, s) => { const sn = Math.sin(p.a), d = (s.y - p.y - 1) / Math.max(.01, sn); return p.st === 'air' && !p.turn && sn > .15 && d > -4 && d < 330 && Math.abs(p.x + Math.cos(p.a) * d - s.x) < SHIP.hole - 3; };
   const arrives = (p, s) => Math.max(0, (s.y - p.y) / Math.max(.15, Math.sin(p.a))) / Math.max(20, p.v); // seconds until it is there
@@ -208,6 +208,8 @@
     return I; }
   const near = (B, p, far) => { let r = null, d = far; for (const s of B.saucers) if (s.hp > 0) { const e = Math.hypot(s.x - p.x, s.y - p.y) - (s.load.length || s.tg && s.k === 'lift' ? 90 : 0); if (e < d) { d = e; r = s; } } return r; };
   const others = (B, p, job, id) => B.planes.filter(q => q !== p && q.ai && q.st === 'air' && q.ai.job === job && q.ai.id === id).length;
+  const lastOf = (B, s) => { const c = B.cities[s.c]; return c && c.b.filter(b => b.hp > 0).length <= 2; }; // this beam would finish the city
+  const ahead = (B, p, s) => { const d = Math.hypot(p.x - s.x, p.y - s.y); return B.planes.filter(q => q !== p && q.person && q.st === 'air' && q.ai && q.ai.job === 'ram' && q.ai.id === s.i && Math.hypot(q.x - s.x, q.y - s.y) < d).length; }; // people already going in, and nearer: two are enough
   function plan(B, p, a, k) { // what is most worth doing now
     const M = mapOf(B), was = a.job; a.job = 'patrol'; a.id = 0; const gone = a.go; a.go = 0; const hurt = p.hp < A.PLANES[p.kind].hp * .4 || p.ammo < 8;
     // p.only: a pilot with one trick (ram, never, catch), for the balance tests
@@ -215,7 +217,7 @@
     let best = null, bd = 1e9; if (p.only !== 'catch' && p.only !== 'never') for (const s of B.ships) { if (!up(s) || !['wait', 'open'].includes(s.st)) continue; const d = Math.hypot(s.x - p.x, s.y - p.y), T = d / 38 + (Math.cos(p.a) * (s.x - p.x) < 0 ? 1.4 : 0); if (open(s) ? T > shuts(s) - .1 : T < until(s) - 11 || until(s) > 16 || T > until(s) + 4) continue; if (d < bd) { bd = d; best = s; } }
     if (best && was === 'ram' && gone && open(best)) { a.job = 'ram'; a.id = best.i; a.go = 1; return; }
     if (best && !(p.person && hurt && p.hp < 25)) {
-      if (p.person ? p.only === 'ram' || B.pool >= 1 || best.hearts === 1 || B.t > LATE : !(people(B) && best.hearts === 1) && (B.pool >= (B.t > LATE ? 1 : 2)) && !lining(B, best) && !others(B, p, 'ram', best.i) && (open(best) ? best.dare < M.dare : true)) { a.job = 'ram'; a.id = best.i; a.go = was === 'ram' ? gone : 0; if (was !== 'ram') a.miss = gauss(B) * k.aim * .55; return; }
+      if (p.person ? p.only === 'ram' || (B.pool >= 1 || best.hearts === 1 || B.t > LATE || lastOf(B, best)) && ahead(B, p, best) < 2 : !(people(B) && best.hearts === 1) && (B.pool >= (B.t > LATE ? 1 : 2)) && !lining(B, best) && !others(B, p, 'ram', best.i) && (open(best) ? best.dare < M.dare : true)) { a.job = 'ram'; a.id = best.i; a.go = was === 'ram' ? gone : 0; if (was !== 'ram') a.miss = gauss(B) * k.aim * .55; return; }
       if (!p.person && (open(best) || until(best) < 9 && lining(B, best)) && bd < 520 && p.ammo > 20 && others(B, p, 'hold', best.i) < 2) { a.job = 'hold'; a.id = best.i; return; } } // help whoever is on the way in: bullets into the belly keep it open
     if (hurt) { a.job = 'land'; if (was !== 'land') a.leg = 0; return; }
     let v = 0; for (const c of B.beasts) if (c.st === 'chute') { const d = Math.hypot(c.x - p.x, c.y - p.y), T = d / 40; if (c.y - T * FALL < ground(B, c.x) + 14 || d > 420) continue; const e = 520 - d + (c.k === 'cow' ? 60 : 0) - 400 * others(B, p, 'catch', c.i); if (e > v) { v = e; a.job = 'catch'; a.id = c.i; } }
@@ -290,7 +292,7 @@
     if (p.st === 'field') { if (p.landed && !p.full && p.v < 1) return p.thr > .05 ? 'Engine off, and they mend your plane' : 'Mending and loading. Three seconds'; if (p.landed && !p.full) return p.thr > .5 && p.v > 24 ? 'Nose up to go round again' : p.thr > .05 ? 'Engine off to stop' : 'Rolling to a stop'; const c = B.cities[p.city]; if (p.v < 1 && (c.x - p.x) * Math.cos(p.a) < 0 && Math.abs(c.x - p.x) > 60) return 'Turn round: the street is behind you'; return p.v < 1 ? 'Start the engine' : p.v > 28 ? 'Nose up' : 'Wait for 55 knots'; }
     if (p.v < STALL && !p.turn) return alt(p) < 25 && nearestCity(B, p.x) && Math.abs(nearestCity(B, p.x).x - p.x) < STREET ? 'Nose level, let it sink' : 'Too slow: nose down'; if (!upright(p) && Math.abs(p.w) < .3) return 'You are upside down. Turn round rolls you upright';
     const L = B.ships.filter(up), n = L.filter(s => s.st === 'wait').sort((a, b) => until(a) - until(b) + (Math.abs(a.x - p.x) - Math.abs(b.x - p.x)) / 60), s = n[0];
-    for (const q of L) if (open(q)) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (lined(p, q) && arrives(p, q) < shuts(q)) return d < 85 ? 'JUMP NOW, or stay in!' : 'Straight at the light! Hold it there'; const f = d < 520 && B.planes.find(z => z !== p && lined(z, q) && z.y > q.y - 200 && Math.hypot(z.x - q.x, z.y - q.y) < d - 25); if (f) return `${f.name} is going in! Shoot into the light to hold it open`; if (d < 420 && d / 38 < shuts(q) + .6) return `THE BELLY IS OPEN! Fly into the light, ${Math.ceil(shuts(q))}`; if (Math.abs(p.x - q.x) < 75 && shuts(q) < 2.2) return 'Get out from under it! The beam!'; }
+    for (const q of L) if (open(q)) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (lined(p, q) && arrives(p, q) < shuts(q)) return d < 85 ? 'JUMP NOW, or stay in!' : 'Straight at the light! Hold it there'; const f = d < 520 && B.planes.find(z => z !== p && lined(z, q) && z.y > q.y - 200 && Math.hypot(z.x - q.x, z.y - q.y) < d - 25); if (f) return `${f.name} is going in! Shoot into the light to hold it open`; if (d < 420 && p.y > q.y + 12) return 'You are above it! Come round and up from below'; if (d < 420 && d / 38 < shuts(q) + .6) return `THE BELLY IS OPEN! Fly into the light, ${Math.ceil(shuts(q))}`; if (Math.abs(p.x - q.x) < 75 && p.y < q.y && shuts(q) < 2.2) return 'Get out from under it! The beam!'; }
     if (p.jam > 0) return `Gun jammed, ${Math.ceil(p.jam)}`;
     const c = nearestCity(B, p.x), hurt = p.hp < A.PLANES[p.kind].hp * .35; if ((hurt || p.ammo <= 0) && c) { const d = Math.abs(c.x - p.x), why = hurt ? 'Badly hit' : 'No bullets'; if (d < 420 && p.y - E < 95) return (c.x - p.x) * Math.cos(p.a) < 0 && d > STREET ? `${why}. Turn round: ${c.n} is behind you` : p.v > 42 ? 'Engine off. Too fast to land' : 'Engine off, nose level, sink onto the street'; return `${why}. Land in ${c.n}, ${where(p, c.x)}`; }
     if (s && until(s) <= 12 && Math.abs(s.x - p.x) / 40 < until(s) + 5) { const d = Math.abs(s.x - p.x); return d < 260 && p.y > s.y - 45 && p.y < s.y + 90 ? `Get below it! The belly opens in ${Math.ceil(until(s))}` : `The belly opens in ${Math.ceil(until(s))}! ${d > 330 ? where(p, s.x) : 'Wait below, then climb into it'}`; }

@@ -36,7 +36,9 @@ Front's screen (`aces.js`, `start({ play })`) and rooms (`aces-net.js`, `cows: t
 the others run the same rules in between and take its word. Kept on the device in `sp:cows`; nothing else is touched. Start: front page, "They Came for the Cows".
 
 ### Waiting for the next plane
-WAITING
+Everybody flies at once, so nobody waits for a turn. For one person with bots, 82% of a battle is in the air, 9% rolling or standing on the street (taking
+off, being mended), 7% burning, hanging from a parachute or waiting five seconds for the next plane, and 2% at a ground gun because the pool is empty
+(4,000 battles between bots, 2026-12-26). With six people the ground gun is 8%: they use planes up faster. The gun shoots, so nobody only watches.
 
 ## Watching
 Anybody with the room code can press Watch, even in the middle: an air taxi day, a race or a biplane battle. The camera goes along with one
