@@ -326,7 +326,7 @@
   }
   function skipBeats() { U.hush = 0; const bs = U.beats; U.beats = []; U.beatUntil = 0; for (const b of bs) { try { if (b.fn && b.keep) b.fn(); } catch (e) { /* skip */ } } }
   let capT = 0;
-  // messages have a line of their own under the board (on your move on a phone: where the instruction stands), one at a time
+  // messages have a place of their own, off the board: above it on a computer, under it on a phone (on your move there, and on a short window: where the instruction stands), one at a time
   function caption(text, cls, secs) {
     const el = $('cap'); if (phone()) $('feed').style.setProperty('--nowh', Math.max(30, $('now').offsetHeight) + 'px'); // (on your move it takes the place of the heading for a moment)
     el.innerHTML = text; el.className = 'on' + (cls ? ' ' + cls : ''); clearTimeout(capT);
@@ -408,7 +408,7 @@
     // a phone has no room for the board and your choices at full size. Landing, building and sending share the screen with
     // the board; on any other choice of yours, and on the other tabs, the board steps aside. Set before the grid is drawn.
     const myMove = !!st.step && st.step.who === me() && (!busy() || (OPENLY.test(st.step.k) && U.shown === shownKey(st.step))) && !st.over, onBoard = ['place', 'build', 'commit'].indexOf((st.step || {}).k) >= 0;
-    const mk = myMove ? st.round + '.' + st.step.k + '.' + (st.step.pass || '') : ''; if (mk && mk !== U.roomK && phone()) $('cap').classList.remove('on'); U.roomK = mk; // your move starts with its instruction, not the last message
+    const mk = myMove ? st.round + '.' + st.step.k + '.' + (st.step.pass || '') : ''; if (mk && mk !== U.roomK && (phone() || innerHeight <= 740)) $('cap').classList.remove('on'); U.roomK = mk; // your move starts with its instruction, not the last message
     document.body.classList.toggle('handup', phone() && (U.tab !== 'do' || (myMove && !onBoard)));
     document.body.classList.toggle('dealt', phone() && U.tab === 'do' && !U.st.over && !!U.st.step && U.st.step.k === 'draft' && U.st.step.who === me());
     document.body.classList.toggle('sending', phone() && U.tab === 'do' && assigningNow());
