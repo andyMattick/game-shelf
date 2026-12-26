@@ -85,3 +85,10 @@
 .gnote .gt { flex: 1; }
 .gnote .gt[role="button"] { min-height: 40px; display: flex; align-items: center; cursor: pointer; }   /* a note that goes somewhere is a 40px tap */
 .gnote .btn { min-height: 40px; white-space: nowrap; }
+/* a phone: a rival's bird and farm on a line of their own, the estimate and the verdict under them (2026-12-26) */
+@media (max-width: 699px) {
+  .rv { flex-wrap: wrap; row-gap: 2px; }
+  .rv > span:first-of-type { flex: 1 1 calc(100% - 44px); }
+  .rv .est { margin-left: 36px; flex: 1 1 auto; white-space: normal; }
+  .rv .est small { display: inline; margin-left: 4px; }
+}

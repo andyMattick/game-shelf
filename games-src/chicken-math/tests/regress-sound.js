@@ -113,6 +113,7 @@ const check = (c, m) => (c ? ok(m) : fail(m));
       // market: sell a bird (and eggs if there are any), drive home
       await tap('[data-a="tab"][data-tab="market"]');
       if (await tap('#main [data-a="go"]')) {
+        await tap('#sheet .goask [data-sure]');   // since 2026-12-26 it asks first when eggs in the nests would crack: "Drive now"
         await tap('[data-a="sellAllEggs"]');
         if (!sold) {
           const id = await pg.evaluate(() => { const F = CM_UI.S.st.farms[0]; const b = F.birds.find(x => x.s === 'h' && x.a >= 2) || F.birds[0]; return b ? b.id : null; });

@@ -12,18 +12,29 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   await pg.tap('[data-a="help"]'); ok(await pg.$('#sheet h2:has-text("How to play")'), 'How to play opens from the title'); await pg.tap('#sheet [data-a="close"]');
   await pg.tap('[data-a="setup"]'); await pg.tap('[data-a="begin"]');
   ok(await pg.$('#big:not([hidden]) .bigcard'), 'the first morning card welcomes you to the farm');
-  for (let i = 0; i < 100 && !(await pg.$('#coach:not([hidden])')); i++) { if (await pg.$('#big:not([hidden]) [data-a="next"]')) await pg.tap('#big [data-a="next"]'); await pg.waitForTimeout(60); }
-  ok(await pg.$('#coach:not([hidden]) .coachbox'), 'the tour starts on the first game');
+  // 2026-12-25: the first card says how you win, and the tour no longer starts by itself over the lot (a first-time
+  // player's taps went to it; tests/regress-goal-rivals.js). It is one tap away in the menu, and starts with the goal.
+  ok(/win/i.test(await pg.textContent('#big .bigcard')), 'the first morning card says how you win');
+  for (let i = 0; i < 100 && await pg.$('#big:not([hidden])'); i++) { if (await pg.$('#big:not([hidden]) [data-a="next"]')) await pg.tap('#big [data-a="next"]'); await pg.waitForTimeout(60); }
+  await pg.tap('[data-a="menu"]'); await pg.tap('#sheet [data-a="tour"]');
+  ok(await pg.$('#coach:not([hidden]) .coachbox'), 'the tour opens from the menu');
+  ok(/win/i.test(await pg.textContent('#coach .coachbox')), 'the tour starts with how you win');
   let steps = 0; while (await pg.$('#coach:not([hidden])') && steps < 10) { await pg.tap('#coach [data-a="tourNext"]'); steps++; }
-  ok(steps === 4, `the tour has 4 steps (${steps})`);
-  const adv = await pg.textContent('.advice'); ok(/💡/.test(adv) && adv.length > 10, 'advice line: ' + adv.trim().slice(0, 80));
+  ok(steps === 5, `the tour has 5 steps (${steps})`);
+  // 2026-12-25: in a first game one first-game note stands in for the 💡 line unless the line is a warning for tonight
+  // (the two together took the top third of a phone). So: a 💡 line or a note, with something to say.
+  const adv = await pg.textContent('#sub .advice, #sub .gnote'); ok(adv.trim().length > 10, 'advice line or first-game note: ' + adv.trim().slice(0, 80));
   ok(await pg.$('#sub .tchip'), 'threat chips list what is coming and when');
   // tonight's ground predator marked on the lot (force a fox forecast if tonight is quiet)
   await pg.evaluate(() => { const F = CM_UI.S.st.farms[0]; F.next = { type: 'fox', edge: 'field', roll: 3, col: 2, lo: 2, hi: 3 }; CM_UI.render(); });
   const mark = await pg.$$eval('#main svg .track text', xs => xs.map(x => x.textContent));
   ok(mark.some(t => /OPEN|FENCE|SAFE|LOCKED|TRAP/.test(t)), 'tonight\'s fox is marked on the lot: ' + mark.join(', '));
-  ok(/fox/i.test(await pg.textContent('.advice')), 'the advice says how to stop tonight\'s fox: ' + (await pg.textContent('.advice')).trim().slice(0, 90));
-  await pg.tap('#sub [data-a="threatI"]'); ok(await pg.$('#sheet p:has-text("What stops it")'), 'a threat card says what stops it'); await pg.tap('#sheet [data-a="close"]');
+  // 2026-12-26: a first-game note stands in for the 💡 line, so the notes are read first ("Got it"). And the fox is named
+  // once above the farm: by the to-do bar when it leads with the fox (the 💡 line is then only what to do), else by the 💡 line.
+  for (let i = 0; i < 6 && await pg.$('.gnote [data-a="guideOk"]'); i++) { await pg.tap('.gnote [data-a="guideOk"]'); await pg.waitForTimeout(150); }
+  const hint = (await pg.textContent('.advice')).trim(), bar = (await pg.textContent('.todohead')).trim();
+  ok(/fox/i.test(hint + ' ' + bar) && /fence|trap|lock|watch|kennel/i.test(hint), 'the advice says how to stop tonight\'s fox: ' + hint.slice(0, 90) + ' (to-do bar: ' + bar.slice(0, 50) + ')');
+  await pg.tap('#sub [data-a="threatI"]:not([data-all])'); ok(await pg.$('#sheet p:has-text("What stops it")'), 'a threat card says what stops it'); await pg.tap('#sheet [data-a="close"]');
   // building choices explain themselves
   await pg.tap('#main svg [data-a="tile"][data-k="4,0"]');
   const opts = await pg.$$eval('#sheet .opt small', xs => xs.length); ok(opts >= 6, `an empty square lists what you can build, with what each does (${opts})`); await pg.tap('#sheet [data-a="close"]');

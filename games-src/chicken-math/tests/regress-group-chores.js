@@ -48,6 +48,7 @@ const ok = m => console.log('ok: ' + m);
     // 2. feed: buy what tonight needs in one tap
     await pg.evaluate(() => { const F = CM_UI.S.st.farms[0]; F.feed = 0; F.lot['0,5'] = { k: 'shed', lock: 0 }; CM_UI.render(); });
     await pw.press(pg, '[data-a="tab"][data-tab="market"]', mobile); await pw.press(pg, '#main [data-a="go"]', mobile);
+    await pw.unfoldAll(pg);   // 2026-12-25: the market's sections are folded shut; open them as a tap on each heading does
     taps = 0;
     if (!(await tap('#main [data-a="buyFeedNeed"]'))) fail(`${tag}: no "Buy what tonight needs" feed button`);
     else { const x = await pg.evaluate(() => { const s = CM_UI.S.st, F = s.farms[0]; return { feed: F.feed, need: CM.feedNeed(F, s.t) }; }); if (x.feed < x.need) fail(`${tag}: after one tap the farm has ${x.feed} of ${x.need} bags`); else ok(`${tag}: ${x.need} bags in 1 tap (was ${x.need})`); }

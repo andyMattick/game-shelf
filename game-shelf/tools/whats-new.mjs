@@ -1,4 +1,4 @@
-// Builds updates.js for the shelf: for each game, the date it last changed and its recent changes, read from git history.
+// Adds games that have no news yet to updates.js: the date they last changed and their recent changes, read from git history.
 // Run from the repo root before committing a game update:  node game-shelf/tools/whats-new.mjs
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -10,8 +10,13 @@ const games = window.ARCADE_GAMES.filter(g => !g.soon);
 const short = n => n.replace(/\s*\(.*\)$/, '');
 const alias = n => [short(n), short(n).split(' ')[0]];
 const names = games.flatMap(g => alias(g.name));
-const out = {}, vers = {};
+// What the file already says stays: most news lines are written by hand, and so are the version numbers since 2026-12-20.
+// On 2026-12-25 a run of this tool swapped the hand-written news of 23 games for commit titles. Now it only adds games that have none.
+// To let it write one game's entry anew, take that entry out of updates.js first. Check: node game-shelf/tools/test-whats-new.mjs
+try { eval(readFileSync(join(shelf, 'updates.js'), 'utf8')); } catch (e) { /* no file yet */ }
+const out = { ...window.ARCADE_UPDATES }, vers = { ...window.ARCADE_VERSIONS };
 for (const g of games) {
+  if (out[g.id] && vers[g.id]) continue;
   const mineN = alias(g.name);
   let log = '';
   try { log = execSync(`git log --no-merges --date=short --format=%ad%x09%s -- "games/${g.id}"`, { cwd: shelf, encoding: 'utf8' }); } catch (e) { continue; }
@@ -27,7 +32,9 @@ for (const g of games) {
     else if (names.some(n => !mineN.includes(n) && s.includes(n + ':'))) continue;
     else if (/^(Add every|Cleanup|Walkthroughs|WIP)/.test(s)) continue;
     for (const n of mineN) if (s.startsWith(n + ':')) s = s.slice(n.length + 1).trim();
-    s = s.replace(/^Add [A-Z][\w' ]+?: /, 'Added to the shelf: ').replace(/[.;]\s*$/, '');
+    // a contributor's first pull request is titled "New game: <id> (waiting for a shelf place)"
+    s = s.replace(/^New game: [\w-]+ \(waiting for a shelf place\)$/, 'Added to the shelf')
+     .replace(/^Add [A-Z][\w' ]+?: /, 'Added to the shelf: ').replace(/[.;]\s*$/, '');
     if (!s) continue;
     s = s[0].toUpperCase() + s.slice(1);
     if (items.length && items[items.length - 1].text === s) continue;
@@ -36,5 +43,5 @@ for (const g of games) {
   }
   if (items.length) out[g.id] = items;
 }
-writeFileSync(join(shelf, 'updates.js'), '/* Made by tools/whats-new.mjs from git history: each game\'s recent changes, newest first. Don\'t edit by hand. */\nwindow.ARCADE_UPDATES = ' + JSON.stringify(out, null, 1) + ';\n/* Version: how many updates each game has had on the shelf (v1 = the first). */\nwindow.ARCADE_VERSIONS = ' + JSON.stringify(vers) + ';\n');
+writeFileSync(join(shelf, 'updates.js'), '/* Each game\'s recent changes, newest first, written by hand. tools/whats-new.mjs adds games that have none. */\nwindow.ARCADE_UPDATES = ' + JSON.stringify(out, null, 1) + ';\n/* Version: how many updates each game has had on the shelf (v1 = the first). */\nwindow.ARCADE_VERSIONS = ' + JSON.stringify(vers) + ';\n');
 console.log(Object.keys(out).length + ' games');

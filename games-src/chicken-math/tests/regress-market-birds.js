@@ -48,6 +48,7 @@ async function screen() {
       return { grown: CM.freeRoom(F), chicks: CM.brooderRoom(F) };
     });
     await pg.waitForTimeout(150);
+    await pg.evaluate(() => document.querySelectorAll('#main details.fold:not([open]) > summary').forEach(s => s.click())); await pg.waitForTimeout(80);   // 2026-12-25: the market's sections are folded shut; open them as a tap on each heading does
     const card = () => pg.evaluate(() => { const h = [...document.querySelectorAll('#main section.card h3')].find(x => /Birds/.test(x.textContent)); return h ? h.closest('section').innerText : ''; });
     let text = await card();
     if (!text) { fail(`${tag}: no Birds card at market`); await pg.close(); continue; }
