@@ -100,6 +100,7 @@ Every design call, with its reason, is in `DECISIONS.md`.
 | `draw.js` | SVG art: birds drawn from their looks (breed, colour, comb, markings), portraits, the lot in four seasons, every building, predators, the cat and dog, the four sides with tonight's ways in (red where it would get in, green where something stops it), broken defences and rats, memorial markers, dice, ribbons. |
 | `fair-games.js`, `fair.css` | The county fair's tips (`CMFair`: each likely entry's score parts, what would raise it, the rivals' likely entries from what anyone can see, the reasons for each placing) and its three fair-day games, which send one `fairgame` action when they end. |
 | `guide.js` | The first-game guide (`CMGuide`): one note at a time when a thing matters, and which buttons wait until it is pointed out. |
+| `tell.js` | What each choice does for you (`CMTell`): the one-line effects under a choice and the answers behind every **Why?**, each ending at how you win. It only reads the game, and works every number out on a copy. |
 | `chores.js` | The chores as mini games (`Chores`): collecting the eggs and cleaning out a coop. Each only reads the state and sends one action when it ends (`collect` or `clean`), like any other tap. |
 | `sound.js` | Sound (`CMSound`): synthesised cues and the yard's ambience. It only listens: `ui.js` hands it each new state and each news line it shows, and it hears taps on birds itself. Each cue has a minimum gap and at most 4 sound at once. `CMSound.count[cue]` counts cue calls for the tests; `CMSound.render(cue)` renders one offline. |
 | `ui.js`, `ui.css`, `index.html` | The screen: Lot, Flock, Market, Fair, Board (contracts, farms for sale) and Rivals tabs; bird, building, threat and memorial cards; the bills sheet; the night played back on the lot; the morning report; a first-game tour, a 💡 advice line, How to play. |
@@ -156,11 +157,39 @@ node tests/soak-eternal.js 12 20       # Eternal all-bot soak: errors, stalls, s
 node tests/regress-sound.js       # Sound toggle and volume kept, first-tap audio, cues in a short game, no AudioContext (needs the browser)
 node tests/smoke.js 8 /tmp/cm   # plays by tapping, phone and desktop, to the end screen; screenshots
 node tests/save-test.js         # Save and quit / Continue, and reopening with ?resume=1 after the page never unloaded
-node tests/pacing-test.js       # rival turns shown step by step at about a second a beat; Skip; Fast bots
+node tests/pacing-test.js       # the night on your lot shown step by step at about a second a beat; Skip; Fast bots
 node tests/explain.js           # tour, advice, tonight's predator on the lot, threat cards, reasons on blocked buttons, bills
 node tests/hover.js             # every bird, building, empty square, predator mark and memorial opens its own card
+node tests/waiting.js 40 2      # Less waiting: seconds a game spent watching rival farms, the old screen and this one
+node tests/regress-goal-rivals.js      # how you win is said before the first tap; place in the header; rivals on the morning card; Skip words; the last season (red first, Dec 25)
+node tests/regress-market-trip.js      # "The usual trip" in one press; the market folds; under 3 phone screens long (red first, Dec 25)
+node tests/regress-chore-taps.js       # the cleaning clock starts at your touch; a poor job is kept only if you say so; taps never fall through to the lot; Undo (red first, Dec 25)
+node tests/regress-tell-me.js          # Why? on every choice, each chain ends at how you win; what a bird is worth now and later; contract cards in words (red first, Dec 25)
+node tests/regress-loose-ends.js       # 35 smaller faults a first player and a picture judge found (red first, Dec 25). These five start their own server (tests/serve.js); GAME=<folder> checks another copy
 node ../../pipeline/checks/run-all.mjs .   # the pipeline gates
 ```
+
+## Waiting
+
+One player, so nobody waits for a person: the wait was the bot farms. Until Dec 25, 2026 each rival farm played in
+front of you, one line a second. Counted over 40 two-year games a table size (`node tests/waiting.js 40 2`):
+
+| | 2 rivals | 3 rivals |
+|---|---|---|
+| Turns that are another farm's | 640 of 960 (67%) | 960 of 1,280 (75%) |
+| Before: watching rival farms | 80 s a game, 10.0 s a season | 120 s a game, 15.0 s a season |
+| Before: the longest single wait | 36 s | 50 s |
+| Before: lines shown, a second each | 74 of 67 letters | 111 of 67 letters |
+| Now: watching rival farms | 0 s | 0 s |
+| The night on your own lot (before and now) | 54 s a game | 54 s a game |
+
+Could everyone choose at the same time? Yes, and now they do: in a game started from the screen your farm plays last
+each season, so every rival has played by the time your morning card comes up. The card has one line a neighbour
+(what they lost, built and did at market, and their worth from last season to this), it waits for your tap, and a tap
+on a line opens that farm with everything it did. Nothing a rival does is hidden; nothing has to be sat through. The
+night on your own lot is still played out (about 7 s a season, "Skip the night" ends it): it is your farm, and it is
+the game's one moment of suspense. A first-time player found 10 of 10 rival lines were up for under 50 ms a letter,
+which is why they are now read at your own speed.
 
 ## Balance (Dec 20, 2026, 3-year games, 2 to 4 farms)
 
@@ -193,3 +222,11 @@ After contracts (Dec 21, 2026): $370 (10th $207, 90th $532), contract money $42 
 After Eternal mode, milestones and run-down farms (Dec 21, 2026): the season game is unchanged, to the dollar: $370
 (10th $207, 90th $532, max $785), broke 20 of 900, wins showman 28%, guard 32%, grower 41%. Eternal soak (`tests/soak-eternal.js
 12 20`, 2 to 4 all-bot farms for 20 years, farm 0 buying run-down farms in half the games): no errors or stalls; the save grows fast for 5 years then levels off (64 KB in year 1, 180 KB in year 8, 245 KB in year 20, largest 302 KB: graves, names, ribbons and fairs are trimmed each Spring); cash averages $91 in year 4, $735 in year 10 and $2,031 in year 20, and flocks settle at about 44 birds; a farm earns 43 of 52 milestones on average (39 to 47); none broke; 83 run-down farms bought and 77 sold.
+
+After the steps of Dec 25 and 26, 2026 (Less waiting, Why?, the fixes; the one rule change is that the wildlife survey
+counts a trapped predator): 300 games: $381 (10th $215, 90th $536, max $797), careful farms broke 16 of 900, contract
+money $43 a farm (was $42), birds lost 1.7 a farm, no errors or stalls, wins showman 28%, guard 30%, grower 44% (just
+before: $381, broke 15, showman 28%, guard 29%, grower 44%). 1,000 games: $387 (10th $228, 90th $544, max $768),
+careful farms broke 33 of 2,999, contract money $43, prize money $74, birds lost 1.7 a farm, 17% of predator visits
+ate something, no errors or stalls in 603 actions a game, wins showman 25%, guard 30%, grower 45%. The grower still
+wins most; that is as it was and is Andy's to weigh.

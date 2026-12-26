@@ -148,16 +148,16 @@ console.log(Object.keys(count).map(k => `${k} ${count[k]}`).join(', '), `· ${se
     // contracts go up in Spring; a first game holds the board back a season, so this farm is not a first game (pw.newFarm)
     await pg.tap('#nav [data-tab="board"]'); await pg.waitForTimeout(100);
     const cl = await pg.$$eval('#main .ctr .ctrline', e => e.map(x => x.textContent));
-    ok('phone', cl.length >= 3 && cl.every(t => /^Have by \w+ night: /.test(t)), `contracts: ${cl.length} say what they want in a sentence: ${cl[0] || ''}`);
+    ok('phone', cl.length >= 3 && cl.every(t => /^Have all by \w+ night:$/.test(t)), `contracts: ${cl.length} say what they want in a sentence: ${cl[0] || ''}`);
     const must = await pg.$$eval('#main .ctr .ctrmust span', e => e.map(x => x.textContent));
-    ok('phone', must.length >= 3 && must.every(t => /^[✓✗] .*you have \d/.test(t)), `contracts: each must says what you have: ${must[0] || ''}`);
+    ok('phone', must.length >= 3 && must.every(t => /^[✓✗] \S+ \w/.test(t)) && must.some(t => /\(you: \d+\)|to fix\)/.test(t)), `contracts: each must says what you have: ${must[0] || ''}`);
     await climb('a contract', '#main [data-a="why"][data-topic="contract"]');
     await pg.tap('#nav [data-tab="market"]'); await pg.waitForTimeout(100); await pg.tap('[data-a="go"]'); await pg.waitForTimeout(150);
     await climb('selling eggs', '#main [data-a="why"][data-topic="eggs"]');
     await pg.evaluate(() => { const d = document.querySelector('#main details[data-fold="buyb"]'); d.open = true; }); await pg.waitForTimeout(80);
-    const bt = await pg.$$eval('#main .buyrow .tell', e => e.map(x => x.textContent));
+    const bt = await pg.$$eval('#main .buytell .tell', e => e.map(x => x.textContent));
     ok('phone', bt.length >= 2 && bt.every(t => /Counts \$\d+ of the \$\d+ in your worth today\./.test(t)), `birds for sale: ${bt.length} say what they count: ${bt[0] || ''}`);
-    await climb('buying a bird', '#main .buyrow [data-a="why"][data-topic="buy"]');
+    await climb('buying a bird', '#main .buytell [data-a="why"][data-topic="buy"]');
     ok('phone', !errs.length, 'page errors: ' + errs.join('; '));
   } finally { await br.close(); srv.close(); }
   done();

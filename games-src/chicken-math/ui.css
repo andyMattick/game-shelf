@@ -675,3 +675,12 @@ details.more { margin: 6px 0; } details.more summary { min-height: 44px; display
 .signfull { display: block; padding: 6px 0; }
 .advice span:not(.open) { -webkit-line-clamp: 4; }
 .tchip { font-size: 12.5px; padding-right: 8px; }
+/* a shorter phone: the top block gives the farm 40% of the screen (tests/regress-phone-fit.js) */
+@media (max-height: 700px) { .todohead .tt b { -webkit-line-clamp: 2; } .advice span:not(.open) { -webkit-line-clamp: 2; } }
+@media (max-height: 600px) { .todohead .tt b { -webkit-line-clamp: 1; } .advice span:not(.open) { -webkit-line-clamp: 1; } }
+.tchip.more { padding-left: 10px; }
+/* the header stays two lines high on a phone, with the place button in it */
+@media (max-width: 699px) { #top .season { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 4px; align-items: center; } #top .season .si { grid-row: 1 / 3; font-size: 22px; } #top .season b { font-size: 16px; line-height: 1.15; } #top .season small { line-height: 1.15; } #top { gap: 4px; } #top .stat { min-width: 34px; } }
+.buytell { padding: 0 0 6px 48px; border-bottom: 1px dashed var(--line); } .birds .buyrow:has(+ .buytell) { border-bottom: 0; }
+/* only the Undo button of a message takes a tap: the rest lets a tap through to what is under it */
+.toast.hasundo { pointer-events: none; } .toast .undo { pointer-events: auto; }

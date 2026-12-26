@@ -21,7 +21,9 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   ok(/win/i.test(await pg.textContent('#coach .coachbox')), 'the tour starts with how you win');
   let steps = 0; while (await pg.$('#coach:not([hidden])') && steps < 10) { await pg.tap('#coach [data-a="tourNext"]'); steps++; }
   ok(steps === 5, `the tour has 5 steps (${steps})`);
-  const adv = await pg.textContent('.advice'); ok(/💡/.test(adv) && adv.length > 10, 'advice line: ' + adv.trim().slice(0, 80));
+  // 2026-12-25: in a first game one first-game note stands in for the 💡 line unless the line is a warning for tonight
+  // (the two together took the top third of a phone). So: a 💡 line or a note, with something to say.
+  const adv = await pg.textContent('#sub .advice, #sub .gnote'); ok(adv.trim().length > 10, 'advice line or first-game note: ' + adv.trim().slice(0, 80));
   ok(await pg.$('#sub .tchip'), 'threat chips list what is coming and when');
   // tonight's ground predator marked on the lot (force a fox forecast if tonight is quiet)
   await pg.evaluate(() => { const F = CM_UI.S.st.farms[0]; F.next = { type: 'fox', edge: 'field', roll: 3, col: 2, lo: 2, hi: 3 }; CM_UI.render(); });

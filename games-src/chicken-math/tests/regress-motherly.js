@@ -289,6 +289,7 @@ async function screen() {
     // at market: where do bought chicks go?
     await pg.evaluate(() => { const c = document.querySelector('#sheet [data-a="close"]'); if (c) c.click(); CM_UI.act({ t: 'go' }); CM_UI.U.tab = 'market'; CM_UI.render(); });
     await pg.waitForTimeout(150);
+    await pg.evaluate(() => document.querySelectorAll('#main details.fold:not([open]) > summary').forEach(s => s.click())); await pg.waitForTimeout(80);   // 2026-12-25: the market's sections are folded shut; open them as a tap on each heading does
     // the market's birds are in tabs now: the chick choice and the chicks are under Chicks
     { const ct = await pg.$('[data-a="btab"][data-btab="chicks"]'); if (ct) { await ct.click(); await pg.waitForTimeout(120); } }
     const to = await pg.$(`[data-a="chickTo"][data-id="${ids.clover}"]`);

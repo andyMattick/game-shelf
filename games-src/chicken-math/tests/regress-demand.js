@@ -55,6 +55,7 @@ else {
     if (SHOTS) await pg.screenshot({ path: `${SHOTS}/select-${t}.png` });
     const g = await pw.thumb(pg, '#main [data-a="pickSell"]'); const left = await pg.evaluate(() => CM_UI.S.st.farms[0].birds.filter(b => ['Ned', 'Pip'].includes(b.nm)).length);
     ok(g.ok && /\$\d+/.test(g.v.text) && left === 0, `${t}: two picked birds sold in one tap ("${(g.v || {}).text || ''}")`);
+    await pw.unfoldAll(pg);   // 2026-12-25: the market's sections are folded shut; open them as a tap on each heading does
     const s = await pw.thumb(pg, '#main [data-a="groupSell"]'); const ch = await pg.evaluate(() => CM_UI.S.st.farms[0].birds.filter(b => b.s === 'c').length);
     ok(s.ok && ch === 0, `${t}: at market, all the chicks in one tap ("${(s.v || {}).text || ''}")`);
   }

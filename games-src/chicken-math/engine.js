@@ -883,6 +883,7 @@ var CM = (function () {
     if (opt.allBots) st.farms[0].style = opt.style0 || styles[Math.floor(rnd(st) * 3)];
     st.market = { stock: {}, demand: 0, sold: 0 };
     st.px = newPx();
+    if (opt.meLast) st.meLast = true;
     st.order = seatOrder(st, 0);
     dawn(st);
     return st;
@@ -2093,7 +2094,8 @@ var CM = (function () {
   const actor = st => st.over ? null : st.order[st.turn];
   // who plays when, each season: the bot farms take turns to go first; a person's farm plays after them all, so the
   // screen can show what every neighbour did on one card and nobody waits (DECISIONS.md, 2026-12-25). All bots: as before.
-  function seatOrder(st, t) { const n = st.farms.length, o = st.farms.map((F, i) => (i + t) % n); return o.filter(i => st.farms[i].bot).concat(o.filter(i => !st.farms[i].bot)); }
+  // Only in a game started with { meLast: true } (the screen does); any other game keeps the plain rotation.
+  function seatOrder(st, t) { const n = st.farms.length, o = st.farms.map((F, i) => (i + t) % n); return st.meLast ? o.filter(i => st.farms[i].bot).concat(o.filter(i => !st.farms[i].bot)) : o; }
   function runOwners(F, k) { const out = []; for (const n of near(k)) { const o = homeAt(F, n); if (o && !F.lot[o].tr && !F.lot[o].pen && out.indexOf(o) < 0) out.push(o); } return out.sort(byKey); }
   function freeRoom(F) { return homes(F).filter(H => !H.pen).reduce((s, H) => s + Math.max(0, H.free), 0); }
   const NAME_RE = /^[A-Za-z][A-Za-z '\-]{0,13}$/;
@@ -2722,7 +2724,6 @@ var CM = (function () {
         const was = cleanOf(F, a.k), to = a.how === 'crew' ? CLEAN.crew : Math.round(a.score * 10) / 2;
         if (a.how === 'crew') money(F, -CLEAN.fee, 'upkeep');
         const now = cleanOut(st, F, a.k, to, a.how === 'self' && a.score >= 1);
-        if (a.how === 'self' && now < CLEAN.clean) delete F.lot[a.k].ct;   // a poor job by hand doesn't use up the season's clean: try again, or pay the crew (DECISIONS.md, 2026-12-25)
         if (a.how === 'self' && a.score >= 1) mcAdd(F, 'spk');
         ev(st, 'clean', pid, a.how === 'crew' ? `The clean-out crew did coop ${F.lot[a.k].L} ($${CLEAN.fee}): ${cleanOf(F, a.k).word} (${now} of 5).` : `You cleaned out coop ${F.lot[a.k].L}: ${cleanOf(F, a.k).word} (${now} of 5)${now > was.lvl ? `, up from ${was.lvl}` : ''}${a.score >= 1 ? '. Sparkling: no dirt tonight' : ''}.`, { quiet: pid !== 0, at: a.k, how: a.how, lvl: now, was: was.lvl, score: a.score });
         break;

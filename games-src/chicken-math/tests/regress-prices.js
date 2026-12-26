@@ -101,6 +101,7 @@ tryIt('feed', () => {
     for (let i = 0; i < 2; i++) { await pg.evaluate(() => CM_UI.act({ t: 'end', skip: [] })); await pw.toMyTurn(pg); }
     await pw.press(pg, '[data-a="tab"][data-tab="market"]', mobile);
     await pw.press(pg, '#main [data-a="go"]', mobile);
+    await pw.unfoldAll(pg);   // 2026-12-25: the market's sections are folded shut; open them as a tap on each heading does
     const board = await pg.$('#main .priceboard');
     if (!board) { fail(`${tag}: no price board at market`); }
     else {

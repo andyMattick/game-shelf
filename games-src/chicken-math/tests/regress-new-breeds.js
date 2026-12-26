@@ -204,6 +204,7 @@ async function screen() {
     await pg.evaluate(() => { const c = document.querySelector('#sheet [data-a="close"]'); if (c) c.click(); });
     await pg.evaluate(() => CM_UI.act({ t: 'go' }));
     await pg.evaluate(() => { CM_UI.U.tab = 'market'; CM_UI.render(); });
+    await pg.evaluate(() => document.querySelectorAll('#main details.fold:not([open]) > summary').forEach(s => s.click())); await pg.waitForTimeout(80);   // 2026-12-25: the market's sections are folded shut; open them as a tap on each heading does
     const txt = await pg.evaluate(() => document.getElementById('main').innerText.replace(/\s+/g, ' '));
     const m = txt.match(/\$(\d+) \+ \$(\d+) = \$(\d+)/);
     if (!m || +m[1] + +m[2] !== +m[3]) fail(`${tag}: the market doesn't show colour eggs as a sum (eating price + premium = price): "${txt.slice(0, 200)}"`); else ok(`${tag}: the market shows "${m[0]}"`);

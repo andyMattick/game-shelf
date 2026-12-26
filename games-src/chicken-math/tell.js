@@ -70,7 +70,7 @@ var CMTell = (function () {
   }
   function buyWords(x) {
     const now = `Counts $${x.v} of the $${x.p} in your worth today.`;
-    const later = x.it === 'rooster' ? 'Lays nothing: he makes his coop\'s eggs fertile.' : `${x.wait === 0 ? 'Lays' : x.wait === 1 ? 'From next season lays' : 'Two seasons on lays'} about ${x.e} eggs a season: $${x.d}.`;
+    const later = x.it === 'rooster' ? 'Lays nothing. He makes his coop\'s eggs fertile.' : `${x.wait === 0 ? 'Lays' : x.wait === 1 ? 'From next season lays' : 'Two seasons on lays'} about ${x.e} eggs a season: $${x.d}.`;
     return `${now} ${later}`;
   }
   // one of your own birds: what selling her does
@@ -125,7 +125,7 @@ var CMTell = (function () {
       return { ask: 'What would a predator take?', t: `${th ? `${CM.PRED[th.k].who.replace(/^a/, 'A')} comes tonight${th.edge ? ' from ' + CM.EDGE_N[th.edge] : ''}.` : 'Most nights something hunts here.'} One that gets in takes eggs, chicks or birds.`, next: ['birds', null, 'Why does losing a bird matter?'] }; },
     room: (st, F) => { const H = CM.homes(F), free = CM.freeRoom(F), all = H.reduce((s, x) => s + x.room, 0); return { ask: 'Why do I need room?', t: `Your coops have ${free} of ${all} places free. A crowded coop lays half and can lose birds.`, next: ['birds', null, 'Why keep more birds?'] }; },
     contract: (st, F, k) => { const c = st.ctr && st.ctr.cs.find(z => z.k === k); if (!c) return WHY.cash(st, F); const x = contract(st, F.id, c);
-      return { ask: `What does the ${x.n} want?`, t: `${x.line} ${x.you}`, next: ['ctrpay', k, 'What do I get for it?'] }; },
+      return { ask: 'What is this?', t: `A contract is a job with a prize. ${x.line} ${x.you}`, next: ['ctrpay', k, 'What do I get for it?'] }; },
     ctrpay: (st, F, k) => { const C = CM.CONTRACTS[k]; return { ask: 'What do I get for it?', t: `Signing is free. The best farm with every must gets $${C.prize}. Any other farm with them all gets $${C.fee}.`, next: ['cash', null, 'Why do I want the prize?'] }; },
     fair: (st) => ({ ask: 'What does a ribbon pay?', t: `1st in a class pays $${CM.PRIZE[0]}, 2nd $${CM.PRIZE[1]}. Best in Show pays $${CM.BIS} more.`, next: ['cash', null, 'Why does prize money matter?'] }),
     clean: (st, F, k) => { const c = CM.cleanOf(F, k), C = CM.CLEAN, L = (F.lot[k] || {}).L || '';

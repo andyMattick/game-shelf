@@ -197,8 +197,8 @@ const clipped = (pg, sel) => pg.$$eval(sel, es => es.filter(e => e.offsetParent 
     pg = await pw.page(br, 1280, 800, false, errs); await pw.newFarm(pg, srv.url);
     const svg = await box(pg, '.lotbox svg'), main = await box(pg, '#main'), bar = await box(pg, '#endbar');
     ok('fit', svg.y >= main.y - 1 && svg.b <= bar.y + 1, `the lot runs from ${Math.round(svg.y)} to ${Math.round(svg.b)}; its window from ${Math.round(main.y)} to ${Math.round(bar.y)}`); await shot(pg, 'desktop');
-    await pw.stage(pg, (st, F) => { F.next = { type: 'fox', edge: 'field', lane: 1 }; });
-    const svg2 = await box(pg, '.lotbox svg'); ok('fit', svg2.b <= bar.y + 1 && svg2.y >= main.y - 1, `with a fox from the field the lot runs to ${Math.round(svg2.b)}, past ${Math.round(bar.y)}`);
+    await pw.stage(pg, (st, F) => { F.next = { type: 'fox', edge: 'field', lane: 1 }; }); await pg.waitForTimeout(200);   // let the new picture settle
+    const svg2 = await box(pg, '.lotbox svg'), main2 = await box(pg, '#main'); ok('fit', svg2.b <= bar.y + 1 && svg2.y >= main2.y - 1, `with a fox from the field the lot runs from ${Math.round(svg2.y)} to ${Math.round(svg2.b)}; its window from ${Math.round(main2.y)} to ${Math.round(bar.y)}`);
     const bd = await pg.$$eval('#nav .badge', es => es.map(e => { const b = e.getBoundingClientRect(), i = e.parentElement.querySelector('span').getBoundingClientRect(); return Math.round(b.left - i.right); }));
     ok('wide', bd.length > 0 && bd.every(d => d < 24), `a tab's badge is ${bd.join(', ')} px from its picture`);
     await pg.click('#nav [data-tab="market"]'); await pg.waitForTimeout(100); await pg.click('[data-a="go"]'); await pg.waitForTimeout(200);

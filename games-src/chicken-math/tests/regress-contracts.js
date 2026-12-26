@@ -278,7 +278,11 @@ async function setUp(pg, fn, arg) { await pg.evaluate(fn, arg); await pg.waitFor
       if (await pg.$('#coach [data-a="tourEnd"]')) await pg.click('#coach [data-a="tourEnd"]');
       await pg.waitForTimeout(100);
       if (await pg.$('#main .ctrbtn')) fail(`${tag}: first game: the contracts button shows in Spring of year 1`);
-      await setUp(pg, () => { let st = CM_UI.S.st, n = 0; while (!st.over && n++ < 8000 && !(st.t >= 1 && CM.actor(st) === 0)) { const p = CM.actor(st); st = CM.apply(st, p, CMBot.act(st, p)); } CM_UI.S.st = st; CM_UI.S.seen = st.evN; CM_UI.U.queue = []; CM_UI.U.tab = 'lot'; CM_UI.render(); });
+      await setUp(pg, () => { let st = CM_UI.S.st, n = 0; while (!st.over && n++ < 8000 && !(st.t >= 1 && CM.actor(st) === 0)) { const p = CM.actor(st); st = CM.apply(st, p, CMBot.act(st, p)); }
+        // 2026-12-25: the bot that played my Spring signed up, which a first-game player cannot do in Spring (the board waits
+        // for Summer); the note is not shown to a farm that has signed its two, so its signatures come off here
+        for (const c of st.ctr.cs) c.sign = c.sign.filter(f => f !== 0);
+        CM_UI.S.st = st; CM_UI.S.seen = st.evN; CM_UI.U.queue = []; CM_UI.U.tab = 'lot'; CM_UI.render(); });
       const notes = [];
       for (let i = 0; i < 10; i++) { const n = await pg.$$eval('.gnote', xs => xs.filter(x => x.offsetParent).map(x => x.innerText.trim())); if (!n.length) break; notes.push(n[0]); if (/contract/i.test(n[0])) await pg.screenshot({ path: `${SHOTS}/first-note-${tag}.png` }); const b = await pg.$('.gnote [data-a="guideOk"]'); if (!b) break; await b.click(); await pg.waitForTimeout(80); }
       if (!notes.some(x => /contract/i.test(x))) fail(`${tag}: first game: no note about contracts by Summer of year 1: ${JSON.stringify(notes.map(x => x.slice(0, 40)))}`); else ok(`${tag}: first game: Summer note: ${notes.find(x => /contract/i.test(x))}`);

@@ -9,8 +9,9 @@
 //   start   the Start card comes every time, also the second time
 //   clock   a job's clock does not run before the first touch of that job (waited: the job's whole time and a second)
 //   finger  a finger drag across the roost rubs grime off (touch events, not a mouse)
-//   again   after a poor clean (below Clean, 4 of 5) the coop can still be cleaned this season, by hand or by the crew,
-//           and the result card has both buttons, working
+//   again   after a poor job (below Clean, 4 of 5) the coop can still be cleaned this season, by hand or by the crew:
+//           the poor job is not sent until you keep it (a coop is cleaned once a season, tests/regress-coop-clean.js);
+//           the result card has Try again, Pay the crew and Keep it, all working, and Keep it does clean the coop
 //   taps    a dozen more taps, 60 ms apart, where the straw patches were: cash and the lot do not change, and the
 //           result card is still up
 //   undo    a building says "Undo" for a few seconds, and Undo gives the money and the square back
@@ -68,7 +69,9 @@ let fails = 0; const ok = (k, c, m) => { if (!c) { fails++; console.log(`FAIL: $
     // ---- a poor clean leaves the season's clean open
     ok('again: a poor clean can be done again', f1.lvl < 4 && !f1.self && !f1.crew, `coop at ${f1.lvl} of 5; by hand: ${f1.self || 'allowed'}; the crew: ${f1.crew || 'allowed'}`);
     const btns = await pg.evaluate(() => [...document.querySelectorAll('#minigame .mgcard button')].filter(b => !b.disabled).map(b => b.dataset.a));
-    ok('again: the result card offers both', btns.indexOf('mgAgain') >= 0 && btns.indexOf('mgSkip') >= 0, `working buttons: ${btns.join(', ')}`);
+    ok('again: the result card offers all three', btns.indexOf('mgAgain') >= 0 && btns.indexOf('mgSkip') >= 0 && btns.indexOf('mgKeep') >= 0, `working buttons: ${btns.join(', ')}`);
+    await pg.waitForTimeout(700); await pg.evaluate(() => document.querySelector('#minigame [data-a="mgKeep"]').click()); await pg.waitForTimeout(200);
+    const f2 = await farm(); ok('again: Keep it cleans the coop, once', f2.lvl >= f1.lvl && !!f2.self, `coop ${f1.lvl} → ${f2.lvl} of 5; by hand again: ${f2.self || 'allowed'}`);
     await pg.evaluate(() => Chores.close()); await pg.waitForTimeout(700); await pg.evaluate(() => CM_UI.closeSheet());
     // ---- Undo on a building
     const g0 = await farm();

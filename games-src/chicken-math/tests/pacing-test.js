@@ -23,7 +23,10 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   // 1. the opening news at normal speed
   if (!(await waitTurn(60000))) { console.log('never reached the player\'s turn'); fail++; }
   // 2. end the season and watch the evening at normal speed
-  await pg.evaluate(() => { window.__beats.length = 0; CM_UI.act({ t: 'end', skip: [] }); });
+  // 2026-12-26: this used to ask for 5 beats or more, which the rival farms' lines always supplied. They are gone
+  // (a quiet night has two lines and two cards), so the count asked for is now the night's own: one beat for every
+  // thing the game queued to show, a fox's visit among them, and still none of them rushed.
+  const queued = await pg.evaluate(() => { const F = CM_UI.S.st.farms[0]; F.next = { type: 'fox', edge: 'field', roll: 3, col: 2, lo: 2, hi: 3 }; window.__beats.length = 0; CM_UI.act({ t: 'end', skip: [] }); return CM_UI.U.queue.length + (CM_UI.U.animating || !document.getElementById('news').hidden ? 1 : 0); });
   if (!(await waitTurn(90000))) { console.log('never came back to the player'); fail++; }
   const beats = await pg.evaluate(() => window.__beats);
   const gaps = beats.slice(1).map((x, i) => Math.round(x.t - beats[i].t));
@@ -31,7 +34,8 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   const tooFast = gaps.filter(g => g < 250).length;
   console.log(`normal speed: ${beats.length} beats over ${Math.round((beats[beats.length - 1].t - beats[0].t) / 1000)} s; ${rivalBeats} news lines; median gap ${gaps.slice().sort((a, b) => a - b)[gaps.length >> 1]} ms; gaps under 250 ms: ${tooFast}`);
   for (const x of beats.slice(0, 8)) console.log('   ', x.txt);
-  if (beats.length < 5 || tooFast > beats.length / 4) { console.log('FAIL: the night is not shown step by step'); fail++; }
+  console.log(`queued for the night: ${queued}`);
+  if (queued < 3 || beats.length < queued || tooFast > beats.length / 4) { console.log('FAIL: the night is not shown step by step'); fail++; }
   // 3. Skip: from the end of a season to the player's turn, fast
   // (the fair and morning cards wait for a tap, so tap past one if it is up, as a player would)
   await pg.evaluate(() => CM_UI.act({ t: 'end', skip: [] })); await pg.waitForTimeout(300);

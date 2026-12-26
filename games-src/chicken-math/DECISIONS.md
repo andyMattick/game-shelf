@@ -650,3 +650,65 @@ New player, same test, after: crowded 0% in every season; 0 birds processed; an 
 $47 and is worth $253 after 6 seasons (was $211), eggs only $245 (was $233), following all the advice $256 (was $219).
 Sim, 300 games before → after: worth $370 → $381 (10th $207 → $214, 90th $532 → $539), careful
 farms broke 20 → 15 of 900, errors 0 → 0; wins showman 28% → 28%, guard 32% → 29%, grower 41% → 44%.
+
+## Dec 25 and 26, 2026: the steps that were never done (Less waiting, Why why why, Fix; Balance and Every test again)
+
+A first-time player on a phone wrote down 20 places where they got lost, and a judge who saw only pictures listed 19
+faults. The player's three worst: "I did not know how to win"; the coop-cleaning clock ran out before it was read, the
+poor result used up the season's clean, and taps meant for the game built a $15 brooder; the neighbours' turns were
+"eight actions in one sentence for a second". Andy, Dec 24: "You don't get to choose which steps we use." The calls
+below are the builder's, made under "You make all calls" (Dec 20). Each one is Andy's to overrule.
+
+| Call | Why |
+|---|---|
+| **How you win is said four times before the first tap that matters**: on the start screen, on the setup screen, on the first morning card and as the first step of the tour. The header always shows your place and your worth; a tap opens the standings. | "I did not know how to win." The goal was only on the end screen. |
+| **The tour no longer starts by itself.** It is in the menu ("Show the tour", 5 steps). A finished game still marks the player as returning. | The first card now carries the goal, and a box over the lot took the first taps. In a first game the notes still come one at a time. |
+| **In a game started from the screen your farm plays last each season** (`meLast`); the bot farms still take turns to go first among themselves. The engine's plain rotation is unchanged for every other game (all-bot games, the tests, old saves). | So every neighbour has played before your morning card, and the card can say what each did. Measured with a bot in your seat, 150 three-year games on the same seeds: in the plain rotation seat 0 ends worth $392 and the others $394, and seat 0 wins 27%; playing last it ends worth $380 and the others $399, and wins 23%. That is inside the noise of 150 games (about $10 either way); if it is real it is against the player, not for. Numbers under "Waiting" in README.md. |
+| **Rival turns are not played line by line.** The morning card has one line a neighbour (what they lost, built and did at market, and their worth from last season to this), and a tap on a line shows that farm and everything it did. | "I could not follow the neighbours": 10 of 10 lines were up for under 50 ms a letter. Watching them was the longest wait in the game. |
+| **Every Skip says what it skips**: "Skip the night", "Skip to my turn". The season card has none. | "I never pressed it, for fear of skipping the season." |
+| **The last season says so**: on its morning card ("Last season. What you hold tonight is your score") and at market, where anything that pays back "next season" says it is too late. | "Nothing told me the last season was the last." |
+| **The cleaning job opens on a Start card every time, and each of its four clocks starts on your first touch.** | The clock ran while the instructions were being read. |
+| **A cleaning job that would not reach Clean (4 of 5) is not sent.** The card says where it would leave the coop, worked out on a copy of the game, with three buttons: Try again (free), Pay the crew, Keep it. The engine's rule is untouched: a coop is cleaned once a season. | "My one clean was wasted." First the engine rule was changed (a poor job did not count); that broke the rule tests/regress-coop-clean.js guards, so it was taken back and the choice moved to the card. |
+| **Taps cannot fall through a job**: a result card ignores taps for 1.2 seconds (its ✕ is exempt), the lot ignores taps for half a second after a job closes by its button, and a building or upgrade can be undone from its message until you do anything else. Only the Undo button of a message takes a tap; the rest of it lets the tap through. | A dozen taps meant for straw closed the result and bought a brooder. Undo is for the tap that still lands wrong. |
+| **The market trip is one press**: "The usual trip" sells the hatching dozens and the eggs and buys tonight's feed, and says first what comes in and goes out (played on a copy). Eggs and feed stay open; the stall, hatching and colour eggs, selling birds, buying birds, farm animals and prices fold shut under headings that say what is inside. | "The same four presses on a page fifteen screens long." It measured 11.7 phone screens. |
+| **Why?** (`tell.js`). 22 kinds of question, each on the choice it is about: your place, the usual trip, feed, a bird for sale, selling a bird, a bird nobody wants, an old hen, time with a bird, a building, a predator, room, a contract and its pay, the fair, cleaning, hatching. One answer at a time; the button for the next answer is the next question; five answers at most; the last is always "The farm worth the most after Winter of year N wins." Every number comes from the engine, on a copy. No sentence is over 15 words. Plain facts (cash, eggs, feed, the season) have none. | Andy: explain it "as if to a 5 year old who can't stop asking why, why, why". |
+| **A bird for sale says what she is worth now and later**: "Counts $4 of the $7 in your worth today. From next season lays about 9 eggs a season: $5." Why? goes on to when she pays for herself, counting eggs less her share of feed (a bag feeds six birds), and says "too late" when the seasons left are too few. A bird of yours says what the dealer pays, what she counts and what keeping her earns; "Why does nobody pay more?" says no farm is looking for her kind. | The brief for the step: "say what a bird is worth now, later, and why nobody wants it." "She is worth about $4 the moment she is mine ... Nowhere said." |
+| **Building options say what they do to you**: "Cash $70 → $64. Worth $141 → $138." | Half a building's cost stays in your worth; nothing said so. |
+| **A contract card is sentences**: "Have all by Fall night:", then each must with what you have ("✗ 3 show birds (you: 1)"), then "With all: best farm $24, others $6." Under 60 words a card. When you have signed your two, the other cards say so in place of a dead "Sign up" button. After judging, the card says which must you missed. | "I signed by guessing": the chips had no key. |
+| **The wildlife survey counts a predator caught in a trap** (rule change). | Its own text says "fences, traps, locks, netting": a trap did not count. It makes that one contract a little easier for farms that trap: contract money in 300 bot games went $42 to $43 a farm. |
+| **The fair has a "Pack the crate" button** at the top of its tab, naming who goes in; the tab says what 1st, 2nd and Best in Show pay. | The to-do said "Pack the crate" and there was nothing to press; no prize was named. |
+| **The advice says what helps when nothing fits**: with a coop or run on the edge square a predator steps onto, it says a night watch or a dog's kennel beside it guards it, and an empty edge square says a coop or run there leaves no room for a fence on that side. The action comes first in the line. | "Put a fence or trap between the south road and what it would reach": there was no square between. |
+| **The top of the screen**: the warnings show on the Lot only, in two rows at most (one on a phone 700 pixels high or less), tonight's first, the rest behind "+2 more"; the header is two lines; a first-game note stands in for the 💡 line unless the line is a warning for tonight; the to-do list opens over the lot; at night the news line sits in a strip above the lot; pop-up messages and "Saved" sit just above the bottom button. | The top block took 295 of 844 pixels on every tab, and messages lay over the farm. The farm keeps 40% of a 393x672 and a 375x505 screen (tests/regress-phone-fit.js). |
+| **The header stays on the evening** until the next morning's card. | "The fair result showed the next season's header, then the game went back." |
+| **Words**: dirt is "It gets dirtier every night: about 1 of 5 tonight, so Dirty in about 2 seasons if left"; a price that did not move is "held at $7"; "1 season selling"; a ticked "Time with the birds" says the visits were made; a coop's own card no longer starts "Beside coop A"; the cold snap card says what it does and that bedding is already on the bills; "Process her for the table: you get $3". | Each was a line the player could not act on or that was no longer true. |
+| **On a computer** the whole lot fits between the bars, text is at most 680 pixels wide, and a tab's badge sits by its picture. | "The farm does not fit in the window." |
+| **Small things**: the menu's buttons are one width with their notes under the label; the length buttons read "Short" over "2 years · 20 min"; "New game" is also under the final worth; the side labels on the lot sit between the way-in marks; the "3 OPEN" badge is larger; the weight slider is brick red; the egg job says what the red dot is; the predator card folds its small print under "More about a fox". | The judge's faults 9, 10, 13, 14, 15, 18, 19 and 8. |
+
+Left as it is, with the reason:
+
+- **The bird card and the coop card are still long** (judge, fault 8). Every line on them is a choice or a fact a test
+  reads; folding them hides choices. Only the predator card was folded.
+- **Two birds can share one square on the lot** (fault 9). A tap on the square already opens the coop's list of birds
+  by name; making each bird bigger means a bigger lot.
+- **Nothing says when dirt cost a bird a heart** (player, L16). The engine does not record why a heart was lost; the
+  coop card now says how fast dirt comes and what it does.
+- **The season report is not cut to three lines** (fault 6). Its button now stays on screen; which lines matter is
+  Andy's call.
+- **The grooming stall does not name the prize** (L15); the Fair tab does.
+- **On a short phone the to-do head and the 💡 line are still cut** (2 lines at 672 pixels, 1 at 505; a tap opens the
+  rest). Showing them whole takes the farm under 40% of the screen there.
+- **No word list for pullet, cockerel, broody, Sex-link** (L8). The ⓘ on each bird for sale says what she is; a
+  list of words is one more thing to read.
+- **A hen's box in the egg job can be half empty** (fault 13). It shows her eggs only; the red dot now has its line.
+
+Checks changed (none loosened): tests/explain.js (the tour opens from the menu, 5 steps, the first about winning; a 💡
+line or a first-game note); tests/pacing-test.js (it asked for 5 beats, which the rivals' lines supplied; it now asks
+for one beat for every thing the night queued, a fox's visit among them, none rushed); tests/pw.js and six
+market tests open the folded sections before they look inside; tests/regress-contracts.js takes the bot's signatures
+off the farm before it looks for the first-game note.
+
+Balance after all of it (tests/sim.js): 300 games $381 a farm, 16 of 900 careful farms broke (just before: $381, 15);
+1,000 games $387, 33 of 2,999 broke, wins showman 25%, guard 30%, grower 45%. No errors or stalls.
+
+Open for Andy: whether the player should play last (the measured cost is above); whether a poor cleaning job should
+count at all; which lines of the season report matter; whether the tour should come back by itself for a first game.

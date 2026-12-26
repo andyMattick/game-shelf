@@ -33,7 +33,8 @@ var Chores = (function () {
     return el;
   }
   function stop() { if (G && G.timer) clearInterval(G.timer); }
-  function close() { stop(); G = null; if (UI()) UI().U.hold = now() + 500; const el = root(); el.hidden = true; el.innerHTML = ''; el.className = ''; if (UI() && UI().S) UI().render(); }
+  // (a close by the ✕ in the head is a deliberate tap, away from where the job was played: no wait after it)
+  function close(byHead) { stop(); G = null; if (UI()) UI().U.hold = byHead === true ? 0 : now() + 500; const el = root(); el.hidden = true; el.innerHTML = ''; el.className = ''; if (UI() && UI().S) UI().render(); }
   const open = () => !!G;
 
   // ---------- collecting the eggs ----------
@@ -187,16 +188,25 @@ var Chores = (function () {
     if (jobFrac(G.step) >= 1 && !G.moving) { G.moving = true; const s = G.step; setTimeout(() => { if (G && G.kind === 'clean' && G.phase === 'play' && G.step === s) { G.moving = false; nextJob(); } }, 120); }
     drawClean();
   }
-  function finishClean() {
-    stop(); G.phase = 'done'; G.doneAt = now();
+  function finishClean(keep) {
+    stop(); G.phase = 'done'; G.doneAt = now(); G.pending = false;
     const score = Math.round(G.frac.reduce((s, x) => s + x, 0) / JOBS.length * 100) / 100, L = me().lot[G.k].L;
-    const a = { t: 'clean', k: G.k, how: 'self', score }, why = CM.check(st(), 0, a), ok = !why && UI().act(a, true), c = CM.cleanOf(me(), G.k);
+    const a = { t: 'clean', k: G.k, how: 'self', score }, ticks = JOBS.map((j, i) => `${j.icon} ${j.n} ${Math.round(G.frac[i] * 100)}%`).join(' · ');
+    // A coop is cleaned once a season (the engine's rule). So a job that would not reach Clean is not sent yet: the
+    // card says where it would leave the coop (worked out on a copy), and you try again, pay the crew or keep it.
+    if (!keep && !CM.check(st(), 0, a)) {
+      let w = null; try { w = CM.cleanOf(CM.apply(st(), 0, a).farms[0], G.k); } catch (e) { w = null; }
+      if (w && !w.clean) {
+        G.pending = true; G.result = cleanCard(`This job would leave coop ${L} ${w.word} (${w.lvl} of 5)`, [ticks, 'Nothing is used up yet: a coop is cleaned once a season. Try again, pay the crew, or keep this.'], `Keep it: ${w.word} (${w.lvl})`);
+        return drawClean();
+      }
+    }
+    const why = CM.check(st(), 0, a), ok = !why && UI().act(a, true), c = CM.cleanOf(me(), G.k);
     if (ok && score >= 1) snd('sparkle'); else if (ok) snd('splash');
-    const ticks = JOBS.map((j, i) => `${j.icon} ${j.n} ${Math.round(G.frac[i] * 100)}%`).join(' · ');
     G.result = ok ? cleanCard(`Coop ${L}: ${c.word} (${c.lvl} of 5)`, [ticks,
       score >= 1 ? 'A perfect job: it sparkles, so it gets no dirtier tonight. ✨' : c.lvl > G.was ? `Up from ${G.was}. Finish every job in time for Spotless (5).` : `No cleaner than before (${G.was}). Finish more of each job for a better score.`,
-      c.clean ? 'A clean coop lays a little more, its birds sit a heart higher, and fewer fall ill.' : 'Not Clean yet (4 or 5). Nothing is used up: try again now, or pay the crew.',
-      c.due || c.overdue ? `It needs Fine (${CM.CLEAN.keep}) or better to count as this year's clean-out.` : 'This year\'s clean-out is done.'], !c.clean)
+      c.clean ? 'A clean coop lays a little more, its birds sit a heart higher, and fewer fall ill.' : 'Not Clean yet (4 or 5). It is cleaned for this season.',
+      c.due || c.overdue ? `It needs Fine (${CM.CLEAN.keep}) or better to count as this year's clean-out.` : 'This year\'s clean-out is done.'])
       : cleanCard('Not cleaned', [why || 'It is not your turn.']);
     drawClean();
   }
@@ -211,7 +221,7 @@ var Chores = (function () {
   }
   function cleanCard(head, lines, again) {
     const crew = CM.check(st(), 0, { t: 'clean', k: G.k, how: 'crew' });
-    return `<div class="scorecard"><h3>${esc(head)}</h3>${lines.filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}</div><div class="row">${again ? `<button class="btn go" data-a="mgAgain" type="button">🧹 Try again (free)</button><button class="btn" data-a="mgSkip" type="button"${crew ? ' disabled' : ''}>Pay the crew: $${CM.CLEAN.fee} for Clean (4)</button>` : ''}<button class="btn${again ? '' : ' go'}" data-a="mgClose" type="button">Done</button></div>`;
+    return `<div class="scorecard"><h3>${esc(head)}</h3>${lines.filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}</div><div class="row">${again ? `<button class="btn go" data-a="mgAgain" type="button">🧹 Try again (free)</button><button class="btn" data-a="mgSkip" type="button"${crew ? ' disabled' : ''}>Pay the crew: $${CM.CLEAN.fee} for Clean (4)</button>` : ''}${again ? `<button class="btn" data-a="mgKeep" type="button">${esc(again)}</button>` : '<button class="btn go" data-a="mgClose" type="button">Done</button>'}</div>`;
   }
   function waterer() {
     const w = G.washed / WASH;
@@ -274,7 +284,7 @@ var Chores = (function () {
   function onClick(e) {
     const t = e.target.closest('[data-a]'); if (!t || t.disabled || !G) return;
     e.stopPropagation();
-    if (G.phase === 'done' && G.doneAt && now() - G.doneAt < 1200) return;   // a tap meant for the game, landing on the result that took its place
+    if (G.phase === 'done' && G.doneAt && now() - G.doneAt < 1200 && !t.closest('.mghead')) return;   // a tap meant for the game, landing on the result that took its place
     switch (t.dataset.a) {
       case 'egg': tapEgg(+t.dataset.i); break;
       case 'shoo': shoo(); break;
@@ -282,9 +292,10 @@ var Chores = (function () {
       case 'mgSkip': if (G.kind === 'eggs') skipEggs(); else skipClean(); break;
       case 'wash': wash(); break;
       case 'straw': layStraw(+t.dataset.spot); break;
+      case 'mgKeep': if (G.kind === 'clean' && G.pending) finishClean(true); break;
       case 'mgAgain': { const k = G.k; stop(); G = null; clean(k); break; }
       case 'mgNext': { const k = t.dataset.k; stop(); G = null; eggs(k); break; }
-      case 'mgClose': close(); break;   // mid-game: nothing is collected, the eggs still wait
+      case 'mgClose': close(!!t.closest('.mghead')); break;   // mid-game: nothing is collected, the eggs still wait
     }
   }
   return { eggs, clean, close, open };
