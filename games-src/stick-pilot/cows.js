@@ -31,6 +31,7 @@
   const city = i => F.G.B.cities[i].n, ago = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`, hearts = n => `${n} heart${n === 1 ? '' : 's'}`;
   function news() {
     const g = F.G, B = g.B, me = g.me;
+    if (g.n > B.news.length) g.n = B.news.length; // came in in the middle: the old news is dropped
     while (B.news.length > g.n) { const n = B.news[g.n++], w = n.by != null ? F.who(n.by) : '', mine = me && n.by === me;
       if (n.k === 'heart') { big(mine ? 'YOU TOOK A HEART!' : `${w} took a heart!`, n.n ? `${n.n} left in that ship. The beam did not fire` : 'That was the last one', 2.8, 'good'); if (mine) { medal('heart'); medal(n.jump ? 'silk' : 'stay'); if (!n.n) medal('last'); } }
       else if (n.k === 'shipDown') { const l = B.ships.filter(s => s.hearts > 0).length; big('IT IS COMING DOWN!', l ? `${l} mother ship${l > 1 ? 's' : ''} to go` : 'That was the last of them', 3.4, 'good'); }
@@ -172,7 +173,7 @@
     const h = B.ships.reduce((a, s) => a + s.hearts, 0), T = me && B.tally[me], n = R.cities(B).length; if (B.win) return `Every mother ship is down after ${ago(B.endT)}, with ${n} cit${n === 1 ? 'y' : 'ies'} standing and ${B.pool} plane${B.pool === 1 ? '' : 's'} left.`;
     return `${B.why === 'cities' ? 'The last city was wrecked' : 'You ran out of planes'} after ${ago(B.endT)}. The mother ships had ${h} heart${h === 1 ? '' : 's'} left.${T && !T.rams ? ' You never flew into a belly. Only that takes a heart: wait just below the ship, and climb into the light when the clock gets to zero.' : B.why === 'planes' ? ' Each city builds planes, and so do ten people saved. A crash costs one and takes no heart.' : ' Each beam wrecks two buildings. A plane in the belly stops the beam as well as taking a heart.'}`; }
   function results(g) {
-    const B = g.B; meNow = g.me; const t = table(B, g.me), y = why(B, g.me), s = story(B); if (g.net) { const n = g.net; F.stop(); return n.results(B, `${t}<h3 class="sec">What happened</h3>${s}`, y, B.win ? 0 : 1); }
+    const B = g.B; meNow = g.me; if (g.net && B.win && !g.watch) { S.won[g.map] = Math.min(S.won[g.map] || 1e9, Math.round(B.endT)); S.best = Math.max(S.best, Math.min(4, g.map + 2)); save(); } const t = table(B, g.me), y = why(B, g.me), s = story(B); if (g.net) { const n = g.net; F.stop(); return n.results(B, `${t}<h3 class="sec">What happened</h3>${s}`, y, B.win ? 0 : 1); }
     const m = g.map, ok = B.win, first = ok && !S.won[m]; if (ok) { S.won[m] = Math.min(S.won[m] || 1e9, Math.round(B.endT)); S.best = Math.max(S.best, Math.min(4, m + 2)); if (Object.keys(S.won).length === 4) S.medals.all = 1; } const next = ok && m < 3 ? m + 1 : m; S.map = next; save(); F.stop(); K.backdrop(1);
     K.show(`<h2>${ok ? m === 3 ? 'They went without the cows' : `${R.MAPS[m].n} is safe` : `${R.MAPS[m].n} is lost`}</h2><p>${y}</p>${first && m < 3 ? `<p><b>Open now: ${R.MAPS[m + 1].n}.</b> ${R.MAPS[m + 1].t}</p>` : ''}<p class="row"><button class="go" id="b1">${ok && m < 3 ? `On to ${R.MAPS[next].n}` : ok ? 'Again' : 'Try again'}</button><button id="b2">Back to the maps</button></p><h3 class="sec">What happened</h3>${s || '<p>Nothing much.</p>'}<h3 class="sec">Who did what</h3>${t}`, 'mid'); K.on('b1', () => solo(next)); K.on('b2', home); }
 

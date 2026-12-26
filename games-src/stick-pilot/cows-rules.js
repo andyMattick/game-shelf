@@ -138,8 +138,8 @@
       else if (s.st === 'fire') { s.ft += DT; if (s.ft > .4 && !s.zap) { s.zap = 1; const l = c.b.filter(b => b.hp > 0).sort((a, b) => Math.abs(a.x - s.x) - Math.abs(b.x - s.x)).slice(0, SHIP.wreck); say(B, 'beam', { s: s.i, c: c.i, n: l.length }); for (const b of l) wreck(B, c, b, 'beam'); } if (s.ft > SHIP.fire) { s.st = 'wait'; s.clock = full(B, s); } }
       else if (s.st === 'hurt') { if ((s.ft += DT) > 2) s.st = 'wait'; } } }
   function build(B) { // every living city builds a plane every so many seconds, for everybody
-    for (const c of B.cities) if (alive(c) && (c.bar += DT) >= mapOf(B).build) { c.bar = 0; B.pool++; c.built = B.t; say(B, 'plane', { c: c.i }); }
-    const l = B.planes.filter(p => B.given[p.id] === p.lives && (p.st === 'gun' || (p.st === 'gone' || p.st === 'chute') && p.burn >= BACK)).sort((a, b) => (a.lostT || 0) - (b.lostT || 0)); for (const p of l) if (B.pool > 0 && cities(B).length) { B.pool--; B.given[p.id]++; } }
+    for (const c of B.cities) if (alive(c) && (c.bar += DT) >= mapOf(B).build && B.auth) { c.bar = 0; B.pool++; c.built = B.t; say(B, 'plane', { c: c.i }); }
+    if (!B.auth) return; const l = B.planes.filter(p => B.given[p.id] === p.lives && (p.st === 'gun' || (p.st === 'gone' || p.st === 'chute') && p.burn >= BACK)).sort((a, b) => (a.lostT || 0) - (b.lostT || 0)); for (const p of l) if (B.pool > 0 && cities(B).length) { B.pool--; B.given[p.id]++; } }
 
   // ---------- saucers, and the people and cows they came for ----------
   function launch(B) {
@@ -173,7 +173,7 @@
       if (c.st === 'walk') { const x = c.x + c.d * (c.k === 'cow' ? .8 : 2) * DT, near = nearestTown(B, c); if (Math.abs(x - near.x) > (c.k === 'cow' ? 295 : 160) && (x - near.x) * c.d > 0 || c.k === 'cow' && Math.abs(x - near.x) < 176 && (x - near.x) * c.d < 0 || wet(B, x + c.d * 6)) c.d = -c.d; else c.x = x; c.y = ground(B, c.x); }
       else if (c.st === 'chute') { c.y -= FALL * DT; c.x += wind(B) * .5 * DT; if (c.y <= ground(B, c.x)) { if (wet(B, c.x)) c.x += Math.sign(nearestTown(B, c).x - c.x) * 40 * DT; else c.st = 'walk'; c.y = ground(B, c.x); } }
       else if (c.st === 'up' && !B.saucers.some(s => s.i === c.by && s.hp > 0)) c.st = 'chute'; }
-    if (B.t > B.breed) { B.breed = B.t + 9; if (B.beasts.filter(c => c.k === 'cow').length < mapOf(B).cows) born(B, 'cow'); else if (B.beasts.filter(c => c.k === 'man').length < 3 * cities(B).length) born(B, 'man'); } }
+    if (B.t > B.breed && B.auth) { B.breed = B.t + 9; if (B.beasts.filter(c => c.k === 'cow').length < mapOf(B).cows) born(B, 'cow'); else if (B.beasts.filter(c => c.k === 'man').length < 3 * cities(B).length) born(B, 'man'); } }
   const nearestTown = (B, c) => { let r = B.cities[0], d = 1e9; for (const q of B.cities) { const e = Math.abs(q.x - c.x); if (e < d) { d = e; r = q; } } return r; };
 
   // ---------- everything that flies on its own ----------
@@ -252,7 +252,7 @@
   const NONE = {};
   function step(B, inputs) {
     if (B.over) return; const was = B.t; B.t += DT; if (was < LATE && B.t >= LATE) say(B, 'late');
-    ships(B); launch(B); saucers(B); beasts(B);
+    ships(B); if (B.auth) launch(B); saucers(B); beasts(B);
     for (const p of B.planes) if (owns(B, p)) fly(B, p, p.bot || (inputs && inputs[p.id] === 'bot') ? think(B, p) : (inputs && inputs[p.id]) || NONE);
     shots(B); build(B); if (B.auth) judge(B); }
   function judge(B) { // win: every mother ship is down. Lose: no cities, or an empty pool and nobody flying
@@ -262,19 +262,19 @@
   // ---------- one device's word about the world, for the others ----------
   const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
   function pack(B, hi) {
-    return { t: r2(B.t), hi, po: B.pool, ca: B.caught, gv: B.given, nu: r1(B.nextUp), br: r1(B.breed), se: B.sent, id: B.ids, win: B.win, why: B.why, et: r1(B.endT), ov: B.over ? 1 : 0, y: B.tally, lg: B.log.slice(-30), nn: B.news.length, nw: B.news.slice(-14),
+    return { t: r2(B.t), hi, po: B.pool, ca: B.caught, gv: B.given, nu: r1(B.nextUp), br: r1(B.breed), se: B.sent, id: B.ids, win: B.win, why: B.why, et: r1(B.endT), ov: B.over ? 1 : 0, y: B.tally, lg: B.log.slice(-30), nn: B.news.length + (B.nb || 0), nw: B.news.slice(-14),
       c: B.cities.map(c => [r1(c.bar), r1(c.dead), c.b.map(b => b.hp)]), s: B.ships.map(s => [s.c, r1(s.x), r1(s.y), s.hearts, s.st, r2(s.clock), r2(s.ot), s.more, s.held, s.w, s.fuel, r2(s.ft), r2(s.dare), s.took || 0, s.zap || 0, s.seen || 0, r1(s.at), r1(s.down || 0)]),
       u: B.saucers.map(s => [s.i, s.k, r1(s.x), r1(s.y), r1(s.vx), r1(s.vy), s.hp, s.home, s.tg, s.load.map(q => [q.i, q.k]), r1(s.cd), r1(s.wait), s.c == null ? -1 : s.c, s.b == null ? -1 : s.b, s.tp || '', r1(s.died || 0)]), b: B.beasts.map(c => [c.i, c.k === 'cow' ? 1 : 0, 'wuc'['walk,up,chute'.split(',').indexOf(c.st)], r1(c.x), r1(c.y), c.d, c.by || 0]) }; }
-  function unpack(B, S, first) { // take it, carry it on to now, and lay on top what this device did that the other one has not seen yet
+  function unpack(B, S, first, more) { // take it, carry it on to now, and lay on top what this device did that the other one has not seen yet
     const now = B.t, old = {}; for (const s of B.saucers) old[s.i] = s; const oldS = B.ships, news = B.news.length;
     B.pool = S.po; B.caught = S.ca; B.given = Object.assign({}, S.gv); B.nextUp = S.nu; B.breed = S.br; B.sent = S.se; B.ids = S.id; B.win = S.win; B.why = S.why; B.endT = S.et; B.tally = JSON.parse(JSON.stringify(S.y)); B.log = S.lg.slice();
     S.c.forEach((c, i) => { const q = B.cities[i]; q.bar = c[0]; q.dead = c[1]; c[2].forEach((h, j) => { if (h < q.b[j].hp) { q.b[j].jolt = now; if (h <= 0) q.b[j].gone = first ? -99 : now; } q.b[j].hp = h; }); });
     S.s.forEach((s, i) => { const o = oldS[i], j = s[3] < o.hearts; [o.c, o.x, o.y, o.hearts, o.st, o.clock, o.ot, o.more, o.held, o.w, o.fuel, o.ft, o.dare, o.took, o.zap, o.seen, o.at, o.down] = s; if (j && !first && now - (o.jolt || -9) > 2) o.jolt = now; });
     B.saucers = S.u.map(u => { const o = old[u[0]], s = { i: u[0], k: u[1], x: u[2], y: u[3], vx: u[4], vy: u[5], hp: u[6], home: u[7], tg: u[8], load: u[9].map(q => ({ i: q[0], k: q[1] })), cd: u[10], wait: u[11], died: u[15] }; if (u[12] >= 0) s.c = u[12]; if (u[13] >= 0) s.b = u[13]; if (u[14]) s.tp = u[14]; if (o) { s.spark = o.spark; s.fired = o.fired; s.cd = o.cd; } return s; });
     B.beasts = S.b.map(b => ({ i: b[0], k: b[1] ? 'cow' : 'man', st: { w: 'walk', u: 'up', c: 'chute' }[b[2]], x: b[3], y: b[4], d: b[5], by: b[6] }));
-    for (const e of B.out) if (+e.id.slice(B.me.length) > (S.hi[B.me] || 0)) effect(B, e); // still on its way to the other device
+    for (const e of B.out) if (+e.id.slice(B.me.length) > (S.hi[B.me] || 0)) effect(B, e); for (const e of more || []) effect(B, e); // still on its way to the device that keeps the world
     const n = first ? 0 : Math.min(60, Math.max(0, Math.round((now - S.t) / DT))), a = B.auth; B.auth = false; B.t = S.t; for (let i = 0; i < n; i++) { B.t += DT; ships(B); saucers(B); beasts(B); } B.t = first ? S.t : now; B.auth = a;
-    if (first) { B.news = []; B.nn = S.nn; } else { const miss = Math.min(S.nw.length, S.nn - (B.nn || 0)); if (miss > 0) B.news.push(...S.nw.slice(-miss)); B.nn = Math.max(B.nn || 0, S.nn); } if (S.ov) B.over = true; }
+    if (first) { B.news = []; B.nn = S.nn; } else { const miss = Math.min(S.nw.length, S.nn - (B.nn || 0)); if (miss > 0) B.news.push(...S.nw.slice(-miss)); B.nn = Math.max(B.nn || 0, S.nn); } B.nb = B.nn - B.news.length; if (S.ov) B.over = true; }
 
   // ---------- one line: what to do next ----------
   const feet = m => { const f = Math.round(m * 3.281 / 100) * 100; return `${f.toLocaleString('en-US')} feet`; };
