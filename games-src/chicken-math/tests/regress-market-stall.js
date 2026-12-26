@@ -247,6 +247,7 @@ async function screen() {
       // go to market
       if (kind === 'trader') { await pg.click('[data-a="go"]'); await pg.waitForTimeout(150); }
       else await pg.evaluate(() => CM_UI.render());
+    await pg.evaluate(() => document.querySelectorAll('#main details.fold:not([open]) > summary').forEach(s => s.click())); await pg.waitForTimeout(80);   // 2026-12-25: the market's sections are folded shut; open them as a tap on each heading does
       const card = await pg.$('#main .card.stall');
       if (!card) { fail(`${tag}: no stall card at the market (${kind})`); continue; }
       const btn = await pg.$('#main .card.stall [data-a="stall"]:not([disabled])');

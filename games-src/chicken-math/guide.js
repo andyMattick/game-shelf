@@ -23,11 +23,11 @@ var CMGuide = (function () {
   // the notes, in order of importance. when(st, F, tab): due now; go: where a tap on it takes you
   const NOTES = [
     { id: 'eggs', i: '🧺', when: (s, F) => s.t <= 1 && CM.nestN(F) > 0, txt: 'Last night\'s eggs wait in the nest boxes. Tap the basket on the coop to collect them.' },
-    { id: 'pets', i: '🤲', when: s => s.t === 0, txt: 'Tap a bird to meet her. Time with a bird (3 visits a season) adds hearts: more eggs.' },
-    { id: 'drive', i: '🚚', when: (s, F, tab) => s.t === 0 && !F.tripped && tab === 'market', txt: 'Drive in, sell the eggs (they keep one night), buy feed for tonight, then drive home.' },
+    { id: 'pets', i: '🤲', when: (s, F) => s.t === 0 && !F.pets, txt: 'Tap a bird to meet her. Time with a bird (3 visits a season) adds hearts: more eggs.' },
+    { id: 'drive', i: '🚚', when: (s, F, tab) => s.t === 0 && !F.tripped && tab === 'market', txt: 'Drive in: one button sells the eggs (they keep one night) and buys tonight\'s feed. Then drive home.' },
     { id: 'end', i: '🌙', when: (s, F) => s.t === 0 && F.tripped, txt: 'All done? End the season: pay the bills, then watch the night on your lot.' },
     { id: 'fair', i: '🎀', when: s => CM.isFair(s.t), txt: 'The county fair is tonight! The Fair tab shows what your birds score, how to raise it, and three fair-day games.', go: 'fair' },
-    { id: 'contracts', i: '📋', when: s => s.t >= 1 && !!s.ctr, txt: 'Contracts pay cash to the farm that meets them best. Sign up for 2, free, on the Board.', go: 'board' },
+    { id: 'contracts', i: '📋', when: (s, F) => s.t >= 1 && !!s.ctr && CM.signedN(s, F) < CM.SIGN_MAX, txt: 'Contracts pay cash to the farm that meets them best. Sign up for 2, free, on the Board.', go: 'board' },
     { id: 'stall', i: '⭐', when: (s, F, tab) => s.t >= 1 && tab === 'market' && s.market && s.market.stall, txt: 'A special stall comes to market each season, a different one each time: this time, the stall at the top.' },
     { id: 'prices', i: '📈', when: (s, F, tab) => s.t >= 1 && tab === 'market', txt: 'Prices move with what the farms sell and buy. The price board shows each price\'s chart and why it moved.' },
     { id: 'help', i: '🧑‍🌾', when: s => s.t >= 1, txt: 'Hired help: a farm kid, a chore hand, an egg collector and more, for a wage. The Hired help button is beside the lot.' },
@@ -36,11 +36,13 @@ var CMGuide = (function () {
     { id: 'clean', i: '🧹', when: (s, F) => CM.homes(F).some(H => H.birds.length && CM.cleanOf(F, H.key).dirty), txt: 'Flies mean a dirty coop: tap it to clean it out yourself, or pay the crew.' },
     { id: 'land', i: '🌾', when: s => s.t >= 2, txt: `Short of room? Buy the back strip of the field: 2 more rows ($${CM.STRIP_P}).` }
   ];
+  const MARKET = { drive: 1, stall: 1, prices: 1 };
   function current() {
     if (!active()) return null;
     const s = S(), st = s.st, F = st.farms[0], tab = UI().U.tab, seen = s.gseen || (s.gseen = []);
     if (UI().U.night || UI().U.tourAt >= 0 && UI().U.tourAt < 99) return null;
-    for (const n of NOTES) if (seen.indexOf(n.id) < 0) { try { if (n.when(st, F, tab)) return n; } catch (e) { /* a note never breaks the screen */ } }
+    // a note shows where it is about: the market's on the Market tab (never the lot's there), the rest on the lot
+    for (const n of NOTES) if (seen.indexOf(n.id) < 0 && (tab === 'lot' || (tab === 'market' && MARKET[n.id] && !F.trip))) { try { if (n.when(st, F, tab)) return n; } catch (e) { /* a note never breaks the screen */ } }
     return null;
   }
   function noteHtml() {

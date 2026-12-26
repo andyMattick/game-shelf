@@ -57,6 +57,7 @@ require('fs').mkdirSync(OUT, { recursive: true });
       // market: sell eggs, buy feed, drive home
       await tap('[data-a="tab"][data-tab="market"]');
       if (await tap('#main [data-a="go"]')) {
+        await tap('#sheet .goask [data-sure]');   // since 2026-12-26 it asks first when eggs in the nests would crack: "Drive now"
         if (seasons === 0) await shot('07-market');
         await tap('#main [data-a="sellEggs"]');
         const need = await pg.evaluate(() => { const s = CM_UI.S.st, F = s.farms[0]; return Math.max(0, Math.min(CM.feedNeed(F, s.t) - F.feed, CM.storeCap(F) - F.feed)); });

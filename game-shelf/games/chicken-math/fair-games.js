@@ -79,7 +79,10 @@ var CMFair = (function () {
     const nm = row => `${S.farms[row.f].name}'s ${row.nm}`;
     const sum = `${r.show} + roll ${r.eff}${r.eff !== r.roll ? ` (a ${r.roll}, steadied)` : ''}${r.mini ? ` + ${r.mini} game${r.mini > 1 ? 's' : ''}` : ''} = ${r.score}`;
     const vs = i > 0 ? `; ${nm(rows[i - 1])} had ${rows[i - 1].score}` : rows[1] ? `; next, ${nm(rows[1])} had ${rows[1].score}` : '; nobody else entered';
-    return `${r.nm} placed ${ORD[i] || i + 1 + 'th'} of ${rows.length}: ${sum}${vs}.`;
+    // a tie on the total: the better show score goes first, then the farm that comes first in the list
+    const tied = rows.find(x => x !== r && x.score === r.score), ahead = tied && rows.indexOf(tied) > i;
+    const tie = !tied ? '' : ` A tie on ${r.score} goes to the better show score: ${r.nm} ${r.show}, ${tied.nm} ${tied.show}${r.show === tied.show ? `; level there too, so ${ahead ? r.nm : tied.nm} went first by the order of the farms` : ''}.`;
+    return `${r.nm} placed ${ORD[i] || i + 1 + 'th'} of ${rows.length}: ${sum}${vs}.${tie}`;
   }
   // the judge's sheet: the game's points, a line of their own
   function miniLine(r) {
