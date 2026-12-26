@@ -2,6 +2,10 @@
 window.ARCADE_UPDATES = {
  "stick-pilot": [
   {
+   "date": "2026-12-26",
+   "text": "New battle: They Came for the Cows. Mother ships hang over the country, and all six planes are on the same side, alone with bots or online for two to six. Every ship has a clock you can see. At zero its belly opens for 5 seconds: fly a plane into the light to take one of its three hearts, and jump out first if you can. Shoot saucers, catch cows and people with your hook, and guard the cities, because cities build your planes. No plane? Fire the ground gun, and your next plane is never more than 40 seconds away. Four maps, each harder."
+  },
+  {
    "date": "2026-12-24",
    "text": "The Front: something to do on the way out and home. Cars drive down the road at the other side's field, a point each. Dive, shoot, pull up. The camera pulls back as you climb, so you always see the ground. And the landing line is clearer: slow just above your own grass, keep the nose level."
   },
@@ -875,4 +879,4 @@ window.ARCADE_UPDATES = {
  ]
 };
 /* Version: how many updates each game has had on the shelf (v1 = the first). */
-window.ARCADE_VERSIONS = {"stick-pilot":17,"chicken-math":15,"unconventional-thief":1,"dead-reckoning":2,"cryonation":24,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12,"ten-lands":1,"wildhearth":1,"mini-golf-playorama":1,"block-brawlers":1,"doodle-clash":1,"car-fall":1,"archer-ragdoll":1,"sea-ship":1,"neoterica":1,"art-shop":1};
+window.ARCADE_VERSIONS = {"stick-pilot":18,"chicken-math":15,"unconventional-thief":1,"dead-reckoning":2,"cryonation":24,"treasure-chase":3,"frame-job":2,"state-of-the-onion":7,"lanternmoor":11,"castle-siege":3,"breach-line":3,"outlaw-trail":3,"jesse-james":16,"iron-fronts":8,"last-stand":14,"rebels-redcoats":3,"spirit-76":3,"iron-veil":3,"legions-of-rome":7,"silent-deep":3,"sky-aces":3,"midnight-manor":4,"rust-runners":3,"strata-strike":3,"end-of-track":3,"last-fleet":4,"wanderdisc":1,"pinwheel":12,"ten-lands":1,"wildhearth":1,"mini-golf-playorama":1,"block-brawlers":1,"doodle-clash":1,"car-fall":1,"archer-ragdoll":1,"sea-ship":1,"neoterica":1,"art-shop":1};
