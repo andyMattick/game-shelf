@@ -65,6 +65,7 @@ let fails = 0; const ok = (k, c, m) => { if (!c) { fails++; console.log(`FAIL: $
     const lines = await pg.evaluate(() => window.__lines.map(l => ({ n: l.txt.length, ms: Math.round(l.ms || 0), txt: l.txt.slice(0, 70) })));
     const fast = lines.filter(l => l.ms && l.ms < l.n * 50);
     ok('rival lines can be read', !fast.length, `${fast.length} of ${lines.length} lines about a rival were up for less than 50 ms a letter, e.g. ${fast[0] ? `${fast[0].n} letters for ${fast[0].ms} ms: "${fast[0].txt}…"` : ''}`);
+    await pg.waitForTimeout(500);   // the card grows as it opens: measure it once it is still
     const nb = await pg.$$eval('#big .nbrow', r => r.map(x => ({ t: x.textContent.replace(/\s+/g, ' ').trim(), h: x.getBoundingClientRect().height })));
     ok('one line a rival on the morning card', nb.length === 3 && nb.every(x => x.t.length <= 120 && /\$\d+/.test(x.t) && x.h >= 40), JSON.stringify(nb).slice(0, 300));
     ok('my place on the morning card', /(1st|2nd|3rd|4th)/.test(await pw.text(pg, '#big .standline')), 'no line with my place'); await shot('rivals-morning');

@@ -166,6 +166,7 @@ node tests/regress-market-trip.js      # "The usual trip" in one press; the mark
 node tests/regress-chore-taps.js       # the cleaning clock starts at your touch; a poor job is kept only if you say so; taps never fall through to the lot; Undo (red first, Dec 25)
 node tests/regress-tell-me.js          # Why? on every choice, each chain ends at how you win; what a bird is worth now and later; contract cards in words (red first, Dec 25)
 node tests/regress-loose-ends.js       # 35 smaller faults a first player and a picture judge found (red first, Dec 25). These five start their own server (tests/serve.js); GAME=<folder> checks another copy
+node tests/regress-looks-two.js         # a second judge's faults: messages wait for the open card, the farm's size on a phone and a computer, what a building brings later, the crew's bill, contract words, the fair's ribbons (red first, Dec 26)
 node ../../pipeline/checks/run-all.mjs .   # the pipeline gates
 ```
 

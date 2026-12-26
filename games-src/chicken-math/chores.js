@@ -197,7 +197,7 @@ var Chores = (function () {
     if (!keep && !CM.check(st(), 0, a)) {
       let w = null; try { w = CM.cleanOf(CM.apply(st(), 0, a).farms[0], G.k); } catch (e) { w = null; }
       if (w && !w.clean) {
-        G.pending = true; G.result = cleanCard(`This job would leave coop ${L} ${w.word} (${w.lvl} of 5)`, [ticks, 'Nothing is used up yet: a coop is cleaned once a season. Try again, pay the crew, or keep this.'], `Keep it: ${w.word} (${w.lvl})`);
+        G.pending = true; G.result = cleanCard(`Not clean yet: this job would leave coop ${L} ${w.word} (${w.lvl} of 5)`, [ticks, 'Nothing is used up yet: a coop is cleaned once a season. Try again, pay the crew, or keep this.'], `Keep it: ${w.word} (${w.lvl})`);
         return drawClean();
       }
     }
@@ -221,7 +221,7 @@ var Chores = (function () {
   }
   function cleanCard(head, lines, again) {
     const crew = CM.check(st(), 0, { t: 'clean', k: G.k, how: 'crew' });
-    return `<div class="scorecard"><h3>${esc(head)}</h3>${lines.filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}</div><div class="row">${again ? `<button class="btn go" data-a="mgAgain" type="button">🧹 Try again (free)</button><button class="btn" data-a="mgSkip" type="button"${crew ? ' disabled' : ''}>Pay the crew: $${CM.CLEAN.fee} for Clean (4)</button>` : ''}${again ? `<button class="btn" data-a="mgKeep" type="button">${esc(again)}</button>` : '<button class="btn go" data-a="mgClose" type="button">Done</button>'}</div>`;
+    return `<div class="scorecard${again ? ' poor' : ''}"><h3>${esc(head)}</h3>${lines.filter(Boolean).map(x => `<p>${esc(x)}</p>`).join('')}</div><div class="row">${again ? `<button class="btn go" data-a="mgAgain" type="button">🧹 Try again (free)</button><button class="btn" data-a="mgSkip" type="button"${crew ? ' disabled' : ''}>Pay the crew: $${CM.CLEAN.fee} for Clean (4)</button>` : ''}${again ? `<button class="btn" data-a="mgKeep" type="button">${esc(again)}</button>` : '<button class="btn go" data-a="mgClose" type="button">Done</button>'}</div>`;
   }
   function waterer() {
     const w = G.washed / WASH;

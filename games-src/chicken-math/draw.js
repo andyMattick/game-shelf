@@ -460,14 +460,18 @@ var Draw = (function () {
     // the west woods: dark trunks and round crowns
     s += `<g class="edge woods" data-edge="woods"><rect x="0" y="${top}" width="${SIDE - 3}" height="${len}" fill="${snow ? '#dfe6e8' : '#3f6a34'}"/>`;
     for (let yy = top + 10, i = 0; yy < bot - 6; yy += 22, i++) { const xx = 4 + (i % 2) * 9; s += `<path d="M${xx + 5} ${yy + 10} v8" stroke="#5a3d22" stroke-width="2.5"/><circle cx="${xx + 5}" cy="${yy + 6}" r="${7 + (i % 3)}" fill="${snow ? '#f3f6f7' : i % 2 ? '#2f5a28' : '#37652e'}" stroke="${snow ? '#c9d3d8' : '#24461f'}" stroke-width="1"/>`; }
-    const mid = FIELD + Math.floor(F.H / 2) * TS, lab = (x, rot, txt, fill) => `<text transform="translate(${x} ${mid}) rotate(${rot})" text-anchor="middle" font-size="8" font-weight="800" fill="${fill}" opacity=".95" letter-spacing="1">${txt}</text>`;
-    if (!o.mini) s += lab(10, -90, 'WEST', snow ? '#5b6b70' : '#e8f0d8') + lab(20, -90, 'WOODS', snow ? '#5b6b70' : '#e8f0d8');
+    const mid = FIELD + Math.floor(F.H / 2) * TS, lab = (x, rot, txt, fill) => `<text transform="translate(${x} ${mid}) rotate(${rot})" text-anchor="middle" font-size="13" font-weight="800" fill="${fill}" opacity=".95" letter-spacing=".5" paint-order="stroke" stroke="${snow ? '#ffffff' : '#1f3a1a'}" stroke-width="${snow ? 0 : 2.5}" stroke-opacity=".55">${txt}</text>`;
+    // a side's name is drawn large, down its strip, while nothing comes from it: when something does, the way-in
+    // marks take the strip, and the name stands above it, level, under the animal's badge
+    const flat = (x, anchor, txt) => `<text x="${x}" y="${FIELD - 9}" text-anchor="${anchor}" font-size="13" font-weight="800" fill="${snow ? '#5b6b70' : '#3b3216'}" opacity=".9">${txt}</text>`;
+    const inPlay = ed => (o.threats || []).some(th => th.edge === ed && (th.when === 'tonight' || th.clue || th.den));
+    if (!o.mini) s += inPlay('woods') ? flat(4, 'start', '▼ WEST WOODS') : lab(16, -90, 'WEST WOODS', snow ? '#5b6b70' : '#f2f6e6');
     s += `</g>`;
     // the east hedge: a clipped green wall with berries
     const hx = w - SIDE + 3;
     s += `<g class="edge hedge" data-edge="hedge"><rect x="${hx}" y="${top}" width="${SIDE - 3}" height="${len}" fill="${snow ? '#e6ecee' : '#5f8f3e'}"/>`;
     for (let yy = top + 6, i = 0; yy < bot - 4; yy += 14, i++) s += `<ellipse cx="${hx + (SIDE - 3) / 2 + (i % 2 ? 3 : -3)}" cy="${yy + 4}" rx="${(SIDE - 3) / 2}" ry="7" fill="${snow ? '#f6f8f9' : i % 2 ? '#548536' : '#6a9a45'}"/>` + (snow ? '' : `<circle cx="${hx + 6 + (i * 5) % 12}" cy="${yy + 2}" r="1.4" fill="#b8323a"/>`);
-    if (!o.mini) s += lab(hx + 13, 90, 'EAST', snow ? '#5b6b70' : '#f2f6e6') + lab(hx + 3, 90, 'HEDGE', snow ? '#5b6b70' : '#f2f6e6');
+    if (!o.mini) s += inPlay('hedge') ? flat(w - 4, 'end', 'EAST HEDGE ▼') : lab(hx + 7, 90, 'EAST HEDGE', snow ? '#5b6b70' : '#f2f6e6');
     s += `</g>`;
     return s;
   }
@@ -490,9 +494,9 @@ var Draw = (function () {
     // the field along the top, the road along the bottom
     s += `<rect x="0" y="0" width="${w}" height="${FIELD}" fill="${snow ? '#f2f5f7' : season === 2 ? '#d7b863' : season === 1 ? '#cdb75a' : '#a8c56a'}"/>`;
     for (let i = 0; i < 26; i++) { const xx = (i * 37) % w, yy = 8 + (i * 13) % (FIELD - 18); s += snow ? `<path d="M${xx} ${yy + 6} q3 -5 6 0" stroke="#c7d1d6" fill="none"/>` : `<path d="M${xx} ${yy + 10} l2 -9 l2 9" stroke="${season === 2 ? '#a98a3a' : season === 1 ? '#a58f3a' : '#6f9e45'}" fill="none"/>`; }
-    if (!o.mini) s += `<text x="${w - 8}" y="14" text-anchor="end" font-size="10" font-weight="700" fill="#5b4a26" opacity=".75">NORTH FIELD</text>`;
+    if (!o.mini) s += `<text x="${w - 8}" y="16" text-anchor="end" font-size="13" font-weight="700" fill="#5b4a26" opacity=".85">NORTH FIELD</text>`;
     s += `<rect x="0" y="${h - ROAD}" width="${w}" height="${ROAD}" fill="#8c8478"/><path d="M0 ${h - ROAD / 2} h${w}" stroke="#e8dfa8" stroke-width="2" stroke-dasharray="14 10"/>`;
-    if (!o.mini) s += `<text x="8" y="${h - 6}" font-size="10" font-weight="700" fill="#efe7d0" opacity=".8">SOUTH ROAD</text>`;
+    if (!o.mini) s += `<text x="8" y="${h - 6}" font-size="13" font-weight="700" fill="#efe7d0" opacity=".9">SOUTH ROAD</text>`;
     s += `<rect x="${SIDE - 3}" y="${FIELD - 3}" width="${TS * 6 + 6}" height="${TS * F.H + 6}" fill="${snow ? '#cfd8dd' : '#6e8f43'}" rx="3"/>`;
     s += edges(F, w, h, season, o);
     // tiles

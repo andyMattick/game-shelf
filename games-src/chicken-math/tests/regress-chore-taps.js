@@ -69,6 +69,9 @@ let fails = 0; const ok = (k, c, m) => { if (!c) { fails++; console.log(`FAIL: $
     // ---- a poor clean leaves the season's clean open
     ok('again: a poor clean can be done again', f1.lvl < 4 && !f1.self && !f1.crew, `coop at ${f1.lvl} of 5; by hand: ${f1.self || 'allowed'}; the crew: ${f1.crew || 'allowed'}`);
     const btns = await pg.evaluate(() => [...document.querySelectorAll('#minigame .mgcard button')].filter(b => !b.disabled).map(b => b.dataset.a));
+    // 2026-12-26, a judge of the pictures: "A bad result dressed as a good one ... in large green type"
+    const title = await pg.evaluate(() => { const h = document.querySelector('#minigame .scorecard h3'), m = /(\d+), (\d+), (\d+)/.exec(getComputedStyle(h).color); return { t: h.textContent, r: +m[1], g: +m[2] }; });
+    ok('title: a poor result is not under a green title', title.r > title.g && /not clean/i.test(title.t), `"${title.t}" in rgb with red ${title.r}, green ${title.g}`);
     ok('again: the result card offers all three', btns.indexOf('mgAgain') >= 0 && btns.indexOf('mgSkip') >= 0 && btns.indexOf('mgKeep') >= 0, `working buttons: ${btns.join(', ')}`);
     await pg.waitForTimeout(700); await pg.evaluate(() => document.querySelector('#minigame [data-a="mgKeep"]').click()); await pg.waitForTimeout(200);
     const f2 = await farm(); ok('again: Keep it cleans the coop, once', f2.lvl >= f1.lvl && !!f2.self, `coop ${f1.lvl} → ${f2.lvl} of 5; by hand again: ${f2.self || 'allowed'}`);

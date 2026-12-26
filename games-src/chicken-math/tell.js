@@ -52,8 +52,36 @@ var CMTell = (function () {
     const out = [];
     if (e.cash[0] !== e.cash[1]) out.push(`Cash $${e.cash[0]} → $${e.cash[1]}.`);
     out.push(e.worth[0] !== e.worth[1] ? `Worth $${e.worth[0]} → $${e.worth[1]}.` : (out.length ? 'Worth stays the same.' : 'Nothing changes for you today.'));
-    if (!st.eternal && e.place[0] !== e.place[1]) out.push(`You go ${ORD[e.place[0]]} → ${ORD[e.place[1]]}.`);
+    const lt = (a.t === 'build' || a.t === 'up') && later(st, pid, a.k);
+    // a thing that pays later costs you places today: say that the drop is for now
+    if (!st.eternal && e.place[0] !== e.place[1]) out.push(lt && e.place[1] > e.place[0] ? `You go ${ORD[e.place[0]]} → ${ORD[e.place[1]]} for now.` : `You go ${ORD[e.place[0]]} → ${ORD[e.place[1]]}.`);
+    if (lt) out.push('Later: ' + lt);
     return out.join(' ');
+  }
+  // what a thing on the lot earns or saves in the seasons after it is built, with the game's own numbers
+  function later(st, pid, k) {
+    const hen = eggMoney(st, Math.round(eggsYear(st, 'red'))), bag = CM.bagPrice(st), bird = CM.birdValue({ b: 'red', s: 'h', a: 3, c: 2, q: [], rb: [] }, st);
+    const two = `room for 2 more hens, about $${2 * hen} in eggs a season.`, saved = `A bird it saves is $${bird} of your worth.`;
+    return ({
+      coop: two, run: two,
+      pen: 'a mother and her chicks get their own room, and the coop keeps laying.',
+      tractor: `room for 3 more hens, about $${3 * hen} in eggs a season.`,
+      brooder: 'room for 10 chicks. A chick costs less than a hen and lays two seasons on.',
+      incubator: 'your own fertile eggs hatch into chicks, so new hens cost you nothing.',
+      shed: 'room for 8 bags, so a big flock never goes hungry.',
+      garden: `feeds 6 birds for nothing, about $${bag} of feed saved a season.`,
+      pond: `a home for 4 ducks. Duck eggs sell for more by the dozen.`,
+      school: 'a vaccinated chick never falls ill. A schooled pullet makes a better mother.',
+      kennel: `a dog guards the squares around it every night. ${saved}`,
+      fence: `stops a walking predator on that way in. ${saved}`,
+      trap: `catches a walking predator for good. ${saved}`,
+      lock: `keeps predators out of the door. ${saved}`,
+      net: `keeps hawks and owls off this run. ${saved}`,
+      wire: `nothing digs under this fence. ${saved}`,
+      repair: `it stops predators again. ${saved}`,
+      reset: `it catches the next predator. ${saved}`,
+      rtrap: 'fewer rats, so fewer eggs stolen from the nest boxes.'
+    })[k] || '';
   }
   // ---------- a bird: what she is worth now, what she brings later ----------
   // a season's eggs from one hen of this breed, in dollars at today's price (the four seasons averaged)
@@ -90,6 +118,25 @@ var CMTell = (function () {
       line: `Have by ${when}: ${musts.map(m => m.s).join(', ')}.`,
       you: sc.met ? 'You have them all today.' : `You still miss: ${miss.join(', ')}.` };
   }
+  // each must of a contract, as you would tell a child
+  const MUST_SAYS = {
+    happy: 'A happy bird is a grown bird with 4 hearts or more. Time with her adds a heart.',
+    ducks: 'Ducks live on a pond you build. You buy them at market.',
+    lost: 'None lost means no bird of yours dies or is taken before then.',
+    young: 'Chicks and young birds are birds under 2 seasons old.',
+    tame: 'A tame young bird has 3 hearts or more.',
+    white: 'White birds are Leghorns and Pekin ducks. Their chicks count too.',
+    untidy: 'A tidy lot has no broken fence, lock or net, and no dirty coop.',
+    strip: `The back strip is 2 more rows of squares behind your lot. Buy it on the Lot for $${CM.STRIP_P}.`,
+    open: 'Empty strip squares are squares in those rows with nothing built on them.',
+    show: 'Show birds are grown Silkies, Orpingtons, show stock and ribbon winners.',
+    calm: 'A calm rooster is a grown rooster with 4 hearts or more.',
+    notclean: 'Every coop with birds in it must be Clean: 4 of 5 or better.',
+    fancy: 'Colour eggs are blue, olive or chocolate. Sell them, or duck eggs, by the dozen at market.',
+    seasons: 'A season counts when you sell eggs at market in it.',
+    dozens: 'A dozen is 12 eggs sold at market.',
+    stopped: 'A predator is stopped when a fence, trap, lock, net or dog turns it away.'
+  };
   // ---------- the ladders: each topic gives one answer, its opening question, and the next question and topic ----------
   const DEF = { fence: 1, trap: 1, lock: 1, net: 1, wire: 1, reset: 1, repair: 1, rtrap: 1, kennel: 1 }, ROOM = { coop: 1, run: 1, pen: 1, tractor: 1, brooder: 1, pond: 1 };
   const BUILD_DOES = { coop: 'A coop is a home for birds.', run: 'A run adds 2 places to its coop.', brooder: 'A brooder holds up to 10 chicks.', incubator: 'An incubator hatches fertile eggs.', shed: 'A feed shed stores more bags.', garden: 'A garden feeds some birds for free.',
@@ -125,7 +172,7 @@ var CMTell = (function () {
       return { ask: 'What would a predator take?', t: `${th ? `${CM.PRED[th.k].who.replace(/^a/, 'A')} comes tonight${th.edge ? ' from ' + CM.EDGE_N[th.edge] : ''}.` : 'Most nights something hunts here.'} One that gets in takes eggs, chicks or birds.`, next: ['birds', null, 'Why does losing a bird matter?'] }; },
     room: (st, F) => { const H = CM.homes(F), free = CM.freeRoom(F), all = H.reduce((s, x) => s + x.room, 0); return { ask: 'Why do I need room?', t: `Your coops have ${free} of ${all} places free. A crowded coop lays half and can lose birds.`, next: ['birds', null, 'Why keep more birds?'] }; },
     contract: (st, F, k) => { const c = st.ctr && st.ctr.cs.find(z => z.k === k); if (!c) return WHY.cash(st, F); const x = contract(st, F.id, c);
-      return { ask: 'What is this?', t: `A contract is a job with a prize. ${x.line} ${x.you}`, next: ['ctrpay', k, 'What do I get for it?'] }; },
+      return { ask: 'What is this?', t: `A contract is a job with a prize. ${CM.CONTRACTS[k].req.map(r => MUST_SAYS[r.k] || '').filter(Boolean).join(' ')} ${x.you}`, next: ['ctrpay', k, 'What do I get for it?'] }; },
     ctrpay: (st, F, k) => { const C = CM.CONTRACTS[k]; return { ask: 'What do I get for it?', t: `Signing is free. The best farm with every must gets $${C.prize}. Any other farm with them all gets $${C.fee}.`, next: ['cash', null, 'Why do I want the prize?'] }; },
     fair: (st) => ({ ask: 'What does a ribbon pay?', t: `1st in a class pays $${CM.PRIZE[0]}, 2nd $${CM.PRIZE[1]}. Best in Show pays $${CM.BIS} more.`, next: ['cash', null, 'Why does prize money matter?'] }),
     clean: (st, F, k) => { const c = CM.cleanOf(F, k), C = CM.CLEAN, L = (F.lot[k] || {}).L || '';

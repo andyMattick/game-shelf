@@ -29,8 +29,12 @@ const URL = process.argv[2] || 'http://localhost:8812/games-src/chicken-math/ind
   await pg.evaluate(() => { const F = CM_UI.S.st.farms[0]; F.next = { type: 'fox', edge: 'field', roll: 3, col: 2, lo: 2, hi: 3 }; CM_UI.render(); });
   const mark = await pg.$$eval('#main svg .track text', xs => xs.map(x => x.textContent));
   ok(mark.some(t => /OPEN|FENCE|SAFE|LOCKED|TRAP/.test(t)), 'tonight\'s fox is marked on the lot: ' + mark.join(', '));
-  ok(/fox/i.test(await pg.textContent('.advice')), 'the advice says how to stop tonight\'s fox: ' + (await pg.textContent('.advice')).trim().slice(0, 90));
-  await pg.tap('#sub [data-a="threatI"]'); ok(await pg.$('#sheet p:has-text("What stops it")'), 'a threat card says what stops it'); await pg.tap('#sheet [data-a="close"]');
+  // 2026-12-26: a first-game note stands in for the 💡 line, so the notes are read first ("Got it"). And the fox is named
+  // once above the farm: by the to-do bar when it leads with the fox (the 💡 line is then only what to do), else by the 💡 line.
+  for (let i = 0; i < 6 && await pg.$('.gnote [data-a="guideOk"]'); i++) { await pg.tap('.gnote [data-a="guideOk"]'); await pg.waitForTimeout(150); }
+  const hint = (await pg.textContent('.advice')).trim(), bar = (await pg.textContent('.todohead')).trim();
+  ok(/fox/i.test(hint + ' ' + bar) && /fence|trap|lock|watch|kennel/i.test(hint), 'the advice says how to stop tonight\'s fox: ' + hint.slice(0, 90) + ' (to-do bar: ' + bar.slice(0, 50) + ')');
+  await pg.tap('#sub [data-a="threatI"]:not([data-all])'); ok(await pg.$('#sheet p:has-text("What stops it")'), 'a threat card says what stops it'); await pg.tap('#sheet [data-a="close"]');
   // building choices explain themselves
   await pg.tap('#main svg [data-a="tile"][data-k="4,0"]');
   const opts = await pg.$$eval('#sheet .opt small', xs => xs.length); ok(opts >= 6, `an empty square lists what you can build, with what each does (${opts})`); await pg.tap('#sheet [data-a="close"]');

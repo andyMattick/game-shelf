@@ -1001,7 +1001,7 @@ var CM = (function () {
     const out = [], add = (id, txt, go) => out.push({ id, txt, go });
     if (st.over) return out;
     // the night's eggs in the nest boxes: tap them in, or collect all at once for a few cracked
-    for (const k of nestKeys(F)) { const n = nestN(F, k), c = crackPreview(F, n, COLLECT.all); add('eggs:' + k, `Collect eggs (${homeName(F, k)}, ${n}): tap them in, or collect all and ${c ? `lose ${c} to cracks` : 'lose none'}`, { collect: k }); }
+    for (const k of nestKeys(F)) { const n = nestN(F, k), c = crackPreview(F, n, COLLECT.all); add('eggs:' + k, `Collect eggs (${homeName(F, k)}, ${n}): tap them in, or all at once (${c ? `${c} crack` : 'none crack'})`, { collect: k }); }
     for (const b of F.birds) if (stageOf(b) === 'old' && !b.pet) add('old:' + b.id, `${b.nm} has stopped laying: keep her as a pet, sell her or process her`, { bird: b.id });
     const need = feedNeed(F, st.t);
     if (F.feed < need) add('feed', `Feed: ${F.feed} of ${need} bags for tonight`, { tab: 'market' });
@@ -1759,7 +1759,7 @@ var CM = (function () {
       { k: 'untidy', s: 'tidy lot', n: 'broken defences and dirty coops', i: '🧹', max: 0, pts: 3 }] },
     maze: { n: 'Corn maze', i: '🌽', due: 2, prize: 24, fee: 6, req: [
       { k: 'strip', s: 'back strip', n: 'the back strip bought', i: '🌾', need: 1, per: 2, cap: 1 },
-      { k: 'open', s: 'empty strip squares', n: 'empty squares in the back strip', i: '⬜', need: 6, per: 1, cap: 12 }] },
+      { k: 'open', s: 'empty strip squares', n: 'empty squares in the back strip', i: '🌱', need: 6, per: 1, cap: 12 }] },
     movie: { n: 'Movie filming', i: '🎬', due: 2, prize: 20, fee: 5, req: [
       { k: 'show', s: 'show birds', n: 'grown Silkies, Orpingtons, show stock or ribbon winners', i: '⭐', need: 3, per: 2, cap: 5 },
       { k: 'calm', s: 'calm rooster', n: 'grown roosters with 4+ hearts', i: '🐓', need: 1, per: 3, cap: 1, hid: 1 },

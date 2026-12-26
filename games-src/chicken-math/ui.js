@@ -92,7 +92,7 @@
     if (why) { toast({ txt: why, warn: true }); return false; }
     let ns;
     try { ns = CM.apply(st(), ME, a); } catch (e) { console.warn(e); toast({ txt: 'That did not work.', warn: true }); return false; }
-    document.querySelectorAll('.toast.hasundo').forEach(x => x.remove());   // the last thing built can no longer be undone: its Undo goes
+    document.querySelectorAll('.toast.hasundo').forEach(x => x.remove()); if (U.waiting) U.waiting.forEach(m => { m.undo = 0; });   // the last thing built can no longer be undone: its Undo goes
     if (!keepSheet) closeSheet();
     const t0 = S.st.t;
     take(ns, true); rivals();
@@ -338,8 +338,10 @@
   // a building or a lock bought by one tap can be taken back, until anything else is done: Undo sits on its message
   function undoable(was) {
     U.undo = { was, now: S.st, cash: was.farms[ME].cash - S.st.farms[ME].cash };
-    const box = $('toasts'), t = box.lastElementChild; if (!t) return;
-    const b = document.createElement('button'); b.className = 'btn small undo'; b.type = 'button'; b.dataset.a = 'undo'; b.textContent = 'Undo'; t.appendChild(b); t.classList.add('hasundo');
+    // the Undo rides on the message of what was built, shown now or waiting for the card to close
+    const m = U.waiting && U.waiting.length ? U.waiting[U.waiting.length - 1] : U.shown; if (!m) return;
+    m.undo = 1;
+    if (m.el && m.el.parentNode) addUndo(m.el);
   }
   function undo() {
     const u = U.undo; U.undo = null; document.querySelectorAll('.toast.hasundo').forEach(x => x.remove());
@@ -347,15 +349,36 @@
     S.st = u.was; S.seen = u.was.evN; closeSheet(); saveNow(); render();
     toast({ txt: `Undone${u.cash ? `: $${u.cash} back` : ''}.` });
   }
+  // A message never lies on a card, a job or a report: while one is open it waits, and one already up steps aside
+  // and comes back when the card has closed.
+  const cardOpen = () => ['sheet', 'big', 'why', 'coach', 'minigame'].some(id => { const e = document.getElementById(id); return e && !e.hidden && getComputedStyle(e).display !== 'none'; });
   function toast(e) {
-    const t = document.createElement('div'); t.className = 'toast' + (e.warn ? ' warn' : '') + (e.ms ? ' ms' : '');
     const name = S && me().name, txt = name ? String(e.txt).replace(name + ': ', '').replace(new RegExp('^' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' '), '') : e.txt;
-    t.innerHTML = (e.dice ? `<span class="dice">${e.dice.map(d => Draw.die(d, 24)).join('')}</span>` : '') + `<span>${esc(cap(txt))}</span>`;
-    const box = $('toasts');
     if (S) { U.recent.push({ txt: cap(txt), warn: !!e.warn, when: `${CM.seasonName(st().t)} Y${CM.yearOf(st().t)}` }); if (U.recent.length > 8) U.recent.shift(); }
-    while (box.children.length >= 1) box.removeChild(box.firstChild);   // one message at a time
-    box.appendChild(t);
-    setTimeout(function go() { if (t.classList.contains('hasundo') && !t.dataset.kept) { t.dataset.kept = 1; setTimeout(go, 3400); return; } t.classList.add('gone'); setTimeout(() => t.remove(), 600); }, 2800);   // an Undo stays twice as long
+    const m = { e, txt };
+    U.waiting = U.waiting || [];
+    if (cardOpen()) { U.waiting.push(m); if (U.waiting.length > 3) U.waiting.shift(); watchToasts(); return m; }
+    showToast(m); return m;
+  }
+  function showToast(m) {
+    const e = m.e, t = document.createElement('div'); t.className = 'toast' + (e.warn ? ' warn' : '') + (e.ms ? ' ms' : '');
+    t.innerHTML = (e.dice ? `<span class="dice">${e.dice.map(d => Draw.die(d, 24)).join('')}</span>` : '') + `<span>${esc(cap(m.txt))}</span>`;
+    const box = $('toasts');
+    box.textContent = '';   // one message at a time
+    box.appendChild(t); U.shown = m; m.el = t;
+    if (m.undo && U.undo) addUndo(t);
+    setTimeout(function go() { if (t.classList.contains('hasundo') && !t.dataset.kept) { t.dataset.kept = 1; setTimeout(go, 3400); return; } t.classList.add('gone'); setTimeout(() => t.remove(), 600); if (U.shown === m) U.shown = null; }, 2800);   // an Undo stays twice as long
+    watchToasts();
+  }
+  function addUndo(t) { if (t.classList.contains('hasundo')) return; const b = document.createElement('button'); b.className = 'btn small undo'; b.type = 'button'; b.dataset.a = 'undo'; b.textContent = 'Undo'; t.appendChild(b); t.classList.add('hasundo'); }
+  function watchToasts() {
+    if (U.toastWatch) return;
+    U.toastWatch = setInterval(() => {
+      const open = cardOpen(), box = $('toasts');
+      if (open && box.firstChild) { const m = U.shown; box.textContent = ''; if (m && !m.back) { m.back = 1; U.waiting.unshift(m); } U.shown = null; }
+      else if (!open && !box.firstChild && U.waiting.length) showToast(U.waiting.shift());
+      if (!U.waiting.length && !box.firstChild) { clearInterval(U.toastWatch); U.toastWatch = 0; }
+    }, 150);
   }
 
   // ---------- the county fair: named birds walk the ring and the judge says why ----------
@@ -390,7 +413,7 @@
   function showFair(i) {
     const b = $('big'); b.hidden = false; $('news').hidden = true;
     const mine = st().farms[ME].ribbons.filter(r => r.t === st().fairs[i].t);
-    b.innerHTML = `<div class="bigcard fair" role="dialog"><div class="ribrow">${Draw.ribbon(0, 40)}${Draw.ribbon(1, 40)}</div><h2>The county fair</h2>
+    b.innerHTML = `<div class="bigcard fair" role="dialog"><div class="ribrow">${mine.length ? mine.slice(0, 5).map(r => Draw.ribbon(r.c === 'bis' ? 0 : r.place, 40)).join('') : '<span class="fairicon" aria-hidden="true">🎪</span>'}</div><h2>The county fair</h2>
       <p class="lead">${mine.length ? `You took home ${mine.length} ribbon${mine.length > 1 ? 's' : ''}: ${esc(mine.map(r => `${r.nm} (${r.c === 'bis' ? 'Best in Show' : (r.place === 0 ? '1st, ' : '2nd, ') + CM.CLASSES[r.c].n.toLowerCase()})`).join('; '))}.` : 'No ribbons for you this year.'}</p>${fairResultHtml(i)}
       <div class="row"><button class="btn go" data-a="next" type="button">Home</button></div></div>`;
   }
@@ -430,7 +453,8 @@
           const gap = `${th.k === 'snake' ? 'a trap' : 'a fence or trap'} between ${CM.EDGE_N[th.edge]} and ${x.what}`;
           const fix = lockable ? `lock ${x.what} ($${CM.UP.lock.p}), or put ${gap}` : room ? `put ${gap}` : `nothing fits between ${CM.EDGE_N[th.edge]} and ${x.what}. A night watch, or a dog's kennel beside it, guards it`;
           const many = th.den ? 'It knows its way in' : `${open.length} of ${ways.length} ways in are open (red)`;
-          return { warn: true, txt: `${P.n} tonight: ${fix}. ${many}.${!th.den && !th.clue && F.pets < CM.PETS && ways.length > 2 ? ' Its tracks (a visit) show which half.' : ''}` };
+          // when the to-do bar already names tonight's animal and its ways in, the hint is only what to do
+          return { warn: true, txt: `${P.n} tonight: ${fix}. ${many}.${!th.den && !th.clue && F.pets < CM.PETS && ways.length > 2 ? ' Its tracks (a visit) show which half.' : ''}`, short: `${cap(fix)}.`, fix, head: P.n + ' tonight' };
         }
       }
       if (P && !P.ground && CM.homes(F).some(H => H.runs.some(k => !F.lot[k].net) && H.birds.length)) return { warn: true, txt: `${th.txt}. Tap a run and add netting ($${CM.UP.net.p}).` };
@@ -481,14 +505,18 @@
       <button class="iconbtn" data-a="pause" type="button" aria-label="Pause">⏸</button>
       <button class="iconbtn" data-a="menu" type="button" aria-label="Menu">☰</button>`;
     const th = CM.threats(s, F);
-    const chipArr = th.map((x, i) => [x, i]).sort((a, b) => (b[0].when === 'tonight') - (a[0].when === 'tonight')).map(([x, i], j, all) => `<button class="tchip ${x.when === 'tonight' ? 'now' : ''}" data-a="threatI" data-i="${i}" type="button">${CM.PRED[x.k] ? Draw.predator(x.k, 24) : `<span class="ti">${{ cold: '❄️', sick: '🤒', hunger: '🌾' }[x.k] || '!'}</span>`}<span>${x.when === 'tonight' && j > 0 ? '' : `<b>${esc(x.when.replace(/ seasons?$/, ''))}</b> `}${esc(x.when === 'tonight' ? shortThreat(x) : ({ hawk: 'Hawks', owl: 'Owls', snake: 'Snakes', fox: 'Foxes', cold: 'Cold snap' })[x.k] || shortThreat(x))}</span></button>`), chips = chipArr.join('');
+    // lean: when they do not all fit, tonight's show only their name (where it comes from is on the farm and its card)
+    // tonight's first; of those, what the farm's picture does not show (a cold snap, an illness) before the animals it does
+    const rank = x => x.when !== 'tonight' ? 0 : CM.PRED[x.k] ? 1 : 2;
+    const chipsOf = lean => th.map((x, i) => [x, i]).sort((a, b) => rank(b[0]) - rank(a[0])).map(([x, i], j, all) => `<button class="tchip ${x.when === 'tonight' ? 'now' : ''}" data-a="threatI" data-i="${i}" type="button">${CM.PRED[x.k] ? Draw.predator(x.k, 24) : `<span class="ti">${{ cold: '❄️', sick: '🤒', hunger: '🌾' }[x.k] || '!'}</span>`}<span>${x.when === 'tonight' && j > 0 ? '' : `<b>${esc(x.when.replace(/ seasons?$/, ''))}</b> `}${esc(x.when === 'tonight' ? (lean ? shortThreat(x).split(',')[0] : shortThreat(x)) : ({ hawk: 'Hawks', owl: 'Owls', snake: 'Snakes', fox: 'Foxes', cold: 'Cold snap' })[x.k] || shortThreat(x))}</span></button>`), chipArr = chipsOf(false), chips = chipArr.join('');
     const adv = advice();
     const note = window.CMGuide ? CMGuide.noteHtml() : '', onLot = U.tab === 'lot';
     document.body.classList.toggle('night', !!U.night); if (!U.night) U.gapH = 0;
     if (U.night) $('sub').innerHTML = `<div class="nightgap" aria-hidden="true" style="min-height:${U.gapH || 112}px"></div>`;
-    else $('sub').innerHTML = `${onLot ? `<div class="chips" aria-label="Threats">${chips || '<span class="calm">Nothing on the horizon</span>'}</div>` : ''}${todoRow()}${note}${(note && !adv.warn) || !onLot ? '' : `
-      <div class="advice ${adv.warn ? 'warn' : ''}" ${adv.tab ? `data-a="tab" data-tab="${adv.tab}" role="button" tabindex="0"` : adv.bird ? `data-a="bird" data-id="${adv.bird}" role="button" tabindex="0"` : adv.tile ? `data-a="tile" data-k="${adv.tile}" role="button" tabindex="0"` : `data-a="advice" role="button" tabindex="0" aria-expanded="${!!U.advOpen}"`}>💡 <span class="${U.advOpen ? 'open' : ''}">${esc(adv.txt)}</span></div>`}`;
-    fitChips(chipArr);
+    else $('sub').innerHTML = `${onLot ? `<div class="chips" aria-label="Threats">${chips || '<span class="calm">Nothing on the horizon</span>'}</div>` : ''}${todoRow()}${note}${note || !onLot ? '' : `
+      <div class="advice ${adv.warn ? 'warn' : ''}" ${adv.tab ? `data-a="tab" data-tab="${adv.tab}" role="button" tabindex="0"` : adv.bird ? `data-a="bird" data-id="${adv.bird}" role="button" tabindex="0"` : adv.tile ? `data-a="tile" data-k="${adv.tile}" role="button" tabindex="0"` : `data-a="advice" role="button" tabindex="0" aria-expanded="${!!U.advOpen}"`}>💡 <span class="${U.advOpen ? 'open' : ''}">${esc(U.advOpen || !adv.short ? adv.txt : todoHead() === adv.head ? adv.short : `${adv.head}: ${adv.fix}.`)}</span></div>`}`;
+    $('sub').classList.toggle('hasnote', !!note && onLot);
+    fitChips(chipArr, th.filter(x => x.when === 'tonight').length > 1 ? chipsOf(true) : null);   // one thing tonight keeps its side; two or more show their names, so each is seen
     // the advice line opens on a tap only when part of it is cut off: a line that shows whole offers nothing to tap
     { const ad = document.querySelector('#sub .advice[data-a="advice"]'), sp = ad && ad.querySelector('span'); if (sp && !U.advOpen && sp.scrollHeight <= sp.clientHeight + 1) { ad.removeAttribute('data-a'); ad.removeAttribute('role'); ad.removeAttribute('tabindex'); ad.removeAttribute('aria-expanded'); } }
     const tabs = [['lot', '🏡', 'Lot'], ['flock', '🐔', 'Flock'], ['market', '🚚', F.trip ? 'Market' : 'Market'], ['fair', '🎀', 'Fair'], ['board', '📋', 'Board'], ['rivals', '👀', 'Rivals']];
@@ -514,6 +542,8 @@
     for (const x of T.items) if (!now.some(r => r.id === x.id)) { x.done = true; if (x.id === 'pets' && F.pets >= CM.PETS) x.txt = `Time with the birds: all ${CM.PETS} visits made`; }
     return T.items;
   }
+  // the line the to-do bar shows: its first words, to tell whether it already names tonight's animal
+  function todoHead() { if (!S || S.st.over) return ''; const o = syncTodo().filter(x => !x.done)[0]; if (!o) return ''; const m = /^(.+? tonight)\b/.exec(o.txt); return m ? m[1] : ''; }
   function todoRow() {
     if (!S || S.st.over) return '';
     const items = syncTodo(), open = items.filter(x => !x.done), done = items.length - open.length;
@@ -545,10 +575,11 @@
     openSheet(() => `${closeBtn}<h2>🕑 Just now</h2><p class="hint">The last ${U.recent.length || ''} messages, newest first. The whole season is in the Farm diary (menu).</p>${U.recent.length ? `<div class="recent">${U.recent.slice().reverse().map(r => `<p class="${r.warn ? 'warn' : ''}"><small>${esc(r.when)}</small> ${esc(r.txt)}</p>`).join('')}</div>` : '<p>Nothing yet this session.</p>'}<div class="row"><button class="btn" data-a="log" type="button">📖 Farm diary</button></div>`);
   }
   // the warnings take two rows at most (one on a short phone): the last ones fold into "+2 more", which lists them all
-  function fitChips(arr) {
+  function fitChips(arr, lean) {
     const el = document.querySelector('#sub .chips'); if (!el || arr.length < 2) return;
-    const max = innerHeight <= 700 ? 50 : 96; let n = arr.length;
-    while (n > 1 && el.offsetHeight > max) { n--; el.innerHTML = arr.slice(0, n).join('') + `<button class="tchip more" data-a="threats" type="button"><b>+${arr.length - n} more</b></button>`; }
+    const max = innerWidth < 700 || innerHeight <= 700 ? 50 : 96; let n = arr.length;
+    if (el.offsetHeight > max && lean) { arr = lean; el.innerHTML = arr.join(''); }
+    while (n > 1 && el.offsetHeight > max) { n--; el.innerHTML = arr.slice(0, n).join('') + `<button class="tchip more" data-a="threatI" data-all="1" type="button"><b>+${arr.length - n} more</b></button>`; }
   }
   function threatsSheet() {
     const th = CM.threats(st(), me());
@@ -1667,14 +1698,18 @@
   function billsSheet() {
     U.skipBills = U.skipBills || [];
     openSheet(() => {
-      const F = me(), list = CM.bills(st(), F), skip = U.skipBills.filter(id => list.some(x => x.id === id));
+      const F = me(), list = CM.bills(st(), F);
+      // the clean-out crew for a coop that is not due yet, and that you can still clean by hand for nothing, starts unticked
+      const freeCrew = x => /crew:/.test(x.id) && !/yearly clean-out/.test(x.n) && !x.id.startsWith('L1:');
+      U.billsSeen = U.billsSeen || {}; for (const x of list) if (freeCrew(x) && !U.billsSeen[st().t + ':' + x.id]) { U.billsSeen[st().t + ':' + x.id] = 1; if (U.skipBills.indexOf(x.id) < 0) U.skipBills.push(x.id); }
+      const skip = U.skipBills.filter(id => list.some(x => x.id === id));
       const tot = CM.billTotal(st(), F, skip), ok = tot <= F.cash;
       const warn = [];
       if (CM.eggTotal(F) >= 12 && !F.tripped) warn.push(`${CM.eggTotal(F)} eggs will go bad tonight: you haven't been to market.`);
       if (CM.nestN(F)) warn.push(`${CM.nestN(F)} eggs are still in the nest boxes: tonight the hens peck them and they crack.`);
       for (const b of F.birds) if (b.br && !b.sit && CM.fertN(F)) warn.push(`${b.nm} is broody with no eggs under her.`);
       return `${closeBtn}<h2>End of ${CM.seasonName(st().t)}: the bills</h2><p class="hint">Untick what you can't pay. The cost of skipping lands on the birds named.</p>
-        <div class="bills">${list.map(x => { const on = skip.indexOf(x.id) < 0; return `<button class="bill ${on ? 'on' : 'off'}" data-a="bill" data-id="${x.id}" type="button" aria-pressed="${on}"><span class="tick">${on ? '☑' : '☐'}</span><span><b>${esc(x.n)}</b><small>${on ? '' : esc('Skipping: ' + x.skip)}</small></span><b>$${x.cost}</b></button>`; }).join('')}</div>
+        <div class="bills">${list.map(x => { const on = skip.indexOf(x.id) < 0; return `<button class="bill ${on ? 'on' : 'off'}" data-a="bill" data-id="${x.id}" type="button" aria-pressed="${on}"><span class="tick">${on ? '☑' : '☐'}</span><span><b>${esc(x.n)}</b><small>${freeCrew(x) ? (on ? 'Or untick this and clean it yourself, free: tap the coop.' : 'Not ticked: cleaning it yourself is free (tap the coop). Tick to pay the crew instead.') : on ? '' : esc('Skipping: ' + x.skip)}</small></span><b>$${x.cost}</b></button>`; }).join('')}</div>
         <div class="kv total ${ok ? '' : 'bad'}"><span>To pay</span><b>$${tot} of $${F.cash}</b></div>
         ${warn.map(w => `<p class="tdi warn">${esc(w)}</p>`).join('')}
         <div class="row"><button class="btn" data-a="close" type="button">Back to the farm</button><button class="btn go" data-a="payEnd" type="button" ${ok ? '' : 'disabled'}>Pay and end the season</button></div>${ok ? '' : '<small class="why">Not enough money: untick a bill, or go back and sell something.</small>'}`;
@@ -1893,7 +1928,7 @@
       case 'grave': if (d.i != null) graveCard(num(d.i)); else birdSheet(num(d.id)); break;
       case 'graveyard': graveyardSheet(); break;
       case 'threat': { const i = CM.threats(st(), me()).findIndex(x => x.k === d.k); if (i >= 0) threatCard(i); break; }
-      case 'threatI': threatCard(num(d.i)); break;
+      case 'threatI': if (d.all) { if (S) threatsSheet(); } else threatCard(num(d.i)); break;   // "+2 more" opens the list of them
       case 'threats': if (S) threatsSheet(); break;
       case 'build': { const x = { t: 'build', k: d.k, at: d.at }; if (d.own) x.own = d.own; const was = S.st; if (act(x)) { pulseTile(d.at, 'good'); undoable(was); } break; }
       case 'up': { const was = S.st, ok = act({ t: 'up', k: d.k, at: d.at }, true); if (ok && d.k === 'repair' && window.CMSound) CMSound.play('mend'); if (ok) undoable(was); break; }

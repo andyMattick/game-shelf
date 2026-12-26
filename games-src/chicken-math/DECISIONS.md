@@ -712,3 +712,42 @@ Balance after all of it (tests/sim.js): 300 games $381 a farm, 16 of 900 careful
 
 Open for Andy: whether the player should play last (the measured cost is above); whether a poor cleaning job should
 count at all; which lines of the season report matter; whether the tour should come back by itself for a first game.
+
+## Dec 26, 2026: the second look at the pictures
+
+A second judge, from pictures only, gave the computer 7 of 10 (was 5) and the phone 6 (was 6): "old faults went, new
+ones came." What the fixes of Dec 25 broke, in the judge's words: pop-up messages "now land on totals and main buttons",
+and the farm "has been squeezed by more text above it". Each call below is the builder's, and Andy's to overrule.
+
+| Call | Why |
+|---|---|
+| **A message waits for the card.** While a card, a job, a report or a Why? is open no pop-up message is shown; one that is already up steps aside. It comes up when the card closes (the last three are kept), with its Undo if it had one. Every message is still in "Just now" at once. A message stays 2.8 seconds (an Undo 6.2). | "Pop-up message covers the thing you need": the bills' total, "Start collecting", a nest box during a timed job. The "Milestone!" seen across five pictures was the picture script moving faster than 2.8 seconds, not a message that stays. |
+| **"Start farming" sticks to the bottom of the setup page.** | "Start button off the screen on the small phone", with no sign there was more below. |
+| **The fair result shows the ribbons you won**, and a tent when you won none. | "A blue 1st and a red 2nd ribbon above No ribbons for you this year." The birds walk in half a second apart, so a picture taken as the card opens is mostly blank; a second later it is full. Left as it is. |
+| **Every thing you can build or add says what it brings later**: "Later: room for 2 more hens, about $10 in eggs a season"; "Later: stops a walking predator on that way in. A bird it saves is $4 of your worth." The numbers are the game's own (a Red hen's eggs at today's price, a bag of feed, a hen's value). A drop in place reads "You go 1st → 4th for now." | "True today, but it tells a new player not to build." |
+| **A cleaning that falls short is titled "Not clean yet: ..." in brick red.** | "A bad result dressed as a good one." |
+| **"What is this?" on a contract explains each must**: "The back strip is 2 more rows of squares behind your lot. Buy it on the Lot for $50. Empty strip squares are squares in those rows with nothing built on them." All 16 musts have a sentence. The empty-squares picture is a seedling, not a blank box. | "What is this? only repeats them." |
+| **The clean-out crew's bill starts unticked when the coop is not due and you can still clean it yourself for nothing**, and says so; ticked, it says you could do it free. A coop that is overdue, or due by the end of Fall, is still ticked. | "Easy to pay by accident." The cost of the call: a player who ends the season without reading leaves that coop dirty for free rather than paying $3. |
+| **The top of the Lot on a phone**: one row of warnings (tonight's first, a cold snap or an illness before the animals the farm's picture shows; with two or more tonight each shows only its name; the rest go behind "+3 more", which opens the list); the to-do bar; then a first-game note or the 💡 line, never both. Tonight's animal is named once in words: when the to-do bar leads with it, the 💡 line is only what to do ("Put a fence or trap between the west woods and the run of coop A."), otherwise the 💡 line names it. On a phone 700 pixels high or less the to-do bar and the 💡 line are one line each (cut with "…"; a tap opens them), and a first-game note stands in for the to-do bar until "Got it". | "Tonight's danger three times before you see the farm." Farm width on the first turn: 390x844 382 pixels, whole (the old game 382; Dec 25 297). 393x672: 313 pixels and whole (the old game 297 and cut off at the top; Dec 25 297 and cut top and bottom). The chip still shows the animal: it is the button to its card. |
+| **Words on the farm are 13 units high** (11 pixels on a 390 phone): each side's name down its strip while nothing comes from it; when something does, the name stands level above the strip with an arrow, clear of the way-in marks. | "Too small to read comfortably." |
+| **On a computer the notices stand in a column left of the farm** (Lot tab, 1000 pixels wide or more), and the night's line is shown in that column. The farm is 520 pixels wide (was 389). | "About 200 empty each side." |
+| **"+3 more" is the same action as a warning chip** (it opens the list of them). | So a first Spring still shows 13 things to do, not 14 (tests/regress-first-game.js). |
+| **The egg to-do reads "tap them in, or all at once (4 crack)".** | It was cut off on the to-do bar. |
+
+Checked, and not a fault: "Fine (3 of 5)" then "dirty (1 of 5)" on the same coop was the picture script, which made
+the coop dirty after the first picture so that the cleaning job had something to clean. The new pictures make it dirty first.
+
+Left from the judge's list, with the reason:
+
+- **The buying screen is long** (two paragraphs before the first bird; "hover" on a phone). Not touched in this
+  round: every line there is read by a market test, and it wants a design of its own.
+- **The coop card still puts breeding pairs before tonight's lock.** The same.
+- **The egg job's counters are below the edge on a 393x672 phone.** Shorter nest boxes mean smaller eggs to tap.
+- **A rival's facts are under its picture on a computer**; small untidiness (the close button on the corner of the
+  yellow box, "Drive to market" touching the card below, "new" over the Board picture, the two-line "Pack the crate").
+- **The contract score rows for the other farms are still pictures and numbers.**
+
+Checks changed: tests/explain.js reads the first-game notes ("Got it") before it looks for the 💡 line, and takes the
+fox's name from the to-do bar or the 💡 line; tests/regress-chore-taps.js gained the title check. New:
+tests/regress-looks-two.js (26 checks; 13 of its first 25 failed on the game of Dec 25, and 13 on the game before it).
+tests/regress-goal-rivals.js waits half a second for the morning card to stop growing before it measures it.
