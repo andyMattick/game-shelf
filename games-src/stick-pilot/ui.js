@@ -573,7 +573,8 @@ function bits(dt){for(const c of F.chutes){c.t+=dt;if(c.t>0&&c.y>ground(c.x)){c.
 
 /* ---------- drawing ---------- */
 const cv=$('c');let x=cv.getContext('2d'),W=0,H=0,dpr=1;const cam={x:0,y:0,s:0,px:.4};
-function fit(){const r=$('view').getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr}
+function fit(){const r=$('view').getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;const w=Math.floor(W*dpr),h=Math.floor(H*dpr);if(cv.width===w&&cv.height===h)return;let o=null;if(cv.width&&cv.height&&w&&h){o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;o.getContext('2d').drawImage(cv,0,0)}
+ cv.width=w;cv.height=h;if(o)cv.getContext('2d').drawImage(o,0,0)/* the old picture stays until the next one is drawn: no blink of empty sky */}
 const X=v=>(v-cam.x)*cam.s,Y=v=>H-(v-cam.y)*cam.s,INK='#1b2430';
 function line(p,w=3,c=INK){x.strokeStyle=c;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.beginPath();p.forEach((a,i)=>i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1]));x.stroke()}
 function shape(p,c,w=3){x.beginPath();p.forEach((a,i)=>i?x.lineTo(a[0],a[1]):x.moveTo(a[0],a[1]));x.closePath();x.fillStyle=c;x.fill();if(w){x.strokeStyle=INK;x.lineWidth=w;x.lineJoin='round';x.stroke()}}
